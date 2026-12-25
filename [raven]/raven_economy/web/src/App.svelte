@@ -11,7 +11,7 @@
   import { ui, t, setView, serverNow } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
   import { kindsIn, matches, stateOf, accountIcon, toneOf } from "./lib/offers.js";
-  import { fill, span, sc, money, moneyFull } from "./lib/format.js";
+  import { fill, span, sc, num, short, money, moneyFull } from "./lib/format.js";
   import { shuffle, tileIn, tileOut, fadeBlur, remember, cssMs } from "./lib/motion.js";
   import { mockSetup, mockViews, mockGuide, mockTrade } from "./lib/mock.js";
 
@@ -33,7 +33,7 @@
     { name: "all", label: t("all"), icon: TAB_ICONS.all, count: offers.length },
     ...kinds.map((k) => ({ name: k, label: t(k), icon: TAB_ICONS[k], count: offers.filter((o) => o.kind === k).length })),
   ]);
-  const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query.shop, ui.view)));
+  const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query.shop, ui.view, t("tickets"))));
   const selected = $derived(offers.find((o) => o.id === selectedId) ?? null);
   const balances = $derived(Object.entries(ui.view?.accounts ?? {}));
   const rotates = $derived(ui.shop?.rotates ? fill(t("resets"), span(ui.shop.rotates - clock)) : "");
@@ -243,6 +243,12 @@
                         <SubtleNumber {value} format={money} />
                       </span>
                     {/each}
+                    {#if ui.view?.gang}
+                      <span class="money tone-text" title="{t('tickets')}, {ui.view.gang.name}: {num(ui.view.gang.tickets)}" transition:fadeBlur>
+                        <Icon name="ticket" size={15} />
+                        <SubtleNumber value={ui.view.gang.tickets} format={short} />
+                      </span>
+                    {/if}
                   </div>
                 </div>
               </PaneHead>
@@ -309,7 +315,7 @@
 
 {#if !inGame}
   <div class="devbar">
-    {#each ["seafood", "corner", "harbor", "fence", "guide"] as name (name)}
+    {#each ["seafood", "corner", "harbor", "fence", "yard", "guide"] as name (name)}
       <button type="button" onclick={() => mock(name)}>{name}</button>
     {/each}
     <button type="button" onclick={() => (ui.shown && !ui.closing ? close(false) : mock("seafood"))}>toggle</button>

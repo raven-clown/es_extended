@@ -37,7 +37,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_useitems](%5Braven%5D/raven_useitems/README.md) | Usable items: instant animation, the server checks and applies the effect when the time is up |
 | [raven_fashions](%5Braven%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
 | [raven_alljob](%5Braven%5D/raven_alljob/README.md) | Gathering jobs by hand with levels, perks, VIP and level gates and trunk delivery |
-| [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock |
+| [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock. An exchange can give tickets to a gang |
 | [raven_banking](%5Braven%5D/raven_banking/README.md) | The bank: accounts with numbers, also shared ones and for jobs, ATMs and branches, transfers also to players who are away, signs to pay at, envelopes, ATMs you place in the game, a window for staff, salaries from the account of a job, savings goals, pinned people, and a history of all of it |
 | [raven_billing](%5Braven%5D/raven_billing/README.md) | Bills for every agency: fines, invoices to accept, bills of staff and of other scripts, paid in a window or taken by itself without the last money of a player, with refunds, disputes, instalments and a window for the leaders of an agency |
 | [raven_optimize](%5Braven%5D/raven_optimize/README.md) | Old rows deleted from the database bit by bit, and props on players without objects of the network |

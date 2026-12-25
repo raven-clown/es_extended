@@ -2,8 +2,8 @@
   import Icon from "./Icon.svelte";
   import Art from "./Art.svelte";
   import { ui, t } from "../lib/state.svelte.js";
-  import { primary, held, stateOf, maxTimes, toneOf } from "../lib/offers.js";
-  import { num, short, money, moneyFull } from "../lib/format.js";
+  import { primary, held, stateOf, maxTimes, rewards, toneOf } from "../lib/offers.js";
+  import { num, short, money, fullOf } from "../lib/format.js";
   import { fadeBlur } from "../lib/motion.js";
   import Fill from "./Fill.svelte";
   import TextSwap from "./TextSwap.svelte";
@@ -15,7 +15,8 @@
   const state = $derived(stateOf(offer, view));
   const simple = $derived((offer.trade === "sell" || offer.trade === "buy") && offer.give.length === 1 && offer.get.length === 1);
   const price = $derived(offer.trade === "sell" ? offer.get[0] : offer.give[0]);
-  const reward = $derived(offer.get[0]);
+  const gets = $derived(rewards(offer));
+  const reward = $derived(gets.first);
   const have = $derived(main && main.t === "item" ? held(view, main) : null);
   const ready = $derived(maxTimes(offer, view));
 
@@ -36,9 +37,14 @@
   });
 
   function amount(e) {
+    if (e.t === "tickets") return short(e.count);
     return e.t === "item" ? `x${short(e.count)}` : money(e.count);
   }
 </script>
+
+{#snippet ticketCount(e)}
+  <span class="tickets" title="{t('tickets')}: {num(e.count)}"><Icon name="ticket" size={14} /><span class="amt">{amount(e)}</span></span>
+{/snippet}
 
 {#snippet subText()}
   <TextSwap value={sub?.kind ?? ""}>
@@ -61,7 +67,7 @@
   <div class="label">{offer.label}</div>
   {#if simple}
     <div class="sub" class:dim={sub?.dim}>{@render subText()}</div>
-    <div class="price tone-{toneOf(price)}" title={price.t === "item" ? undefined : moneyFull(price.count)}>
+    <div class="price tone-{toneOf(price)}" title={fullOf(price, price.count)}>
       {#if price.t === "item"}<span class="mini"><Art e={price} /></span>{/if}
       <span class="amt">{amount(price)}</span>
     </div>
@@ -72,11 +78,16 @@
       {/each}
       {#if offer.give.length > 5}<span class="more">+{offer.give.length - 5}</span>{/if}
     </div>
-    <div class="price tone-{toneOf(reward)}" title={reward.t === "item" ? undefined : moneyFull(reward.count)}>
-      <span class="to"><Icon name="arrow" size={11} /></span>
-      {#if reward.t === "item"}<span class="mini"><Art e={reward} /></span>{/if}
-      <span class="amt">{amount(reward)}</span>
-      {#if offer.get.length > 1}<span class="more">+{offer.get.length - 1}</span>{/if}
+    <div class="price tone-{toneOf(reward)}" title={fullOf(reward, reward.count)}>
+      {#if !gets.tickets}<span class="to"><Icon name="arrow" size={11} /></span>{/if}
+      {#if reward.t === "tickets"}
+        {@render ticketCount(reward)}
+      {:else}
+        {#if reward.t === "item"}<span class="mini"><Art e={reward} /></span>{/if}
+        <span class="amt">{amount(reward)}</span>
+      {/if}
+      {#if gets.tickets}{@render ticketCount(gets.tickets)}{/if}
+      {#if gets.more > 0}<span class="more">+{gets.more}</span>{/if}
     </div>
   {/if}
 </button>
@@ -263,12 +274,22 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .tickets {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(4 * var(--u));
+    color: var(--text);
+  }
+  .tickets + .more {
+    margin-left: 0;
+  }
   .tone-ok,
-  .tone-ok .amt {
+  .tone-ok > .amt {
     color: var(--ok);
   }
   .tone-warn,
-  .tone-warn .amt {
+  .tone-warn > .amt {
     color: var(--warn);
   }
   .tone-text,

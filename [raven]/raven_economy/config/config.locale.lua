@@ -27,6 +27,9 @@ Config.Locale = {
     any = "You cannot use this",
     dead = "You cannot do this now",
     inventory_locked = "You cannot trade with your hands up or while being searched",
+    no_gang = "You are not in a gang",
+    gang_right = "Your rank cannot earn tickets",
+    tickets_full = "The gang cannot have that many tickets",
 
     ui = {
         all = "All",
@@ -71,5 +74,8 @@ Config.Locale = {
         kind_mission = "Mission",
         traded = "Done",
         working = "Working",
+        tickets = "Gang tickets",
+        --@ Stands after the name of the gang
+        gang_has = "has %s",
     },
 }

@@ -5,14 +5,29 @@ EconomyView = {}
 
 local ROW <const> = RavenRow.new({ "place", "left", "stock", "reset", "locked" })
 
+local function firstItem(side)
+    for i = 1, #side do
+        if side[i].t == "item" then
+            return side[i]
+        end
+    end
+end
+
 ---@param offer table
 ---@param itemLabel fun(name: string): string
 ---@param accounts table Config.Accounts
-function EconomyView.label(offer, itemLabel, accounts)
+---@param tickets string|nil What tickets are called
+function EconomyView.label(offer, itemLabel, accounts, tickets)
     if offer.label then
         return offer.label
     end
     local first = offer.trade == "sell" and offer.give[1] or offer.get[1]
+    if first.t == "tickets" then
+        first = firstItem(offer.get) or firstItem(offer.give)
+        if not first then
+            return tickets or "tickets"
+        end
+    end
     if first.t == "item" then
         return itemLabel(first.name)
     end
@@ -23,8 +38,9 @@ end
 ---@param rows table[] { place, left, stock, reset, locked }
 ---@param have table<string, integer> Items the player holds, items not in it count as none
 ---@param accounts table<string, number>
-function EconomyView.pack(now, rotates, rows, have, accounts)
-    return { n = now, r = rotates or nil, o = ROW.packAll(rows), h = have, a = accounts }
+---@param gang table|false|nil The gang that gets the tickets
+function EconomyView.pack(now, rotates, rows, have, accounts, gang)
+    return { n = now, r = rotates or nil, o = ROW.packAll(rows), h = have, a = accounts, g = gang and { gang.tickets, gang.name } or nil }
 end
 
 local function sideOf(side)
@@ -41,8 +57,10 @@ end
 ---@param itemLabel fun(name: string): string
 ---@param accountInfo table Config.Accounts
 ---@param reasonText fun(reason: integer | string): string
-function EconomyView.read(shop, packed, itemLabel, accountInfo, reasonText)
+---@param ticketLabel string|nil
+function EconomyView.read(shop, packed, itemLabel, accountInfo, reasonText, ticketLabel)
     local view = {
+        gang = packed.g and { tickets = packed.g[1], name = packed.g[2] } or nil,
         shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, rotates = packed.r },
         now = packed.n,
         offers = {},
@@ -66,7 +84,7 @@ function EconomyView.read(shop, packed, itemLabel, accountInfo, reasonText)
                 id = offer.id,
                 kind = offer.kind,
                 trade = offer.trade,
-                label = EconomyView.label(offer, itemLabel, accountInfo),
+                label = EconomyView.label(offer, itemLabel, accountInfo, ticketLabel),
                 description = offer.description,
                 give = give,
                 get = get,

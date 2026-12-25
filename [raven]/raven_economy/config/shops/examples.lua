@@ -51,6 +51,14 @@ AddShop({
             stock = 300,
             resetAt = "06:00",
         },
+        --@ Scrap for tickets of the gang. It needs raven_gangsystem with tickets on there
+        -- {
+        --     id = "gang_scrap",
+        --     label = "Scrap for the gang",
+        --     give = { { item = "scrap", count = 50 } },
+        --     get = { { tickets = 3 } },
+        --     limit = 20,
+        -- },
     },
 })
 

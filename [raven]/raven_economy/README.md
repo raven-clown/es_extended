@@ -10,6 +10,7 @@ Shops, sell points, item exchanges and daily missions for raven_core, all from o
   - a daily mission, once per player per day, or a handful of missions that take turns each day
   - each player their own limit, a shared stock for the whole server, or both
   - any account per shop or per offer: `black_money` pays dirty money
+- Tickets for the gang of the player as the reward of an exchange, next to items and accounts, with [raven_gangsystem](../raven_gangsystem/README.md) (optional)
 - Limits per player and shared stock reset daily, weekly or never, at a time you choose (per offer if needed). Usage is stored in SQL (`raven_economy_usage`, created on start), so a restart does not reset anything
 - Who may open a shop or use an offer uses the core requirement format: jobs and grades, duty, groups, ranks (VIP), items (a VIP card), plus `level` through a hook
 - The server decides everything: the offer, the amount (whole numbers up to `max`), the distance to the shop point, the requirement, the limit and stock, and that the player has every input and can carry every output. The client only sends the shop, the point, the offer and the amount
@@ -44,7 +45,9 @@ npm run build     # writes ../html
 npm run dev       # browser preview with mock shops (buttons at the top left)
 ```
 
-In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that mock first.
+In the browser preview `?shop=corner` (or `harbor`, `fence`, `yard`, `guide`) opens that mock first. `yard` has offers with gang tickets, and `&gang=member`, `&gang=none` or `&gang=long` shows it without the right, without a gang and with a long name.
+
+The rules of the page have tests: `node --test tests/*.test.mjs` in `web/`.
 
 ## Requirements
 
@@ -53,6 +56,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (shop points)
 - raven_inventory (item pictures and the hands up and search lock)
 - raven_logs (optional) for trade logs
+- raven_gangsystem 1.6.0 or newer (optional) for offers that give gang tickets
 
 ## Install
 
@@ -71,12 +75,13 @@ The two old resources are already set up in `config/shops/economy.lua` and `conf
 
 | File | What it sets |
 | --- | --- |
-| `config/config.general.lua` | Key, price guide and gathering spots, default max per trade, reset time and time zone, distance slack, rate limit, item picture path, account labels, messages (`Notify`), size and colours (`Look`), logs |
+| `config/config.general.lua` | Key, price guide and gathering spots, default max per trade, gang tickets on or off (`Config.GangTickets`), reset time and time zone, distance slack, rate limit, item picture path, account labels, messages (`Notify`), size and colours (`Look`), logs |
 | `config/shops/*.lua` | Shops, one `AddShop({...})` each. Every field is listed at the top of `economy.lua` |
 | `config/config.locale.lua` | Messages and UI text |
 | `config/config.database.lua` | Every query of this resource |
 | `config/config.events.lua` | Event names of the framework |
 | `config/functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `config/functions/config.gangs.server.lua` | Which gang gets tickets, who may earn them, and how they are added and taken back: `TicketGang`, `GiveTickets`, `TakeTickets` |
 | `config/functions/config.functions.server.lua` | Hooks: `CanUse`, `CanTrade`, `OnTrade`, `GetLevel` |
 | `config/functions/config.functions.client.lua` | Hooks: messages, text UI, stepping into and out of a point, can a shop open, opened, closed, before and after a trade |
 
@@ -116,6 +121,29 @@ Give every offer that has `limit` or `stock` an `id`. Without one the id is buil
 Daily missions that change every day: give the shop `rotation = { pick = 2, resetAt = "06:00" }` and the missions `rotate = true`. The same two are picked for everyone in a day, and the pick is worked out from the date, so nothing is stored for it.
 
 The `require` of a shop hides the shop's blip from players whose job does not match, and refuses to open it on the server. The `require` of an offer shows the offer locked with the reason, or hides it with `hideLocked = true`.
+
+### Tickets for the gang
+
+An exchange can give tickets to the gang of the player. `{ tickets = 3 }` goes into `get`, alone or next to items and accounts:
+
+```lua
+{
+    id = "gang_scrap",
+    label = "Scrap for the gang",
+    give = { { item = "scrap", count = 50 } },
+    get = { { tickets = 3 } },
+    limit = 20,
+},
+```
+
+- Only a member with the right `ticket_trade` in raven_gangsystem can use it. The server checks that when the trade happens. Everybody else sees the offer locked with the reason, or not at all with `hideLocked = true`
+- The page shows how many tickets the gang has, next to the balances and in the offer
+- The trade is still one unit. When the gang cannot take every ticket, because tickets were turned off, the gang is gone or it would have more than the most it can have, the player gets everything back
+- Without raven_gangsystem, or with tickets off there, these offers are hidden and refused, and the rest of the shop works as before. `Config.GangTickets.enabled = false` leaves them out of every shop
+- The price guide lists prices in money, so it leaves these offers out
+- A player who is in more than one gang earns for the first one where they have the right
+
+Tickets can only be a reward. An offer with `tickets` in `give` is skipped with a warning. For another gang script change the three functions in `config/functions/config.gangs.server.lua`.
 
 ## Your own notifications and text UI
 
@@ -159,6 +187,7 @@ Client export `isOpen()`.
 - **The old set bonus is an exchange offer.** The old seafood shop added 400% on full sets based on numbers sent by the client. Here the full set (one of each seafood) is its own offer that pays 625, the same as 5 x 25 plus 400%, and the server never takes a total or bonus from the client.
 - **Limits are counted in memory and written to SQL after each trade.** The count is checked and raised with no wait in between, which is what keeps concurrent trades inside the limit. Each write stores the full count from memory and keeps the higher of the stored and written count in the same period (`GREATEST(used, n)`), so a retried write never counts twice and a write that arrives late never lowers the count. Memory is the source for a player's rows because they are read once when the player first opens a shop and kept until the player leaves and every write has finished. The shared stock rows (`owner = '*'`) are read once at start, so two servers on one database do not share stock live; with `GREATEST` the stored stock is never lowered by either of them. A crash can lose at most the writes that were still in flight.
 - **Every give and take is checked by its result.** The trade reads the count or balance before and after each step, so a script that overrides an xPlayer method and returns nothing cannot fool it.
+- **Tickets are the last step of a trade.** The gang system saves them before it answers, so the trade waits there. The limit and stock it uses are held during that time and are free again when the trade is undone.
 - **Weekly resets are on Monday.** Times follow the server clock unless `Config.Reset.utcOffset` is set.
 - **Example shops start disabled** so that installing the resource only brings back the two old points.
 - **Limits belong to the xPlayer identifier.** With `Config.Multicharacter = false` (this server) that is the license, so a player has one count. With multicharacter on, each character has its own count.
@@ -167,4 +196,4 @@ Client export `isOpen()`.
 
 ## Not verified in game
 
-The logic is covered by unit tests (`cd tools/unit && node run.js`) and the UI was checked in the browser with mock data. Not yet run on a live server: the SQL table and queries, the shop props and peds, the key binding, NUI focus, and item pictures through `nui://`.
+The logic is covered by unit tests (`cd tools/unit && node run.js`) and the UI was checked in the browser with mock data. Not yet run on a live server: the SQL table and queries, the shop props and peds, the key binding, NUI focus, item pictures through `nui://`, and gang tickets together with a running raven_gangsystem.

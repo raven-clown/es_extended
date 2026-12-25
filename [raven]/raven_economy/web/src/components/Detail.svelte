@@ -8,7 +8,7 @@
   const KIND_ICONS = { sell: "sell", buy: "cart", trade: "swap", mission: "mission" };
   import { ui, t, serverNow } from "../lib/state.svelte.js";
   import { primary, held, maxTimes, stateOf, entryLabel, toneOf } from "../lib/offers.js";
-  import { fill, num, short, money, moneyFull, span } from "../lib/format.js";
+  import { fill, num, short, countOf, fullOf, span } from "../lib/format.js";
   import { pageIn, fadeBlur } from "../lib/motion.js";
   import Fill from "./Fill.svelte";
   import TextSwap from "./TextSwap.svelte";
@@ -40,8 +40,6 @@
   });
   const countdown = $derived(offer?.reset ? fill(t("resets"), span(offer.reset - clock)) : "");
   const leftKey = $derived(offer?.period === "weekly" ? "left_week" : offer?.period === "never" ? "left" : "left_today");
-
-  const fmt = (e) => (n) => (e.t === "item" ? num(n) : money(n));
 
   $effect(() => {
     const id = offer?.id ?? null;
@@ -118,9 +116,9 @@
                     <span class="well"><Art {e} /></span>
                     <span class="text">
                       <span class="rl">{entryLabel(e, view, ui.accounts)}</span>
-                      <span class="rh" title={e.t === "item" ? undefined : moneyFull(have)}><Fill tpl={t("have")} value={have} format={fmt(e)} /></span>
+                      <span class="rh" title={fullOf(e, have)}><Fill tpl={t("have")} value={have} format={countOf(e)} /></span>
                     </span>
-                    <span class="need" title={e.t === "item" ? undefined : moneyFull(need)}><SubtleNumber value={need} format={fmt(e)} /></span>
+                    <span class="need" title={fullOf(e, need)}><SubtleNumber value={need} format={countOf(e)} /></span>
                   </div>
                 {/each}
               </section>
@@ -130,8 +128,13 @@
                 {#each offer.get as e (e.t + e.name)}
                   <div class="row get tone-{toneOf(e)}">
                     <span class="well"><Art {e} /></span>
-                    <span class="text"><span class="rl">{entryLabel(e, view, ui.accounts)}</span></span>
-                    <span class="need" title={e.t === "item" ? undefined : moneyFull(e.count * times)}>+<SubtleNumber value={e.count * times} format={fmt(e)} /></span>
+                    <span class="text">
+                      <span class="rl">{entryLabel(e, view, ui.accounts, t("tickets"))}</span>
+                      {#if e.t === "tickets" && view?.gang}
+                        <span class="rh gang"><span class="ell">{view.gang.name}</span><span><Fill tpl={t("gang_has")} value={view.gang.tickets} format={num} /></span></span>
+                      {/if}
+                    </span>
+                    <span class="need" title={fullOf(e, e.count * times)}>+<SubtleNumber value={e.count * times} format={countOf(e)} /></span>
                   </div>
                 {/each}
               </section>
@@ -196,6 +199,7 @@
   }
   .detail > * {
     grid-area: 1 / 1;
+    min-width: 0;
   }
   .empty {
     display: flex;
@@ -235,6 +239,7 @@
   }
   .content {
     grid-area: 1 / 1;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -382,6 +387,13 @@
     color: var(--muted);
     white-space: nowrap;
     transition: color var(--dur-fast) var(--ease);
+  }
+  .rh.gang {
+    display: flex;
+    gap: 0.35em;
+  }
+  .gang span:last-child {
+    flex-shrink: 0;
   }
   .need {
     flex-shrink: 0;

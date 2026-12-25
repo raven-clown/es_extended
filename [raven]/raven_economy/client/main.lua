@@ -1,5 +1,5 @@
 local L = Config.Locale
-local catalog = EconomyCatalog.build(Config.Shops, { max = Config.MaxTimes })
+local catalog = EconomyCatalog.build(Config.Shops, { max = Config.MaxTimes, tickets = EconomyTickets.on(Config.GangTickets) })
 
 local job = nil
 local open = nil
@@ -47,7 +47,7 @@ local function readAnswer(shop, res)
             res.message = ("%s: %s"):format(res.message, acc and acc.label or label(res.name))
         end
     end
-    res.view = res.view and EconomyView.read(shop, res.view, label, Config.Accounts, reasonText) or nil
+    res.view = res.view and EconomyView.read(shop, res.view, label, Config.Accounts, reasonText, L.ui.tickets) or nil
     return res
 end
 

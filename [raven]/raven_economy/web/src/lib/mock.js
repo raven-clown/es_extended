@@ -41,6 +41,8 @@ export const mockLocale = {
   kind_mission: "Mission",
   traded: "Done",
   working: "Working",
+  tickets: "Gang tickets",
+  gang_has: "has %s",
 };
 
 export const mockSetup = {
@@ -133,7 +135,27 @@ const fence = {
   ],
 };
 
-export const mockViews = { seafood, corner, harbor, fence };
+// ?gang=none, member (without the right) or long (a long name and many tickets)
+const as = new URLSearchParams(globalThis.location?.search).get("gang");
+const whyNot = { none: "You are not in a gang", member: "Your rank cannot earn tickets" }[as];
+const tickets = (count) => ({ t: "tickets", name: "tickets", count });
+const yard = {
+  shop: { id: "yard", label: "Scrapyard", description: "Metal for cash, or for your gang", icon: "swap" },
+  now,
+  gang: as === "none" ? undefined : as === "long" ? { name: "The Old Town Harbour Brotherhood", tickets: 998750 } : { name: "Harbour Hawks", tickets: 120 },
+  have: { scrap: 340, copper: 12, battery: 9, steel_parts: 1 },
+  labels: { scrap: "Scrap metal", copper: "Copper wire", battery: "Car battery", steel_parts: "Steel parts" },
+  accounts: { money: 12500 },
+  offers: [
+    { id: "scrap_tickets", kind: "trade", trade: "trade", label: "Scrap metal", give: [item("scrap", 50)], get: [tickets(3)], max: 20, left: 20, reset: tomorrow, period: "daily", locked: whyNot },
+    { id: "copper_tickets", kind: "trade", trade: "trade", label: "Copper wire", give: [item("copper", 25)], get: [tickets(5)], max: 100, locked: whyNot },
+    { id: "battery_tickets", kind: "trade", trade: "trade", label: "Batteries and wire", give: [item("battery", 4), item("copper", 5), acc("money", 200)], get: [acc("money", 1500), tickets(12), item("steel_parts")], max: 100, locked: whyNot },
+    sell("scrap", 8, { label: "Scrap metal" }),
+    sell("battery", 60, { label: "Car battery" }),
+  ],
+};
+
+export const mockViews = { seafood, corner, harbor, fence, yard };
 
 export const mockGuide = {
   shops: [
@@ -172,6 +194,10 @@ export function mockTrade(view, offerId, times) {
     pool[e.name] -= e.count * times;
   }
   for (const e of offer.get) {
+    if (e.t === "tickets") {
+      next.gang.tickets += e.count * times;
+      continue;
+    }
     const pool = e.t === "item" ? next.have : next.accounts;
     pool[e.name] = (pool[e.name] ?? 0) + e.count * times;
   }

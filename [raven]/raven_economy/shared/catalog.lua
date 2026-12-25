@@ -35,6 +35,10 @@ local function entry(raw)
     if type(raw) ~= "table" then
         return nil
     end
+    if raw.tickets ~= nil then
+        local tickets = raw.item == nil and raw.account == nil and raw.count == nil and toCount(raw.tickets)
+        return tickets and { t = "tickets", name = "tickets", count = tickets } or nil
+    end
     local count = toCount(raw.count or 1)
     if not count then
         return nil
@@ -52,15 +56,20 @@ local function entries(list)
     if type(list) ~= "table" or #list == 0 then
         return nil
     end
-    local out = {}
+    local out, tickets = {}, nil
     for i = 1, #list do
         local e = entry(list[i])
         if not e then
             return nil
         end
-        out[#out + 1] = e
+        if e.t == "tickets" and tickets then
+            tickets.count = tickets.count + e.count
+        else
+            tickets = e.t == "tickets" and e or tickets
+            out[#out + 1] = e
+        end
     end
-    return out
+    return out, tickets and tickets.count
 end
 
 local function xyzw(c)
@@ -133,14 +142,35 @@ local function signature(kind, give, get)
     return table.concat(parts, ":")
 end
 
+local function wrongTickets(raw)
+    if raw.tickets ~= nil then
+        return "tickets go into get, like get = { { tickets = 3 } }"
+    end
+    for _, e in ipairs(type(raw.give) == "table" and raw.give or {}) do
+        if type(e) == "table" and e.tickets ~= nil then
+            return "tickets can only be in get"
+        end
+    end
+    for _, e in ipairs(type(raw.get) == "table" and raw.get or {}) do
+        if type(e) == "table" and e.tickets ~= nil and not entry(e) then
+            return "tickets needs a whole number above 0 and an entry of its own, like { tickets = 3 }"
+        end
+    end
+end
+
 local function offer(raw, shop, index, problems, defaults)
     local where = ("%s offer %d"):format(shop.id, index)
     if type(raw) ~= "table" then
         problems[#problems + 1] = where .. ": not a table"
         return nil
     end
+    local wrong = wrongTickets(raw)
+    if wrong then
+        problems[#problems + 1] = where .. ": " .. wrong
+        return nil
+    end
 
-    local give, get
+    local give, get, tickets
     local account = validName(raw.account) and raw.account or shop.account
     if raw.sell ~= nil then
         local price, count = toCount(raw.price), toCount(raw.count or 1)
@@ -159,7 +189,8 @@ local function offer(raw, shop, index, problems, defaults)
         give = { { t = "account", name = account, count = price } }
         get = { { t = "item", name = raw.buy, count = count } }
     else
-        give, get = entries(raw.give), entries(raw.get)
+        give = entries(raw.give)
+        get, tickets = entries(raw.get)
         if not give or not get then
             problems[#problems + 1] = where .. ": give and get need at least one { item = name } or { account = name } with a whole count above 0"
             return nil
@@ -176,6 +207,7 @@ local function offer(raw, shop, index, problems, defaults)
         description = type(raw.description) == "string" and raw.description or nil,
         give = give,
         get = get,
+        tickets = tickets,
         max = toCount(raw.max) or (raw.mission and 1) or defaults.max,
         limit = toCount(raw.limit),
         stock = toCount(raw.stock),
@@ -204,11 +236,13 @@ local function offer(raw, shop, index, problems, defaults)
 end
 
 --@ Turns AddShop definitions into one checked list. Bad points and offers are skipped and listed in problems.
+--@ Without defaults.tickets offers that give tickets are left out, tickets in the answer counts them either way
 function EconomyCatalog.build(list, defaults)
     defaults = defaults or {}
     defaults.max = toCount(defaults.max) or 100
     defaults.resetAt = defaults.resetAt or 0
     local shops, byId, problems = {}, {}, {}
+    local tickets = 0
 
     for i = 1, #(list or {}) do
         local raw = list[i]
@@ -264,6 +298,10 @@ function EconomyCatalog.build(list, defaults)
             end
             for j = 1, #(raw.offers or {}) do
                 local o = offer(raw.offers[j], shop, j, problems, defaults)
+                if o and o.tickets then
+                    tickets = tickets + 1
+                    o = defaults.tickets == true and o or nil
+                end
                 if o then
                     if shop.byId[o.id] then
                         problems[#problems + 1] = ("shop %s offer %d: id %s is used twice, add an id"):format(shop.id, j, o.id)
@@ -278,7 +316,7 @@ function EconomyCatalog.build(list, defaults)
         end
     end
 
-    return { list = shops, byId = byId }, problems
+    return { list = shops, byId = byId, tickets = tickets }, problems
 end
 
 --@ Every item and account an offer list touches, for the player's counts in the view
@@ -291,7 +329,7 @@ function EconomyCatalog.names(offers)
                 local e = side[j]
                 if e.t == "item" then
                     items[e.name] = true
-                else
+                elseif e.t == "account" then
                     accounts[e.name] = true
                 end
             end
@@ -305,7 +343,8 @@ function EconomyCatalog.guide(offers)
     local prices, more = {}, 0
     for i = 1, #offers do
         local o = offers[i]
-        local shown = not (o.hideLocked and (o.require or o.level))
+        --@ Only the server knows whether there are tickets to give
+        local shown = not o.tickets and not (o.hideLocked and (o.require or o.level))
         local plain = o.kind ~= "mission" and (o.trade == "sell" or o.trade == "buy") and not o.rotate and not o.require and #o.give == 1 and #o.get == 1
         if shown and plain then
             local item = o.trade == "sell" and o.give[1] or o.get[1]

@@ -80,6 +80,10 @@ function EconomyTrade.check(player, give, get, items)
             if limit and limit >= 0 and player.count(e.name) - (taken[e.name] or 0) + e.count > limit then
                 return "full", e.name
             end
+        elseif e.t == "tickets" then
+            if not player.addTickets then
+                return "failed", e.name
+            end
         elseif not player.money(e.name) then
             return "failed", e.name
         end
@@ -91,6 +95,9 @@ function EconomyTrade.check(player, give, get, items)
 end
 
 local function apply(player, e, sign, reason, force)
+    if e.t == "tickets" then
+        return (sign > 0 and player.addTickets or player.removeTickets)(e.count)
+    end
     local before = current(player, e)
     local why
     if e.t == "item" then
@@ -109,23 +116,36 @@ end
 
 local function undo(player, done, reason)
     local broken = {}
-    for i = #done, 1, -1 do
-        local step = done[i]
-        if step.moved > 0 then
-            local back = { t = step.e.t, name = step.e.name, count = step.moved }
-            local ok, moved = pcall(apply, player, back, -step.sign, reason, true)
-            moved = ok and moved or 0
-            if not same(moved, step.moved) then
-                broken[#broken + 1] = { t = back.t, name = back.name, count = step.moved - moved, sign = -step.sign }
+    local gone = player.gone ~= nil and player.gone()
+    local function back(step)
+        local e = { t = step.e.t, name = step.e.name, count = step.moved }
+        local ok, moved
+        if e.t == "tickets" or not gone then
+            ok, moved = pcall(apply, player, e, -step.sign, reason, true)
+        end
+        moved = ok and moved or 0
+        if not same(moved, step.moved) then
+            broken[#broken + 1] = { t = e.t, name = e.name, count = step.moved - moved, sign = -step.sign }
+        end
+    end
+    --@ Tickets have to wait for the gang system, the player gets everything else back before that
+    for _, late in ipairs({ false, true }) do
+        for i = #done, 1, -1 do
+            if done[i].moved > 0 and (done[i].e.t == "tickets") == late then
+                back(done[i])
             end
         end
     end
     return broken
 end
 
+local REASONS <const> = { limit = "full", tickets_full = "tickets_full" }
+
 --@ Takes give and hands out get as one unit. On any failure everything already moved is put back, past the item limit if needed.
 --@ Every step is checked by reading the count or balance before and after, not by return values.
 --@ A give the core refuses for the item limit fails as "full".
+--@ Tickets come last, they are the only step that waits. player.addTickets and player.removeTickets answer how many moved,
+--@ player.gone is true once nothing can be put into the hands of the player any more.
 --@ Returns true, or false, a reason, the name it failed on and the steps that could not be put back
 function EconomyTrade.run(player, give, get, items, reason)
     local why, name = EconomyTrade.check(player, give, get, items)
@@ -138,8 +158,12 @@ function EconomyTrade.run(player, give, get, items, reason)
     for i = 1, #give do
         steps[#steps + 1] = { e = give[i], sign = -1 }
     end
-    for i = 1, #get do
-        steps[#steps + 1] = { e = get[i], sign = 1 }
+    for _, late in ipairs({ false, true }) do
+        for i = 1, #get do
+            if (get[i].t == "tickets") == late then
+                steps[#steps + 1] = { e = get[i], sign = 1 }
+            end
+        end
     end
 
     for i = 1, #steps do
@@ -150,7 +174,7 @@ function EconomyTrade.run(player, give, get, items, reason)
         done[#done + 1] = step
         if not ok or not same(moved, step.e.count) then
             local broken = undo(player, done, (reason or "Trade") .. " (refund)")
-            return false, ok and why == "limit" and "full" or "failed", step.e.name, broken
+            return false, ok and REASONS[why] or "failed", step.e.name, broken
         end
     end
     return true

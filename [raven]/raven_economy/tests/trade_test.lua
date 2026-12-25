@@ -244,3 +244,43 @@ test("only_true_locks", function()
     inventory("started", function() return 1 end)
     eq(Trade.inventoryLocked(4), false)
 end)
+
+local TICKETS <const> = { t = "tickets", name = "tickets", count = 3 }
+
+test("tickets_are_added_after_everything_else", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    local seen
+    p.addTickets = function(n)
+        seen = { n, p.inv.fish, p.inv.bread }
+        return n
+    end
+    eq(Trade.run(p, SELL, { TICKETS, { t = "item", name = "bread", count = 1 } }, ITEMS), true)
+    eq(seen, { 3, 0, 1 })
+end)
+
+test("tickets_that_do_not_fit_all_are_taken_back_with_the_rest", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    local back
+    p.addTickets = function() return 2, "tickets_full" end
+    p.removeTickets = function(n)
+        back = { n, p.inv.fish }
+        return n
+    end
+    eq({ Trade.run(p, SELL, { TICKETS }, ITEMS) }, { false, "tickets_full", "tickets", {} })
+    eq(back, { 2, 1 }, "the items are back before the tickets are taken")
+end)
+
+test("no_gang_to_give_them_to_changes_nothing", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    eq({ Trade.run(p, SELL, { TICKETS }, ITEMS) }, { false, "failed", "tickets" })
+    eq(p.calls, 0)
+end)
+
+test("nothing_is_put_into_the_hands_of_somebody_who_left", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    p.addTickets = function() return 0 end
+    p.gone = function() return true end
+    local ok, why, _, broken = Trade.run(p, SELL, { TICKETS }, ITEMS)
+    eq({ ok, why, p.inv.fish }, { false, "failed", 0 })
+    eq(broken, { { t = "item", name = "fish", count = 1, sign = 1 } })
+end)

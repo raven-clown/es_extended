@@ -21,7 +21,7 @@ end
 
 function EconomyUsage.used(rows, scope, period)
     local r = rows and rows[scope]
-    return (r and r.p == period) and r.n or 0
+    return (r and r.p == period) and r.n + (r.held or 0) or 0
 end
 
 --@ Total used in a period as it should be stored, nil once the row is gone or has moved on
@@ -42,6 +42,23 @@ function EconomyUsage.add(rows, scope, period, n)
         rows[scope] = r
     end
     return r.n
+end
+
+--@ A trade that waits for something holds its times, so nobody else gets them meanwhile. They are not saved
+function EconomyUsage.hold(rows, scope, period, n)
+    EconomyUsage.add(rows, scope, period, 0)
+    rows[scope].held = (rows[scope].held or 0) + n
+end
+
+---@param done boolean|nil The trade went through, so they are used now
+function EconomyUsage.letGo(rows, scope, period, n, done)
+    local r = rows[scope]
+    if r and r.p == period and r.held then
+        r.held = r.held > n and r.held - n or nil
+    end
+    if done and (not r or r.p == period) then
+        EconomyUsage.add(rows, scope, period, n)
+    end
 end
 
 --@ What is left of an offer for one player in the current period

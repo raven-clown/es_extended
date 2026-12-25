@@ -20,6 +20,14 @@ export function moneyFull(n) {
   return "$" + num(n);
 }
 
+export function countOf(e) {
+  return e.t === "account" ? money : num;
+}
+
+export function fullOf(e, n) {
+  return e.t === "account" ? moneyFull(n) : undefined;
+}
+
 export function fill(text, ...args) {
   let i = 0;
   return String(text ?? "").replace(/%[sd]/g, () => String(args[i++] ?? ""));

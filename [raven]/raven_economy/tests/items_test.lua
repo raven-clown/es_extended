@@ -3,6 +3,7 @@ load_module("raven_lib/shared/domain/notice.lua")
 load_module("raven_lib/shared/domain/row.lua")
 load_module("raven_economy/shared/catalog.lua")
 load_module("raven_economy/shared/domain/view.lua")
+load_module("raven_economy/shared/domain/tickets.lua")
 load_module("raven_economy/server/period.lua")
 load_module("raven_economy/server/usage.lua")
 EconomyTrade = {}

@@ -7,6 +7,7 @@ export function primary(offer) {
 
 export function held(view, e) {
   if (!view) return 0;
+  if (e.t === "tickets") return view.gang?.tickets ?? 0;
   return e.t === "item" ? view.have?.[e.name] ?? 0 : view.accounts?.[e.name] ?? 0;
 }
 
@@ -31,13 +32,25 @@ export function stateOf(offer, view) {
   return "ok";
 }
 
-export function entryLabel(e, view, accounts) {
+export function entryLabel(e, view, accounts, tickets) {
+  if (e.t === "tickets") return tickets ?? e.name;
   if (e.t === "item") return view?.labels?.[e.name] ?? e.name;
   return accounts?.[e.name]?.label ?? e.name;
 }
 
+export function rewards(offer) {
+  const [first, ...others] = offer.get;
+  const tickets = others.find((e) => e.t === "tickets") ?? null;
+  return { first, tickets, more: others.length - (tickets ? 1 : 0) };
+}
+
 export function accountIcon(name, accounts) {
   return accounts?.[name]?.icon ?? "cash";
+}
+
+export function iconOf(e, accounts) {
+  if (e.t === "item") return null;
+  return e.t === "tickets" ? "ticket" : accountIcon(e.name, accounts);
 }
 
 export function toneOf(e) {
@@ -47,12 +60,12 @@ export function toneOf(e) {
   return "text";
 }
 
-export function matches(offer, query, view) {
+export function matches(offer, query, view, tickets) {
   if (!query) return true;
   const q = query.trim().toLowerCase();
   if (!q) return true;
   if (offer.label.toLowerCase().includes(q)) return true;
-  return [...offer.give, ...offer.get].some((e) => e.name.toLowerCase().includes(q) || String(view?.labels?.[e.name] ?? "").toLowerCase().includes(q));
+  return [...offer.give, ...offer.get].some((e) => e.name.toLowerCase().includes(q) || String((e.t === "tickets" ? tickets : view?.labels?.[e.name]) ?? "").toLowerCase().includes(q));
 }
 
 export function kindsIn(offers) {

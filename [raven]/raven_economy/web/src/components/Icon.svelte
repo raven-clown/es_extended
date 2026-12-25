@@ -33,6 +33,8 @@
     <path d="M4.5 8h13M14 4.5 17.5 8 14 11.5" /><path d="M19.5 16h-13M10 12.5 6.5 16l3.5 3.5" />
   {:else if name === "mission"}
     <rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 4.5V3.5h6v1" /><path d="m9 12 2 2 4-4M9 17h6" />
+  {:else if name === "ticket"}
+    <path d="M4 7h16v3.2a1.8 1.8 0 0 0 0 3.6V17H4v-3.2a1.8 1.8 0 0 0 0-3.6zM14.5 7.5v1.6M14.5 11.2v1.6M14.5 14.9v1.6" />
   {:else if name === "tag"}
     <path d="M3.5 12.3V4h8.3l8.7 8.7-8.3 8.3z" /><path d="M8 8.5h.01" />
   {:else if name === "sell"}
