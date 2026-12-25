@@ -160,6 +160,17 @@ test("rounds_that_measured_nothing_break_the_row", function()
     end
 end)
 
+test("a_round_without_a_ped_breaks_the_row", function()
+    boot({ Camera = true })
+    world.away = 900
+    rounds(4)
+    GetPlayerPed = function() return 0 end
+    rounds(1)
+    GetPlayerPed = function() return PED end
+    rounds(4)
+    eq(#reports, 0)
+end)
+
 test("a_camera_that_stays_far_away_is_reported", function()
     boot({ Camera = true })
     world.away = 150

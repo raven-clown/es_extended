@@ -253,7 +253,7 @@ local function scan(playerId, xPlayer, now)
 
     if ped == 0 then
         if states[playerId] then
-            states[playerId].t = 0
+            states[playerId].t, states[playerId].camera = 0, 0
         end
 
         return
@@ -305,7 +305,7 @@ local function scan(playerId, xPlayer, now)
         end
 
         if state.admin then
-            state.t = 0
+            state.t, state.camera = 0, 0
             return
         end
     end
