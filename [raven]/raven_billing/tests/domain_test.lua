@@ -280,6 +280,9 @@ test("nobody decides about their own bill", function()
     about.passed = true
     eq({ barred(about, { staff = true, uid = 1 }, false), barred(about, { staff = true, uid = 2 }, false) }, { "not_yourself", "judge_own" })
     eq({ barred(about, { staff = true, uid = 3 }, false), barred(about, { staff = true }, false) }, {})
+    local own = BillDispute.own
+    eq({ own(about, 1), own(about, 2), own({ uid = 2, issuer = 2 }, 2) }, { "not_yourself", "judge_own", "judge_own" })
+    eq({ own({ uid = 1, issuer = 0 }, 3), own({ uid = 1, issuer = 0 }, 0), own({ uid = 1, issuer = 0 }, nil), own(about, 3) }, {}, "a script wrote it")
 end)
 
 test("twenty thousand random cuts: exactly the sum goes back, what still waits here first", function()

@@ -157,7 +157,7 @@ end
 - `clear` everything somebody still owes. What was paid stays paid
 - `writers` shows who wrote how many bills in the last 30 days, and how many of them were cancelled or lowered
 
-The right for the command is checked again with every click. While a bill is disputed, whoever has to pay it can not change it, and whoever paid something on it can not cancel it or make it cheaper, staff neither.
+The right for the command is checked again with every click. While a bill is disputed, whoever wrote it or has to pay it can not change, cancel or clear it, and whoever paid something on it can not cancel it or make it cheaper, staff neither. The same goes for `/cancelbill`. When `clear` leaves such a bill out, it stays in the list.
 
 ### Disputes
 

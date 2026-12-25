@@ -41,6 +41,19 @@ function Dispute.paidBy(parts, uid)
     return false
 end
 
+--@ Whether a bill is their own business: they wrote it, have to pay it or paid something on it
+---@param about table { uid, issuer = 0 for a script, parts }
+---@param uid integer|nil nil for the console and scripts
+---@return string|nil why
+function Dispute.own(about, uid)
+    if not uid or uid < 1 then
+        return nil
+    elseif about.issuer == uid then
+        return "judge_own"
+    end
+    return (about.uid == uid or Dispute.paidBy(about.parts, uid)) and "not_yourself" or nil
+end
+
 --@ Whether somebody can not decide about it
 ---@param about table { uid, issuer, agency, passed, parts = { { uid }, ... } what was paid on it }
 ---@param judge table { uid = nil for the console and scripts, agency, grade, staff = any agency and any time }
@@ -54,14 +67,7 @@ function Dispute.barred(about, judge, from)
             return "no_access"
         end
     end
-    if judge.uid and about.issuer == judge.uid then
-        return "judge_own"
-    elseif judge.uid and (about.uid == judge.uid or Dispute.paidBy(about.parts, judge.uid)) then
-        return "not_yourself"
-    elseif about.passed and not judge.staff then
-        return "dispute_passed"
-    end
-    return nil
+    return Dispute.own(about, judge.uid) or about.passed and not judge.staff and "dispute_passed" or nil
 end
 
 --@ Where the money comes from when a bill costs less than what was paid on it: what still waits here first, then the agency

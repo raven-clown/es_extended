@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_billing"
 description "Bills: fines, invoices, bills of staff and of other scripts, paid in a window or taken by itself when the time is over, never the last money of a player and never twice, with refunds, disputes, instalments, windows for the leaders of an agency and for staff, and exports for a phone and other scripts"
 author "raven-clown"
-version "1.2.0"
+version "1.2.1"
 
 dependencies {
     "raven_core",

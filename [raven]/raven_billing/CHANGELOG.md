@@ -2,6 +2,11 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-25
+
+### Fixed
+- While a bill is disputed, whoever wrote it can not cancel, change or clear it. Somebody else decides, like the README says. Without an open dispute nothing changes for them
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
