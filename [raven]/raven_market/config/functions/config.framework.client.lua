@@ -1,0 +1,63 @@
+--@ What the client reads from the framework and from the gangs. All of it is only for showing, the server decides on its own
+local ESX = exports.raven_core:getSharedObject()
+
+function Config.FrameworkLoaded()
+    return ESX.IsPlayerLoaded()
+end
+
+--@ { name, grade, onDuty } of the character. job is what a job event sent, when there is one
+function Config.FrameworkJob(job)
+    return job or ESX.GetPlayerData().job
+end
+
+--@ What a player reads for an item, a weapon or an account. The name when there is no label
+function Config.FrameworkItemLabel(name)
+    if type(name) ~= "string" then
+        return tostring(name)
+    end
+    if name:sub(1, 7) == "WEAPON_" then
+        local known, weapon = pcall(ESX.GetWeaponLabel, name)
+        return known and weapon and weapon ~= "" and weapon or name
+    end
+    local ok, label = pcall(exports.raven_core.GetItemInfo, exports.raven_core, name)
+    if ok and label then
+        return label
+    end
+    for _, account in ipairs(ESX.GetPlayerData().accounts or {}) do
+        if account.name == name then
+            return account.label or name
+        end
+    end
+    return name
+end
+
+--@ The gangs of the player, so a place of a gang is only on their map: { { id, type, tag }, ... }
+---@param types string[] The types the places ask for
+---@return table[]|nil gangs nil when raven_gangsystem is not there, then these places are hidden
+function Config.GangsHere(types)
+    if GetResourceState("raven_gangsystem") ~= "started" then
+        return nil
+    end
+    local ok, list = pcall(function()
+        return exports.raven_gangsystem:getGangs()
+    end)
+    if ok and type(list) == "table" then
+        return list
+    end
+    local out, seen = {}, {}
+    local function add(...)
+        local args = table.pack(...)
+        local found, gang = pcall(function()
+            return exports.raven_gangsystem:getGang(table.unpack(args, 1, args.n))
+        end)
+        if found and type(gang) == "table" and gang.id and not seen[gang.id] then
+            seen[gang.id] = true
+            out[#out + 1] = gang
+        end
+    end
+    add()
+    for _, kind in ipairs(types) do
+        add(kind)
+    end
+    return out
+end
