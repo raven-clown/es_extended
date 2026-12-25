@@ -2,6 +2,15 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.14.0] - 2026-12-25
+
+### Added
+- `Movement.Vehicles` compares the speed of a driver with what the type of vehicle can do, reason `vehicleSpeed`
+- `GodMode.OnHit` reports players whose health and armour never change while several players hit them, reason `godmodeHit`
+- `Camera` reports a camera that stays far from the character, reason `cameraFar`. Scripts exempt a player with the new check name `camera`
+
+All three are off, and all three are guesses: they are always a log, `Actions` can only silence them, and they give no points. See [the manual](docs/anticheat.md#guesses)
+
 ## [3.13.0] - 2026-12-25
 
 ### Added

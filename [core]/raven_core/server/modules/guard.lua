@@ -610,7 +610,7 @@ function Core.Report(playerId, reason, detail)
         return true
     end
 
-    action = action or "log"
+    action = not (Core.GuessReasons and Core.GuessReasons[reason]) and action or "log"
     detail = detail and cut(tostring(detail), 500) or nil
 
     if action ~= "log" then

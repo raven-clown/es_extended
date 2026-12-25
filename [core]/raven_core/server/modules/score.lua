@@ -152,7 +152,8 @@ end
 AddEventHandler("esx:playerFlagged", function(playerId, reason, _, override)
     playerId = tonumber(playerId)
 
-    if not playerId or reason == REASON or type(reason) ~= "string" or not GetPlayerName(playerId) then
+    if not playerId or reason == REASON or type(reason) ~= "string" or (Core.GuessReasons and Core.GuessReasons[reason])
+        or not GetPlayerName(playerId) then
         return
     end
 
