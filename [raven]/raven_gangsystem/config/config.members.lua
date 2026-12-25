@@ -19,5 +19,5 @@ Config.Wait = {
 Config.LeaderSeesPast = false
 
 --@ Members who are online read it when somebody joins, leaves, is taken out or changes the rank, about a story of the gang, and
---@ when the welfare reaches a level
-Config.Tell = { joined = true, left = true, rank = true, story = true, welfare = true }
+--@ when the welfare reaches a level or the gang wins a prize
+Config.Tell = { joined = true, left = true, rank = true, story = true, welfare = true, prizes = true }

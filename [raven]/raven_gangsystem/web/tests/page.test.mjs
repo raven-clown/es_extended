@@ -19,9 +19,11 @@ test("every text of the page is in the locale", () => {
 
 test("texts that are put together exist too", () => {
   const need = [];
-  for (const id of ["mine", "board", "story", "council"]) need.push(`page_${id}`);
-  for (const id of ["members", "cars", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
-  for (const id of ["people", "ranks", "gang", "stories", "cars", "goods"]) need.push(`history_${id}`);
+  for (const id of ["mine", "board", "rank", "story", "council"]) need.push(`page_${id}`);
+  for (const id of ["month", "ever"]) need.push(`rank_reset_text_${id}`);
+  for (const id of [1, 2, 3, 4]) need.push(`rank_kind_${id}`);
+  for (const id of ["members", "cars", "history", "ranks", "gangs", "waits", "rank", "staff", "log"]) need.push(`tab_${id}`);
+  for (const id of ["people", "ranks", "gang", "stories", "cars", "goods", "points"]) need.push(`history_${id}`);
   for (const id of ["people", "gang", "cars", "vault", "bank", "goods"]) need.push(`group_${id}`);
   for (const id of ["vault", "shop", "tickets", "welfare"]) need.push(`tab_${id}`);
   for (const id of ["gang", "buyer"]) need.push(`shop_to_${id}`, `shop_to_${id}_text`);

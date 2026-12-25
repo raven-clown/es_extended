@@ -1,6 +1,7 @@
 <script>
   import Deeds from "../components/Deeds.svelte";
   import OfficeGangs from "./OfficeGangs.svelte";
+  import OfficeRank from "./OfficeRank.svelte";
   import Staff from "./Staff.svelte";
   import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
@@ -30,6 +31,8 @@
         <OfficeGangs shown={shown && open} />
       {:else if id === "waits"}
         <Waits shown={shown && open} />
+      {:else if id === "rank"}
+        <OfficeRank shown={shown && open} />
       {:else if id === "log"}
         <Deeds shown={shown && open} />
       {:else}

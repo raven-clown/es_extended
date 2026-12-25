@@ -26,7 +26,7 @@
   const leads = $derived(view?.me.rank === 1 && !view.me.reserve);
 
   let tab = $state("members");
-  const tabs = $derived(view ? tabsOf(app.config, gang, view.me) : []);
+  const tabs = $derived(view ? tabsOf(app.config, gang, view.me, app.away) : []);
   const at = $derived(tabs.includes(tab) ? tab : "members");
 
   const invite = $derived(view && app.config.invite && app.on("invite", gang) && may("invite"));

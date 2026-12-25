@@ -176,3 +176,90 @@ CREATE TABLE IF NOT EXISTS `raven_gangsystem_claims` (
     PRIMARY KEY (`round`, `slot`, `identifier`),
     KEY `till` (`till`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_people` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `identifier` VARCHAR(64) NOT NULL,
+    `name` VARCHAR(80) NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `identifier` (`identifier`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_ranks` (
+    `month` INT UNSIGNED NOT NULL,
+    `type` VARCHAR(20) NOT NULL,
+    `holder` INT UNSIGNED NOT NULL,
+    `group` VARCHAR(20) NOT NULL DEFAULT '',
+    `points` INT UNSIGNED NOT NULL DEFAULT 0,
+    `at` INT UNSIGNED NOT NULL,
+    `place` SMALLINT UNSIGNED NULL,
+    PRIMARY KEY (`month`, `type`, `holder`, `group`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_ranklog` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `type` VARCHAR(20) NOT NULL,
+    `holder` INT UNSIGNED NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `month` INT UNSIGNED NOT NULL,
+    `what` TINYINT UNSIGNED NOT NULL,
+    `group` VARCHAR(20) NULL,
+    `points` INT NOT NULL DEFAULT 0,
+    `who` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `by_name` VARCHAR(80) NULL,
+    `reason` VARCHAR(255) NULL,
+    `ref` VARCHAR(80) NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `ref` (`type`, `holder`, `ref`),
+    KEY `type` (`type`, `id`),
+    KEY `at` (`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_months` (
+    `month` INT UNSIGNED NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`month`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_prizes` (
+    `type` VARCHAR(20) NOT NULL,
+    `list` TEXT NOT NULL,
+    PRIMARY KEY (`type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_rewards` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `type` VARCHAR(20) NOT NULL,
+    `holder` INT UNSIGNED NOT NULL,
+    `month` INT UNSIGNED NOT NULL DEFAULT 0,
+    `place` SMALLINT UNSIGNED NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `name` VARCHAR(60) NOT NULL,
+    `count` INT UNSIGNED NOT NULL,
+    `ammo` SMALLINT UNSIGNED NULL,
+    `vehicle` VARCHAR(20) NULL,
+    `garage` VARCHAR(60) NULL,
+    `label` VARCHAR(80) NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `till` INT UNSIGNED NOT NULL DEFAULT 0,
+    `who` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `by_name` VARCHAR(80) NULL,
+    `reason` VARCHAR(255) NULL,
+    `taken` INT UNSIGNED NULL,
+    `taken_by` VARCHAR(64) NULL,
+    `taken_name` VARCHAR(80) NULL,
+    PRIMARY KEY (`id`),
+    KEY `type` (`type`, `id`),
+    KEY `holder` (`type`, `holder`),
+    KEY `taken` (`taken`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_paid` (
+    `ref` VARCHAR(80) NOT NULL,
+    `gang` INT UNSIGNED NOT NULL,
+    `tickets` INT UNSIGNED NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `back` INT UNSIGNED NULL,
+    PRIMARY KEY (`ref`),
+    KEY `at` (`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

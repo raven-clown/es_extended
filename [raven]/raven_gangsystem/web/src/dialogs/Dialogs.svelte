@@ -12,6 +12,10 @@
   import Past from "./Past.svelte";
   import People from "./People.svelte";
   import Protect from "./Protect.svelte";
+  import RankPoints from "./RankPoints.svelte";
+  import RankPrizes from "./RankPrizes.svelte";
+  import RankReset from "./RankReset.svelte";
+  import RankReward from "./RankReward.svelte";
   import Results from "./Results.svelte";
   import { app } from "../lib/store.svelte.js";
   import { fade, rise } from "../lib/motion.js";
@@ -35,6 +39,10 @@
     shop_buy: Goods,
     ticket_trade: Goods,
     welfare_take: Goods,
+    rank_points: RankPoints,
+    rank_reset: RankReset,
+    rank_prizes: RankPrizes,
+    rank_reward: RankReward,
     kick: Confirm,
     lead: Confirm,
     leave: Confirm,
@@ -42,13 +50,14 @@
   };
 
   const Kind = $derived(app.dialog && KINDS[app.dialog.kind]);
-  const big = $derived(Kind === Form || Kind === Contract);
+  const big = $derived([Form, Contract].includes(Kind));
+  const wide = $derived([RankPrizes, RankReward].includes(Kind));
 </script>
 
 {#if Kind}
   <div class="scrim" transition:fade onmousedown={(e) => e.target === e.currentTarget && app.back()}>
     {#key app.dialog}
-      <div class="dialog" class:big role="dialog" in:rise>
+      <div class="dialog" class:big class:wide role="dialog" in:rise>
         <Kind dialog={app.dialog} />
       </div>
     {/key}

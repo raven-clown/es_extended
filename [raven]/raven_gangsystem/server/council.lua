@@ -8,6 +8,7 @@ local book = State.book
 local SHOW <const> = 100
 local STAFF_MS <const> = 30000
 local REPORT_SECONDS <const> = 60
+local QUIET <const> = { [Deeds.id("points")] = true, [Deeds.id("points_reset")] = true, [Deeds.id("reward")] = true }
 
 local jobs, problems = Council.read(Config.Council.jobs)
 for _, text in ipairs(problems) do
@@ -43,7 +44,11 @@ local function rightsOf(playerId)
     if Config.Council.duty and not duty then
         return nil
     end
-    return Council.rights(jobs, job, grade), false
+    local rights = Council.rights(jobs, job, grade)
+    if rights and not GangRewards.limits then
+        rights.prize = nil
+    end
+    return rights, false
 end
 
 ---@return table|nil rights, string|nil why, boolean|nil admin
@@ -167,9 +172,12 @@ function Office.page(gangId, group, before, council)
         if hide then
             was, is = publicMarks(was), publicMarks(is)
         end
+        local office = (tonumber(row.council) or 0) > 0
+        --@ Who in the council changed points is not for the gang, as in the log of the ranking
+        local quiet = office and not council and QUIET[row.what]
         if not hide or was ~= is then
             out[#out + 1] = {
-                id = row.id, at = row.at, what = row.what, council = (tonumber(row.council) or 0) > 0 or nil, by = row.actor_name, who = row.target, before = was, after = is,
+                id = row.id, at = row.at, what = row.what, council = office or nil, by = not quiet and row.actor_name or nil, who = row.target, before = was, after = is,
                 tag = not gangId and row.tag or nil, gang = not gangId and row.gang_name or nil,
             }
         end
