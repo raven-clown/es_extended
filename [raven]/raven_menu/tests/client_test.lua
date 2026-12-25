@@ -603,6 +603,16 @@ test("menu client: a table with odd rows opens, and names the columns that may h
     nui("button", { id = got("open").id, row = 2, value = "x", turn = 1 })
 end)
 
+test("menu client: a wrong list of columns with buttons allows none, no list allows all", function()
+    boot()
+    local cases = { { nil, nil }, { 2, { 2 } }, { {}, {} }, { "x", {} }, { true, {} }, { { "x", 3 }, { 3 } }, { { [3] = true }, {} } }
+    for i = 1, 7 do
+        local menu = open("list", "c" .. i, { rows = {}, buttons = cases[i][1] })
+        eq(got("open").buttons, cases[i][2], "case " .. i)
+        menu.close()
+    end
+end)
+
 test("menu client: two marked rows end as one, also for the framework", function()
     boot()
     local data = rows(6)

@@ -55,9 +55,16 @@ local function tableRows(data)
     return out
 end
 
---@ The columns a script allows buttons in, nil when it did not say so and all of them may have some
+--@ The columns a script allows buttons in, nil when it did not say so and all of them may have some. What is no column counts for none
 local function buttonsOf(data)
-    return type(data.buttons) == "table" and data.buttons or nil
+    if data.buttons == nil then
+        return nil
+    end
+    local given, out = type(data.buttons) == "table" and data.buttons or { data.buttons }, {}
+    for _, column in pairs(given) do
+        out[#out + 1] = math.tointeger(column)
+    end
+    return out
 end
 
 --@ Everything the page needs to draw a menu from nothing

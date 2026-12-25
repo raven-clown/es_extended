@@ -73,7 +73,7 @@ export function cell(source, buttons = true) {
 }
 
 // A script can name the columns with buttons, counted from 1. Without that all of them may have some
-export const mayPress = (columns, i) => !Array.isArray(columns) || columns.includes(i + 1);
+export const mayPress = (columns, i) => (columns ?? null) === null || (Array.isArray(columns) && columns.includes(i + 1));
 
 // The plain names were chosen for a white page, on dark glass they are hard to read
 const TUNED = { red: "#ff5d5d", green: "#3ecf8e", blue: "#5cc9ff", orange: "#f5a545", yellow: "#f5d045", purple: "#b48cff", black: "#8d94a6" };

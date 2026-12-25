@@ -70,6 +70,7 @@ test("a cell has words and buttons", () => {
 
 test("only the columns a script names have buttons", () => {
   assert.deepEqual([mayPress(undefined, 0), mayPress([2], 0), mayPress([2], 1), mayPress([], 0)], [true, false, true, false]);
+  assert.deepEqual([mayPress(null, 0), mayPress({}, 0), mayPress(1, 0)], [true, false, false]);
   assert.deepEqual(cell("John {{Money|delete}} Doe", false), [{ text: "John {{Money|delete}} Doe" }]);
 });
 
