@@ -345,3 +345,18 @@ test("a disputed bill of a script is nobody's own, and scripts change the ones o
     first, second = disputed(2), disputed(2)
     eq({ (W.call(W.out.change, first, 400, "More")), (W.call(W.out.change, first, 100, "Less")), (W.call(W.out.cancel, second, "Gone")) }, { true, true, true })
 end)
+
+test("whoever paid for somebody else can not end the dispute, but ask for more, and without one they are free", function()
+    open()
+    local id, free = bill(300, { minutes = 60, kind = "fine", agency = "police" }), bill(200, { minutes = 60 })
+    for _, number in ipairs({ id, free }) do
+        eq({ W.call(W.out.payFor, 2, number, 50, "money") }, { true, 50 })
+    end
+    H.open(1)
+    H.ask(1, "dispute", id, "Not me")
+    W.run(2000)
+    local no = { false, "not_yourself", "error" }
+    eq({ staff(2, "cancel", id, "Back"), staff(2, "edit", id, 100, "Back") }, { no, no })
+    eq({ staff(2, "edit", id, 400, "More")[1], W.disputes[id].state }, { true, BillDispute.OPEN })
+    eq({ staff(2, "cancel", free, "Back")[1], W.bills[free].state }, { true, BillBill.CANCELLED })
+end)

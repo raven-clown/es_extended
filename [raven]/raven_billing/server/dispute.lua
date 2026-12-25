@@ -141,7 +141,7 @@ local function decide(id, verdict, amount, text, judge)
         return false, "dispute_over"
     end
     local agency = book.agency(bill.agency)
-    local why = Dispute.barred({ uid = bill.uid, issuer = bill.issuer, agency = bill.agency, passed = dispute.passed, parts = Config.DatabaseParts(id) },
+    local why = Dispute.unknown(judge) or Dispute.barred({ uid = bill.uid, issuer = bill.issuer, agency = bill.agency, passed = dispute.passed, parts = Config.DatabaseParts(id) },
         { uid = judge.person and judge.person.uid, agency = judge.agency, grade = judge.grade, staff = judge.staff }, agency and agency.judge or false)
     if why then
         return false, why

@@ -95,7 +95,7 @@ end
 local function theirs(who, bill, spread)
     local uid = who and who.person and who.person.uid
     if bill.fight == Dispute.OPEN then
-        return Dispute.own({ uid = bill.uid, issuer = bill.issuer, parts = spread.parts }, uid)
+        return Dispute.unknown(who) or Dispute.own({ uid = bill.uid, issuer = bill.issuer, parts = spread.parts }, uid)
     end
     return uid and who.fair and Dispute.paidBy(spread.parts, uid) and "not_yourself" or nil
 end

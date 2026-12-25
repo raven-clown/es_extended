@@ -41,6 +41,13 @@ function Dispute.paidBy(parts, uid)
     return false
 end
 
+--@ A player without a character is not the console, nobody can say whose bills are theirs
+---@param who table|nil { playerId, person } nobody for a script
+---@return string|nil why
+function Dispute.unknown(who)
+    return who and who.playerId and not who.person and "not_ready" or nil
+end
+
 --@ Whether a bill is their own business: they wrote it, have to pay it or paid something on it
 ---@param about table { uid, issuer = 0 for a script, parts }
 ---@param uid integer|nil nil for the console and scripts

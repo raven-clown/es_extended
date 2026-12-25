@@ -6,6 +6,8 @@ All notable changes to raven_billing. Versions follow [semantic versioning](http
 
 ### Fixed
 - While a bill is disputed, whoever wrote it can not cancel, change or clear it. Somebody else decides, like the README says. Without an open dispute nothing changes for them
+- Staff needs a loaded character to cancel a disputed bill or to decide about it with a command
+- The message about cleared bills does not sound like all of them are gone when one had to stay
 
 ## [1.2.0] - 2026-12-25
 
