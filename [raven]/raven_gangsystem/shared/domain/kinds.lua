@@ -120,6 +120,7 @@ local function tiers(list, known, say, where)
                 welfare = whole(given.welfare, 0) or 0,
                 color = given.color,
                 features = switches(given.features, known, say, spot),
+                fields = GangFields.read(given.fields, say, spot .. ", fields"),
                 cards = cards(given.cards, say, spot .. ", cards"),
                 job = job(given.job, say, spot .. ", job"),
             }
@@ -245,8 +246,12 @@ function Kinds.build(config)
 
     local rights = rightsOf(config.Rights, features, say)
     local base = config.Defaults or {}
-    local kinds = { list = {}, of = {}, features = features, rights = rights }
+    --@ asks: the fields that wait for the council somewhere. rules: whether a field has a price, days or a yes at all
+    local kinds = { list = {}, of = {}, features = features, rights = rights, asks = {}, rules = false }
     --@ Read once, so a mistake in what every type shares is told once
+    local fields = GangFields.read(config.Fields, say, "Config.Fields")
+    GangFields.checkOld(config, fields, features, say)
+    local idle = {}
     local shop = type(config.Shop) == "table" and config.Shop or {}
     local goods = GangGoods.shop(shop.goods, say, "Config.Shop.goods", shop.garage)
     local welfare = config.Welfare ~= nil and GangWelfare.read(config.Welfare, nil, say, "Config.Welfare") or nil
@@ -286,6 +291,23 @@ function Kinds.build(config)
                 kind.most = 0
             end
             kind.tiers, kind.tierOf = tiers(take("tiers"), features, say, where)
+            local own = GangFields.read(take("fields"), say, where .. ", fields")
+            for _, tier in ipairs(kind.tiers) do
+                tier.fields = GangFields.rules(config, function(switch)
+                    return Kinds.on(kinds, switch, kind, tier)
+                end, function(field)
+                    if not idle[field] then
+                        idle[field] = true
+                        say("%s: the price, days or ask of %s in Config.Fields, or in the fields of the type or tier, do nothing. Members do not change it without by = \"gang\"", where, field)
+                    end
+                end, fields, own, tier.fields)
+                for field, rule in pairs(tier.fields) do
+                    if field ~= "logo" or Kinds.on(kinds, "logo", kind, tier) then
+                        kinds.asks[field] = kinds.asks[field] or rule.ask
+                        kinds.rules = kinds.rules or rule.price ~= nil or rule.days ~= nil or rule.ask ~= nil
+                    end
+                end
+            end
             kind.ranks, kind.rankOf = ranks(take("ranks"), rights, say, where)
             kind.vaults, kind.vaultOf = vaults(take("vaults"), kind.rankOf, say, where .. ", vaults")
             kind.shop, kind.welfare, kind.prizes = goods, welfare, prizes

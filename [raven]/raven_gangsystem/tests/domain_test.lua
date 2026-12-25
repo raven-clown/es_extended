@@ -2,6 +2,7 @@ load_module("raven_gangsystem/shared/domain/text.lua")
 load_module("raven_gangsystem/shared/domain/goods.lua")
 load_module("raven_gangsystem/shared/domain/welfare.lua")
 load_module("raven_gangsystem/shared/domain/ranking.lua")
+load_module("raven_gangsystem/shared/domain/fields.lua")
 load_module("raven_gangsystem/shared/domain/kinds.lua")
 load_module("raven_gangsystem/shared/domain/book.lua")
 load_module("raven_gangsystem/shared/domain/rules.lua")
@@ -13,6 +14,7 @@ local Text, Kinds, Book, Rules, Council, Deeds = GangText, GangKinds, GangBook, 
 local function config(change)
     Config = nil
     load_module("raven_gangsystem/config/config.general.lua")
+    load_module("raven_gangsystem/config/config.fields.lua")
     load_module("raven_gangsystem/config/config.shop.lua")
     load_module("raven_gangsystem/config/config.welfare.lua")
     load_module("raven_gangsystem/config/config.ranking.lua")
@@ -344,6 +346,119 @@ test("a grade of the council has what the lower ones have", function()
     eq(Council.rights(jobs, nil, nil), nil)
     eq(Council.rights(Council.read({ x = { [1] = { "add" } } }), "x", 1), nil)
     eq(Council.mask({ see = true, edit = true }), 5)
+end)
+
+local function fieldsOf(change, kind, tier)
+    local kinds, problems = config(change)
+    return kinds.of[kind or "gang"].tiers[tier or 1].fields, problems, kinds
+end
+
+test("out of the box the council has name, tag and colour, the gang badge and logo", function()
+    local rules, problems, kinds = fieldsOf()
+    eq(rules, { name = { by = "council" }, tag = { by = "council" }, color = { by = "council" }, shape = { by = "gang" }, logo = { by = "gang" } })
+    eq({ problems, kinds.asks, kinds.rules }, { {}, {}, false })
+    eq(fieldsOf(function(c) c.Fields = nil end), rules)
+end)
+
+test("a field takes a word or a table, and a type and a tier say only what is different", function()
+    local function change(c)
+        c.Fields = { name = { by = "gang", price = 500, days = 3, ask = true }, tag = "gang", color = "nobody" }
+        c.Types[2].def.fields = { name = { price = 900, from = "bank" }, shape = "council" }
+        c.Defaults.tiers[5].fields = { name = "council", tag = { days = 1 } }
+    end
+    local rules, problems, kinds = fieldsOf(change)
+    eq(problems, {})
+    eq({ rules.name, rules.tag, rules.color, rules.shape }, { { by = "gang", price = 500, from = "gang", days = 3, ask = true }, { by = "gang" }, { by = "nobody" }, { by = "gang" } })
+    eq({ kinds.asks, kinds.rules }, { { name = true }, true })
+    local family = fieldsOf(change, "family")
+    eq({ family.name, family.shape }, { { by = "gang", price = 900, from = "bank", days = 3, ask = true }, { by = "council" } })
+    local last = fieldsOf(change, "gang", 5)
+    eq({ last.name, last.tag }, { { by = "council" }, { by = "gang", days = 1 } })
+end)
+
+test("a wrong line of a field is told and never gives more", function()
+    local rules, problems = fieldsOf(function(c)
+        c.Fields = {
+            name = "leader", tag = { by = "gang", price = -5 }, color = { by = "gang", day = 3 }, shape = { by = "gang", ask = "yes" },
+            logo = { by = "gang", from = "crypto", price = 5 }, motto = "gang",
+        }
+    end)
+    local who = {}
+    for name, rule in pairs(rules) do who[name] = rule.by end
+    eq(who, { name = "nobody", tag = "council", color = "council", shape = "council", logo = "council" })
+    eq(#problems, 6)
+    local said = table.concat(problems, "\n")
+    for _, part in ipairs({ "Config.Fields.name", "Config.Fields.tag: price", "Config.Fields.color has something that does not exist: day", "Config.Fields.shape: ask", "Config.Fields.logo: from", "motto" }) do
+        eq(said:find(part, 1, true) ~= nil, true, part)
+    end
+    rules, problems = fieldsOf(function(c) c.Fields = "gang" end)
+    for name, rule in pairs(rules) do eq({ name, rule.by }, { name, "council" }) end
+    eq(#problems, 1)
+    rules, problems = fieldsOf(function(c) c.Fields = { name = { by = "council", price = 5 } } end)
+    eq({ rules.name, #problems }, { { by = "council" }, 1 })
+end)
+
+test("a price nobody can pay is told once, on whatever level it stands", function()
+    local rules, problems = fieldsOf(function(c) c.Fields = { name = { price = 100, ask = true } } end)
+    eq({ rules.name, #problems }, { { by = "council" }, 1 })
+    _, problems = fieldsOf(function(c) c.Defaults.tiers[2].fields = { name = { price = 100 } } end)
+    eq(#problems, 1)
+    _, problems = fieldsOf(function(c)
+        c.Fields = { name = { by = "gang", price = 100 } }
+        for _, entry in ipairs(c.Types) do entry.def.fields = { name = "council" } end
+    end)
+    eq(problems, {})
+end)
+
+test("the logo settings of before count until the logo has a line", function()
+    local function old(c)
+        c.LogoBy = "leader"
+        c.Logo = { price = 700, from = "bank", days = 2 }
+        for _, name in ipairs({ "logo", "logoFee", "logoWait", "logoAsk" }) do c.Features[name] = true end
+        c.Types[2].def.features = { logoFee = false }
+    end
+    local rules, problems = fieldsOf(old)
+    eq({ rules.logo, problems }, { { by = "gang", price = 700, from = "bank", days = 2, ask = true }, {} })
+    eq(fieldsOf(old, "family").logo, { by = "gang", days = 2, ask = true })
+    eq(fieldsOf(function(c) old(c) c.Logo = nil end).logo, { by = "gang", price = 25000, from = "gang", days = 7, ask = true })
+    eq({ fieldsOf(function(c) old(c) c.LogoBy = "council" end).logo, fieldsOf(function(c) old(c) c.LogoBy = "boss" end).logo }, { { by = "council" }, { by = "council" } })
+    rules, problems = fieldsOf(function(c) old(c) c.Fields.logo = "gang" end)
+    eq({ rules.logo, #problems }, { { by = "gang" }, 4 })
+end)
+
+test("a type or a tier changes one part of the old logo settings", function()
+    local rules = fieldsOf(function(c)
+        c.LogoBy = "leader"
+        c.Features.logo, c.Features.logoFee = true, true
+        c.Defaults.tiers[1].fields = { logo = { price = 5 } }
+    end)
+    eq(rules.logo, { by = "gang", price = 5, from = "gang" })
+end)
+
+test("several fields are one bill for each account", function()
+    local rules = fieldsOf(function(c)
+        c.Fields = { name = { by = "gang", price = 500 }, tag = { by = "gang", price = 30, from = "bank" }, shape = { by = "gang", price = 7 }, logo = "gang" }
+    end)
+    eq(GangFields.bill(rules, { name = "x", tag = "y", shape = "z", logo = "l" }), { gang = 507, bank = 30, fields = "name,shape" })
+    eq({ GangFields.bill(rules, { logo = "l" }), GangFields.bill(rules, {}) }, {})
+end)
+
+test("the wait of a field is counted from its last change", function()
+    local waits = GangFields.waits
+    eq({ waits(1000, 7, 1000), waits(1000, 7, 1000 + 7 * 86400), waits(nil, 7, 1000), waits(1000, 0, 1000) }, { 1000 + 7 * 86400 })
+    eq(waits(1000, 0.5, 1000), 1000 + 43200)
+end)
+
+test("the council has a right for each field, and those without a use are off", function()
+    local jobs, problems = Council.read({ x = { [0] = { "see", "edit_color" }, [1] = "all" } })
+    eq({ problems, Council.rights(jobs, "x", 0), Council.rights(jobs, "x", 1).edit_name }, { {}, { see = true, edit_color = true }, true })
+    eq({ Council.field("logo"), Council.field("tier"), Council.field(5), #Council.fields() }, { "edit_logo", nil, nil, 6 })
+    local _, _, kinds = fieldsOf()
+    local off = Council.off(kinds)
+    table.sort(off)
+    eq(off, { "ask", "edit_logo", "logo", "prize" })
+    _, _, kinds = fieldsOf(function(c) c.Features.logo = true c.Fields.name = { by = "gang", ask = true } end)
+    eq(Council.off(kinds), { "prize", "logo" })
 end)
 
 test("the history leaves out what is off", function()

@@ -18,12 +18,15 @@ local PRIZES <const> = "raven_gangsystem_prizes"
 local REWARDS <const> = "raven_gangsystem_rewards"
 local PEOPLE <const> = "raven_gangsystem_people"
 local PAID <const> = "raven_gangsystem_paid"
+local FIELDS <const> = "raven_gangsystem_fields"
+local DUES <const> = "raven_gangsystem_dues"
+--@ Only read once, for servers that come from before 1.9.0
 local LOGOS <const> = "raven_gangsystem_logos"
 local FILES <const> = "raven_gangsystem_files"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { logos = LOGOS, files = FILES, ranks = RANKS, ranklog = RANKLOG, months = MONTHS, prizes = PRIZES, rewards = REWARDS, people = PEOPLE, paid = PAID, store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
+    return (text:gsub("%$(%w+)", { logos = LOGOS, fields = FIELDS, dues = DUES, files = FILES, ranks = RANKS, ranklog = RANKLOG, months = MONTHS, prizes = PRIZES, rewards = REWARDS, people = PEOPLE, paid = PAID, store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -337,18 +340,40 @@ function Config.DatabaseCreate()
             KEY `at` (`at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
-    --@ changed is when a gang got its last logo, wanted the one that waits for the council
+    --@ field is name, tag, color, shape or logo. changed is when members changed it last, wanted what waits for the council and
+    --@ price and pay_from what it cost when it was asked for
     MySQL.query.await(sql([[
-        CREATE TABLE IF NOT EXISTS `$logos` (
+        CREATE TABLE IF NOT EXISTS `$fields` (
             `gang` INT UNSIGNED NOT NULL,
+            `field` VARCHAR(10) CHARACTER SET ascii NOT NULL,
             `changed` INT UNSIGNED NULL,
             `wanted` VARCHAR(255) NULL,
             `asked` INT UNSIGNED NULL,
             `asked_by` VARCHAR(64) NULL,
             `asked_name` VARCHAR(80) NULL,
-            PRIMARY KEY (`gang`)
+            `price` BIGINT NULL,
+            `pay_from` VARCHAR(20) CHARACTER SET ascii NULL,
+            PRIMARY KEY (`gang`, `field`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
+    --@ What a gang has to pay for a change it has already. A row is here for a moment, or until the bank answered
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$dues` (
+            `ref` VARCHAR(80) NOT NULL,
+            `gang` INT UNSIGNED NOT NULL,
+            `amount` BIGINT UNSIGNED NOT NULL,
+            `fields` VARCHAR(60) CHARACTER SET ascii NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`ref`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Before 1.9.0 only logos had this, in a table of their own. It stays empty and can be deleted
+    if MySQL.scalar.await("SELECT 1 FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ?", { LOGOS }) then
+        MySQL.transaction.await({
+            { query = sql("INSERT IGNORE INTO `$fields` (`gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`) SELECT `gang`, 'logo', `changed`, `wanted`, `asked`, `asked_by`, `asked_name` FROM `$logos`"), values = {} },
+            { query = sql("DELETE FROM `$logos`"), values = {} },
+        })
+    end
     --@ Every uploaded logo that is in the folder or the store
     MySQL.query.await(sql([[
         CREATE TABLE IF NOT EXISTS `$files` (
@@ -392,9 +417,8 @@ local COLUMNS <const> = {
     notice_at = true, marks = true, protect = true, ranks = true, edited = true,
 }
 
----@param changes table[] { { column, value }, ... }, value nil empties it
----@return boolean
-function Config.DatabaseSetGang(id, changes)
+---@return string query, table values
+local function setGang(id, changes)
     local sets, values = {}, {}
     for i, change in ipairs(changes) do
         assert(COLUMNS[change[1]], change[1])
@@ -406,7 +430,13 @@ function Config.DatabaseSetGang(id, changes)
         end
     end
     values[#values + 1] = id
-    return MySQL.update.await(sql("UPDATE `$gangs` SET ") .. table.concat(sets, ", ") .. " WHERE `id` = ?", values) ~= nil
+    return sql("UPDATE `$gangs` SET ") .. table.concat(sets, ", ") .. " WHERE `id` = ?", values
+end
+
+---@param changes table[] { { column, value }, ... }, value nil empties it
+---@return boolean
+function Config.DatabaseSetGang(id, changes)
+    return MySQL.update.await(setGang(id, changes)) ~= nil
 end
 
 ---@param member table { identifier, gang, name, sex, rankName, reserve, joined, by, seen }
@@ -491,23 +521,52 @@ end
 function Config.DatabaseRemoveGang(id)
     return MySQL.transaction.await({
         { query = sql("UPDATE `$gangs` SET `removed` = 1, `roster` = NULL, `logo` = IF(`logo` LIKE '/%', NULL, `logo`) WHERE `id` = ?"), values = { id } },
-        { query = sql("DELETE FROM `$logos` WHERE `gang` = ?"), values = { id } },
+        { query = sql("DELETE FROM `$fields` WHERE `gang` = ?"), values = { id } },
+        { query = sql("DELETE FROM `$dues` WHERE `gang` = ?"), values = { id } },
     }) == true
 end
 
----@return table[] rows { gang, changed, wanted, asked, asked_by, asked_name }
-function Config.DatabaseLoadLogos()
-    return MySQL.query.await(sql("SELECT `gang`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name` FROM `$logos`")) or {}
+---@return table[] rows { gang, field, changed, wanted, asked, asked_by, asked_name, price, pay_from }
+function Config.DatabaseLoadFields()
+    return MySQL.query.await(sql("SELECT `gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`, `price`, `pay_from` FROM `$fields`")) or {}
 end
 
----@param entry table { changed, wanted, asked, by, name }
+--@ All of it or nothing
+---@param changes table[] As for DatabaseSetGang
+---@param states table<string, table> { [field] = { changed, wanted, asked, by, name, price, from } }
+---@param due table|nil { ref, gang, amount, fields, at } The gang still has to pay this
+---@param over string|nil The ref of a payment that does not happen
 ---@return boolean
-function Config.DatabaseSetLogo(gang, entry)
-    return MySQL.query.await(sql([[INSERT INTO `$logos` (`gang`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`)
-        VALUES (?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''))
-        ON DUPLICATE KEY UPDATE `changed` = VALUES(`changed`), `wanted` = VALUES(`wanted`), `asked` = VALUES(`asked`), `asked_by` = VALUES(`asked_by`), `asked_name` = VALUES(`asked_name`)]]), {
-        gang, entry.changed or 0, entry.wanted or "", entry.asked or 0, entry.by or "", entry.name or "",
-    }) ~= nil
+function Config.DatabaseSetFields(id, changes, states, due, over)
+    local queries = {}
+    if #changes > 0 then
+        local query, values = setGang(id, changes)
+        queries[1] = { query = query, values = values }
+    end
+    for field, entry in pairs(states) do
+        queries[#queries + 1] = {
+            query = sql([[INSERT INTO `$fields` (`gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`, `price`, `pay_from`)
+                VALUES (?, ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, -1), NULLIF(?, ''))
+                ON DUPLICATE KEY UPDATE `changed` = VALUES(`changed`), `wanted` = VALUES(`wanted`), `asked` = VALUES(`asked`), `asked_by` = VALUES(`asked_by`), `asked_name` = VALUES(`asked_name`), `price` = VALUES(`price`), `pay_from` = VALUES(`pay_from`)]]),
+            values = { id, field, entry.changed or 0, entry.wanted or "", entry.asked or 0, entry.by or "", entry.name or "", entry.price or -1, entry.from or "" },
+        }
+    end
+    if due then
+        queries[#queries + 1] = { query = sql("INSERT INTO `$dues` (`ref`, `gang`, `amount`, `fields`, `at`) VALUES (?, ?, ?, ?, ?)"), values = { due.ref, due.gang, due.amount, due.fields, due.at } }
+    end
+    if over then
+        queries[#queries + 1] = { query = sql("DELETE FROM `$dues` WHERE `ref` = ?"), values = { over } }
+    end
+    return MySQL.transaction.await(queries) == true
+end
+
+---@return table[] rows { ref, gang, amount, fields, at }
+function Config.DatabaseLoadDues()
+    return MySQL.query.await(sql("SELECT `ref`, `gang`, `amount`, `fields`, `at` FROM `$dues`")) or {}
+end
+
+function Config.DatabaseDropDue(ref)
+    MySQL.query.await(sql("DELETE FROM `$dues` WHERE `ref` = ?"), { ref })
 end
 
 --@ Written down before the file is saved, so one that is left over is found again
@@ -521,7 +580,7 @@ end
 function Config.DatabaseLooseLogos(limit)
     local rows = MySQL.query.await(sql([[SELECT f.`name` FROM `$files` f
         LEFT JOIN `$gangs` g ON g.`id` = f.`gang` AND g.`logo` = CONCAT('/', f.`name`)
-        LEFT JOIN `$logos` l ON l.`gang` = f.`gang` AND l.`wanted` = CONCAT('/', f.`name`)
+        LEFT JOIN `$fields` l ON l.`gang` = f.`gang` AND l.`field` = 'logo' AND l.`wanted` = CONCAT('/', f.`name`)
         WHERE g.`id` IS NULL AND l.`gang` IS NULL ORDER BY f.`at` LIMIT ?]]), { limit }) or {}
     local out = {}
     for i, row in ipairs(rows) do

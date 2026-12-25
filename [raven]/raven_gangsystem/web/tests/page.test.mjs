@@ -37,7 +37,9 @@ test("texts that are put together exist too", () => {
   for (const id of ["left", "disbanded", "expired", "off"]) need.push(`ride_why_${id}`);
   for (const [, id] of lua("shared/domain/cars.lua").match(/LIST <const> = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`ride_${id}`);
   for (const id of ["money", "bank", "black_money"]) need.push(`account_${id}`);
-  for (const id of ["gang", "money", "bank", "black_money"]) need.push(`logo_from_${id}`);
+  for (const id of ["gang", "money", "bank", "black_money"]) need.push(`field_from_${id}`);
+  for (const id of ["name", "tag", "color", "shape", "logo"]) need.push(`field_${id}`);
+  for (const id of ["ask", "yes", "no"]) need.push(`deed_field_${id}`);
   for (const [, id] of lua("shared/domain/logo.lua").matchAll(/nil, "(logo_\w+)"/g)) need.push(id);
   for (const [, id] of readFileSync(join(ROOT, "src/lib/logo.js"), "utf8").matchAll(/"(logo_\w+)"/g)) need.push(id);
   for (const [, id] of lua("server/logos.lua").matchAll(/"((?:logo_|no_)\w+)"/g)) need.push(id);
@@ -50,7 +52,7 @@ test("texts that are put together exist too", () => {
   for (const id of ["name", "fights", "need", "count", "place", "stake", "from", "till"]) need.push(`story_field_${id}`);
   for (const [, id] of lua("shared/domain/deeds.lua").matchAll(/^ {4}\{ "(\w+)", "/gm)) need.push(`deed_${id}`);
   for (const [, id] of lua("config/config.types.lua").matchAll(/^ {4}\{ group = "\w+", name = "(\w+)"/gm)) need.push(`right_${id}`);
-  for (const [, id] of lua("shared/domain/council.lua").match(/RIGHTS = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`council_${id}`);
+  for (const [, id] of lua("shared/domain/council.lua").match(/RIGHTS = \{([^}]+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`council_${id}`);
   for (const [, id] of lua("shared/domain/deeds.lua").match(/WHY = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`why_${id}`);
   assert.ok(need.length > 55);
   assert.deepEqual(need.filter((key) => !texts.has(key)), []);

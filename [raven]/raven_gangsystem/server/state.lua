@@ -33,6 +33,11 @@ function State.on(feature, gang)
     return Kinds.on(kinds, feature, kind, Kinds.tier(kind, gang.tier))
 end
 
+--@ Who may change which field of this gang, from GangFields.rules
+function State.fields(gang)
+    return Kinds.tier(State.kind(gang), gang.tier).fields
+end
+
 function State.can(gang, member, right)
     return Rules.can(kinds, gang, member, right, State.runs)
 end

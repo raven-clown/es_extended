@@ -231,6 +231,7 @@ const EMPTY = { most: "deed_most_none", marks: "deed_marks_none" };
 const TICKETS = ["ticket_trade", "ticket_in", "ticket_out", "bought", "ticket_back"];
 // A script can say what the tickets were for
 const WHY = ["ticket_in", "ticket_out"];
+const ASKS = ["field_ask", "field_yes", "field_no"];
 
 export const markLabel = (config, name) => config.marks.find((k) => k.name === name)?.label || name;
 
@@ -255,6 +256,7 @@ export function deedText(config, row, t, dates) {
     return fill(t.deed_story_edit, { who: row.who, what, before: contractValue(row.before, t, dates), after: contractValue(after, t, dates) });
   }
   else if (TICKETS.includes(name)) after = amountOf(after, t.date_locale);
+  else if (ASKS.includes(name)) return fill(t[`deed_${name}`], { who: row.who, what: [t[`field_${before}`], after].filter(Boolean).join(", ") });
   const key = EMPTY[name] && !after ? EMPTY[name] : row.who && WHY.includes(name) ? `deed_${name}_why` : `deed_${name}`;
   return fill(t[key] || name, { who: row.who, what: row.thing ? thingText(row.thing, t.date_locale) : row.who, before, after });
 }
@@ -274,18 +276,71 @@ export const waitText = (days, t, name, values = {}) => fill(days > 0 ? t[`${nam
 export const money = (amount, tag) => `$${Number(amount || 0).toLocaleString(tag || "en-GB")}`;
 
 // "ce702e" as "206, 112, 46"
-export function toneOf(hex) {
+const NO_COLOR = [138, 146, 160];
+
+function partsOf(hex) {
   const n = parseInt(String(hex || "").replace("#", ""), 16);
-  return Number.isFinite(n) ? `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}` : "138, 146, 160";
+  return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : NO_COLOR;
 }
 
-// White letters on a light accent can not be read
-export function onAccent(hex) {
-  const [r, g, b] = toneOf(hex).split(", ").map((v) => {
-    const c = Number(v) / 255;
+function lightOf(parts) {
+  const [r, g, b] = parts.map((v) => {
+    const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#10131b" : "#ffffff";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const hexOf = (parts) => parts.map((v) => v.toString(16).padStart(2, "0")).join("");
+const mixed = (parts, other, share) => parts.map((v) => Math.round(v + (other - v) * share));
+
+// The colour exactly as it was chosen
+export const rgbOf = (hex) => partsOf(hex).join(", ");
+
+// The same colour for the light behind white texts: a very bright one is a little darker, one like the window a little brighter
+export function toneOf(hex) {
+  const parts = partsOf(hex);
+  let out = parts;
+  for (let share = 0.05; share < 1 && lightOf(out) > 0.5; share += 0.05) out = mixed(parts, 0, share);
+  for (let share = 0.05; share < 1 && lightOf(out) < 0.04; share += 0.05) out = mixed(parts, 255, share);
+  return out.join(", ");
+}
+
+// White letters on a light colour can not be read
+export function onAccent(hex) {
+  return lightOf(partsOf(hex)) > 0.45 ? "#10131b" : "#ffffff";
+}
+
+// "#3F78C8", "3f78c8" or "38c" as "3f78c8", null while it is no colour
+export function codeOf(text) {
+  const code = String(text).trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(code)) return code;
+  return /^[0-9a-f]{3}$/.test(code) ? code.replace(/./g, "$&$&") : null;
+}
+
+// Hue 0 to 360, the others 0 to 1
+export function hsvOf(hex) {
+  const [r, g, b] = partsOf(hex).map((v) => v / 255);
+  const top = Math.max(r, g, b);
+  const span = top - Math.min(r, g, b);
+  const hue = !span ? 0 : top === r ? ((g - b) / span + 6) % 6 : top === g ? (b - r) / span + 2 : (r - g) / span + 4;
+  return { h: hue * 60, s: top ? span / top : 0, v: top };
+}
+
+export function hexFrom({ h, s, v }) {
+  const part = (n) => {
+    const k = (n + h / 60) % 6;
+    return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+  };
+  return hexOf([part(5), part(3), part(1)]);
+}
+
+export const partOf = (hex, i) => partsOf(hex)[i];
+
+// One of red, green and blue set to a number between 0 and 255
+export function withPart(hex, i, value) {
+  const n = Math.min(255, Math.max(0, Math.round(Number(value)) || 0));
+  return hexOf(partsOf(hex).map((v, at) => (at === i ? n : v)));
 }
 
 export const SHAPES = {
@@ -337,15 +392,48 @@ export function draftOf(draft) {
 
 const asText = (value) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
 
+export const FIELDS = ["name", "tag", "color", "shape", "logo"];
+
+// The fields of the form somebody can change, with what each asks of them: { [field]: { price, from, days, ask } }.
+// council is the mask of a council member and null for members, whom it costs something. founding: the gang is not there yet
+export function fieldsOf(config, gang, { council = null, founding = false } = {}) {
+  const rules = tierOf(typeOf(config, gang.type), gang.tier)?.fields || {};
+  const out = {};
+  const logos = on(config, "logo", gang) && (config.logos.length > 0 || on(config, "logoLink", gang) || (!founding && on(config, "logoUpload", gang)));
+  for (const name of FIELDS) {
+    const { by, ...rule } = rules[name] || {};
+    // Nothing to choose from is no field either
+    if ((name === "logo" && !logos) || (name === "shape" && config.shapes.length < 2)) continue;
+    if (founding && (name === "name" || name === "tag")) out[name] = {};
+    else if (council !== null) {
+      if (by !== "nobody" && (founding || office(config, council, "edit") || office(config, council, `edit_${name}`))) out[name] = {};
+    } else if (by === "gang" && !(founding && (rule.price || rule.ask))) out[name] = rule;
+  }
+  return out;
+}
+
+export const canEdit = (config, gang, council = null) => (council !== null && office(config, council, "edit")) || Object.keys(fieldsOf(config, gang, { council })).length > 0;
+
+// What the changes cost together, and whether all of them go to the council first. A logo that is taken off is free
+export function costOf(fields, changes) {
+  const asked = Object.keys(changes);
+  const paid = asked.filter((name) => fields[name] && changes[name] !== "");
+  return { price: paid.reduce((sum, name) => sum + (fields[name].price || 0), 0), ask: paid.length > 0 && asked.every((name) => paid.includes(name) && fields[name].ask) };
+}
+
 // Only what is different goes to the server. Tier, room and marks are for the council
 export function changesOf(before, after, council) {
   const out = {};
-  for (const key of ["name", "tag", "color", "shape", "logo", ...(council ? ["tier", "most", "marks"] : [])]) {
+  for (const key of [...FIELDS, ...(council ? ["tier", "most", "marks"] : [])]) {
     const value = key === "name" ? after.name.trim() : after[key];
     if (asText(value) !== asText(before[key])) out[key] = value;
   }
   return out;
 }
+
+// The gang can change while the form is open: what waits now, is not theirs any more or is there already does not go with the save
+export const openOf = (changes, gang, can, still) =>
+  Object.fromEntries(Object.entries(changes).filter(([name, value]) => !FIELDS.includes(name) || (can[name] && !still(name) && value !== (gang[name] || ""))));
 
 // One gang of the board changed or is gone. What is older than the board is in it already
 export function boardChange(board, { id, gang, rev }) {

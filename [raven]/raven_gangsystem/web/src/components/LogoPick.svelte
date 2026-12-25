@@ -64,10 +64,10 @@
     <div><span>{t.logo_need_most}</span><b>{rules.size} KB</b></div>
   </div>
   <div class="sizes">
-    {#if gang.asks && !office && !mine}
-      <Badge gang={{ ...look, logo: gang.asks.logo }} size={64} />
-      <span class="cut">{t.logo_waits}</span>
-      <button type="button" class="btn slim back" disabled={app.busy} onclick={() => app.act("logo_back", gang.id)}>{t.logo_back}</button>
+    {#if gang.asks?.logo && !office && !mine}
+      <Badge gang={{ ...look, logo: gang.asks.logo.to }} size={64} />
+      <span class="cut">{fill(t.ask_waits, { what: t.field_logo })}</span>
+      <button type="button" class="btn slim back" disabled={app.busy} onclick={() => app.act("ask_back", gang.id, "logo")}>{t.ask_back}</button>
     {:else}
       <span class="muted">{t.logo_sizes}</span>
       {#each SIZES as size (size)}<Badge gang={look} {size} />{/each}

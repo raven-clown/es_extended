@@ -2,6 +2,29 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-25
+
+**This changes who may rename a gang.** Until now a member with the right `edit` changed the name, the tag, the colour and the badge. From here on the name, the tag and the colour belong to the council, and members change the badge and the logo. For the way it was before write `name = "gang"`, `tag = "gang"` and `color = "gang"` into `config/config.fields.lua`.
+
+### Added
+- `config/config.fields.lua` says for the name, the tag, the colour, the badge and the logo who changes it: only the council, the gang as well, or nobody. For members each of them can have a price, days between two changes and a yes of the council, as only logos had it before. A type and a tier can say something else
+- Several fields with a price in one save are one payment
+- The form shows only what somebody may change. Price, days and what waits for the council stand at the field they belong to, and the button has the whole price. Without a field the button that opens the form is gone
+- The council sees everything a gang asks for with what it is now and what it would be, and says yes or no to each
+- A grade of the council can have single fields: `edit_name`, `edit_tag`, `edit_color`, `edit_shape` and `edit_logo`. `edit` is everything in the form as before
+- Any colour for a gang: from a picker, as red, green and blue, or as a code such as `#3f78c8`. The colours of `Config.Colors` are there as before, and the switch `colorOwn` leaves only them. Bright badges have dark letters
+- The right `ask` of the council, a yes or no to every field. `logo` stays the one for logos alone
+
+### Changed
+- The server refuses a save as a whole when one field in it is not allowed. Before it left out what belongs to the council
+- Whoever founds a gang chooses its name and tag. The rest can be chosen where members may change it for free and at once, otherwise the gang gets the first colour and badge of the config
+- A payment from the account of a gang is written down with the change. When the server stops in between it is taken after the next start, once
+- What waits for the council costs with the yes what it cost when it was asked for
+- `hourly` in `config/config.logo.lua` also counts what somebody sends to the council
+- `Config.LogoBy`, `logoFee`, `logoWait`, `logoAsk` and `price`, `from` and `days` in `config/config.logo.lua` are gone from the config. They still count in a config that has them, until the logo has a line in `config/config.fields.lua`
+
+It makes two new tables when it starts and moves what was in `raven_gangsystem_logos` into one of them. The old table stays empty and can be deleted. With a config of an older version copy `config.fields.lua`, `config.database.lua` and `config/functions/config.bank.server.lua`, then the rights in `config.council.lua` and the texts. `Config.BankTake` of your own can answer `true, "later"` when the bank did not say whether it took the money, it is called again then.
+
 ## [1.8.0] - 2026-12-25
 
 ### Added
