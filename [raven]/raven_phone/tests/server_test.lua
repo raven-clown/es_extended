@@ -25,6 +25,7 @@ function AddEventHandler(name, fn)
     table.insert(world.handlers[name], fn)
 end
 function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name:gsub("raven_phone:", ""), target, ... } end
+function TriggerEvent() end
 function GetPlayers()
     local out = {}
     for id in pairs(world.players) do
@@ -3094,6 +3095,21 @@ test("a_service_rings_at_everybody_and_the_first_one_has_it", function()
     pass(2000)
     eq(#ask(3, "call", "list"), 0)
     eq({ tap(1, "dial", "1669") }, { false, "call_nobody" })
+end)
+
+test("a_call_of_a_service_is_told_to_other_resources_also_when_nobody_can_answer", function()
+    local n = town(function() world.players[3].job = { name = "police", grade = 1 } end)
+    local told, before = {}, TriggerEvent
+    TriggerEvent = function(...) told[#told + 1] = { ... } end
+    tap(1, "hang", tap(1, "dial", "191", true))
+    pass(2000)
+    tap(1, "dial", "1669")
+    tap(1, "hang", tap(1, "dial", n[2]))
+    TriggerEvent = before
+    eq(told, {
+        { "raven_phone:serviceCalled", 1, "police", { number = n[1], hidden = true, rings = 1 } },
+        { "raven_phone:serviceCalled", 1, "ambulance", { number = n[1], hidden = false, rings = 0 } },
+    })
 end)
 
 test("who_leaves_dies_or_loses_the_phone_is_out_of_the_call", function()
