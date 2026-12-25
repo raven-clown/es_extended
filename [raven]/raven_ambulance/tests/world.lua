@@ -1,0 +1,774 @@
+--@ A server in memory for the tests: threads, a clock, players with health and a place, the tables of raven_ambulance, bills, a bank and a
+--@ gang. W.crash() ends everything that is not in the tables, W.restart() only the resource, W.boot() starts it
+
+local W = {}
+_G.W = W
+
+local realTime = os.time
+local threads, nowMs = {}, 0
+
+W.epoch = realTime({ year = 2026, month = 12, day = 25, hour = 12 })
+os.time = function(t)
+    return t and realTime(t) or W.epoch + nowMs // 1000
+end
+
+function GetGameTimer()
+    return nowMs
+end
+
+local function resume(thread)
+    local ok, wake = coroutine.resume(thread.co)
+    if not ok then
+        W.errors[#W.errors + 1] = tostring(wake)
+        return
+    end
+    if coroutine.status(thread.co) ~= "dead" then
+        thread.wake = wake
+        threads[#threads + 1] = thread
+    end
+end
+
+function CreateThread(fn)
+    threads[#threads + 1] = { co = coroutine.create(fn), wake = nowMs }
+end
+
+function Wait(ms)
+    coroutine.yield(nowMs + (ms or 0))
+end
+
+function SetTimeout(ms, fn)
+    CreateThread(function()
+        Wait(ms)
+        fn()
+    end)
+end
+
+promise = {}
+function promise.new()
+    local self = {}
+    function self:resolve(value)
+        if not self.done then
+            self.done, self.value = true, value
+        end
+    end
+    return self
+end
+
+Citizen = { CreateThreadNow = function(fn)
+    resume({ co = coroutine.create(fn) })
+end }
+function Citizen.Await(waiting)
+    while not waiting.done do
+        coroutine.yield(waiting)
+    end
+    return waiting.value
+end
+
+--@ Lets ms pass
+function W.run(ms)
+    local stop = nowMs + (ms or 0)
+    while true do
+        local list, nextAt, ran = threads, nil, false
+        threads = {}
+        for _, thread in ipairs(list) do
+            local wake = thread.wake
+            if not W.down and (type(wake) == "table" and wake.done or type(wake) == "number" and wake <= nowMs) then
+                ran = true
+                resume(thread)
+            else
+                threads[#threads + 1] = thread
+                if type(wake) == "number" then
+                    nextAt = nextAt and math.min(nextAt, wake) or wake
+                end
+            end
+        end
+        if W.down then
+            threads = {}
+            return
+        end
+        if not ran and #threads == #list then
+            if not nextAt or nextAt > stop then
+                nowMs = stop
+                return
+            end
+            nowMs = nextAt
+        end
+    end
+end
+
+function W.seconds(n)
+    W.run(n * 1000)
+end
+
+--@ Runs fn in a thread and returns what it returned
+function W.call(fn, ...)
+    local args, out = table.pack(...), nil
+    CreateThread(function()
+        out = table.pack(fn(table.unpack(args, 1, args.n)))
+    end)
+    for _ = 1, 100 do
+        W.run(50)
+        if out or W.down then
+            break
+        end
+    end
+    if out then
+        return table.unpack(out, 1, out.n)
+    end
+end
+
+local function copy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local out = {}
+    for k, v in pairs(value) do
+        out[k] = copy(v)
+    end
+    return out
+end
+
+--@ What survives a crash
+
+function W.fresh()
+    W.users, W.downs, W.cases, W.bills, W.bank, W.refs = {}, {}, {}, {}, {}, {}
+    W.steps, W.crashAt, W.failAt, W.failHow, W.down, W.dead = 0, nil, nil, nil, nil, nil
+    W.errors, W.players, W.leaving, W.gangs, W.gone = {}, {}, {}, {}, {}
+    W.state = { raven_billing = "started", raven_banking = "started", raven_gangsystem = "started" }
+    W.hooks, W.change = nil, nil
+    threads = {}
+end
+
+--@ Every place where the power can go: before something is written and after it. failAt says that it did not work, failHow = "after" does
+--@ that although it was written. W.dead makes everything fail
+local function step(write)
+    W.steps = W.steps + 1
+    if W.crashAt == W.steps then
+        W.down = true
+        Wait(0)
+    end
+    Wait(1)
+    local fails = W.failAt == W.steps
+    if W.dead or fails and (W.failHow or "before") == "before" then
+        error("the database is away", 0)
+    end
+    local result = write and write()
+    W.steps = W.steps + 1
+    if W.crashAt == W.steps then
+        W.down = true
+        Wait(0)
+    end
+    Wait(1)
+    if fails then
+        error("the answer got lost", 0)
+    end
+    return result
+end
+
+--@ Players. What they have is in memory, saving writes all of it together
+
+function W.character(identifier, options)
+    options = options or {}
+    W.users[identifier] = { money = { money = options.cash or 0 }, items = options.items or {}, marks = {}, job = options.job or "none", grade = options.grade or 0 }
+end
+
+local function save(live)
+    W.users[live.identifier] = { money = copy(live.money), items = copy(live.items), marks = copy(live.marks), job = live.job, grade = live.grade }
+end
+
+local handlers = {}
+
+function W.fire(name, ...)
+    for _, fn in ipairs(handlers[name] or {}) do
+        fn(...)
+    end
+end
+
+function W.enter(id, identifier, x)
+    local live = copy(W.users[identifier])
+    live.source, live.identifier, live.coords, live.duty, live.health, live.bag = id, identifier, vector3(x or 0.0, 0.0, 0.0), true, 200, {}
+    live.status = { hunger = 50, thirst = 50 }
+    W.players[id] = live
+    W.fire("esx:playerLoaded", id)
+    W.run(100)
+    return live
+end
+
+function W.quit(id)
+    local live = W.players[id]
+    W.leaving[live.identifier] = live
+    W.fire("esx:playerDropped", id)
+    save(live)
+    W.players[id], W.leaving[live.identifier] = nil, nil
+    W.run(20)
+end
+
+--@ The game of a player says that they died, and the server sees no health
+function W.kill(id, data)
+    W.players[id].health = 0
+    source = id
+    W.fire("esx:onPlayerDeath", data or {})
+    W.run(50)
+end
+
+function W.duty(id, on)
+    W.players[id].duty = on
+    W.fire("esx:setDuty", id, on, {})
+    W.run(20)
+end
+
+--@ Events and what the game would do
+
+function AddEventHandler(name, fn)
+    handlers[name] = handlers[name] or {}
+    table.insert(handlers[name], fn)
+end
+function RegisterNetEvent(name, fn)
+    if fn then
+        AddEventHandler(name, fn)
+    end
+end
+function TriggerEvent(name, ...)
+    W.heard[#W.heard + 1] = { name = name, args = table.pack(...) }
+    W.fire(name, ...)
+end
+
+--@ The client of a player who does what it is told, unless W.players[id].stubborn
+local function client(id, name, health, _, place)
+    local live = W.players[id]
+    if not live or live.stubborn then
+        return
+    end
+    if name == "raven_ambulance:up" then
+        live.health = 100 + health
+        if place then
+            live.coords = vector3(place[1], place[2], place[3])
+        end
+    elseif name == "raven_ambulance:lie" or name == "raven_ambulance:down" and live.fresh then
+        live.health = 0
+    elseif name == "raven_ambulance:heal" then
+        live.health = math.min(200, live.health + health)
+    end
+end
+
+function TriggerClientEvent(name, id, ...)
+    W.sent[#W.sent + 1] = { name = name, to = id, args = table.pack(...) }
+    client(id, name, ...)
+end
+
+local V = {}
+V.__index = V
+V.__sub = function(a, b)
+    return vector3(a.x - b.x, a.y - b.y, a.z - b.z)
+end
+V.__len = function(v)
+    return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+end
+function vector3(x, y, z)
+    return setmetatable({ x = x, y = y, z = z }, V)
+end
+function vector4(x, y, z, w)
+    return setmetatable({ x = x, y = y, z = z, w = w }, V)
+end
+vec3, vec4 = vector3, vector4
+
+function GetPlayers()
+    local out = {}
+    for id in pairs(W.players) do
+        out[#out + 1] = tostring(id)
+    end
+    table.sort(out)
+    return out
+end
+function GetPlayerPed(id)
+    return id and W.players[tonumber(id)] and 1000 + tonumber(id) or 0
+end
+function GetPlayerName(id)
+    return W.players[id] and W.players[id].identifier or nil
+end
+function GetEntityCoords(ped)
+    return W.players[ped - 1000].coords
+end
+function GetEntityHealth(ped)
+    return W.players[ped - 1000].health
+end
+function GetEntityMaxHealth()
+    return 200
+end
+function GetEntityHeading()
+    return 0.0
+end
+function GetPedCauseOfDeath()
+    return 0
+end
+function GetPedSourceOfDeath()
+    return 0
+end
+function DoesEntityExist()
+    return false
+end
+function GetCurrentResourceName()
+    return "raven_ambulance"
+end
+function GetInvokingResource()
+    return W.invoker
+end
+function GetResourceState(name)
+    return W.state[name] or "missing"
+end
+
+local bagHandler
+function AddStateBagChangeHandler(_, _, fn)
+    bagHandler = fn
+end
+function Player(id)
+    local state = { set = function(_, key, value)
+        W.players[id].bag[key] = value
+        bagHandler(("player:%d"):format(id), key, value)
+    end }
+    return { state = setmetatable(state, { __index = function(_, key)
+        return W.players[id].bag[key]
+    end }) }
+end
+
+--@ Other resources
+
+local Billing, Banking, Gangs, Hold = {}, {}, {}, {}
+
+function Billing:create(target, options)
+    local ok, number = pcall(step, function()
+        for id, bill in pairs(W.bills) do
+            if bill.ref == options.ref then
+                return id
+            end
+        end
+        if W.noAgency then
+            return false
+        end
+        W.bills[#W.bills + 1] = { to = target, amount = options.amount, ref = options.ref, agency = options.agency, reason = options.reason }
+        return #W.bills
+    end)
+    if not ok then
+        return false, "database"
+    elseif not number then
+        return false, "no_agency"
+    end
+    return true, number
+end
+
+function Banking:add(account, amount, options)
+    local ok = pcall(step, function()
+        if not W.refs[options.ref] then
+            W.refs[options.ref] = true
+            W.bank[account] = (W.bank[account] or 0) + amount
+        end
+    end)
+    if not ok then
+        return false, "database"
+    end
+    return true
+end
+
+function Gangs:getGang(id, kind)
+    local gang = W.gangs[kind]
+    return gang and gang[W.players[id].identifier] and { id = kind } or nil
+end
+function Gangs:getOnline(kind)
+    local out = {}
+    for id, live in pairs(W.players) do
+        if W.gangs[kind][live.identifier] then
+            out[#out + 1] = id
+        end
+    end
+    return out
+end
+
+W.held = {}
+function Hold:carry(id, target)
+    W.held[target] = id
+    return true
+end
+function Hold:release(id)
+    for target, by in pairs(W.held) do
+        if by == id then
+            W.held[target] = nil
+        end
+    end
+    return true
+end
+function Hold:isCarried(id)
+    return W.held[id] ~= nil, W.held[id]
+end
+
+exports = setmetatable({ raven_billing = Billing, raven_banking = Banking, raven_gangsystem = Gangs, raven_hold = Hold }, { __call = function(_, name, fn)
+    W.out[name] = fn
+end })
+
+--@ The framework
+
+local function reader(live)
+    local self = { source = live.source, identifier = live.identifier, job = live.job, grade = live.grade, duty = live.duty }
+    function self.name()
+        return live.identifier
+    end
+    function self.count(item)
+        return live.items[item] or 0
+    end
+    function self.use(item, count)
+        if self.count(item) < count or W.refuse == "use" then
+            return false
+        end
+        live.items[item] = live.items[item] - count
+        return true
+    end
+    function self.money(account)
+        return live.money[account] or 0
+    end
+    function self.take(account, amount)
+        live.money[account] = live.money[account] - amount
+    end
+    function self.give(account, amount)
+        live.money[account] = live.money[account] + amount
+    end
+    function self.marks()
+        return RavenMarks.read(live.marks)
+    end
+    function self.mark(marks)
+        live.marks = copy(marks)
+    end
+    function self.card()
+        return { name = live.identifier, job = live.job, sex = "f", height = 170 }
+    end
+    return self
+end
+
+local function framework()
+    function Config.FrameworkPlayer(id)
+        local live = W.players[id]
+        return live and not W.leaving[live.identifier] and reader(live) or nil
+    end
+    function Config.FrameworkPlayerOf(identifier)
+        for id, live in pairs(W.players) do
+            if live.identifier == identifier then
+                return Config.FrameworkPlayer(id)
+            end
+        end
+    end
+    function Config.FrameworkLeaving(identifier)
+        return W.leaving[identifier] ~= nil
+    end
+    function Config.FrameworkSave(id)
+        local live = W.players[id]
+        pcall(step, function()
+            if live and W.players[id] == live then
+                save(live)
+            end
+        end)
+    end
+    function Config.FrameworkLeast(id, least)
+        for name, percent in pairs(least) do
+            W.players[id].status[name] = math.max(W.players[id].status[name], percent)
+        end
+    end
+    function Config.FrameworkBelow(id, least)
+        for name, percent in pairs(least) do
+            if W.players[id].status[name] < percent then
+                return true
+            end
+        end
+        return false
+    end
+    function Config.FrameworkExempt(id, ms)
+        W.exempt[#W.exempt + 1] = { id = id, ms = ms, sent = #W.sent }
+    end
+    function Config.FrameworkExemptCamera()
+    end
+    function Config.FrameworkEvent(name, run, down)
+        W.events[name] = function(id, ...)
+            if not down and W.players[id].health <= 0 then
+                return
+            end
+            run(id, ...)
+        end
+    end
+    function Config.FrameworkFlag(id, detail)
+        W.flags[#W.flags + 1] = { id = id, detail = detail }
+    end
+    function Config.FrameworkNotify(id, key, kind, ...)
+        --@ A text of a hook has spaces or a large letter, a key never does
+        assert(Config.Locale[key] or key:find("[%u ]"), "there is no text for " .. tostring(key))
+        W.said[#W.said + 1] = { to = id, key = key, kind = kind, args = { ... } }
+    end
+    function Config.FrameworkLog(title)
+        assert(Config.Logs[title] ~= nil, "there is no log " .. title)
+        W.logs[#W.logs + 1] = title
+    end
+    function Config.FrameworkMissing()
+    end
+end
+
+--@ The tables. These do what the queries of config.database.lua do
+
+local function database()
+    function Config.DatabaseReady(start)
+        CreateThread(start)
+    end
+    function Config.DatabaseCreate()
+    end
+    function Config.DatabaseLast()
+        return step(function()
+            local last = 0
+            for id in pairs(W.cases) do
+                last = math.max(last, id)
+            end
+            for _, row in pairs(W.downs) do
+                last = math.max(last, row.id)
+            end
+            return last
+        end)
+    end
+    function Config.DatabaseDown(down, now)
+        step(function()
+            W.downs[down.identifier] = {
+                identifier = down.identifier, id = down.id, name = down.name, kind = down.kind, since = down.since, till = down.till, seen = now, here = true, away = 0, called = down.called,
+                cause = down.cause, label = down.label, x = down.x, y = down.y, z = down.z,
+            }
+        end)
+    end
+    function Config.DatabaseDownOf(identifier)
+        return step(function()
+            return copy(W.downs[identifier])
+        end)
+    end
+    local function change(down, now, here)
+        step(function()
+            local row = W.downs[down.identifier]
+            if row and row.id == down.id then
+                row.till, row.kind, row.called, row.away, row.seen, row.here = down.till, down.kind, down.called, down.away, now, here
+            end
+        end)
+    end
+    function Config.DatabaseDownChange(down, now)
+        change(down, now, true)
+    end
+    function Config.DatabaseDownAway(down, now)
+        change(down, now, false)
+    end
+    function Config.DatabaseDownsSeen(now)
+        step(function()
+            for _, row in pairs(W.downs) do
+                row.seen = row.here and now or row.seen
+            end
+        end)
+    end
+    function Config.DatabaseDownsAway()
+        step(function()
+            for _, row in pairs(W.downs) do
+                row.here = false
+            end
+        end)
+    end
+    local function insert(case)
+        if not W.cases[case.id] then
+            local row = copy(case)
+            row.paid, row.bill = 0, 0
+            W.cases[case.id] = row
+        end
+    end
+    function Config.DatabaseUp(identifier, id, case)
+        step(function()
+            if W.downs[identifier] and W.downs[identifier].id == id then
+                W.downs[identifier] = nil
+            end
+            if case then
+                insert(case)
+            end
+        end)
+    end
+    function Config.DatabaseCase(case)
+        step(function()
+            insert(case)
+        end)
+    end
+    function Config.DatabaseFee(id, from, to, paid, bill)
+        return step(function()
+            local row = W.cases[id]
+            if not row or row.step ~= from then
+                return false
+            end
+            row.step, row.paid, row.bill = to, paid, bill
+            return true
+        end)
+    end
+    function Config.DatabaseFeeOf(id)
+        return step(function()
+            return copy(W.cases[id])
+        end)
+    end
+    function Config.DatabaseFeesOpen()
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.cases) do
+                if row.step > 0 then
+                    out[#out + 1] = copy(row)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseBill(bill, fee, paid)
+        for _, row in pairs(W.cases) do
+            if row.bill == bill then
+                row.fee, row.paid = fee, paid
+            end
+        end
+    end
+    function Config.DatabaseClean()
+        return 0
+    end
+    function Config.DatabaseMarks(identifier)
+        return step(function()
+            return W.users[identifier] and copy(W.users[identifier].marks) or nil
+        end)
+    end
+end
+
+--@ Starting and ending
+
+local SHARED = { "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/shared/domain/things.lua", "raven_lib/adapters/hooks.lua" }
+for _, name in ipairs({ "general", "locale", "events", "features", "death", "treatments", "calls" }) do
+    SHARED[#SHARED + 1] = ("raven_ambulance/config/config.%s.lua"):format(name)
+end
+
+function W.boot(change)
+    W.down, W.change = nil, change or W.change
+    handlers = {}
+    W.events, W.flags, W.said, W.sent, W.heard, W.logs, W.out, W.exempt, W.console = {}, {}, {}, {}, {}, {}, {}, {}, {}
+    Config = nil
+    local function say(_, text, ...)
+        W.console[#W.console + 1] = text:format(...)
+    end
+    Console = { error = say, warning = say, loaded = function() end }
+    for _, file in ipairs(SHARED) do
+        load_module(file)
+    end
+    if W.change then
+        W.change(Config)
+    end
+    for _, name in ipairs({ "features", "settings", "wait", "mode", "wire", "book" }) do
+        load_module(("raven_ambulance/shared/domain/%s.lua"):format(name))
+    end
+    for _, file in ipairs({ "shared/domain/marks.lua", "adapters/locks.lua", "adapters/wallet.lua" }) do
+        load_module("raven_lib/" .. file)
+    end
+    load_module("raven_ambulance/config/functions/config.others.server.lua")
+    load_module("raven_ambulance/config/functions/config.functions.server.lua")
+    framework()
+    database()
+    if W.hooks then
+        W.hooks(Config.Hooks)
+    end
+    for _, name in ipairs({ "medics", "fees", "cases", "modes", "down", "calls", "treat", "desk", "exports", "main" }) do
+        load_module(("raven_ambulance/server/%s.lua"):format(name))
+    end
+    W.run(200)
+end
+
+--@ The whole server is gone, only the tables are left
+function W.crash()
+    threads, W.down, W.players, W.leaving = {}, nil, {}, {}
+    W.crashAt, W.failAt, W.dead = nil, nil, nil
+    W.boot()
+end
+
+--@ Only raven_ambulance starts again, the players stay. off is how many seconds it was away
+function W.restart(off)
+    W.fire("onResourceStop", "raven_ambulance")
+    threads, W.down, W.crashAt, W.failAt = {}, nil, nil, nil
+    W.run((off or 0) * 1000)
+    W.boot()
+end
+
+--@ Looking at what happened
+
+function W.last(name, id)
+    for i = #W.sent, 1, -1 do
+        local message = W.sent[i]
+        if message.name == "raven_ambulance:" .. name and message.to == id then
+            return message.args
+        end
+    end
+end
+
+function W.count(name, id)
+    local n = 0
+    for _, message in ipairs(W.sent) do
+        n = n + (message.name == "raven_ambulance:" .. name and (id == nil or message.to == id) and 1 or 0)
+    end
+    return n
+end
+
+--@ What the screen of a player shows
+function W.screen(id)
+    local args = W.last("down", id)
+    return args and MedicWire.down.unpack(args[1]), args and args[2] and MedicMode.unpack(args[2]), args and args[3]
+end
+
+--@ The last message of a player, and the value in it
+function W.told(id)
+    for i = #W.said, 1, -1 do
+        if W.said[i].to == id then
+            return W.said[i].key
+        end
+    end
+end
+
+function W.value(id)
+    for i = #W.said, 1, -1 do
+        if W.said[i].to == id then
+            return W.said[i].args[1]
+        end
+    end
+end
+
+function W.event(name)
+    for i = #W.heard, 1, -1 do
+        if W.heard[i].name == "raven_ambulance:" .. name then
+            return table.unpack(W.heard[i].args, 1, W.heard[i].args.n)
+        end
+    end
+end
+
+function W.isDead(id)
+    return W.players[id].bag.isDead == true
+end
+
+function W.case()
+    local best
+    for _, row in pairs(W.cases) do
+        best = (not best or row.id > best.id) and row or best
+    end
+    return best
+end
+
+function W.size(list)
+    local n = 0
+    for _ in pairs(list) do
+        n = n + 1
+    end
+    return n
+end
+
+--@ A button of the screen, by its name
+function W.press(id, name, stamp)
+    W.events["raven_ambulance:ask"](id, MedicWire.ASK[name] or name, stamp)
+    W.run(50)
+end
+
+--@ The menu of a medic. Lets the time of the treatment pass
+function W.treat(id, name, target, extra, seconds)
+    W.events["raven_ambulance:do"](id, MedicWire.DOES[name] or name, target, extra)
+    W.run((seconds or 6) * 1000)
+end
+
+return W
