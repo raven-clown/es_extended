@@ -1,4 +1,4 @@
-local handlers, flags, warnings, exported, admins, licenses, now
+local handlers, flags, warnings, exported, admins, licenses, now, round
 
 local function boot(score, extra)
     handlers, flags, warnings, exported, admins, now = {}, {}, {}, {}, {}, 1000
@@ -14,6 +14,12 @@ local function boot(score, extra)
     GetPlayerName = function(id) return licenses[id] and "x" or nil end
     GetPlayerIdentifierByType = function(id) return licenses[tonumber(id)] end
     AddEventHandler = function(name, fn) handlers[name] = fn end
+    Wait = coroutine.yield
+    CreateThread = function(fn)
+        local thread = coroutine.create(fn)
+        round = function() assert(coroutine.resume(thread)) end
+        round()
+    end
     exports = setmetatable({}, { __call = function(_, name, fn) exported[name] = fn end })
     load_module("raven_core/server/modules/score.lua")
 end
@@ -55,16 +61,81 @@ test("one_or_two_checks_never_fill_it", function()
     eq(#flags, 0, "two is the least")
 end)
 
+local CLIENT <const> = { "guardAnim", "guardBones", "guardSilent", "guardDecoy", "ammo", "weaponskin_self", "skin", "skinReport", "weaponskinReport", "logsStopped" }
+local MANUAL <const> = { Enabled = true, Action = "kick", Limit = 100, Reasons = 3, Repeat = 2, Minutes = 30 }
+
 test("what_the_client_says_is_not_enough_alone", function()
-    local client = { g1 = true, g2 = true, g3 = true, g4 = true }
-    boot({ Enabled = true, Limit = 100, Action = "kick", Client = client })
-    for _ = 1, 5 do flag("g1", "g2", "g3", "g4") end
-    eq({ #flags, (exported.getAntiCheatScore(7)) }, { 0, 40 })
-    flag("a", "a", "b")
-    eq({ #flags, flags[1][4] }, { 1, "kick" })
-    boot({ Enabled = true, Limit = 100, ClientMax = 500, Client = client })
-    for _ = 1, 5 do flag("g1", "g2", "g3", "g4") end
+    for _, score in ipairs({ true, MANUAL, { Enabled = true, Groups = { client = { Max = 40 } } } }) do
+        boot(score)
+        for _ = 1, 5 do flag(table.unpack(CLIENT)) end
+        eq({ #flags, (exported.getAntiCheatScore(7)) }, { 0, 40 })
+    end
+    boot({ Enabled = true, Groups = { client = { Max = 500 } } })
+    for _ = 1, 5 do flag(table.unpack(CLIENT)) end
     eq({ #flags, (exported.getAntiCheatScore(7)) }, { 0, 99 }, "also when the config says more")
+end)
+
+test("one_server_check_next_to_the_client_is_not_enough", function()
+    boot(MANUAL)
+    for _ = 1, 5 do flag("guardAnim", "guardSilent", "honeypot") end
+    eq(#flags, 0)
+    flag("weaponEvent")
+    eq({ #flags, flags[1][4] }, { 1, "kick" })
+end)
+
+test("one_cause_is_one_reason", function()
+    boot(MANUAL)
+    for _ = 1, 9 do flag("noclip", "godmode", "invisible") end
+    eq({ #flags, (exported.getAntiCheatScore(7)) }, { 0, 40 })
+    boot(MANUAL)
+    for _ = 1, 9 do flag("speed", "fly", "fastMelee", "meleeReach", "farmEarly", "farmFar") end
+    eq({ #flags, (exported.getAntiCheatScore(7)) }, { 0, 40 })
+end)
+
+test("groups_of_the_config_are_added", function()
+    boot({ Enabled = true, Limit = 100, Groups = { mine = { Max = 25, Reasons = { "a", "b", "c", "d", "e" } }, hidden = { Reasons = { "f" } }, broken = 5 } })
+    for _ = 1, 5 do flag("a", "b", "c", "d", "e") end
+    eq((exported.getAntiCheatScore(7)), 25)
+    for _ = 1, 5 do flag("f", "noclip") end
+    eq({ #flags, #warnings, (exported.getAntiCheatScore(7)) }, { 0, 1, 65 })
+end)
+
+test("a_flag_that_kicks_or_bans_gives_no_points", function()
+    boot({ Enabled = true, Limit = 20 }, { Actions = { a = "ban", b = "kick" } })
+    flag("a", "b")
+    handlers["esx:playerFlagged"](7, "c", nil, "kick")
+    eq((exported.getAntiCheatScore(7)), 0)
+    Core.IsBeingBanned = function(id) return id == 7 end
+    flag("c", "d", "e")
+    eq((exported.getAntiCheatScore(7)), 0)
+    boot({ Enabled = true, Limit = 20 }, { Action = "kick" })
+    flag("a")
+    eq((exported.getAntiCheatScore(7)), 0)
+end)
+
+test("a_score_that_is_not_written_is_not_lost", function()
+    boot({ Enabled = true, Limit = 60 })
+    local taken = false
+    Core.Flag = function(...) flags[#flags + 1] = { ... } return taken end
+    flag("a", "b", "c")
+    eq({ #flags, (exported.getAntiCheatScore(7)) }, { 1, 60 })
+    taken = true
+    flag("d")
+    eq({ #flags, (exported.getAntiCheatScore(7)) }, { 2, 0 })
+    boot({ Enabled = true, Limit = 60 }, { Actions = { score = false } })
+    flag("a", "b", "c", "d")
+    eq({ #flags, (exported.getAntiCheatScore(7)) }, { 0, 80 })
+end)
+
+test("people_without_points_are_forgotten", function()
+    boot({ Enabled = true, Minutes = 10 })
+    flag("a")
+    now = now + 5 * 60000
+    round()
+    eq((exported.getAntiCheatScore(7)), 10)
+    now = now + 5 * 60000
+    round()
+    eq((exported.getAntiCheatScore(7)), 0)
 end)
 
 test("points_fade", function()
@@ -120,11 +191,17 @@ test("the_shipped_config_is_off_and_no_single_group_kicks", function()
     local shipped = Config.AntiCheat
     eq({ shipped.Score.Enabled, shipped.Score.Action, shipped.Trail.Enabled }, { false, "log", false })
     shipped.Score.Enabled = true
-    local client = shipped.Score.Client
-    boot(shipped.Score)
-    for reason in pairs(client) do flag(reason, reason, reason) end
-    eq(#flags, 0)
-    boot(shipped.Score)
-    for _ = 1, 9 do flag("speed", "fly", "meleeReach", "fastMelee") end
-    eq(#flags, 0, "a bad connection")
+    local groups, points = shipped.Score.Groups, shipped.Score.Points
+    for name, group in pairs(groups) do
+        for _, own in ipairs({ shipped.Score, true }) do
+            boot(own)
+            for _ = 1, 5 do flag(table.unpack(group.Reasons)) end
+            eq({ #flags, (exported.getAntiCheatScore(7)), #warnings }, { 0, 40, 0 }, name)
+        end
+    end
+    for reason, worth in pairs(points) do
+        boot(true)
+        flag(reason)
+        eq((exported.getAntiCheatScore(7)), worth, reason)
+    end
 end)

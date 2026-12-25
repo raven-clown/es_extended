@@ -19,6 +19,9 @@ All three are off, and all three are guesses: they are always a log, `Actions` c
 
 Both are off
 
+### Fixed
+- A kick for another reason waits while the ban resource still writes the ban of the same player
+
 ## [3.12.0] - 2026-12-25
 
 ### Added

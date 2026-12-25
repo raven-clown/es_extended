@@ -13,11 +13,12 @@ local REASON <const> = "score"
 local LIMIT <const> = math.max(1, tonumber(score.Limit) or 100)
 local REASONS <const> = math.max(2, tonumber(score.Reasons) or 3)
 local REPEAT <const> = math.max(1, tonumber(score.Repeat) or 2)
-local CLIENT_MAX <const> = math.min(LIMIT - 1, tonumber(score.ClientMax) or 40)
 local WINDOW <const> = math.max(1, tonumber(score.Minutes) or 30) * 60000
 local DEFAULT <const> = tonumber(score.Default) or 20
+local GROUP_MAX <const> = 40
 local SWEEP <const> = 600000
 
+local actions <const> = settings.Actions or {}
 local action = score.Action or "log"
 
 if action ~= "log" and action ~= "kick" then
@@ -25,7 +26,11 @@ if action ~= "log" and action ~= "kick" then
     action = "log"
 end
 
-local points <const> = {}
+local points <const> = {
+    speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10, entityAmbient = 10,
+    skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, captureBlocked = 10,
+    honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30,
+}
 
 for reason, value in pairs(score.Points or {}) do
     if tonumber(value) then
@@ -35,15 +40,36 @@ for reason, value in pairs(score.Points or {}) do
     end
 end
 
-local fromClient <const> = {}
+--@ [reason] = name of its group. A group is one reason and has a limit of its own
+local groupOf <const> = {}
+local groupMax <const> = {}
 
-for reason, value in pairs(score.Client or {}) do
-    fromClient[reason] = value == true or nil
+local function group(name, max, reasons)
+    groupMax[name] = math.min(LIMIT - 1, math.max(0, tonumber(max) or groupMax[name] or GROUP_MAX))
+
+    for i = 1, #reasons do
+        groupOf[reasons[i]] = name
+    end
+end
+
+--@ Also there when the config does not have them, an own list only adds to it
+group("client", nil, {
+    "guardDecoy", "guardModifier", "guardAnim", "guardWeapon", "guardBones", "guardResource", "guardSilent", "guardMissing", "guardDevtools",
+    "logsStopped", "captureStopped", "captureBlocked", "skin", "skinReport", "weaponskin", "weaponskin_self", "weaponskinReport", "ammo",
+})
+group("connection", nil, { "speed", "fly", "fastMelee", "meleeReach", "farmEarly", "farmFar" })
+group("hidden", nil, { "noclip", "godmode", "invisible" })
+
+for name, own in pairs(score.Groups or {}) do
+    if type(own) == "table" and (own.Reasons == nil or type(own.Reasons) == "table") then
+        group(name, own.Max, own.Reasons or {})
+    else
+        Console.warning("anticheat", "Score.Groups.%s has to be a table with Max and Reasons", tostring(name))
+    end
 end
 
 --@ [license] = { [reason] = { value, at } }. By license, so leaving and coming back does not empty it
 local people = {}
-local sweptAt = 0
 
 local function keyOf(playerId)
     return GetPlayerIdentifierByType(tostring(playerId), "license") or ("id:%s"):format(playerId)
@@ -54,41 +80,25 @@ local function valueOf(entry, now)
 end
 
 local function total(person, now)
-    local server, client, reasons = 0.0, 0.0, 0
+    local sum, reasons, groups = 0.0, 0, {}
 
     for reason, entry in pairs(person) do
-        local value <const> = valueOf(entry, now)
+        local value <const>, name <const> = valueOf(entry, now), groupOf[reason]
 
         if value <= 0.0 then
             person[reason] = nil
+        elseif name then
+            groups[name] = (groups[name] or 0.0) + value
         else
-            reasons = reasons + 1
-
-            if fromClient[reason] then
-                client = client + value
-            else
-                server = server + value
-            end
+            sum, reasons = sum + value, reasons + 1
         end
     end
 
-    return server + math.min(client, CLIENT_MAX), reasons
-end
-
-local function sweep(now)
-    if now - sweptAt < SWEEP then
-        return
+    for name, value in pairs(groups) do
+        sum, reasons = sum + math.min(value, groupMax[name]), reasons + 1
     end
 
-    sweptAt = now
-
-    for key, person in pairs(people) do
-        total(person, now)
-
-        if not next(person) then
-            people[key] = nil
-        end
-    end
+    return sum, reasons
 end
 
 local function describe(person, sum, now)
@@ -109,11 +119,18 @@ local function describe(person, sum, now)
     return ("%.0f points: %s"):format(sum, table.concat(parts, ", ")):sub(1, 500)
 end
 
-AddEventHandler("esx:playerFlagged", function(playerId, reason)
+AddEventHandler("esx:playerFlagged", function(playerId, reason, _, override)
     playerId = tonumber(playerId)
 
     if not playerId or reason == REASON or type(reason) ~= "string" or (Core.GuessReasons and Core.GuessReasons[reason])
         or not GetPlayerName(playerId) then
+        return
+    end
+
+    local done <const> = override or actions[reason] or settings.Action
+
+    --@ Already on the way out, a kick now would cut a ban short
+    if done == "kick" or done == "ban" or (Core.IsBeingBanned and Core.IsBeingBanned(playerId)) then
         return
     end
 
@@ -124,9 +141,6 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason)
     end
 
     local now <const> = GetGameTimer()
-
-    sweep(now)
-
     local key <const> = keyOf(playerId)
     local person = people[key]
 
@@ -145,17 +159,34 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason)
 
     local sum <const>, reasons <const> = total(person, now)
 
-    if sum < LIMIT or reasons < REASONS then
+    if sum < LIMIT or reasons < REASONS or actions[REASON] == false then
         return
     end
 
-    people[key] = nil
-    Core.Flag(playerId, REASON, describe(person, sum, now), action)
+    if Core.Flag(playerId, REASON, describe(person, sum, now), action) then
+        people[key] = nil
+    end
+end)
+
+CreateThread(function()
+    while true do
+        Wait(SWEEP)
+
+        local now <const> = GetGameTimer()
+
+        for key, person in pairs(people) do
+            total(person, now)
+
+            if not next(person) then
+                people[key] = nil
+            end
+        end
+    end
 end)
 
 ---@param playerId number
 ---@return number points
----@return table<string, number> reasons [reason] = points of it
+---@return table<string, number> reasons [reason] = points of it, before the limit of its group
 exports("getAntiCheatScore", function(playerId)
     playerId = tonumber(playerId)
 
