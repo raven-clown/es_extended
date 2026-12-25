@@ -61,7 +61,7 @@ Actions = {
 | Appearance | `pedmodel`, `skin`, `skinSubmit`, `skinReport`, `weaponskin`, `weaponskin_self`, `weaponskinReport` | See [Skin and outfits](skin-and-outfits.md) and [Weapon skins](weapon-skins.md) |
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
-| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
+| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs`, `billing`, `gangsystem`, `phone` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
 

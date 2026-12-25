@@ -446,6 +446,8 @@ function Core.MeetsRequirement(xPlayer, require)
 end
 
 local flagged = {}
+--@ [playerId][reason] = { count, detail } of reports that came during the cooldown
+local held = {}
 local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown or 10000
 local actions <const> = Config.AntiCheat and Config.AntiCheat.Actions or {}
 
@@ -488,6 +490,7 @@ end
 AddEventHandler("playerDropped", function()
     buckets[source] = nil
     flagged[source] = nil
+    held[source] = nil
     forget(ESX.Players[source])
 end)
 
@@ -501,8 +504,42 @@ exports("flag", function(playerId, reason, detail)
     Core.Flag(playerId, reason:sub(1, 32), detail and tostring(detail):sub(1, 500) or nil)
 end)
 
+--@ One line at the end of the cooldown for all that came meanwhile, so a different detail is not lost and nobody can fill the log
+local function hold(playerId, reason, detail, action)
+    local player = held[playerId]
+
+    if not player then
+        player = {}
+        held[playerId] = player
+    end
+
+    local entry = player[reason]
+
+    if entry then
+        entry.count, entry.detail = entry.count + 1, detail
+        return
+    end
+
+    entry = { count = 1, detail = detail }
+    player[reason] = entry
+
+    SetTimeout(math.max(0, flagged[playerId][reason] - GetGameTimer()) + 1, function()
+        if held[playerId] ~= player then
+            return
+        end
+
+        player[reason] = nil
+
+        if entry.count > 1 then
+            entry.detail = ("%s (%d reports since the last line)"):format(entry.detail or "no detail", entry.count)
+        end
+
+        Core.Flag(playerId, reason, entry.detail, action)
+    end)
+end
+
 ---A flag that Config.AntiCheat.Action never touches. It is a log until Actions names the reason
----@return boolean taken false when it was not written: held back by the cooldown, a player who is not here or values that do not fit
+---@return boolean taken false when nobody will hear of it: a player who is not here or values that do not fit
 function Core.Report(playerId, reason, detail)
     playerId = tonumber(playerId)
 
@@ -514,7 +551,18 @@ function Core.Report(playerId, reason, detail)
 
     local action = actions[reason]
 
-    return action == false or Core.Flag(playerId, reason, detail and tostring(detail):sub(1, 500) or nil, action or "log")
+    if action == false then
+        return true
+    end
+
+    action = action or "log"
+    detail = detail and tostring(detail):sub(1, 500) or nil
+
+    if not Core.Flag(playerId, reason, detail, action) then
+        hold(playerId, reason, detail, action)
+    end
+
+    return true
 end
 
 exports("report", Core.Report)

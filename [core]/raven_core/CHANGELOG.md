@@ -12,6 +12,9 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 
 All four are off, and the three reasons stay a log until `Actions` names them
 
+### Changed
+- `report` answers `true` during the cooldown too, so the resource that asked does not print a line of its own each time. What came meanwhile is written as one line at the end of the cooldown
+
 ## [3.11.0] - 2026-12-25
 
 ### Added

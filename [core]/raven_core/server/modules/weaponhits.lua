@@ -55,7 +55,14 @@ function Core.WeaponLost(playerId, weaponName)
     entry[weaponName] = GetGameTimer()
 end
 
---@ Peds the game of this player runs hit with the same event, so the weapon has to be in their own hand or the event has to name them
+--@ Something other than a player that the game of this player runs
+local function isTheirs(entity, playerId)
+    return entity ~= 0 and DoesEntityExist(entity) and not (GetEntityType(entity) == 1 and IsPedAPlayer(entity))
+        and NetworkGetEntityOwner(entity) == playerId
+end
+
+--@ Peds the game of this player runs hit with the same event, so the weapon has to be in their own hand or the event has to name them.
+--@ A name that does not hold up here says nothing, the hand decides then
 local function isShooter(playerId, data, hash, weapon)
     local ped = GetPlayerPed(playerId)
 
@@ -64,7 +71,13 @@ local function isShooter(playerId, data, hash, weapon)
     end
 
     if data.damageType ~= ON_PLAYER and (data.parentGlobalId or 0) ~= 0 then
-        return weapon ~= nil and NetworkGetEntityFromNetworkId(data.parentGlobalId) == ped
+        local source = NetworkGetEntityFromNetworkId(data.parentGlobalId)
+
+        if source == ped and weapon then
+            return true
+        elseif isTheirs(source, playerId) then
+            return false
+        end
     end
 
     return unsigned(GetSelectedPedWeapon(ped)) == hash and (weapon ~= nil or GetVehiclePedIsIn(ped, false) == 0)

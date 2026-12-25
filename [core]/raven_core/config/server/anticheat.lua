@@ -18,7 +18,7 @@ Config.AntiCheat = {
     --@ captureBlocked (screen capture tests time out while the connection is fine)
     --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing guardDevtools,
     --@ client reports that stay 'log' even when Action is 'kick'
-    --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs (used from far away, a win that was not possible,
+    --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs billing gangsystem phone (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
     --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished

@@ -1,6 +1,7 @@
 local handlers, reports, warnings, cancelled, now = {}, {}, {}, 0, 0
 local PISTOL <const>, TURRET <const>, UNARMED <const> = 453432689, -123456, -1569615261
 local owned, hand, vehicle, admins, exempted = {}, {}, {}, {}, {}
+local entities = { [555] = { owner = 7 }, [556] = { owner = 8 }, [800] = { owner = 8, player = true } }
 
 local function boot(onHit, extra)
     handlers, reports, warnings, cancelled, now = {}, {}, {}, 0, 100000
@@ -25,6 +26,10 @@ local function boot(onHit, extra)
     GetSelectedPedWeapon = function(ped) return hand[ped // 100] or UNARMED end
     GetVehiclePedIsIn = function(ped) return vehicle[ped // 100] or 0 end
     NetworkGetEntityFromNetworkId = function(id) return id end
+    DoesEntityExist = function(entity) return entities[entity] ~= nil end
+    GetEntityType = function() return 1 end
+    IsPedAPlayer = function(entity) return entities[entity].player == true end
+    NetworkGetEntityOwner = function(entity) return entities[entity].owner end
     load_module("raven_core/server/modules/weaponhits.lua")
 end
 
@@ -106,6 +111,18 @@ test("hits_of_peds_are_not_the_players", function()
     hand[7] = nil
     hit(3, { damageType = 2, parentGlobalId = 700 })
     eq(#reports, 1, "the event names the player")
+end)
+
+test("a_name_that_does_not_hold_up_excuses_nobody", function()
+    for _, id in ipairs({ 556, 800, 12345 }) do
+        boot(true)
+        hit(3, { damageType = 2, parentGlobalId = id })
+        eq({ id, #reports }, { id, 1 })
+        boot(true)
+        hand[7] = nil
+        hit(3, { damageType = 2, parentGlobalId = id })
+        eq({ id, #reports }, { id, 0 })
+    end
 end)
 
 test("a_weapon_missing_from_the_list_counts_on_foot_and_in_hand", function()
