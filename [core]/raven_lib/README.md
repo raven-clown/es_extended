@@ -15,6 +15,9 @@ Shared Lua libraries for the raven resources. Nothing runs inside raven_lib itse
 | Messages | shared | every resource with messages |
 | Rows | shared | raven_garage, raven_admin |
 | Hooks | shared | every resource with `Config.Hooks` |
+| Marks | shared | raven_billing |
+| Locks | server | raven_billing |
+| Wallet | server | raven_billing |
 
 ## Requirements
 
@@ -267,6 +270,27 @@ Runs the functions in `Config.Hooks`, so a mistake in one never stops the resour
 | `RavenHooks.run(name, ...)` | Hooks that run after something happened. They start at once in a thread of their own, so a hook that waits holds nothing up |
 | `RavenHooks.blocks(name, ...)` | Hooks that answer `true` to hold something back. A hook that fails counts as `true`, a missing one as `false` |
 | `RavenHooks.ask(name, fallback, ...)` | Hooks that answer with a value. `fallback` is used when the hook is missing, fails or returns nil |
+
+## Marks, locks and wallet (server)
+
+For a resource that takes money from a player and writes in a table of its own what it was for. No single query does both, so a crash in between would lose the money or take it twice. Each payment gets a number, and the player carries that number in the same row as the money until the payment is finished.
+
+```lua
+server_scripts {
+    "@raven_lib/shared/domain/marks.lua",
+    "@raven_lib/adapters/locks.lua",
+    "@raven_lib/adapters/wallet.lua",
+}
+```
+
+1. Write the payment with the state `RavenMarks.BEGUN` and a number from `RavenMarks.stamp(last, os.time())`
+2. `wallet.touch(player, { { "money", -500 } }, number, "Bill")` takes the money and marks the player, or does neither
+3. `wallet.saved(identifier, number)` saves the player and answers `true` once the row in the database has the mark
+4. Finish the payment in the table, then `wallet.unmark(identifier, number)`
+
+After a crash `RavenMarks.next(number, state, player, age, patience)` answers for every payment that is not finished whether to go on, to cancel it, to give the money, or to wait for the player. A payment to a player is `OWED` and carries the number below zero, `RavenMarks.given(number)`.
+
+`RavenWallet.new(options)` needs `player(identifier)`, `save(playerId)` and `saved(identifier)`, described at the top of `adapters/wallet.lua`. `RavenLocks.new().run(keys, fn, ...)` lets one after the other in, for example with the identifier as the key. Several keys are always taken in the same order, so two never wait for each other forever.
 
 ## Store view (client)
 

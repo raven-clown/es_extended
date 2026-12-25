@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_trunk"
 description "Vehicle trunk storage for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "1.13.0"
+version "1.14.0"
 
 dependencies {
     "raven_core",

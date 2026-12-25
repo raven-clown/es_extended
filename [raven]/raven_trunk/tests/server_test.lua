@@ -181,6 +181,26 @@ test("the_owner_opens_the_trunk_and_moves_items", function()
     eq(world.logs[#world.logs], { "Trunk take", "Player1 [1] took bread x1 from trunk ABC 123" })
 end)
 
+test("who_owes_a_bill_puts_no_cash_away_but_everything_else_works", function()
+    load()
+    local asked = {}
+    exports.raven_billing = { isBlocked = function(_, playerId, act, amount)
+        asked[#asked + 1] = { playerId, act, amount }
+        return true, "You owe $500"
+    end }
+    local will = Config.Hooks.WillMove
+    eq(will(1, "ABC 123", "put", "accounts", "money", 400, "char:one"), true, "raven_billing is not here")
+    world.running.raven_billing = true
+    eq({ will(1, "ABC 123", "put", "accounts", "money", 400, "char:one") }, { false, "You owe $500" })
+    eq(asked, { { 1, "trunk", 400 } })
+    eq(will(1, "ABC 123", "put", "accounts", "black_money", 400, "char:one"), true)
+    eq(will(1, "ABC 123", "take", "accounts", "money", 400, "char:one"), true)
+    eq(will(1, "ABC 123", "put", "items", "bread", 1, "char:one"), true)
+    eq(#asked, 1)
+    exports.raven_billing = nil
+    eq(will(1, "ABC 123", "put", "accounts", "money", 400, "char:one"), true, "raven_billing gives no answer")
+end)
+
 test("a_stranger_cannot_open_an_owned_trunk", function()
     load()
     fire(2, "raven_trunk:open", 7)
