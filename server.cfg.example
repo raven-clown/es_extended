@@ -154,6 +154,7 @@ set raven_logs_gameshop ""                                               # raven
 set raven_logs_radio ""                                                  # raven_radiolist, SQL only unless discord = true in raven_logs
 set raven_logs_banking ""                                                # raven_banking, SQL only unless discord = true in raven_logs
 set raven_logs_billing ""                                                # raven_billing, SQL only unless discord = true in raven_logs
+set raven_logs_market ""                                                 # raven_market, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -321,6 +322,10 @@ ensure raven_phone
 ## Gangs, families and clubs next to the job. Optional. Its tables are made when it starts. The first gang is founded by an admin or by the job
 ## "council" from its window, see Config.Council. Its vehicles need raven_garage, without it they are not in the window.
 ensure raven_gangsystem
+
+## Shops that sell to players: a general shop for cash or bank, a gang shop for tickets, the welfare and the rewards of a gang. Optional.
+## Needs oxmysql and raven_lib. The gang popups need raven_gangsystem, vehicles in the gang shop raven_garage.
+ensure raven_market
 
 ## Old rows deleted from the database on a schedule, and props in the hand or on the back without objects of the network.
 ## Nothing is deleted until its config says so.

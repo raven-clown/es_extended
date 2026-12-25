@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.14.0] - 2026-12-25
+
+In a config you already changed:
+- Copy the line `market` of `Config.Categories` from `config/config.general.lua` when you use raven_market
+
+### Added
+- Category `market` for raven_market
+
 ## [1.13.0] - 2026-12-24
 
 In a config you already changed:
