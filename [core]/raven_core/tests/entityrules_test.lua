@@ -1,5 +1,5 @@
 local handlers, reports, flags, warnings, cancelled, tracked = {}, {}, {}, {}, 0, {}
-local population, convar, admins, now = {}, "true", {}, 1000
+local population, convar, admins, now, bucket = {}, "true", {}, 1000, 0
 
 local function hash(name)
     local value = 7
@@ -9,7 +9,7 @@ end
 
 local function boot(entities, extra)
     handlers, reports, flags, warnings, cancelled, tracked = {}, {}, {}, {}, 0, {}
-    population, admins, now = {}, {}, 1000
+    population, admins, now, bucket = {}, {}, 1000, 0
     Config = {
         Accounts = {}, RateLimits = {}, Functions = { Server = {}, Client = {} }, AntiCheat = { Entities = entities },
         ModelSets = { planes = { "jet", hash("titan") }, tracks = { "loop" }, odd = { {} } },
@@ -31,7 +31,7 @@ local function boot(entities, extra)
     GetEntityModel = function(entity) return population[entity].model end
     GetEntityType = function(entity) return population[entity].kind end
     GetEntityPopulationType = function(entity) return population[entity].pop end
-    GetEntityRoutingBucket = function(entity) return population[entity].bucket or 0 end
+    GetPlayerRoutingBucket = function() return bucket end
     GetVehicleType = function() return "plane" end
     NetworkGetEntityOwner = function(entity) return population[entity].owner end
     exports = setmetatable({}, { __call = function() end })
@@ -58,8 +58,8 @@ local function loaded(...)
     now = now + 30000
 end
 
-local function create(entity, kind, model, pop, owner, player, bucket)
-    population[entity] = { kind = kind, model = type(model) == "string" and hash(model) or model, pop = pop or 7, owner = owner or 7, player = player, bucket = bucket }
+local function create(entity, kind, model, pop, owner, player)
+    population[entity] = { kind = kind, model = type(model) == "string" and hash(model) or model, pop = pop or 7, owner = owner or 7, player = player }
     for _, fn in ipairs(handlers.entityCreating) do fn(entity) end
 end
 
@@ -96,13 +96,13 @@ test("what_the_server_allowed_gets_through_a_set", function()
     create(4, 2, "jet")
     eq(cancelled, 1)
     Core.AllowServerEntity("jet")
-    Core.AuthorizeEntity(7, "jet")
     create(5, 2, "jet", 5, 9)
-    create(6, 2, "jet", 5)
-    eq({ cancelled, #reports }, { 3, 1 })
-    create(7, 2, "jet")
-    create(8, 2, "jet")
-    eq({ cancelled, #reports }, { 3, 1 }, "traffic did not use the permits up")
+    eq({ cancelled, #reports }, { 2, 1 })
+    create(6, 2, "jet")
+    eq({ cancelled, #reports }, { 2, 1 }, "traffic did not use the permit up")
+    Core.AuthorizeEntity(7, "jet")
+    create(7, 2, "jet", 5)
+    eq({ cancelled, #reports }, { 2, 1 }, "a script that let go of it at once")
 end)
 
 test("sets_given_as_true_are_told", function()
@@ -158,9 +158,12 @@ test("the_ambient_check_leaves_others_alone", function()
     for i = 1, 5 do create(i, 2, "car", 5, 8) end
     for i = 6, 9 do create(i, 1, "ped", 6, 7, true) end
     for i = 10, 13 do create(i, 2, "car", 5, 0) end
+    Core.AuthorizeEntity(7, "car", 4)
+    for i = 14, 17 do create(i, 2, "car", 5) end
     for i = 18, 21 do create(i, 2, "car", 7) end
     Core.PopulatedBuckets = { [3] = true }
-    for i = 22, 25 do create(i, 2, "car", 5, 7, nil, 3) end
+    bucket = 3
+    for i = 22, 25 do create(i, 2, "car", 5) end
     eq({ #reports, cancelled }, { 0, 0 })
 end)
 

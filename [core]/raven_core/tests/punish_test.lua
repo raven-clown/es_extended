@@ -142,10 +142,25 @@ test("a_burst_of_reports_kicks_once", function()
     boot({ Actions = { crafting = "kick" } })
     for _ = 1, 50 do eq(Core.Report(7, "crafting", "x"), true) end
     eq({ #dropped, #printed }, { 1, 2 })
+    now = now + 20000
+    Core.Report(7, "crafting", "still here")
+    eq({ #dropped, #printed }, { 1, 3 }, "who stays is still written down")
     source = 7
     TriggerEvent("playerDropped")
     Core.Report(7, "crafting", "x")
     eq(#dropped, 2, "the next player with this id")
+end)
+
+test("a_long_detail_is_not_cut_inside_a_letter", function()
+    boot({})
+    local timers = {}
+    SetTimeout = function(_, fn) timers[#timers + 1] = fn end
+    Core.Report(7, "crafting", "a")
+    Core.Report(7, "crafting", "x" .. ("ก"):rep(40))
+    Core.Report(7, "crafting", "b")
+    now = now + 10001
+    timers[1]()
+    eq(printed[2]:match("crafting: (.+)$"), "x" .. ("ก"):rep(29) .. "; b (2 reports since the last line)")
 end)
 
 test("reports_during_the_cooldown_become_one_line_at_its_end", function()

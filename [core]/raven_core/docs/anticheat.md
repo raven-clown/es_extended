@@ -119,7 +119,7 @@ The lists are in `config/server/modelsets.lua`. Change them, or add one of your 
 
 `Entities.Ambient` limits random peds and vehicles on servers that have none. It is off by default and only works without random peds and traffic. The core sees that by `onesync_population false` in server.cfg, or by the values of `Config.Multipliers` all being 0. When a script of yours turns them off, set `Ambient.TurnedOff = true`. In every other case the check stays off and the console says so.
 
-A few can still come from the game, so `Burst` and `Refill` give each player a quota. Over it the player is reported as `entityAmbient`, a log until `Actions` names it. `Block = true` also refuses them. The first 30 seconds after a character is loaded do not count, and neither do dimensions with `population = true`.
+A few can still come from the game or from a script that lets go of an entity at once, so `Burst` and `Refill` give each player a quota. What `authorizeEntity` allowed does not count. Over it the player is reported as `entityAmbient`, a log until `Actions` names it. `Block = true` also refuses them. The first 30 seconds after a character is loaded do not count, and neither do dimensions with `population = true`.
 
 ### Cleaning up after a cheater
 

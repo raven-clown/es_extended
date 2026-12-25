@@ -506,6 +506,19 @@ end)
 
 local HELD_DETAILS <const> = 5
 
+--@ Never in the middle of a letter, Thai ones take three bytes
+local function cut(text, size)
+    if #text <= size then
+        return text
+    end
+
+    while size > 0 and text:byte(size + 1) & 0xC0 == 0x80 do
+        size = size - 1
+    end
+
+    return text:sub(1, size)
+end
+
 --@ The first ones and the newest stay, so nothing pushes them all out
 local function addDetail(entry, detail)
     local list <const> = entry.details
@@ -528,7 +541,7 @@ local function writeHeld(playerId, reason, entry)
 
     if entry.count > 1 then
         for i = 1, #entry.details do
-            entry.details[i] = entry.details[i]:sub(1, 90)
+            entry.details[i] = cut(entry.details[i], 90)
         end
 
         detail = ("%s (%d reports since the last line)"):format(detail and table.concat(entry.details, "; ") or "no detail", entry.count)
@@ -598,18 +611,18 @@ function Core.Report(playerId, reason, detail)
     end
 
     action = action or "log"
-    detail = detail and tostring(detail):sub(1, 500) or nil
+    detail = detail and cut(tostring(detail), 500) or nil
 
     if action ~= "log" then
         local done = punished[playerId]
 
         if done and done[reason] then
-            return true
+            action = "log"
+        else
+            done = done or {}
+            done[reason] = true
+            punished[playerId] = done
         end
-
-        done = done or {}
-        done[reason] = true
-        punished[playerId] = done
     end
 
     if not Core.Flag(playerId, reason, detail, action) then

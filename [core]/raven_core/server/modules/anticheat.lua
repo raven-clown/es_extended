@@ -805,16 +805,14 @@ if entities.Enabled ~= false then
             return
         end
 
-        --@ A permit is for what a script creates, traffic of the same model must not use it up
-        if scripted then
-            if take(serverPermits, model & 0xFFFFFFFF) then
-                uncounted[entity] = true
-                return
-            end
+        --@ These permits are for everybody, traffic of the same model must not use them up
+        if scripted and take(serverPermits, model & 0xFFFFFFFF) then
+            uncounted[entity] = true
+            return
+        end
 
-            if take(authorized[owner], model & 0xFFFFFFFF) then
-                return
-            end
+        if take(authorized[owner], model & 0xFFFFFFFF) then
+            return
         end
 
         if set then
@@ -828,7 +826,7 @@ if entities.Enabled ~= false then
         end
 
         if ambient then
-            if Core.Ambient.refuses(owner, kind, model, GetEntityRoutingBucket(entity)) then
+            if Core.Ambient.refuses(owner, kind, model, GetPlayerRoutingBucket(owner)) then
                 CancelEvent()
             elseif Core.Leftovers then
                 Core.Leftovers.expect(entity, owner)
