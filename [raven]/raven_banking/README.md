@@ -381,7 +381,7 @@ It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, nu
 
 `config/functions/config.functions.server.lua` has the rules that hold: `WillOpen`, `WillMove`, `WillCreate`, `WillClose`, `WillInvite` and `WillPrint` can say no with a reason, `Fee` changes what it costs, `CanBeSeen` hides somebody from the list of players close by. `Opened`, `Closed`, `Moved`, `Created`, `Joined` and `ClosedAccount` run afterwards.
 
-`WillMove` asks raven_billing out of the box, while it runs, whether somebody with open bills may send money out of their main account to others. If you keep your old file, copy that part over.
+`WillMove` asks raven_billing out of the box, while it runs, whether somebody with open bills may send money out of their main account or their savings to others. Between their own accounts it goes as before. If you keep your old file, copy that part over.
 
 `config/functions/config.gangs.server.lua` asks the gangs who is in them and what a member may do.
 

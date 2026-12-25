@@ -641,6 +641,34 @@ test("hook: open bills hold back what leaves the main account, not bills and not
     assert(out("pay", OMAR, "main:omar", "main:kim", 500, {}))
 end)
 
+test("hook: open bills hold back savings that go to somebody else, not what stays with the player", function()
+    local owes = true
+    start(function()
+        W.running.raven_billing = true
+        exports.raven_billing = { isBlocked = function(_, playerId, act)
+            if act == "savings" and playerId == OMAR and owes then
+                return true, "Pay your bills first"
+            end
+            return false
+        end }
+    end)
+    local _, savings = out("create", OMAR, "personal", {})
+    local _, other = out("create", OMAR, "personal", {})
+    local _, saras = out("create", SARA, "personal", {})
+    assert(out("add", savings, 5000))
+    assert(out("add", saras, 5000))
+    eq({ out("pay", OMAR, savings, "main:kim", 100, {}) }, { false, "Pay your bills first" })
+    eq({ out("makeEnvelope", OMAR, savings, 100, { shares = 1 }) }, { false, "Pay your bills first" })
+    assert(out("pay", OMAR, savings, other, 100, {}))
+    assert(out("pay", OMAR, savings, "main:omar", 100, {}))
+    assert(out("payBill", OMAR, savings, 100, { ref = "a" }))
+    assert(out("pay", OMAR, filled(), "main:kim", 100, {}), "the money of the gang is not theirs")
+    assert(out("pay", SARA, saras, "main:kim", 100, {}))
+    owes = false
+    assert(out("pay", OMAR, savings, "main:kim", 100, {}))
+    eq(balance(savings), 4600)
+end)
+
 --@ When a gang is gone
 
 test("gone: the money waits while the gang can come back, and is there when it does", function()

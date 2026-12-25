@@ -13,12 +13,14 @@ Config.Hooks.WillOpen = function(playerId, place)
 end
 
 --@ Before money moves. action is "deposit", "withdraw", "transfer", "envelope" or "bill", target is the account a transfer goes to.
---@ The default asks raven_billing, while it runs, whether somebody with open bills may send money out of their main account to others
+--@ The default asks raven_billing, while it runs, whether somebody with open bills may send money out of their main account or their
+--@ savings to others
 Config.Hooks.WillMove = function(playerId, action, account, amount, target)
     local sends = action == "envelope" or action == "transfer" and not (target and target.owner == account.owner)
-    if sends and account.kind == "main" and GetResourceState("raven_billing") == "started" then
+    local act = account.kind == "main" and "bank" or account.kind == "personal" and "savings"
+    if sends and act and GetResourceState("raven_billing") == "started" then
         local ok, blocked, why = pcall(function()
-            return exports.raven_billing:isBlocked(playerId, "bank", amount)
+            return exports.raven_billing:isBlocked(playerId, act, amount)
         end)
         if ok and blocked then
             return false, why
