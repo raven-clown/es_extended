@@ -52,7 +52,8 @@ test("without colours only plain text is left", () => {
   assert.deepEqual(read('<b>a</b><br><span style="color:red">b</span>', false), [{ text: "a" }, { text: " " }, { text: "b" }]);
 });
 
-// Twice the text may take twice as long, on a slow computer too. The quickest of a few runs leaves out what else was going on
+// Eight times the text may take eight times as long, 64 times when it is read over and over. What lies between is room for a
+// busy computer, and the quickest of a few runs leaves out most of what else was going on
 const quickest = (work, text) => {
   let least = Infinity;
   for (let i = 0; i < 5; i++) {
@@ -63,8 +64,8 @@ const quickest = (work, text) => {
   return least;
 };
 const grows = (work, make) => {
-  const [once, twice] = [quickest(work, make(10000)), quickest(work, make(20000))];
-  assert.ok(twice < once * 3 + 5, `${make(2)}: ${once.toFixed(1)} ms, twice as much ${twice.toFixed(1)} ms`);
+  const [short, long] = [quickest(work, make(2500)), quickest(work, make(20000))];
+  assert.ok(long < short * 24 + 100, `${make(2)}: ${short.toFixed(1)} ms, eight times as much ${long.toFixed(1)} ms`);
 };
 
 for (const part of ["<a ", '<a "', "<a \"'", "<a '\"' ", "<script ", "<!--", "<script></script ", "<b>x", "<span>x", "</b>", "&", "<a style="]) {
@@ -81,8 +82,28 @@ test("a long text of one tag, or of tags in each other, takes no longer than its
 test("a sign without an end keeps what comes after it", () => {
   assert.deepEqual(read("<a <b>x</b>"), [{ text: "<a " }, { text: "x", bold: true }]);
   assert.deepEqual(read("<b x=1<2>c</b>"), [{ text: "<b x=1<2>c" }]);
-  assert.equal(plain("<script <b>x</b>"), "<script x");
   assert.equal(plain('<span title="a<b>c">x</span>'), "x");
+});
+
+test("what stands inside of a script stays out, whatever its attributes hold", () => {
+  for (const source of [
+    '<script a="<">steal()</script>Ann',
+    '<iframe srcdoc="<p>hi</p>">fallback</iframe>Ann',
+    "<style title='a<b'>*{color:red}</style>Ann",
+    '<template a="<b>">hidden <span style="color:red">x</span></template>Ann',
+    '<script a="x>steal()</script>Ann',
+  ]) {
+    assert.deepEqual(read(source), [{ text: "Ann" }], source);
+  }
+  assert.equal(plain("Ann<script steal()"), "Ann");
+});
+
+test("a colour and bold last until their own end, however many tags are in between", () => {
+  const many = (text) => text.repeat(100);
+  assert.deepEqual(read(`<span style="color:red">${many("<span>")}in${many("</span>")}tail</span>out`), [{ text: "in", color: "red" }, { text: "tail", color: "red" }, { text: "out" }]);
+  assert.deepEqual(read(`<b>${many("<b>")}in${many("</b>")}tail</b>out`), [{ text: "in", bold: true }, { text: "tail", bold: true }, { text: "out" }]);
+  assert.deepEqual(read(`${many('<span style="color:red">')}<span style="color:blue">x`), [{ text: "x", color: "blue" }]);
+  assert.deepEqual(read("</b><b>a</strong>b</b>c"), [{ text: "a", bold: true }, { text: "b", bold: true }, { text: "c" }]);
 });
 
 test("a cell has words and buttons", () => {
