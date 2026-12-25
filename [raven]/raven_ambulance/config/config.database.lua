@@ -41,12 +41,17 @@ function Config.DatabaseReady(start)
     MySQL.ready(start)
 end
 
+---@return boolean
+local function hasColumn(name)
+    return ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { CASES, name }) ~= nil
+end
+
 --@ The columns 1.0.0 did not have, and its cases in the tables that are new. The columns come last: as long as one is missing all of it runs
 --@ again, and running it twice changes nothing
-local function upgrade()
+local function upgradeCrew()
     local missing = {}
     for _, column in ipairs({ { "taken", "INT UNSIGNED NOT NULL DEFAULT 0" }, { "arrived", "INT UNSIGNED NOT NULL DEFAULT 0" }, { "zone", "VARCHAR(40) NOT NULL DEFAULT '', ADD KEY `zone` (`zone`, `ended`)" } }) do
-        if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { CASES, column[1] }) then
+        if not hasColumn(column[1]) then
             missing[#missing + 1] = column
         end
     end
@@ -61,6 +66,17 @@ local function upgrade()
     for _, column in ipairs(missing) do
         ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(CASES, column[1], column[2]))
     end
+end
+
+--@ The column 1.1.0 did not have. An old case changed the last time when it ended, as far as anybody knows. New ones never have a 0, so a
+--@ start that stopped halfway goes on here
+local function upgradeChanged()
+    if not hasColumn("changed") then
+        ask("query", ("ALTER TABLE `%s` ADD COLUMN `changed` INT UNSIGNED NOT NULL DEFAULT 0, ADD KEY `changed` (`changed`)"):format(CASES))
+    end
+    repeat
+        local rows = int(ask("update", ("UPDATE `%s` SET `changed` = GREATEST(`ended`, 1) WHERE `changed` = 0 LIMIT 10000"):format(CASES)))
+    until rows < 10000
 end
 
 --@ Runs once when the resource starts. sql/raven_ambulance.sql has the same statements
@@ -111,9 +127,11 @@ function Config.DatabaseCreate()
             `taken` INT UNSIGNED NOT NULL DEFAULT 0,
             `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
             `zone` VARCHAR(40) NOT NULL DEFAULT '',
+            `changed` INT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`id`),
             KEY `step` (`step`),
             KEY `ended` (`ended`),
+            KEY `changed` (`changed`),
             KEY `bill` (`bill`),
             KEY `patient` (`patient`, `ended`),
             KEY `medic` (`medic`, `ended`),
@@ -165,7 +183,8 @@ function Config.DatabaseCreate()
             PRIMARY KEY (`patient`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(MARKED))
-    upgrade()
+    upgradeCrew()
+    upgradeChanged()
 end
 
 --@ The highest number there is, so new ones never meet an old one
@@ -232,11 +251,11 @@ end
 local function insertCase(queries, case)
     queries[#queries + 1] = { ([[
         INSERT INTO `%s` (`id`, `how`, `patient`, `patient_name`, `medic`, `medic_name`, `since`, `called`, `ended`, `cause`, `mode`, `place`, `x`, `y`, `z`, `fee`, `step`, `counts`,
-            `taken`, `arrived`, `zone`)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `taken`, `arrived`, `zone`, `changed`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ]]):format(CASES), {
         case.id, case.how, case.patient, case.patientName, case.medic or "", case.medicName or "", case.since, case.called or 0, case.ended, case.cause or 0, case.mode or "", case.place or "",
-        case.x, case.y, case.z, case.fee or 0, case.step or 0, case.counts and 1 or 0, case.taken or 0, case.arrived or 0, case.zone or "",
+        case.x, case.y, case.z, case.fee or 0, case.step or 0, case.counts and 1 or 0, case.taken or 0, case.arrived or 0, case.zone or "", case.ended,
     } }
     local crew = { table.unpack(case.crew or {}) }
     table.sort(crew, function(a, b)
@@ -402,6 +421,27 @@ function Config.DatabaseCount(from, to, medic)
     return rows
 end
 
+--@ Who worked on the cases that ended or whose fee moved between two moments. Not in it: who never arrived, and who treated themself.
+--@ Only a fee that is through counts as paid
+---@param since integer this moment counts
+---@param to integer this one does not
+---@return table[] { id, at, paid, about, member, name, counts, taken, arrived } the ones of a case next to each other, who took it first
+function Config.DatabaseWork(since, to)
+    local rows = ask("query", ([[
+        SELECT c.`id`, c.`ended` AS `at`, IF(c.`step` = 0, c.`paid`, 0) AS `paid`, c.`patient` AS `about`, r.`medic` AS `member`, r.`name`, r.`counts`, r.`taken`, r.`arrived`
+        FROM `%s` c JOIN `%s` r ON r.`case` = c.`id`
+        WHERE c.`changed` >= ? AND c.`changed` < ? AND r.`medic` <> c.`patient` AND (r.`arrived` > 0 OR r.`medic` = c.`medic`)
+        ORDER BY c.`id`, r.`role`, r.`taken`, r.`medic`
+    ]]):format(CASES, CREW), { since, to }) or {}
+    for _, row in ipairs(rows) do
+        for _, field in ipairs({ "id", "at", "paid", "counts", "taken", "arrived" }) do
+            row[field] = int(row[field])
+        end
+        row.counts = row.counts == 1
+    end
+    return rows
+end
+
 --@ How long a medic was on duty on a day, and how often they did not take a case
 ---@return integer duty, integer skips
 function Config.DatabaseDuty(day, medic)
@@ -438,9 +478,11 @@ end
 
 --@ The way of a fee, see server/fees.lua
 ---@param from integer
+---@param now integer os.time
 ---@return boolean changed false when somebody else did it already
-function Config.DatabaseFee(id, from, to, paid, bill)
-    return ask("update", ("UPDATE `%s` SET `step` = ?, `paid` = ?, `bill` = ? WHERE `id` = ? AND `step` = ?"):format(CASES), { to, paid, bill, id, from }) == 1
+function Config.DatabaseFee(id, from, to, paid, bill, now)
+    return ask("update", ("UPDATE `%s` SET `step` = ?, `paid` = ?, `bill` = ?, `changed` = GREATEST(`changed`, ?) WHERE `id` = ? AND `step` = ?"):format(CASES),
+        { to, paid, bill, now, id, from }) == 1
 end
 
 ---@return table|nil { step, paid, bill }
@@ -464,8 +506,24 @@ function Config.DatabaseFeesOpen()
 end
 
 --@ raven_billing says what a bill costs now and what was paid of it
-function Config.DatabaseBill(bill, fee, paid)
-    ask("update", ("UPDATE `%s` SET `fee` = ?, `paid` = ? WHERE `bill` = ? AND `bill` > 0"):format(CASES), { fee, paid, bill })
+---@param now integer os.time
+function Config.DatabaseBill(bill, fee, paid, now)
+    ask("update", ("UPDATE `%s` SET `fee` = ?, `paid` = ?, `changed` = GREATEST(`changed`, ?) WHERE `bill` = ? AND `bill` > 0"):format(CASES), { fee, paid, now, bill })
+end
+
+--@ Cases with a bill that may have changed while nobody listened, in the order of their id
+---@param after integer the last id that was seen
+---@param since integer everything that ended from then on, older ones only when they are not paid
+---@return table[] { id, bill, fee, paid }
+function Config.DatabaseBills(after, since, limit)
+    local rows = ask("query", ("SELECT `id`, `bill`, `fee`, `paid` FROM `%s` WHERE `id` > ? AND `bill` > 0 AND (`ended` >= ? OR `paid` < `fee`) ORDER BY `id` LIMIT ?"):format(CASES),
+        { after, since, limit }) or {}
+    for _, row in ipairs(rows) do
+        for _, field in ipairs({ "id", "bill", "fee", "paid" }) do
+            row[field] = int(row[field])
+        end
+    end
+    return rows
 end
 
 --@ Deletes some of what is too old
