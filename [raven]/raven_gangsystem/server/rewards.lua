@@ -76,11 +76,12 @@ local function read(row)
 end
 
 --@ Adds what waits in the database to what is known. Rewards are taken while it answers, so nothing is ever dropped here
----@return boolean read false when it has to be done again, which happens when somebody looks
+---@return boolean read false when it has to be done again, which the clock does, or somebody who looks
 function Rewards.read()
     if not State.on("prizes") then
         return true
     end
+    local again = late
     asked = GetGameTimer()
     local ok, rows = pcall(Config.DatabaseLoadRewards, os.time())
     late = not ok
@@ -92,6 +93,13 @@ function Rewards.read()
         if not waiting[row.id] and not gone[row.id] then
             waiting[row.id] = read(row)
         end
+    end
+    --@ Pages that are open showed the rewards without these
+    if again then
+        for _, kind in ipairs(kinds.list) do
+            Views.rank(kind.name)
+        end
+        Views.rank(PEOPLE)
     end
     return true
 end
@@ -237,7 +245,7 @@ function Rewards.set(actor, type, given)
         end
         --@ A month that is over still ends with the prizes it had
         if not Rankings.roll(true) then
-            return nil, "failed"
+            return nil, "month_open"
         end
         if not Config.DatabaseSetPrizes(Rankings.entry(actor, type, 0, Ranking.PRIZES), list and json.encode(list) or nil) then
             return nil, "failed"
@@ -314,7 +322,9 @@ function Rewards.give(actor, type, find, given, reason)
         if not Config.DatabaseAddRewards(rows) then
             return nil, "failed"
         end
-        Rewards.read()
+        if not Rewards.read() then
+            GangClock.plan()
+        end
         for _, good in ipairs(goods) do
             if gang then
                 State.write("reward", gang, actor, { thing = Goods.pack(good.kind, good.name, good.kind == Goods.VEHICLE and "" or good.count), title = "Reward given", log = "prizes", reason = reason })
@@ -350,19 +360,21 @@ end
 
 ---@return integer|nil at When the clock has to look again
 function Rewards.look()
-    if not next(marked) then
-        return nil
+    if next(marked) then
+        State.inTurn(function()
+            local ids = {}
+            for id in pairs(marked) do
+                ids[#ids + 1] = id
+            end
+            for _, id in ipairs(ids) do
+                leave(id)
+            end
+        end)
     end
-    State.inTurn(function()
-        local ids = {}
-        for id in pairs(marked) do
-            ids[#ids + 1] = id
-        end
-        for _, id in ipairs(ids) do
-            leave(id)
-        end
-    end)
-    return next(marked) and os.time() + 60 or nil
+    if late then
+        Rewards.read()
+    end
+    return (late or next(marked)) and os.time() + 60 or nil
 end
 
 ---@param gang table|nil Nothing for a citizen, who takes what is theirs
@@ -393,6 +405,7 @@ function Rewards.take(actor, gang, id)
         marked[id] = marked[id] or not heardBack or nil
         if not heardBack then
             Console.error("ranking", "the reward %d could not be marked as taken: %s", id, tostring(saved))
+            GangClock.plan()
         end
         if not saved or not heardBack then
             if marked[id] then
@@ -420,6 +433,7 @@ function Rewards.take(actor, gang, id)
             waiting[id], gone[id] = reward, nil
             if not leave(id) then
                 Console.error("ranking", "the reward %d of %s waits again, but that could not be saved", id, actor.name)
+                GangClock.plan()
             end
             return nil, left or "not_handed"
         end

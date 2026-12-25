@@ -112,6 +112,7 @@ Config.Locale = {
     no_group = "There are no points of this kind",
     no_points = "There are no points to take away",
     no_month = "Nothing is saved of this month",
+    month_open = "The month before is not closed yet. Try again in a minute",
     need_reason = "Write a reason, everybody can read it",
     in_gang = "Whoever is in a gang is not on the board of the citizens",
     unknown_thing = "One of these things does not exist. Look at the names again",

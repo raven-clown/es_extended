@@ -3261,8 +3261,12 @@ test("a_gang_that_is_disbanded_while_points_are_saved_harms_nobody", function()
     eq({ act(ROOT, "o_reward", "gang", gift(b)) }, { true })
 end)
 
+--@ The player is faster than the clock
+local function still() GangClock.plan = function() end end
+
 test("rewards_stay_while_others_are_read_and_when_that_fails", function()
     local a, b = ladder()
+    still()
     eq({ act(ROOT, "o_reward", "gang", gift(b)) }, { true })
     local seen
     local real = Config.DatabaseLoadRewards
@@ -3288,6 +3292,7 @@ end)
 
 test("a_reward_that_could_not_be_handed_over_or_put_back_is_not_lost", function()
     local _, b = ladder()
+    still()
     act(ROOT, "o_reward", "gang", gift(b))
     local id = look(2, "won").rows[1].id
     world.players[2].jam = 0
@@ -3317,6 +3322,7 @@ end
 
 test("a_reward_whose_way_back_was_not_answered_goes_out_once", function()
     local _, b = ladder()
+    still()
     E("addMember", b, 3)
     E("setRank", b, 3, 2)
     act(ROOT, "o_reward", "gang", gift(b))
@@ -3335,6 +3341,7 @@ end)
 
 test("a_reward_that_was_marked_without_an_answer_is_not_lost", function()
     local _, b = ladder()
+    still()
     act(ROOT, "o_reward", "gang", gift(b))
     local id = look(2, "won").rows[1].id
     unheard("DatabaseTakeReward")
@@ -3345,6 +3352,7 @@ end)
 
 test("a_reward_that_waits_is_free_in_the_database_as_soon_as_it_answers", function()
     local _, b = ladder()
+    still()
     act(ROOT, "o_reward", "gang", gift(b))
     local id = look(2, "won").rows[1].id
     world.players[2].jam = 0
@@ -3354,6 +3362,37 @@ test("a_reward_that_waits_is_free_in_the_database_as_soon_as_it_answers", functi
     eq({ GangRewards.look(), world.db.rewards[id].taken }, { nil, nil })
     ladder(nil, world.db)
     eq(#look(2, "won").rows, 1)
+end)
+
+test("the_clock_frees_a_reward_at_once_when_an_answer_got_lost", function()
+    for _, name in ipairs({ "DatabaseTakeReward", "DatabaseLeaveReward" }) do
+        local _, b = ladder()
+        act(ROOT, "o_reward", "gang", gift(b))
+        local id = look(2, "won").rows[1].id
+        world.players[2].jam = 0
+        local planned, plan = 0, GangClock.plan
+        GangClock.plan = function() planned = planned + 1 plan() end
+        if name == "DatabaseTakeReward" then unheard(name) else lost(name) end
+        act(2, "reward_take", b, id)
+        run()
+        eq({ name, planned, world.db.rewards[id].taken }, { name, 1, nil })
+        ladder(nil, world.db)
+        eq(#look(2, "won").rows, 1)
+    end
+end)
+
+test("rewards_that_could_not_be_read_show_up_by_themselves", function()
+    local _, b = ladder()
+    local planned = 0
+    GangClock.plan = function() planned = planned + 1 end
+    lost("DatabaseLoadRewards", 2)
+    eq({ act(ROOT, "o_reward", "gang", gift(b)) }, { true })
+    eq({ planned, #E("getRewards", 2, b).rows }, { 1, 0 })
+    local told_of, real = {}, GangViews.rank
+    GangViews.rank = function(type) told_of[type] = true real(type) end
+    eq({ GangRewards.look() ~= nil, next(told_of) }, { true, nil })
+    eq({ GangRewards.look(), told_of.gang, told_of["*"] }, { nil, true, true })
+    eq(#E("getRewards", 2, b).rows, 1)
 end)
 
 test("a_gang_that_is_disbanded_before_points_are_saved_harms_nobody", function()
@@ -3398,6 +3437,7 @@ end)
 
 test("a_database_that_is_down_is_not_asked_by_every_look", function()
     local a = ladder()
+    still()
     local asked = 0
     Config.DatabaseLoadRewards = function() asked = asked + 1 error("no database") end
     act(ROOT, "o_reward", "gang", gift(a))
@@ -3415,7 +3455,7 @@ test("a_month_that_can_not_close_is_closed_later_and_holds_up_nobody", function(
     nextMonth()
     eq({ E("addPoints", a, 3, "event") }, { 3 })
     lost("DatabaseCloseMonth")
-    eq({ act(ROOT, "o_prizes", "gang", false) }, { nil, "failed" })
+    eq({ act(ROOT, "o_prizes", "gang", false) }, { nil, "month_open" })
     eq({ #world.db.rewards, #look(2, "won").rows }, { 0, 0 })
     world.told = {}
     GangRankings.look()
