@@ -730,6 +730,35 @@ test("a call nobody of the queue can be asked for is loud for everybody, once", 
     fine()
 end)
 
+test("many calls nobody can be asked for go out a few at a time, and all of them do", function()
+    start(function(config)
+        config.Dispatch.near = 0
+    end, nil, 1)
+    for i = 1, 40 do
+        W.character("many" .. i)
+        W.enter(100 + i, "many" .. i, 100.0 + i)
+        W.kill(100 + i)
+    end
+    local function loud()
+        local n = 0
+        for _, message in ipairs(W.sent) do
+            n = n + (message.name == "raven_ambulance:call" and message.to == 11 and not message.args[7] and 1 or 0)
+        end
+        return n
+    end
+    local before, most = 0, 0
+    for i = 1, 40 do
+        W.events["raven_ambulance:ask"](100 + i, MedicWire.ASK.call)
+    end
+    for _ = 1, 100 do
+        W.run(100)
+        local now = loud()
+        most, before = math.max(most, now - before), now
+    end
+    eq({ most <= 10, before }, { true, 39 })
+    fine()
+end)
+
 test("one more medic is asked for in a message when nobody of the queue can be asked", function()
     start(function(config)
         config.Dispatch.join = false

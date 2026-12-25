@@ -9,6 +9,8 @@ local Wire, Zones = MedicWire, MedicZones
 local features <const>, settings <const> = Medics.book.features, Medics.book.settings
 local on <const>, rule <const> = features.dispatch, settings.dispatch
 local LOOK_MS <const>, WALK_MS <const>, STEP <const> = 500, 2000, 5
+--@ Cases every medic is told of in one look, the others follow in the next ones
+local SHOUTS <const> = 10
 
 --@ { [number] = job }, { [case] = job }, { [medicId] = work } and { [medicId] = job } who is being asked
 --@ job = { n, patients = { { case, playerId, name, identifier, till, phone, quiet } }, x, y, z, bucket, zone, called, calls, crew = { work, ... }, want,
@@ -251,7 +253,9 @@ function Dispatch.onUnheard(run)
     loud = run
 end
 
+---@return boolean told
 local function unheard(job)
+    local told = job.wanted ~= nil
     if job.wanted then
         for other in pairs(Medics.all()) do
             if not works[other] then
@@ -262,16 +266,17 @@ local function unheard(job)
     end
     for _, patient in ipairs(#job.crew == 0 and job.patients or {}) do
         if patient.quiet then
-            patient.quiet = false
+            patient.quiet, told = false, true
             loud(patient.playerId)
         end
     end
+    return told
 end
 
 --@ Looks at every job that needs a medic, the one that waits the longest first
 local function look()
     --@ { [bucket] = how many of the queue can be asked there }
-    local list, spare = sorted(), {}
+    local list, spare, shouts = sorted(), {}, SHOUTS
     for _, job in ipairs(list) do
         local offer = job.offer
         if offer and GetGameTimer() >= offer.till then
@@ -291,8 +296,8 @@ local function look()
             local left = spare[job.bucket] or 0
             if left > 0 and ask(job) then
                 spare[job.bucket] = left - 1
-            else
-                unheard(job)
+            elseif shouts > 0 and unheard(job) then
+                shouts = shouts - 1
             end
         end
     end

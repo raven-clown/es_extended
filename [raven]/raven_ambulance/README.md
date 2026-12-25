@@ -45,7 +45,7 @@ These are used when they run:
 | [raven_billing](../raven_billing/README.md) 1.2.0 | Fees as bills. Without it cash is taken, as much as the player has |
 | [raven_banking](../raven_banking/README.md) | The account that gets the cash when raven_billing is missing |
 | [raven_gangsystem](../raven_gangsystem/README.md) | Calling the gang. Without it the button is gone |
-| raven_hold | Carrying. Without it the entry is gone |
+| [raven_hold](../raven_hold/README.md) | Carrying. Without it the entry is gone |
 | [raven_notify](../raven_notify/README.md) | Messages, the bar while treating and the text at a place |
 | [raven_phone](../raven_phone/README.md) | The number of whoever called, in the dispatch. Without it none is shown |
 | [raven_logs](../raven_logs/README.md) | Logs, see below. Without it they go to the Discord logs of the core |
