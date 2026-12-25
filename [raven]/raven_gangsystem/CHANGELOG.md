@@ -2,6 +2,22 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-25
+
+### Added
+- Tickets of the gang. Members hand in items for them, other scripts give and take them with `addTickets` and `removeTickets`, and a gang can start with some
+- A shop that takes tickets for items, money, weapons and vehicles. A tier decides what its gangs can buy, a type can sell things of its own. A vehicle needs raven_garage and goes to the gang, to the buyer or where the buyer wants it
+- Welfare: each member signs once in a round, a week, a month or a single time. Every level with enough signatures goes into a store of the gang, and members with the right hand it out from there
+- The tabs Shop and Welfare, with what is left in the store, who signed and who took what. The history has a filter for both
+- The rights `ticket_trade`, `shop_buy` and `welfare_take`
+- The switches `tickets`, `shop` and `welfare`, for everybody, a type or a tier. All three are off at the start, because they hand out things
+- Exports `getTickets`, `addTickets` and `removeTickets`, events `raven_gangsystem:tickets`, `bought` and `welfare`, and the hooks `WillBuy`, `Bought` and `WillSign`
+
+### Changed
+- The leader can not disband while something is in the welfare store of the gang
+
+It makes two new tables when it starts. With a config of an older version copy `config.shop.lua`, `config.welfare.lua`, `config.database.lua`, `config.events.lua` and the new functions in `config/functions`, then the switches, the rights, `shop` and `welfare` of the tiers, the ranks in `Config.Defaults` and `config/types` and the texts. Ranks a leader changed in the game have the new rights off.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

@@ -119,6 +119,18 @@ function Window.build(config, kinds, runs)
         end
     end
 
+    --@ What is in the shop and the welfare comes from the server, here is only where the pictures are
+    local goods
+    if on.tickets or on.welfare then
+        local function folder(link)
+            return (tostring(link or ""):gsub("/*$", "/"))
+        end
+        goods = {
+            items = folder(config.Vault.images), itemExt = config.Vault.ext or ".png", cars = folder(config.Garage.images), carExt = config.Garage.ext or ".png",
+            times = GangGoods.TIMES,
+        }
+    end
+
     local councilOff = {}
     for right, feature in pairs(GangCouncil.FEATURE) do
         if not on[feature] then
@@ -145,7 +157,7 @@ function Window.build(config, kinds, runs)
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
         council = { rights = GangCouncil.RIGHTS, off = councilOff, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
-        deeds = deeds, groups = groups, story = story, cars = cars, vault = vault, whys = GangDeeds.WHY,
+        deeds = deeds, groups = groups, story = story, cars = cars, vault = vault, goods = goods, whys = GangDeeds.WHY,
     }
 end
 

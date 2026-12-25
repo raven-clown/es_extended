@@ -21,9 +21,12 @@ test("texts that are put together exist too", () => {
   const need = [];
   for (const id of ["mine", "board", "story", "council"]) need.push(`page_${id}`);
   for (const id of ["members", "cars", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
-  for (const id of ["people", "ranks", "gang", "stories", "cars"]) need.push(`history_${id}`);
-  for (const id of ["people", "gang", "cars", "vault", "bank"]) need.push(`group_${id}`);
-  need.push("tab_vault");
+  for (const id of ["people", "ranks", "gang", "stories", "cars", "goods"]) need.push(`history_${id}`);
+  for (const id of ["people", "gang", "cars", "vault", "bank", "goods"]) need.push(`group_${id}`);
+  for (const id of ["vault", "shop", "tickets", "welfare"]) need.push(`tab_${id}`);
+  for (const id of ["gang", "buyer"]) need.push(`shop_to_${id}`, `shop_to_${id}_text`);
+  for (const id of ["ticket_in", "ticket_out"]) need.push(`deed_${id}_why`);
+  for (const [, id] of lua("server/welfare.lua").matchAll(/return (?:[^"\n]*(?:and|or) )?"(welfare_\w+|signed_already)"/g)) need.push(id);
   for (const id of ["put", "take", "used", "given"]) need.push(`stored_${id}`);
   for (const [, id] of lua("shared/domain/vault.lua").match(/PARTS = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`day_${id}`);
   for (const id of ["kick", "leave", "lead", "disband"]) need.push(`${id}_title`, `${id}_text`);

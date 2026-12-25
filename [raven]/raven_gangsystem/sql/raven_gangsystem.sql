@@ -155,3 +155,24 @@ CREATE TABLE IF NOT EXISTS `raven_gangsystem_took` (
     `accounts` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`day`, `gang`, `identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_store` (
+    `gang` INT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `name` VARCHAR(60) NOT NULL DEFAULT '',
+    `count` BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (`gang`, `kind`, `name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_claims` (
+    `round` INT UNSIGNED NOT NULL,
+    `slot` VARCHAR(20) NOT NULL DEFAULT '',
+    `identifier` VARCHAR(64) NOT NULL,
+    `gang` INT UNSIGNED NOT NULL,
+    `type` VARCHAR(20) NOT NULL,
+    `name` VARCHAR(80) NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `till` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`round`, `slot`, `identifier`),
+    KEY `till` (`till`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

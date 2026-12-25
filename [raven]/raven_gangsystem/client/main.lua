@@ -74,6 +74,56 @@ local function dress(list)
     end
 end
 
+--@ Names for what the server only calls by its kind and name
+local function nameThings(list)
+    for _, thing in ipairs(list) do
+        local label = thing.label
+        if thing.kind == GangGoods.VEHICLE then
+            thing.model = thing.name
+            dress({ thing })
+        end
+        thing.label = label or thing.label or Config.FrameworkItemLabel(thing.name)
+    end
+end
+
+--@ Entries of the history with a thing where others have a player
+local THINGS <const> = { [GangDeeds.id("ticket_trade")] = true, [GangDeeds.id("bought")] = true, [GangDeeds.id("welfare_take")] = true }
+
+local function nameDeeds(rows)
+    for _, row in ipairs(rows) do
+        row.thing = THINGS[row.what] and GangGoods.unpack(row.who) or nil
+        if row.thing then
+            nameThings({ row.thing })
+        end
+    end
+end
+
+--@ What an answer needs from the game before the page gets it
+local FINISH <const> = {
+    cars = function(value)
+        dress(value.rows)
+    end,
+    stored = function(value)
+        for _, row in ipairs(value.rows) do
+            row.label = Config.FrameworkItemLabel(row.item)
+        end
+    end,
+    shop = function(value)
+        nameThings(value.rows)
+        nameThings(value.trades)
+    end,
+    welfare = function(value)
+        nameThings(value.store)
+        for _, level in ipairs(value.levels or {}) do
+            nameThings(level.goods)
+        end
+    end,
+    history = function(value)
+        nameDeeds(value.rows)
+    end,
+}
+FINISH.choices, FINISH.log, FINISH.taken = FINISH.cars, FINISH.history, FINISH.history
+
 local function close()
     asked = false
     if not shown then
@@ -233,12 +283,8 @@ RegisterNUICallback("ask", function(data, cb)
         end, "vault_open", table.unpack(args, 1, count))
     end
     ask(data.event, function(value, why)
-        if value and (data.what == "cars" or data.what == "choices") then
-            dress(value.rows)
-        elseif value and data.what == "stored" then
-            for _, row in ipairs(value.rows) do
-                row.label = Config.FrameworkItemLabel(row.item)
-            end
+        if value and data.event == "look" and FINISH[data.what] then
+            FINISH[data.what](value)
         end
         cb({ value = value, why = why })
     end, data.what, table.unpack(args, 1, count))
@@ -347,6 +393,12 @@ end)
 RegisterNetEvent("raven_gangsystem:vault", function(gangId)
     if shown then
         send("vault", { id = gangId })
+    end
+end)
+
+RegisterNetEvent("raven_gangsystem:welfare", function(gangId)
+    if shown then
+        send("welfare", { id = gangId })
     end
 end)
 

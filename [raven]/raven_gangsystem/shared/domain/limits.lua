@@ -32,6 +32,8 @@ local NUMBERS <const> = {
     { "Vault.rows", 1, 29, 20, true },
     { "Radio.first", 1, 9999, 900, true },
     { "Radio.last", 1, 9999, 949, true },
+    { "Tickets.start", 0, 1000000000, 0, true },
+    { "Tickets.most", 1, 1000000000, 1000000, true },
 }
 
 --@ { path, what it can be, value for a wrong one }

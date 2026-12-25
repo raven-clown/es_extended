@@ -10,7 +10,7 @@ local NEEDS <const> = {
     logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
     carLend = "cars", carGive = "cars", carRules = "cars", carLock = "cars", carHistory = "cars",
     vaultHistory = "vault", vaultLimit = "vault", vaultAnywhere = "vault",
-    bankBills = "bank",
+    bankBills = "bank", shop = "tickets",
 }
 --@ Not a word about the others, they are parts that go off with the whole
 local TELL <const> = { logoLink = true, winrate = true }
@@ -105,12 +105,19 @@ local function tiers(list, known, say, where)
             if given.vault ~= nil and not whole(given.vault, 0) then
                 say("%s: vault has to be a whole number, the vaults have the size they start with until it is", spot)
             end
+            for _, key in ipairs({ "shop", "welfare" }) do
+                if given[key] ~= nil and not whole(given[key], 0) then
+                    say("%s: %s has to be a whole number, 0 is used", spot, key)
+                end
+            end
             out[#out + 1] = {
                 name = name,
                 members = most or 1,
                 reserve = whole(given.reserve, 0) or 0,
                 cars = given.cars ~= nil and (whole(given.cars, 0) or 0) or nil,
                 vault = whole(given.vault, 0) or 0,
+                shop = whole(given.shop, 0) or 0,
+                welfare = whole(given.welfare, 0) or 0,
                 color = given.color,
                 features = switches(given.features, known, say, spot),
                 cards = cards(given.cards, say, spot .. ", cards"),
@@ -239,6 +246,9 @@ function Kinds.build(config)
     local rights = rightsOf(config.Rights, features, say)
     local base = config.Defaults or {}
     local kinds = { list = {}, of = {}, features = features, rights = rights }
+    --@ Read once, so a mistake in what every type shares is told once
+    local goods = GangGoods.shop(type(config.Shop) == "table" and config.Shop.goods or nil, say, "Config.Shop.goods")
+    local welfare = config.Welfare ~= nil and GangWelfare.read(config.Welfare, nil, say, "Config.Welfare") or nil
     for _, entry in ipairs(config.Types or {}) do
         local name, def = entry.name, entry.def
         local where = ("config/types: %s"):format(tostring(name))
@@ -275,6 +285,13 @@ function Kinds.build(config)
             kind.tiers, kind.tierOf = tiers(take("tiers"), features, say, where)
             kind.ranks, kind.rankOf = ranks(take("ranks"), rights, say, where)
             kind.vaults, kind.vaultOf = vaults(take("vaults"), kind.rankOf, say, where .. ", vaults")
+            kind.shop, kind.welfare = goods, welfare
+            if take("shop") ~= nil then
+                kind.shop = GangGoods.shop(take("shop"), say, where .. ", shop")
+            end
+            if take("welfare") ~= nil then
+                kind.welfare = GangWelfare.read(take("welfare"), config.Welfare, say, where .. ", welfare")
+            end
             if #kind.tiers == 0 then
                 say("%s has no tier and is left out", where)
             elseif #kind.ranks < 2 then

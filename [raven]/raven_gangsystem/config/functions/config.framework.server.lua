@@ -110,6 +110,70 @@ function Config.FrameworkTake(playerId, item, count, reason)
     return 0
 end
 
+---@param items string[]
+---@return table<string, integer> counts
+function Config.FrameworkCounts(playerId, items)
+    return exports.raven_core:getItemCounts(playerId, items) or {}
+end
+
+--@ True once the items of the server are loaded
+function Config.FrameworkReady()
+    return exports.raven_core:isReady() == true
+end
+
+--@ Which of these items, accounts and weapons the server does not have. kind is 1 for an item, 2 for money and 3 for a weapon
+---@param things table[] { kind, name }
+---@return table<table, boolean>
+function Config.FrameworkUnknown(things)
+    local items, accounts, out = ESX.GetItems() or {}, {}, {}
+    for _, account in ipairs(ESX.GetConfig("Accounts") or {}) do
+        accounts[account.name] = true
+    end
+    for _, thing in ipairs(things) do
+        if thing.kind == 1 and not items[thing.name] or thing.kind == 2 and not accounts[thing.name] or thing.kind == 3 and not ESX.GetWeaponFromHash(thing.name) then
+            out[thing] = true
+        end
+    end
+    return out
+end
+
+---@param thing table { kind, name, ammo }
+---@return string|nil why Not now
+function Config.FrameworkHolds(playerId, thing, count)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer then
+        return "offline"
+    end
+    if thing.kind == 1 then
+        return not xPlayer.canCarryItem(thing.name, count) and "no_space" or nil
+    elseif thing.kind == 3 then
+        return xPlayer.hasWeapon(thing.name) and "have_weapon" or nil
+    end
+end
+
+--@ All of it or nothing
+---@param thing table { kind, name, ammo }
+---@return boolean done
+function Config.FrameworkHand(playerId, thing, count, reason)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer then
+        return false
+    elseif thing.kind == 1 then
+        local added = Config.FrameworkGive(playerId, thing.name, count, reason)
+        if added < count then
+            Config.FrameworkTake(playerId, thing.name, added, reason)
+        end
+        return added >= count
+    elseif thing.kind == 2 then
+        return xPlayer.addAccountMoney(thing.name, count, reason) == true
+    end
+    if xPlayer.hasWeapon(thing.name) then
+        return false
+    end
+    xPlayer.addWeapon(thing.name, thing.ammo or 0)
+    return xPlayer.hasWeapon(thing.name) == true
+end
+
 local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.

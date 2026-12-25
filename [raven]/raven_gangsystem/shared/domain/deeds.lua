@@ -43,10 +43,17 @@ local LIST <const> = {
     { "car_lock", "cars" },
     { "car_unlock", "cars" },
     { "car_rules", "cars" },
+    { "ticket_trade", "goods" },
+    { "ticket_in", "goods" },
+    { "ticket_out", "goods" },
+    { "bought", "goods" },
+    { "welfare_open", "goods" },
+    { "welfare_take", "goods" },
 }
 
 --@ The switch an entry belongs to
-local FEATURE <const> = { notice = "notice", marks = "marks", protected = "protect", unprotected = "protect", car_lock = "carLock", car_unlock = "carLock", car_rules = "carRules", reserve = "reserve", main = "reserve", rights = "ranks", wait_cleared = "wait" }
+local FEATURE <const> = { notice = "notice", marks = "marks", protected = "protect", unprotected = "protect", car_lock = "carLock", car_unlock = "carLock", car_rules = "carRules", reserve = "reserve", main = "reserve", rights = "ranks", wait_cleared = "wait",
+    ticket_trade = "tickets", ticket_in = "tickets", ticket_out = "tickets", bought = "shop", welfare_open = "welfare", welfare_take = "welfare" }
 local GROUP_FEATURE <const> = { stories = "story", cars = "cars" }
 
 --@ Why somebody is not in a gang any more, saved with their past
@@ -72,7 +79,7 @@ function Deeds.why(name)
     return whys[name]
 end
 
-Deeds.GROUPS = { "people", "ranks", "gang", "stories", "cars" }
+Deeds.GROUPS = { "people", "ranks", "gang", "stories", "cars", "goods" }
 
 ---@return string[] groups with something to show
 function Deeds.groups(features)
@@ -85,13 +92,14 @@ function Deeds.groups(features)
     return out
 end
 
+---@param group string|nil A filter of the window or the name of a switch, nil is all of them
 ---@param features table<string, boolean>
----@return integer[]|nil ids of a filter, nil is all of them
+---@return integer[] ids
 function Deeds.of(group, features)
     local out = {}
     for i, entry in ipairs(LIST) do
         local feature = FEATURE[entry[1]] or GROUP_FEATURE[entry[2]]
-        if (group == nil or entry[2] == group) and (not feature or features[feature]) then
+        if (group == nil or entry[2] == group or feature == group) and (not feature or features[feature]) then
             out[#out + 1] = i
         end
     end

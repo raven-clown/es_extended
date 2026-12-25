@@ -32,27 +32,31 @@ const RIGHTS = [
   ["bank_out", "bank", "bank"],
   ["bank_bill", "bank", "bankBills"],
   ["bank_manage", "bank", "bank"],
+  ["ticket_trade", "goods", "tickets"],
+  ["shop_buy", "goods", "shop"],
+  ["welfare_take", "goods", "welfare"],
 ];
-const WHOLE = { carRules: "cars", carLock: "cars", bankBills: "bank" };
+const WHOLE = { carRules: "cars", carLock: "cars", bankBills: "bank", shop: "tickets" };
 const ALL = RIGHTS.map((r) => r[0]);
 const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score"];
-const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules".split(" ");
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take".split(" ");
 const RIDES = "lent given back out in pound drop gone lock unlock rules".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills logo logoLink cards job".split(" ");
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare logo logoLink cards job".split(" ");
 const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
 if (!features.story) features.winrate = features.banner = features.stake = false;
 if (!features.cars) features.carLend = features.carGive = features.carRules = features.carLock = features.carHistory = false;
 if (!features.vault) features.vaultHistory = features.vaultLimit = features.vaultAnywhere = false;
 if (!features.bank) features.bankBills = false;
+if (!features.tickets) features.shop = false;
 const on = (name) => features[name];
 
 const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [] }));
 const letters = tiers([["S", 20, 4], ["A", 20, 4], ["B", 20, 2], ["C", 15, 0], ["F", 10, 0]]);
 const ranks = [
   { name: "leader", label: "Leader", rights: ALL },
-  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill"] },
-  { name: "member", label: "Member", rights: ["invite", "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in"] },
+  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take"] },
+  { name: "member", label: "Member", rights: ["invite", "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in", "ticket_trade"] },
 ];
 const kind = (name, label, more = {}) => ({ name, label, tiers: letters, ranks, reserve: ["seen"], off: [], ...more });
 
@@ -88,7 +92,8 @@ const config = {
   story: on("story") ? { fights: 9, need: 5, days: 4, text: 120, stake: on("stake") ? 1000000000 : undefined, seconds: 5, least: 1, rateDays: 0 } : undefined,
   council: { rights: COUNCIL, off: on("story") ? [] : ["story", "score"], public: query.get("public") !== "0", ownGang: false },
   deeds: DEEDS,
-  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : [])],
+  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : []), ...(on("tickets") || on("welfare") ? ["goods"] : [])],
+  goods: on("tickets") || on("welfare") ? { items: "", itemExt: ".png", cars: "", carExt: ".png", times: 100 } : undefined,
   cars: on("cars") ? { images: "", ext: ".png", list: RIDES } : undefined,
   vault: on("vault") ? { images: "", ext: ".png" } : undefined,
   whys: ["left", "kicked", "disbanded", "removed"],
@@ -236,6 +241,44 @@ const moves = {
 if (much) moves.gang = Array.from({ length: 20 }, (_, i) => ({ ...moves.gang[i % 9], id: 60 - i }));
 if (empty) moves.gang = moves.gang_boss = [];
 
+let tickets = much ? 1284500 : empty ? 0 : 340;
+const good = (n, kind, name, label, more = {}) => ({ n, kind, name, label, count: 1, ...more });
+const long = "Reinforced ceramic plate carrier with the harbour patch";
+const sold = empty ? [] : [
+  good(1, 1, "bandage", "Bandage", { count: 10, price: 15 }),
+  good(2, 1, "armour", much ? long : "Body armour", { price: 60 }),
+  good(3, 2, "money", "Cash", { count: 25000, price: 120 }),
+  good(4, 3, "WEAPON_BAT", "Baseball Bat", { price: 80 }),
+  good(5, 3, "WEAPON_PISTOL", "Pistol", { count: 1, ammo: 48, price: 260 }),
+  good(6, 1, "radio", "Radio", { count: 2, price: 30 }),
+  good(7, 1, "lockpick", "Lockpick", { count: 5, price: 45 }),
+  good(8, 3, "WEAPON_SMG", "SMG", { ammo: 90, price: 700, low: true, tier: "S" }),
+  good(9, 4, "burrito", "Burrito", { class: 12, type: "automobile", price: 320, to: "both" }),
+  good(10, 4, "sultanrs", "Sultan RS", { class: 6, type: "automobile", price: 900, to: "gang", low: true, tier: "S" }),
+  ...(much ? Array.from({ length: 12 }, (_, i) => good(11 + i, 1 + (i % 3), `thing${i}`, `Thing number ${i + 1}`, { count: 3 * i + 1, price: 1000 * i + 5 })) : []),
+];
+let trades = empty ? [] : [
+  { n: 1, kind: 1, name: "scrap", label: "Scrap metal", count: 10, tickets: 1, have: 64 },
+  { n: 2, kind: 1, name: "copper", label: "Copper wire", count: 5, tickets: 2, have: 12 },
+  { n: 3, kind: 1, name: "gold", label: much ? long : "Gold bar", count: 1, tickets: 25, have: 0 },
+];
+let store = empty ? [] : [
+  { kind: 2, name: "money", label: "Cash", count: 40000 },
+  { kind: 1, name: "bandage", label: "Bandage", count: 18 },
+  { kind: 1, name: "armour", label: much ? long : "Body armour", count: 6 },
+  { kind: 3, name: "WEAPON_PISTOL", label: "Pistol", count: 2 },
+  ...(much ? Array.from({ length: 14 }, (_, i) => ({ kind: 1, name: `thing${i}`, label: `Thing number ${i + 1}`, count: 7 * i + 1 })) : []),
+];
+const signed = [["Pim Chandler", 50], ["Theo Barnes", 31], ["May Sutherland", 26], ["Noah Reed", 4]].map(([name, hours]) => ({ name: much && hours === 26 ? "Bartholomew Featherstonehaugh of the Harbour" : name, at: NOW - hours * 3600 }));
+const signs = empty ? [] : much ? Array.from({ length: 5 }, (_, i) => signed.map((s) => ({ ...s, at: s.at - i * 60 }))).flat() : signed;
+let mineSigned = false;
+const levels = [
+  { signs: 3, goods: [{ kind: 2, name: "money", label: "Cash", count: 40000 }, { kind: 1, name: "bandage", label: "Bandage", count: 20 }] },
+  { signs: 6, goods: [{ kind: 1, name: "armour", label: "Body armour", count: 10 }, { kind: 3, name: "WEAPON_BAT", label: "Baseball Bat", count: 4 }] },
+  { signs: 10, goods: [{ kind: 3, name: "WEAPON_PISTOL", label: "Pistol", count: 3 }, { kind: 2, name: "money", label: "Cash", count: 150000 }, { kind: 1, name: "radio", label: "Radio", count: 6 }] },
+  { signs: 15, low: true, tier: "S", goods: [{ kind: 4, name: "burrito", label: "Burrito", count: 1 }, { kind: 2, name: "money", label: "Cash", count: 500000 }].filter((g) => g.kind < 4) },
+];
+
 let notice = on("notice") ? { text: "Eight o'clock at the harbour tonight. Bring two vans.", by: "May Sutherland", at: NOW - 7200 } : undefined;
 let own = {};
 const me = { leader: 1, member: 4 }[as];
@@ -247,6 +290,8 @@ function head(id) {
   line.cars = on("cars") ? 8 : undefined;
   line.vault = on("vault") || undefined;
   line.radio = on("radio") ? 912 : undefined;
+  line.tickets = on("tickets") ? (id === 1 ? tickets : 25) : undefined;
+  line.welfare = on("welfare") || undefined;
   if (id !== 1) return { ...line, main: line.count, spare: 0, tierSet: line.tier };
   const spare = members.filter((m) => m.reserve).length;
   Object.assign(line, { count: members.length });
@@ -299,7 +344,16 @@ let deeds = [
 ];
 deeds.unshift(deed(33, 1, "score", "Aruni Page", "Grove Runners", "2 : 1", "3 : 1", true), deed(32, 5, "story_edit", "Navin Sax", "Grove Runners", "need:4", "need:5", true), deed(31, 30, "story_start", null, "Grove Runners"));
 deeds.splice(6, 0, deed(40, 40, "car_given", "Gavin Porter", "Gavin Porter", null, "HWK 001"), deed(41, 41, "car_lock", "Gavin Porter", null, null, "DOCK 88"));
-const GROUP = { cars: "car_lent car_given car_back car_gone car_lock car_unlock car_rules", stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
+const goodsDeed = (id, hours, what, by, thing, after, before) => ({ ...deed(id, hours, what, by, null, before, after), thing });
+deeds.splice(2, 0,
+  goodsDeed(50, 2, "welfare_take", "Gavin Porter", { kind: 1, name: "bandage", label: "Bandage", count: 2 }),
+  goodsDeed(49, 3, "bought", "May Sutherland", { kind: 4, name: "burrito", label: "Burrito", count: 1, plate: "HWK 318" }, "320", "gang"),
+  goodsDeed(48, 4, "welfare_open", "Noah Reed", undefined, "1"),
+  goodsDeed(47, 4, "ticket_trade", "Tom Tanner", { kind: 1, name: "scrap", label: "Scrap metal", count: 120 }, "12"),
+  deed(46, 5, "ticket_in", null, "The harbour run", null, "50"),
+  deed(45, 5, "ticket_out", null, null, null, "10"),
+);
+const GROUP = { goods: "ticket_trade ticket_in ticket_out bought welfare_open welfare_take", cars: "car_lent car_given car_back car_gone car_lock car_unlock car_rules", stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
 
 const past = [
   { type: "gang", name: "Harbour Hawks", tag: "HWK", color: "ce702e", shape: "shield", joined: NOW - 51 * DAY, left: NOW - DAY, why: 2, reason: "Sold our van" },
@@ -353,8 +407,20 @@ const LOOK = {
     day: on("vaultLimit") && as === "member" ? [{ what: "items", most: 50, left: 38 }, { what: "weapons", most: 2, left: 2 }, { what: "accounts", most: 10000, left: 2000 }] : undefined,
   }),
   stored: (id, key, before) => ({ rows: before ? moves[key].map((m) => ({ ...m, id: m.id - 30 })) : moves[key] || [], more: much && !before && key === "gang" ? 41 : false }),
+  shop: (id) => ({ rows: on("shop") ? sold : [], trades: id === 1 && has(1, "ticket_trade") ? trades : [] }),
+  welfare() {
+    const names = mineSigned ? [...signs, { name: "Gavin Porter", at: NOW }] : signs;
+    if (query.has("noplan")) return { store };
+    return { store, how: query.get("how") || "week", till: query.get("how") === "once" ? undefined : NOW + 3 * DAY, days: 3, signs: names.length, names, mine: mineSigned || undefined, why: as === "member" ? "welfare_days" : undefined, levels: levels.map((l) => ({ ...l, open: (!l.low && names.length >= l.signs) || undefined })) };
+  },
+  taken: () => ({ rows: deeds.filter((d) => DEEDS[d.what - 1] === "welfare_take" || DEEDS[d.what - 1] === "welfare_open"), more: false }),
   choices: () => ({ rows: garage.map(({ lend, give, ...car }) => ({ ...car, lend: on("carLend") ? lend : undefined, give: on("carGive") ? give : undefined })) }),
 };
+
+function has(id, right) {
+  const bit = RIGHTS.findIndex((r) => r[0] === right);
+  return id === 1 && !!mine() && Math.floor(mine().mask / 2 ** bit) % 2 === 1;
+}
 
 function driven(plate, change) {
   cars = change ? cars.map((c) => (c.plate === plate ? { ...c, ...change } : c)) : cars.filter((c) => c.plate !== plate);
@@ -376,6 +442,34 @@ const ACT = {
     const { lend, give: may, ...car } = garage.splice(garage.findIndex((c) => c.plate === plate), 1)[0];
     cars = [...cars, { ...car, given: give || undefined, by: "Gavin Porter", mine: !give || undefined }];
     return driven(plate, {});
+  },
+  ticket_trade(id, n, times) {
+    const trade = trades.find((k) => k.n === n);
+    if (trade.have < trade.count * times) return undefined;
+    trades = trades.map((k) => (k === trade ? { ...k, have: k.have - k.count * times } : k));
+    tickets += trade.tickets * times;
+    moved();
+    return trade.tickets * times;
+  },
+  shop_buy(id, n, times, to) {
+    const row = sold.find((k) => k.n === n);
+    if (tickets < row.price * times || row.low) return undefined;
+    tickets -= row.price * times;
+    moved();
+    return row.kind === 4 ? { plate: "HWK 482", to } : {};
+  },
+  welfare_sign() {
+    mineSigned = true;
+    post("welfare", { id: 1 });
+    return true;
+  },
+  welfare_take(id, kindOf, name, amount) {
+    const row = store.find((k) => k.kind === kindOf && k.name === name);
+    if (!row || row.count < amount) return undefined;
+    store = store.map((k) => (k === row ? { ...k, count: k.count - amount } : k)).filter((k) => k.count > 0);
+    deeds = [{ ...goodsDeed(++nextDeed + 60, 0, "welfare_take", "Gavin Porter", { kind: kindOf, name, label: row.label, count: amount }) }, ...deeds];
+    post("welfare", { id: 1 });
+    return true;
   },
   car_back: (id, plate) => driven(plate),
   car_rules: (id, plate, { least, people }) => driven(plate, { least: least || undefined, people }),
@@ -484,7 +578,7 @@ export function start() {
     // The server takes numbers, texts and small lists, never a whole gang
     const args = body.args || [];
     if (args.some((arg) => arg && typeof arg === "object" && arg.members !== undefined)) return { why: "no_gang" };
-    if (typeof args[0] !== "number" && ["history", "office", "story", "s_new", "s_edit", "s_move", "s_score", "cars", "rides", "choices", "car_put", "vaults", "stored", "vault_open", "radio"].includes(body.what)) return { why: "no_gang" };
+    if (typeof args[0] !== "number" && ["history", "office", "story", "s_new", "s_edit", "s_move", "s_score", "cars", "rides", "choices", "car_put", "vaults", "stored", "vault_open", "radio", "shop", "welfare", "taken", "ticket_trade", "shop_buy", "welfare_sign", "welfare_take"].includes(body.what)) return { why: "no_gang" };
     const value = run?.(...args);
     return value === undefined ? { why: "failed" } : { value: JSON.parse(JSON.stringify(value)) };
   });

@@ -22,6 +22,8 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - A bar on top of the screen for a start, new points and an end
 - Vehicles the gang uses together, lent by a member or given to the gang, with who has which one, who may take it and what happened to it
 - Vaults for each gang, with rights by rank, a size by tier, who put in and took out what, and a limit for a day when you want one
+- Tickets of the gang, from items members hand in or from other scripts, and a shop that takes them for items, money, weapons and vehicles
+- Welfare members sign for together. What they reach goes into a store of the gang, and who has the right hands it out
 - Members see each other on the map, and every gang has a radio channel nobody else gets on. The tag of the gang above the head is possible
 - A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
 - Disbanded gangs can be brought back with their members for some days
@@ -31,7 +33,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
 - Changes show up in open windows at once. Nobody has to close and open them
 
-A shop and a bank account are not part of this version.
+A bank account is not part of this version.
 
 ## Requirements
 
@@ -41,7 +43,7 @@ A shop and a bank account are not part of this version.
 
 [raven_logs](../raven_logs/README.md) is used when it runs. Without it the logs go to the Discord logs of the core.
 
-Vehicles need [raven_garage](../raven_garage/README.md) 3.4.0 or newer. Without it their tab, rights and history are not in the window. [raven_keys](../raven_keys/README.md) 1.7.0 and [raven_trunk](../raven_trunk/README.md) 1.13.0 see to it that only the person who took a vehicle out last locks it and opens its trunk.
+Vehicles need [raven_garage](../raven_garage/README.md) 3.4.0 or newer. Without it their tab, rights and history are not in the window. [raven_keys](../raven_keys/README.md) 1.7.0 and [raven_trunk](../raven_trunk/README.md) 1.13.0 see to it that only the person who took a vehicle out last locks it and opens its trunk. The shop sells vehicles only while raven_garage runs.
 
 These are used when they run, and what needs them is not there without them:
 
@@ -103,6 +105,9 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `names` | The tag above the head. Off at the start |
 | `bank` | The rights for the account of the gang, with the one below |
 | `bankBills` | The right to pay bills from it |
+| `tickets` | Tickets and the shop. What a gang has stays until it is on again. Off at the start |
+| `shop` | The shop. Without it the tab only has the tickets. Off at the start |
+| `welfare` | Signing, the store and its tab. What is in the store stays until it is on again. Off at the start |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
 
 A type turns off more for itself, and so does a tier:
@@ -165,15 +170,18 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `bank_out` | Take money out, also by a transfer |
 | `bank_bill` | Pay bills from the account. It does not allow taking money out |
 | `bank_manage` | Change the name, colour, notices and PIN of the account. It does not allow taking money out |
+| `ticket_trade` | Hand in items for tickets |
+| `shop_buy` | Buy with the tickets of the gang |
+| `welfare_take` | Take things out of the welfare store. Signing needs no right |
 
 The rights for vehicles are there while raven_garage runs, the ones for the vaults while raven_vault runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. `bank_bill` needs raven_billing next to it. Until there are versions of both that know gangs, these rights can be set and do nothing. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks while the resource runs. With a list like `{ "my_shop", "my_bank" }` all of them have to run:
 
 ```lua
-{ group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },
+{ group = "gang", name = "smuggle", label = "Start a smuggling run", resource = "my_smuggling" },
 ```
 
 ```lua
-if exports.raven_gangsystem:hasRight(playerId, "shop") then ... end
+if exports.raven_gangsystem:hasRight(playerId, "smuggle") then ... end
 ```
 
 ## Stories
@@ -232,6 +240,38 @@ vaults = {
 - With `vaultAnywhere` on, the window has a button that opens the vault where the player stands. `Config.Vault.blocked` has the places where it does not
 - The council sees every vault of a gang and its history, and opens none
 - The leader can not disband while something is in a vault, or while raven_vault is stopped for a moment. When the council disbands, the vaults wait as long as the gang can be brought back, and then they are deleted with what is in them
+
+## Tickets and shop
+
+Tickets belong to the gang and stay when members come and go. `Config.Tickets.trade` in `config/config.shop.lua` lists the items members hand in for them, and it is empty at the start. A script that rewards a gang gives them:
+
+```lua
+exports.raven_gangsystem:addTickets(gangId, 5, "Zone held")
+```
+
+`Config.Shop.goods` is what every type sells, `shop` in the file of a type replaces it. Each entry is an item, an account, a weapon or a vehicle with a price in tickets:
+
+```lua
+{ item = "bandage", count = 10, price = 5 },
+{ weapon = "WEAPON_PISTOL", ammo = 50, price = 60, level = 2 },
+{ vehicle = "baller2", price = 400, level = 3, to = "both" },
+```
+
+- `level` is the `shop` a tier needs. Gangs below it see the entry with the tier it takes
+- `to` of a vehicle is `gang`, `buyer` or `both`. One for the gang stands in its garage, counts for `cars` of the tier and can be locked like any other
+- Items, money and weapons go to the member who buys. When they do not fit or can not be handed over, the tickets stay
+- An item, account or weapon the server does not have is named in the console and not sold
+
+## Welfare
+
+`config/config.welfare.lua` has levels with a number of signatures and the things a gang gets for them. Members sign in the window, each of them once in a round, and a level with enough signatures goes into the welfare store at once.
+
+- A round is a week, a month or one time only. Leaving for another gang and signing there again does not work in the same round
+- `days` is how long somebody has to be in the gang first
+- `welfare` in a tier is how many levels its gangs can reach
+- Members with `welfare_take` take things out for themselves, all of it or a part, and hand it on. Everybody in the gang sees what is left and who took what
+- What is not taken out stays for the next rounds
+- The leader can not disband while something is in the store. When the council disbands, the store and the tickets wait as long as the gang can be brought back, and then they are deleted
 
 ## Map, radio and tag
 
@@ -295,6 +335,9 @@ A member of the council can not change the gang they are in, found one for thems
 | `lockCar(gangId, plate, on, by)` | Locks a given vehicle to the gang, `false` unlocks it. The gang may be a disbanded one |
 | `getCarGangs(identifier)`, `mayTakeCar(gangId, identifier, plate)` | What raven_garage asks |
 | `getRadio(gangId)` | The radio channel of a gang, or `nil` |
+| `getTickets(gangId)` | The tickets of a gang, `nil` while `tickets` is off for it |
+| `addTickets(gangId, amount, reason, by)` | Gives what the gang has then. What is over `Config.Tickets.most` is left out. `reason` stands in the history |
+| `removeTickets(gangId, amount, reason, by)` | Takes all of them or none |
 | `getVaultGangs(identifier)`, `vaultRights(gangId, identifier, vault)`, `vaultLevel(gangId, vault)`, `vaultLeft(gangId, identifier, vault, kind, name)`, `tookFromVault(gangId, identifier, vault, kind, name, amount)` | What raven_vault asks and tells |
 
 `by` is a name for the history and can be left out.
@@ -324,12 +367,15 @@ A story is a table with `id`, `name`, `state` (`waiting`, `running`, `paused`, `
 | `raven_gangsystem:storyStarted` | story |
 | `raven_gangsystem:scoreChanged` | story, the points before as `{ a, b }` |
 | `raven_gangsystem:storyEnded` | story, also when it was cancelled |
+| `raven_gangsystem:tickets` | gang, how many it has now, how many came or went. Not for what was bought, that has the next one |
+| `raven_gangsystem:bought` | gang, `{ kind, name, count, price, to, plate }`, identifier |
+| `raven_gangsystem:welfare` | gang, the level it reached |
 
 On the client `raven_gangsystem:gang` comes with the own gang, or `nil`, whenever it changes.
 
 ## Your own rules
 
-`config/functions/config.functions.server.lua` has a function for each moment. `WillJoin`, `WillLeave`, `WillCreate`, `WillName`, `WillDisband` and `WillPutCar` run before it happens and can say no with a reason:
+`config/functions/config.functions.server.lua` has a function for each moment. `WillJoin`, `WillLeave`, `WillCreate`, `WillName`, `WillDisband`, `WillPutCar`, `WillBuy` and `WillSign` run before it happens and can say no with a reason:
 
 ```lua
 Config.Hooks.WillName = function(actor, name, tag, gang)
@@ -367,6 +413,8 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
 | `config/config.garage.lua` | Vehicles: how many fit, what happens to them after a gang, pictures |
 | `config/config.vault.lua` | Vaults: lines of the history, the limit for a day, where the window opens none |
+| `config/config.shop.lua` | Tickets, what they are given for, what the shop sells |
+| `config/config.welfare.lua` | The round and the levels of the welfare |
 | `config/config.together.lua` | The map, the radio channels and the tag |
 | `config/config.types.lua` | Rights, and what a type has when its file does not say it |
 | `config/types/*.lua` | One type each |
@@ -391,6 +439,6 @@ npm run build
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
+node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/goods_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
 node --test "[[]raven]/raven_gangsystem/web/tests/*.test.mjs"
 ```
