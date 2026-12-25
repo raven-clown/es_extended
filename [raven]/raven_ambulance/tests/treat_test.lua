@@ -349,6 +349,59 @@ test("the desk helps nobody who can not pay any more, and everybody who paid", f
     eq({ live.health, live.money.money, W.told(1) }, { 200, 4300, "done_desk" })
 end)
 
+local function desk()
+    start(function(config)
+        config.Features.desk = true
+        config.Desk.points = { { coords = vec3(0, 0, 0) } }
+    end)
+    W.duty(11, false)
+    W.players[1].health = 120
+    return W.players[1]
+end
+
+test("the desk is free again after a visit that came to nothing", function()
+    for _, how in ipairs({ "no cash", "too long" }) do
+        local live = desk()
+        W.events["raven_ambulance:desk"](1)
+        W.dead = true
+        W.seconds(how == "too long" and 8 * 86400 or 7)
+        live.money.money, W.dead = 0, nil
+        W.seconds(70)
+        eq({ live.health, W.case().step, W.case().paid }, { 120, 0, 0 }, how)
+        live.money.money = 5000
+        W.events["raven_ambulance:desk"](1)
+        W.seconds(8)
+        eq({ live.health, live.money.money, W.told(1) }, { 200, 4300, "done_desk" }, how)
+    end
+end)
+
+test("the desk takes nothing from somebody it can not help any more", function()
+    for what, change in pairs({
+        not_now = function()
+            W.kill(1)
+        end,
+        not_hurt = function(live)
+            live.health = 200
+        end,
+        too_far = function(live)
+            live.coords = vector3(90.0, 0.0, 0.0)
+        end,
+    }) do
+        local live, real = desk(), Config.DatabaseFee
+        Config.DatabaseFee = function(id, from, to, ...)
+            if to == 3 then
+                Wait(2000)
+            end
+            return real(id, from, to, ...)
+        end
+        W.events["raven_ambulance:desk"](1)
+        W.seconds(6)
+        change(live)
+        W.seconds(5)
+        eq({ live.money.money, W.told(1), W.case().step, W.case().paid }, { 5000, what, 0, 0 }, what)
+    end
+end)
+
 test("nobody is reached in another world of the server", function()
     start()
     W.enter(2, "ben", 2.0)

@@ -33,6 +33,18 @@ test("a button that can do nothing is not there", () => {
   assert.equal(keys(buttons(event({ lives: 0, actions: [action("respawn", "respawn"), action("leave", "leave")] }), 0, config)), "leave");
 });
 
+test("a button an event turned off does not leave its key to somebody else", () => {
+  const mode = { call: true, actions: [action("respawn", "respawn"), action("help", "call", { on: false })] };
+  assert.equal(keys(buttons(event(mode), 0, config)), "respawn");
+  assert.equal(keys(buttons(event({ ...mode, actions: [action("respawn", "respawn")] }), 0, config)), "respawn call");
+});
+
+test("the lives are on the button when the panel shows who did it", () => {
+  const mode = { style: "battle", lives: 2, actions: [action("respawn", "respawn")] };
+  assert.equal(buttons(event(mode, { killer: "Aruni Page" }), 0, config)[0].note, lives(mode, locale));
+  assert.equal(buttons(event(mode), 0, config)[0].note, undefined);
+});
+
 test("a button that has to wait counts down and opens at the end", () => {
   const give = (gone, view) => buttons(down(view), gone, config).at(-1);
   assert.deepEqual([give(0).wait, give(0).time], [180, locale.again]);

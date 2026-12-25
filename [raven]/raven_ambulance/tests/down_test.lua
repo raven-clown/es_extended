@@ -40,6 +40,29 @@ test("a game that only says it died changes nothing", function()
     eq({ W.isDead(1), W.size(W.downs) }, { false, 0 })
 end)
 
+test("many reports of one player are looked at once, and the last one still counts", function()
+    start(function(config)
+        config.Death.scan = 60
+    end)
+    W.run(500)
+    local looks, real = 0, GetEntityHealth
+    GetEntityHealth = function(ped)
+        looks = looks + 1
+        return real(ped)
+    end
+    for _ = 1, 200 do
+        W.client(1, "esx:onPlayerDeath", {})
+    end
+    W.seconds(8)
+    GetEntityHealth = real
+    eq({ looks < 40, W.isDead(1) }, { true, false }, "looks " .. looks)
+    W.client(1, "esx:onPlayerDeath", {})
+    W.run(2800)
+    W.kill(1)
+    W.seconds(2)
+    eq(W.isDead(1), true)
+end)
+
 test("a death no game reported is found", function()
     start()
     W.seconds(6)

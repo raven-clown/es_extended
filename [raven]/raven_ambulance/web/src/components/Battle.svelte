@@ -1,12 +1,13 @@
 <script>
   import Facts from "./Facts.svelte";
-  import { num } from "../lib/format.js";
+  import { clock, num, parts } from "../lib/format.js";
   import { lives } from "../lib/view.js";
   import { dissolve } from "../lib/motion.js";
 
   let { view, gone, config, team, watched } = $props();
 
   const L = $derived(config.locale);
+  const people = $derived(parts(L.people, num(team?.alive ?? 0)).join(""));
 </script>
 
 <div class="row">
@@ -26,7 +27,14 @@
   {#if view.watch}
     <span class="cut"></span>
     <div class="end">
-      <small>{L.watching}</small>
+      <div class="top">
+        {#if view.mode.team}
+          <small>{L.team} <b class="later" class:here={team}>{people}</b></small>
+        {:else}
+          <small>{L.watching}</small>
+        {/if}
+        {#if view.mode.ends !== undefined}<small><b>{clock(Math.max(0, Math.ceil(view.mode.ends - gone)))}</b></small>{/if}
+      </div>
       <div class="watch">
         <kbd>{view.keys.back}</kbd>
         <span class="who">
@@ -73,6 +81,26 @@
     border-radius: inherit;
     background: #f0924a;
     transform-origin: left;
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    gap: calc(10 * var(--u));
+  }
+
+  .top b {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .top .later {
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+
+  .top .here {
+    opacity: 1;
   }
 
   .watch {

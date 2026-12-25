@@ -35,6 +35,13 @@ function Fees.first(fee)
     return Config.Bills.here() and Fees.BILL or Fees.CASH
 end
 
+local function close(row)
+    open[row.id] = nil
+    if row.over then
+        row.over()
+    end
+end
+
 --@ An answer that got lost leaves the row in doubt: before anything else happens it is read again
 local function step(row, to, paid, bill)
     paid, bill = paid or row.paid or 0, bill or row.bill or 0
@@ -44,7 +51,7 @@ local function step(row, to, paid, bill)
     end
     row.step, row.paid, row.bill, row.doubt = to, paid, bill, nil
     if to == Fees.DONE then
-        open[row.id] = nil
+        close(row)
     end
     return true
 end
@@ -92,9 +99,10 @@ local function take(row)
     if not player then
         return
     end
-    local amount = math.min(row.fee, player.money(money.cash))
     --@ The desk helps after it was paid. After a restart nobody stands there any more
-    if amount <= 0 or row.how == MedicWire.END.desk and not (row.ready and row.ready(player)) then
+    local desk <const> = row.how == MedicWire.END.desk
+    local amount = math.min(row.fee, player.money(money.cash))
+    if desk and not (row.ready and row.ready(player)) or amount <= 0 then
         step(row, Fees.DONE, 0)
         return
     end
@@ -102,6 +110,10 @@ local function take(row)
         return
     end
     player = Config.FrameworkPlayerOf(row.patient)
+    if player and desk and not row.ready(player) then
+        step(row, Fees.DONE, 0)
+        return
+    end
     if not player or not wallet.touch(player, { { money.cash, -amount } }, row.id, reasonOf(row)) then
         step(row, Fees.CASH, 0)
         return
@@ -132,7 +144,7 @@ end
 local function again(row)
     local now = Config.DatabaseFeeOf(row.id)
     if not now or now.step == Fees.DONE then
-        open[row.id] = nil
+        close(row)
         wallet.unmark(row.patient, row.id)
         return false
     end
@@ -181,7 +193,7 @@ function Fees.settle(row)
 end
 
 --@ The case is written, from now on its fee goes its way
----@param row table { id, patient, patientName, ended, place, how, fee, step, ready = fun(player): boolean, given = fun(player) } the last two only from the desk
+---@param row table { id, patient, patientName, ended, place, how, fee, step, ready = fun(player): boolean, given = fun(player), over = fun() } the last three only from the desk
 function Fees.add(row)
     if row.step == Fees.DONE then
         return

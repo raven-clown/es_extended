@@ -594,7 +594,12 @@ local function database()
     end
     local function insert(case)
         if not W.cases[case.id] then
-            local row = copy(case)
+            local row = {}
+            for key, value in pairs(case) do
+                if type(value) ~= "function" then
+                    row[key] = value
+                end
+            end
             row.paid, row.bill = 0, 0
             W.cases[case.id] = row
         end

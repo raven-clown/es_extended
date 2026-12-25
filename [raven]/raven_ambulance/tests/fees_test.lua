@@ -143,6 +143,44 @@ for name, state in pairs({ bill = {}, cash = NO_BILLS }) do
     end)
 end
 
+local function desk()
+    start(5000, {}, function(config)
+        config.Features.desk = true
+        config.Desk.points = { { coords = vec3(0, 0, 0) } }
+    end)
+    W.duty(11, false)
+    W.players[1].health = 120
+    W.run(500)
+    return W.steps
+end
+
+test("the desk helps whoever paid and nobody else, with a crash or a failing database at any step", function()
+    local from = desk()
+    W.events["raven_ambulance:desk"](1)
+    W.seconds(12)
+    local steps = W.steps - from
+    eq({ steps >= 5, cash(), bank() }, { true, 4300, 700 }, "steps " .. steps)
+    for at = 1, steps do
+        W.crashAt = desk() + at
+        W.events["raven_ambulance:desk"](1)
+        W.seconds(12)
+        W.crash()
+        W.seconds(1)
+        W.enter(1, "anna")
+        W.seconds(140)
+        local case = W.case()
+        --@ The power took the health they got too, the money has to be right
+        eq({ cash() + bank(), case and case.step or 0, case and case.paid or 0, W.players[1].marks }, { 5000, 0, bank(), {} }, "crash " .. at)
+        eq(W.errors, {}, "crash " .. at)
+        for _, how in ipairs({ "before", "after" }) do
+            W.failAt, W.failHow = desk() + at, how
+            W.events["raven_ambulance:desk"](1)
+            W.seconds(260)
+            eq({ W.players[1].health, cash(), bank(), W.case().step }, { 200, 4300, 700, 0 }, how .. " " .. at)
+        end
+    end
+end)
+
 test("somebody who leaves while cash is taken pays once", function()
     local steps = measure(NO_BILLS)
     for at = 1, steps do

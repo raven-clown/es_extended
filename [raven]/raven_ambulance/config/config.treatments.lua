@@ -61,7 +61,7 @@ Config.Gather = {
 Config.Desk = {
     price = 700,
     seconds = 5,
-    health = 100,       --@ percent afterwards
+    health = 100,       --@ percent they get back, on top of what they have
     key = "E",
     points = {
         { coords = vec3(308.42, -595.19, 43.28), radius = 1.5 },

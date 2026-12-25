@@ -1,8 +1,7 @@
 <script>
-  import { flip } from "svelte/animate";
   import SubtleNumber from "./SubtleNumber.svelte";
   import { clock, fill } from "../lib/format.js";
-  import { dissolve, glide } from "../lib/motion.js";
+  import { dissolve, slide } from "../lib/motion.js";
 
   let { list, keys, hold } = $props();
 </script>
@@ -10,14 +9,14 @@
 <div class="keys">
   {#each list as button (button.key)}
     {@const held = hold.key === button.key && hold.ms > 0}
-    <div class="key" class:main={button.main} class:off={button.wait > 0} class:last={button.danger} class:held animate:flip={glide()} in:dissolve={{ delay: 90 }} out:dissolve={{ duration: 100 }}>
+    <div class="key" class:main={button.main} class:off={button.wait > 0} class:last={button.danger} class:held animate:slide in:dissolve={{ delay: 90 }} out:dissolve={{ duration: 100 }}>
       <i class="fill" style:--hold="{held ? hold.ms : 150}ms"></i>
       <kbd>{keys[button.key]}</kbd>
       <span class="title">{button.title}</span>
       {#if button.wait > 0 && button.time}
         <em><SubtleNumber value={button.wait} format={(n) => fill(button.time, { time: clock(n) })} even /></em>
       {:else if button.wait <= 0 && button.note}
-        <em>{button.note}</em>
+        <em in:dissolve>{button.note}</em>
       {/if}
     </div>
   {/each}

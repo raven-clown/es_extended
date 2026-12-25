@@ -27,4 +27,8 @@ export function rise(node, { duration = 250, delay = 0, far = 12 } = {}) {
   return { duration: reduced() ? 0 : duration, delay: reduced() ? 0 : delay, easing: glideOut, css: (t, u) => `opacity:${t};transform:translateY(calc(${u * far} * var(--u)))` };
 }
 
-export const glide = () => ({ duration: reduced() ? 0 : 250, easing: glideOut });
+// Only the place, a button that got wider is not squeezed
+export function slide(node, { from, to }) {
+  const x = from.left - to.left;
+  return { duration: reduced() ? 0 : 250, easing: glideOut, css: (t, u) => `transform:translateX(${(x * u).toFixed(2)}px)` };
+}

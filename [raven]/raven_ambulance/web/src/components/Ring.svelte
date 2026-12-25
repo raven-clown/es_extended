@@ -22,7 +22,7 @@
       <circle class="arc" cx="30" cy="30" r={R} stroke="rgb(var(--accent-rgb))" stroke-linecap="round" stroke-dasharray={ROUND}
         stroke-dashoffset={ROUND * (1 - (now.kind === "ready" ? 1 : now.part))} opacity={now.part > 0 || now.kind === "ready" ? 1 : 0} transform="rotate(-90 30 30)" />
     </svg>
-    {#key now.kind}
+    {#key now.kind + size}
       <span class="in {size}" in:dissolve={{ delay: 100 }} out:dissolve={{ duration: 120 }}>
         {#if now.kind === "ready"}
           <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19 7.5" /></svg>

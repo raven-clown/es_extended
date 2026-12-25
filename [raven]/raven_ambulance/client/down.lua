@@ -245,7 +245,7 @@ RegisterNetEvent("raven_ambulance:near", function(meters)
     Screen.tell("near", meters)
 end)
 
-RegisterNetEvent("raven_ambulance:team", function(alive, all, name, meters, ids, names)
+RegisterNetEvent("raven_ambulance:team", function(alive, all, meters, ids, names)
     local id = team.ids[watching]
     team, watching = { ids = ids or {}, names = names or {} }, 0
     for i, other in ipairs(team.ids) do
@@ -254,7 +254,7 @@ RegisterNetEvent("raven_ambulance:team", function(alive, all, name, meters, ids,
     if id and watching == 0 then
         Screen.tell("watch", false)
     end
-    Screen.tell("team", { alive = alive, all = all, name = name, meters = meters })
+    Screen.tell("team", { alive = alive, all = all, meters = meters })
 end)
 
 local function healthOf(ped, percent)

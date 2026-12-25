@@ -2,8 +2,8 @@
   import { onMount } from "svelte";
   import { dissolve, reduced } from "../lib/motion.js";
 
-  // at is the place of the medic, 0 to 1, null without one
-  let { at = null } = $props();
+  // at is the place of the medic, 0 to 1, null without one. still stops the beat while nobody can see it
+  let { at = null, still = false } = $props();
 
   const PERIOD = 92;
   const BEATS = 7;
@@ -18,6 +18,7 @@
 
   let lines = [];
   let dot;
+  let running = [];
   let last = $state(1);
   $effect(() => {
     if (at !== null) last = at;
@@ -26,12 +27,19 @@
   onMount(() => {
     if (reduced()) return undefined;
     const run = { duration: MS, iterations: Infinity };
-    const running = lines.map((line) => line.animate([{ transform: "translateX(0)" }, { transform: `translateX(calc(${-PERIOD} * var(--u)))` }], run));
+    running = lines.map((line) => line.animate([{ transform: "translateX(0)" }, { transform: `translateX(calc(${-PERIOD} * var(--u)))` }], run));
     // The same curve as the line, so the dot stays on it
     running.push(dot.animate(Array.from({ length: PERIOD + 1 }, (_, x) => ({ transform: `translateY(calc(${beat(x).toFixed(2)} * var(--u)))` })), run));
-    const now = document.timeline.currentTime;
-    for (const animation of running) animation.startTime = now;
     return () => running.forEach((animation) => animation.cancel());
+  });
+
+  // All of them start at the same moment, or the dot leaves the line
+  $effect(() => {
+    if (still) running.forEach((animation) => animation.pause());
+    else {
+      const start = document.timeline.currentTime - (running[0]?.currentTime ?? 0);
+      for (const animation of running) animation.startTime = start;
+    }
   });
 </script>
 

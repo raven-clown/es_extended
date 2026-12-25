@@ -39,11 +39,13 @@ function ofMode(view, gone, config, team) {
     if (!note && action.count) note = fill(L.votes, { n: action.count[0], all: action.count[1] });
     if (!note && kind === "help" && typeof team?.meters === "number") note = distance(team.meters, L).join("");
     if (!note && kind === "leave") note = money(config, action.fee);
+    // The other looks have a line for it
+    if (!note && kind === "respawn" && mode.style === "battle" && view.killer) note = lives(mode, L) ?? undefined;
     // The ring already counts down to the respawn
     const time = kind === "respawn" && mode.style === "ring" ? undefined : "{time}";
     button(list, action.key, action.wait - view.since, gone, action.label ?? L[kind], { time, note, danger: kind === "leave" });
   }
-  if (view.canCall && view.medics > 0 && mode.call && !list.some((entry) => entry.key === "call")) button(list, "call", view.call, gone, L.call);
+  if (view.canCall && view.medics > 0 && mode.call && !mode.actions.some((entry) => entry.key === "call")) button(list, "call", view.call, gone, L.call);
   // Leaving is on the right
   list.sort((a, b) => Number(a.danger ?? false) - Number(b.danger ?? false));
   const respawn = mode.actions.find((action) => action.kind === "respawn")?.key;

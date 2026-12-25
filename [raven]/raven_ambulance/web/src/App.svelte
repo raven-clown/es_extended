@@ -46,7 +46,8 @@
   }
 
   $effect(() => {
-    if (!view) return undefined;
+    if (!view || hidden) return undefined;
+    gone = passed();
     const timer = setInterval(() => (gone = passed()), 200);
     return () => clearInterval(timer);
   });
@@ -78,7 +79,7 @@
     {#key view.style}
       <div class="dock" style:--w={width} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
         <div class="pane">
-          <Look {view} {gone} {config} {near} {team} {watched} />
+          <Look {view} {gone} {config} {near} {team} {watched} {hidden} />
           <Buttons {list} keys={view.keys} {hold} />
         </div>
       </div>

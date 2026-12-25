@@ -200,18 +200,18 @@ local function lookTeam(playerId, down, mode)
     if mode.watch then
         Config.FrameworkExemptCamera(playerId, LOOK_MS * 3)
     end
-    local alive, best, bestId = {}, nil, nil
+    local alive, best = {}, nil
     for _, memberId in ipairs(mode.team) do
         if memberId ~= playerId and not Down.of(memberId) and Down.coords(memberId) then
             alive[#alive + 1] = memberId
             local meters = Down.gap(playerId, memberId)
             if meters and (not best or meters < best) then
-                best, bestId = meters, memberId
+                best = meters
             end
         end
     end
     local meters = best and math.floor(best / STEP) * STEP or false
-    local key = ("%s %s %s %d"):format(table.concat(alive, ","), bestId, meters, #mode.team)
+    local key = ("%s %s %d"):format(table.concat(alive, ","), meters, #mode.team)
     if key == down.teamKey then
         return
     end
@@ -221,8 +221,7 @@ local function lookTeam(playerId, down, mode)
         local player = Config.FrameworkPlayer(memberId)
         names[i] = player and player.name() or GetPlayerName(memberId)
     end
-    local friend = bestId and Config.FrameworkPlayer(bestId)
-    TriggerClientEvent("raven_ambulance:team", playerId, #alive, #mode.team, friend and friend.name() or false, meters, mode.watch and alive or nil, mode.watch and names or nil)
+    TriggerClientEvent("raven_ambulance:team", playerId, #alive, #mode.team, meters, mode.watch and alive or nil, mode.watch and names or nil)
 end
 
 function Calls.start()

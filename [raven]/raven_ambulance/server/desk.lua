@@ -9,7 +9,7 @@ local LAG <const> = 250
 
 --@ { [playerId] = token }
 local busy = {}
---@ { [identifier] = true } treated as soon as their cash was taken
+--@ { [identifier] = case } treated as soon as their cash was taken
 local waiting = {}
 
 ---@return boolean ok, string|nil why
@@ -63,22 +63,28 @@ function Desk.run(playerId)
             end
             return
         end
-        local at, now, identifier = Down.coords(playerId), os.time(), player.identifier
+        local at, now, identifier, id = Down.coords(playerId), os.time(), player.identifier, Cases.number()
+        local told = false
+        local function over()
+            if waiting[identifier] == id then
+                waiting[identifier] = nil
+            end
+        end
         local function given(payer)
-            waiting[identifier] = nil
+            over()
             TriggerClientEvent("raven_ambulance:heal", payer.source, rule.health)
             Config.FrameworkNotify(payer.source, "done_desk", "success")
         end
         local free = rule.price <= 0
-        waiting[identifier] = not free or nil
+        waiting[identifier] = not free and id or nil
         --@ Cash, also with bills. They are helped once it was taken
         Cases.close(identifier, nil, {
-            id = Cases.number(), how = MedicWire.END.desk, patient = identifier, patientName = player.name(), since = now, ended = now, x = at.x, y = at.y, z = at.z, fee = rule.price,
-            step = free and Fees.DONE or Fees.CASH, given = given,
+            id = id, how = MedicWire.END.desk, patient = identifier, patientName = player.name(), since = now, ended = now, x = at.x, y = at.y, z = at.z, fee = rule.price,
+            step = free and Fees.DONE or Fees.CASH, given = given, over = over,
             ready = function(payer)
                 local still, reason = possible(payer)
-                if not still then
-                    waiting[identifier] = nil
+                if not still and not told then
+                    told = true
                     Config.FrameworkNotify(payer.source, reason, "error", reason == "no_money" and rule.price or nil)
                 end
                 return still

@@ -22,6 +22,8 @@ local rising = {}
 local seen = {}
 --@ { [playerId] = true } what the table says about them is still being read
 local loading = {}
+--@ { [playerId] = { data, again } } a death they reported is being looked at
+local hints = {}
 local listeners = { down = {}, up = {} }
 
 local function tell(kind, ...)
@@ -176,24 +178,45 @@ local function lay(playerId, data)
     Config.FrameworkLog("Down", ("%s went down"):format(down.name), playerId, nil, { case = down.id, cause = cause })
 end
 
---@ The player's game says that they died. Only the health the server sees counts, it can be a moment late
+---@return boolean dead
+local function confirm(playerId)
+    for _, ms in ipairs(CONFIRM) do
+        Wait(ms)
+        if downs[playerId] then
+            return false
+        end
+        local rise = rising[playerId]
+        if isUp(playerId) == false and (not rise or rise.acked) then
+            rising[playerId] = nil
+            return true
+        end
+    end
+    return false
+end
+
+--@ The player's game says that they died. Only the health the server sees counts, it can be a moment late. One look at a time, a report in
+--@ the meantime makes it look once more
 function Down.hint(playerId, data)
+    local hint = hints[playerId]
+    if hint then
+        hint.data, hint.again = data, true
+        return
+    end
+    hint = { data = data }
+    hints[playerId] = hint
     CreateThread(function()
         local until_ms = GetGameTimer() + 10000
         while loading[playerId] and GetGameTimer() < until_ms do
             Wait(200)
         end
-        for _, ms in ipairs(CONFIRM) do
-            Wait(ms)
-            if downs[playerId] then
-                return
-            end
-            local rise = rising[playerId]
-            if isUp(playerId) == false and (not rise or rise.acked) then
-                rising[playerId] = nil
-                lay(playerId, data)
-                return
-            end
+        local dead
+        repeat
+            hint.again = false
+            dead = confirm(playerId)
+        until dead or not hint.again or downs[playerId]
+        hints[playerId] = nil
+        if dead then
+            lay(playerId, hint.data)
         end
     end)
 end

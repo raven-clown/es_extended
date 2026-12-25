@@ -5,17 +5,17 @@
   // Who is left of the team and when the event is over
   let { L, mode, gone, team } = $props();
 
-  const people = $derived(parts(L.people, num(team?.alive)));
+  const people = $derived(parts(L.people, num(team?.alive ?? 0)));
   const ends = $derived(mode.ends === undefined ? null : Math.max(0, Math.ceil(mode.ends - gone)));
 </script>
 
-{#if team}
+{#if mode.team}
   <div class="end">
     <small>{L.team}</small>
-    <span class="num mid"><i>{people[0]}</i><SubtleNumber value={team.alive} format={() => people[1]} /><i>{people[2]}</i></span>
+    <span class="num mid later" class:here={team}><i>{people[0]}</i><SubtleNumber value={team?.alive ?? 0} format={() => people[1]} /><i>{people[2]}</i></span>
   </div>
 {/if}
-{#if team && ends !== null}<span class="cut"></span>{/if}
+{#if mode.team && ends !== null}<span class="cut"></span>{/if}
 {#if ends !== null}
   <div class="end">
     <small>{L.ends}</small>
@@ -26,6 +26,15 @@
 <style>
   .end {
     flex: none;
+  }
+
+  .later {
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+
+  .here {
+    opacity: 1;
   }
 
   .num i {

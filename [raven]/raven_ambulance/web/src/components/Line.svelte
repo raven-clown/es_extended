@@ -5,7 +5,7 @@
   import { along, big, side } from "../lib/view.js";
   import { dissolve } from "../lib/motion.js";
 
-  let { view, gone, config, near } = $props();
+  let { view, gone, config, near, hidden } = $props();
 
   const L = $derived(config.locale);
   const time = $derived(big(view, gone));
@@ -19,7 +19,7 @@
     <small>{time.down ? L.until_up : L.waiting}</small>
     <span class="num"><SubtleNumber value={time.seconds} format={clock} even /></span>
   </div>
-  <div class="grow"><Heart at={right.kind === "near" ? along(right.value, config.line) : null} /></div>
+  <div class="grow"><Heart at={right.kind === "near" ? along(right.value, config.line) : null} still={hidden} /></div>
   <div class="side end">
     {#if right.kind}
       {#key unit}

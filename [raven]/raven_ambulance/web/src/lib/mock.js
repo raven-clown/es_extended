@@ -1,6 +1,6 @@
 import source from "@locale?raw";
 
-// Only for `npm run dev`. ?screen=line|ring|battle, and called, near=<meters>, nomedic, nogang, wait, noexpire, nolives, ready, many, long, long time as left=<seconds>
+// Only for `npm run dev`. ?screen=line|ring|battle, and called, near=<meters>, nomedic, nogang, wait, noexpire, nolives, ready, many, long, long time as left=<seconds>, back=<seconds> to the respawn, late=<ms> until the team arrives
 
 const at = source.indexOf("Config.Locale.ui");
 const locale = Object.fromEntries([...source.slice(at).matchAll(/^\s*(\w+)\s*=\s*"((?:[^"\\]|\\.)*)",/gm)].map(([, key, text]) => [key, text]));
@@ -42,7 +42,7 @@ const views = {
   battle: () => ({
     ...base, style: "battle", since: 4, left: false, move: false, giveup: false, members: 0, watch: true, killer: long ? LONG : "Aruni Page", weapon: pick("Knuckle duster", "ไม้พูล"), health: 34,
     mode: {
-      label: "Battle", style: "battle", watch: true, team: true, call: false,
+      label: "Battle", style: "battle", ends: 200, lives: 2, watch: true, team: true, call: false,
       actions: [
         action("help", "respawn", { label: pick("Ask for a revive", "ขอชุบ") }),
         action("custom", "vote", { label: pick("Give up the round", "ยอมแพ้รอบ"), count: [1, 3] }),
@@ -59,6 +59,7 @@ export function play(take) {
   if (has("closed")) return;
   show();
   if (has("near")) take({ action: "near", value: value("near", 640) });
-  if (name !== "line") take({ action: "team", value: { alive: 4, all: 5, name: long ? LONG : "Ivy Marsh", meters: name === "ring" ? 26 : 18 } });
+  const late = value("late", 0);
+  if (name !== "line") setTimeout(take, late, { action: "team", value: { alive: 4, all: 5, meters: name === "ring" ? 26 : 18 } });
   if (name === "battle") take({ action: "watch", value: long ? LONG : "Ivy Marsh" });
 }

@@ -11,7 +11,7 @@ It replaces esx_ambulancejob. Stop that one first.
 - The camera turns around the body, the world behind it loses its colors
 - The time depends on how many medics are on duty. Jobs like the police can have a time of their own
 - Leaving, joining again and a restart keep the state and the time
-- Two more panels for events: one with a ring that runs out, and one for team fights with who is alive, the nearest teammate, who did it and watching the others
+- Two more panels for events: one with a ring that runs out, and one for team fights with how many of the team still stand, how far the nearest one is, who did it and watching the others
 - A menu for medics on duty: identity card, bringing back one person or everybody around, health, a saline drip, writing a bill, carrying, and laying bodies down in front
 - What a revive costs is chosen from a list, the fee goes out as a bill for the account of the ambulance
 - Every case is written down with place, times, medic and fee
@@ -144,7 +144,7 @@ An action has a `kind`: `"respawn"` and `"leave"` move the player, `"help"` call
 | `key` | Another key of `Config.Keys` than the usual one of its kind |
 | `wait` | Seconds after the death until it works |
 | `hold` | Seconds the key is held |
-| `on` | `false` fades it and refuses it |
+| `on` | `false` hides it and refuses it |
 | `at` | Where the player gets up. `"respawn"` without it is on the spot, `"leave"` at the nearest hospital |
 | `health`, `armour` | Percent after getting up |
 | `fee` | What it costs, as a bill or in cash like every other fee |
