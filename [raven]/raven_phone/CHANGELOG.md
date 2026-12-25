@@ -2,6 +2,11 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.1] - 2026-12-25
+
+### Fixed
+- A call, an alarm or an offer of somebody nearby during the camera shows the home screen of the phone and not an empty black one. The camera still comes back when that is over, unless the player did something else on the phone or put it away
+
 ## [1.7.0] - 2026-12-25
 
 ### Added

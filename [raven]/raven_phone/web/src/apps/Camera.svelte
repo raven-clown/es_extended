@@ -6,17 +6,22 @@
   import { fade } from "../lib/motion.js";
   import { send } from "../lib/nui.js";
   import { loadPhotos } from "../lib/photos.svelte.js";
-  import { goHome, phone, t } from "../lib/phone.svelte.js";
+  import { comeBack } from "../lib/look.js";
+  import { goHome, openApp, phone, t } from "../lib/phone.svelte.js";
   import { share } from "../lib/share.svelte.js";
 
   // The phone goes away while the camera is on. What is in here is only seen when the camera can not start
   let { active } = $props();
   let off = $state(false);
-  // A call or somebody nearby with an offer needs the phone, the camera waits until that is over
-  const here = $derived(active && phone.shown && !phone.locked && !phone.ring && !onScreen() && !onTop() && !share.offer);
+  let ran = false;
+  // An alarm, a call or somebody nearby with an offer needs the phone
+  const wanted = $derived(!!phone.ring || onScreen() || onTop() || !!share.offer);
+  const seen = $derived(phone.shown && !phone.locked);
+  const here = $derived(active && seen && !wanted);
 
   async function start() {
     off = false;
+    if (!here) return;
     const got = await send("camera", { on: true });
     if (!here) return;
     if (got.on === true) lens.run += 1;
@@ -25,11 +30,29 @@
   }
   $effect(() => {
     if (!here) return;
+    ran = true;
     untrack(start);
     return () => {
       lens.on = false;
       send("camera", { on: false });
     };
+  });
+  // The home screen is there meanwhile. The camera comes back when it is over and the player did nothing else
+  let waits = $state(false);
+  $effect(() => {
+    if (!active || !seen || !wanted || off) return;
+    untrack(goHome);
+    // Nothing of the camera was seen yet, so there is nothing to close
+    if (!ran) phone.closing = null;
+    ran = false;
+    waits = true;
+  });
+  $effect(() => {
+    if (!waits || active) return;
+    const next = comeBack({ seen, wanted, busy: !!(phone.app || phone.panel || phone.search || phone.edit) });
+    if (next === "wait") return;
+    waits = false;
+    if (next === "open") untrack(() => openApp("camera"));
   });
   function told(e) {
     if (e.detail.on !== false || !here) return;
