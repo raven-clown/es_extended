@@ -208,9 +208,15 @@ function Config.FrameworkDecoy(name)
     end)
 end
 
---@ Something the window can never send. What happens then is set in the anti-cheat of the core
+--@ Something only a cheater does. What happens then is set in the anti-cheat of the core, which writes it to the console as well.
+--@ Without the core it is only written to the console
 function Config.FrameworkFlag(playerId, detail)
-    exports.raven_core:flag(playerId, "banking", detail)
+    local told = GetResourceState("raven_core") == "started" and pcall(function()
+        exports.raven_core:flag(playerId, "banking", detail)
+    end)
+    if not told then
+        Console.cheat("guard", "%s (id %s) %s", GetPlayerName(playerId) or "?", playerId, detail)
+    end
 end
 
 local notice = RavenNotice.new(Config.Locale)

@@ -12,8 +12,9 @@ All notable changes to raven_banking. Versions follow [semantic versioning](http
 - `"gang:12"` as an account in every export
 
 ### Changed
+- Somebody who uses a place from far away three times within ten minutes is told to the anti-cheat of raven_core, which decides what happens. `Config.CheatTimes` changes how many times. Before it was one line in the console
 - The switch `gang` is off until you turn it on, so an update changes nothing
-- The hook `WillMove` also gets the action `"bill"`, and asks raven_billing while it runs whether somebody with open bills may send money to others. If you keep your old `config.functions.server.lua`, copy that part over
+- The hook `WillMove` also gets the action `"bill"`, and asks raven_billing while it runs whether somebody with open bills may send money out of their main account or their savings to others. If you keep your old `config.functions.server.lua`, copy that part over
 - An old `config.accounts.lua` has no kind for gangs. Copy `gang` over before you turn the switch on
 
 ### Fixed

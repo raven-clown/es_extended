@@ -194,6 +194,23 @@ test("items: how many, one more when it fits, and what happens when it is used",
     eq(Config.FrameworkUsable("bank_slip", run), false, "a framework that is still loading its items")
 end)
 
+test("a cheater is told to the core, and to the console while the core is not there", function()
+    boot()
+    local told, lines, state = {}, {}, "started"
+    GetPlayerName = function() return "Ada" end
+    GetResourceState = function() return state end
+    Console = setmetatable({ cheat = function(part, text, ...) lines[#lines + 1] = part .. ": " .. text:format(...) end }, { __index = Console })
+    exports.raven_core.flag = function(_, ...) told[#told + 1] = { ... } end
+    Config.FrameworkFlag(7, "used atm")
+    eq({ told, lines }, { { { 7, "banking", "used atm" } }, {} }, "the core prints its own line")
+    state = "stopped"
+    Config.FrameworkFlag(7, "used atm")
+    eq({ #told, lines }, { 1, { "guard: Ada (id 7) used atm" } })
+    state, exports.raven_core.flag = "started", function() error("no such export") end
+    Config.FrameworkFlag(7, "used atm")
+    eq(#lines, 2)
+end)
+
 test("events run with the player and what was sent, holes too", function()
     boot()
     local got
