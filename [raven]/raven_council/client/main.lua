@@ -10,7 +10,7 @@ end)
 --@ Another job, or off duty: a menu that is open is for somebody who may
 local function setJob(job)
     Orders.job(job)
-    if not Orders.may("menu") and Orders.isOpen("main") or not Orders.may("see") and not Orders.may("give") and Orders.isOpen("service") then
+    if not Orders.may("menu") and Orders.isOpen("main") or not Orders.any() and Orders.isOpen("service") then
         Orders.close()
     end
 end

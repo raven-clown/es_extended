@@ -3,7 +3,7 @@ CouncilOrdersMenu = {}
 --@ Community service in the menu: who has it, giving it, changing it, and the history
 
 local Menu, Wire, Rules = CouncilOrdersMenu, CouncilWire, CouncilRules
-local L <const>, ask <const> = Config.Locale, CouncilAsk.server
+local L <const> = Config.Locale
 
 local book <const> = CouncilBook.new(Config)
 local features <const>, settings <const> = book.features, book.settings
@@ -17,11 +17,14 @@ local STACK <const> = {
 }
 
 local job = nil
-local busy = false
+--@ turn goes up when everything that is still on its way came too late: the menu was closed, or the job is another one.
+--@ busy is the turn a question belongs to
+local turn, busy = 0, nil
+local LATE <const> = {}
 
 ---@param now table|nil { name, grade, onDuty }
 function Menu.job(now)
-    job = now
+    job, turn = now, turn + 1
 end
 
 --@ Whether the menu shows it. The server looks at it again
@@ -54,6 +57,7 @@ end
 
 --@ Closes everything that lies above one of them, and that one too. Without a name all of them
 function Menu.close(name)
+    turn = turn + 1
     for _, entry in ipairs(STACK) do
         if Config.FrameworkMenuOpen(entry[1], PREFIX .. entry[2]) then
             Config.FrameworkMenuClose(entry[1], PREFIX .. entry[2])
@@ -67,19 +71,42 @@ end
 --@ One question at a time, a second press on the same line does nothing until the first one is answered.
 --@ What run returns is called after it, and may ask again
 local function once(run)
-    if busy then
+    if busy == turn then
         return
     end
-    busy = true
+    local own = turn
+    busy = own
     CreateThread(function()
-        local ok, after = pcall(run)
-        busy = false
-        if not ok then
+        local ok, after = own == turn, LATE
+        if ok then
+            ok, after = pcall(run)
+        end
+        if busy == own then
+            busy = nil
+        end
+        if not ok and after ~= LATE then
             error(after, 0)
-        elseif after then
+        elseif ok and after then
             after()
         end
     end)
+end
+
+--@ Asks the server, only inside of once. Nothing after it runs when the page it was asked from is not open any more
+---@param page string|nil
+local function ask(page, name, options)
+    local own = turn
+    local answer = CouncilAsk.server(name, options)
+    if own ~= turn or page and not Menu.isOpen(page) then
+        error(LATE, 0)
+    end
+    return answer
+end
+
+--@ Whether the page of community service has anything for this player
+---@return boolean
+function Menu.any()
+    return features.service and Menu.may("give") or Menu.may("see") or features.history and Menu.may("log")
 end
 
 local function dialog(name, title, submit)
@@ -165,7 +192,7 @@ local function form(id, name)
                 picked[element.name] = element.value
             end
             once(function()
-                return ask("give", { id, picked.count, reason, picked.place or 0 }) and again
+                return ask("service", "give", { id, picked.count, reason, picked.place or 0 }) and again
             end)
         end
     end)
@@ -174,7 +201,7 @@ end
 local function near()
     once(function()
         local ids = around()
-        local people = #ids > 0 and ask("near", ids)
+        local people = #ids > 0 and ask("service", "near", ids)
         if people == false and #ids > 0 then
             return
         elseif not people or #people == 0 then
@@ -199,7 +226,7 @@ local function byId()
             return
         end
         once(function()
-            local name = ask("who", { id })
+            local name = ask("service", "who", { id })
             if name then
                 form(id, name)
             end
@@ -214,7 +241,7 @@ local function sure(service)
             return
         end
         once(function()
-            return ask("cancel", { service.id }) and again
+            return ask("service", "cancel", { service.id }) and again
         end)
     end)
 end
@@ -244,7 +271,7 @@ local function person(service)
     Menu.open("person", service.name, rows, function(current)
         if current.name == "add" or current.name == "remove" then
             once(function()
-                return ask("change", { service.id, current.name == "add" and current.value or -current.value }) and again
+                return ask("service", "change", { service.id, current.name == "add" and current.value or -current.value }) and again
             end)
         elseif current.name == "cancel" then
             sure(service)
@@ -260,7 +287,7 @@ end
 --@ lines are the ones that are shown already
 local function history(lines)
     once(function()
-        local answer = ask("history", { lines and lines[#lines].id or 0 })
+        local answer = ask("service", "history", { lines and lines[#lines].id or 0 })
         if not answer then
             return
         end
@@ -295,15 +322,15 @@ local RUN <const> = { near = near, id = byId, history = function()
     history()
 end }
 
---@ The page itself, only for whoever may see it or give it
+--@ The page itself, only for whoever has anything on it
 ---@return boolean opened
 function openService()
-    local gives = features.service and Menu.may("give")
-    if not gives and not Menu.may("see") then
+    if not Menu.any() then
         return false
     end
+    local gives, from = features.service and Menu.may("give"), Menu.isOpen("main") and "main" or nil
     once(function()
-        local services = Wire.service.unpackAll(Menu.may("see") and ask("list") or {})
+        local services = Wire.service.unpackAll(Menu.may("see") and ask(from, "list") or {})
         local rows = {}
         if gives and features.service.near then
             rows[#rows + 1] = { label = L.service_near, name = "near", right = L.service_people:format(free(services)) }

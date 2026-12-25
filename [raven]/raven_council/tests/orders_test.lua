@@ -18,6 +18,17 @@ local function has(identifier)
     return CouncilServices.of(identifier)
 end
 
+test("nobody touches the service of their own other character", function()
+    start()
+    W.character("char1:abc", { job = "council", grade = 4 })
+    W.character("char2:abc")
+    W.enter(7, "char1:abc", 0, 0)
+    W.call(W.out.giveService, "char2:abc", 50, "Because")
+    eq({ W.call(W.out.endService, "char2:abc", { by = 7 }) }, { false, "not_self" })
+    eq({ W.call(W.out.changeService, "char2:abc", -5, { by = 7 }) }, { false, "not_self" })
+    eq({ W.call(W.out.endService, "char2:abc", { by = 1 }) }, { true })
+end)
+
 test("the council gives service, and everybody who should know does", function()
     start()
     eq(W.ask(1, "give", 4, 20, "Left rubbish in the park", 2), true)

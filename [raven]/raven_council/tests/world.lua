@@ -508,6 +508,8 @@ end
 --@ Only raven_council starts again, the players stay
 function W.restart()
     W.fire("onResourceStop", "raven_council")
+    --@ What the database has got already is still written
+    W.run(10)
     threads, W.down, W.crashAt, W.failAt, W.held = {}, nil, nil, nil, {}
     W.boot()
 end

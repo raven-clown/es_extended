@@ -174,6 +174,37 @@ test("a line the database never takes does not hold up the others", function()
     eq(CouncilWriter.waiting(), 0)
 end)
 
+test("a database that can only be read loses nothing", function()
+    start(1)
+    W.run(100)
+    local save, log = Config.DatabaseSave, Config.DatabaseLog
+    Config.DatabaseSave = function()
+        Wait(1)
+        error("read only", 0)
+    end
+    Config.DatabaseLog = Config.DatabaseSave
+    W.task(4)
+    W.seconds(300)
+    eq(CouncilWriter.waiting(), 2)
+    Config.DatabaseSave, Config.DatabaseLog = save, log
+    W.seconds(20)
+    eq({ CouncilWriter.waiting(), W.services[1].done, W.services[1].ended > 0, #W.log }, { 0, 1, true, 2 })
+end)
+
+test("what waits is written when the resource or the server stops", function()
+    for _, event in ipairs({ "onResourceStop", "txAdmin:events:serverShuttingDown" }) do
+        start(1)
+        W.slow = 3000
+        W.task(4)
+        W.run(100)
+        eq(W.services[1].ended, 0)
+        W.slow = nil
+        W.fire(event, "raven_council")
+        W.run(10)
+        eq({ W.services[1].ended > 0, #W.log }, { true, 2 })
+    end
+end)
+
 test("many changes while the database is slow become few writes", function()
     start(50)
     W.slow = 3000

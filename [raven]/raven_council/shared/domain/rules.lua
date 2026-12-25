@@ -15,6 +15,12 @@ function Rules.has(jobs, job, grade, right)
     return from ~= nil and (tonumber(grade) or 0) >= from
 end
 
+--@ Two characters of the same player: char1:abc and char2:abc
+---@return boolean
+function Rules.same(one, other)
+    return one:gsub("^char%d+:", "") == other:gsub("^char%d+:", "")
+end
+
 --@ A whole number between two others, nil when it is none
 ---@return integer|nil
 function Rules.count(value, least, most)

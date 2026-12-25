@@ -24,8 +24,8 @@ There is no window of its own. The menu is drawn by raven_menu, messages and tex
 - Dying, a vehicle, walking away and stopping end a task, and it does not count
 - The job, the grade and duty are looked at for every request, and again after a hook was asked
 - Two of the council at the same moment give it once, the second one reads that there is one already
-- Nobody gives, changes or ends their own
-- The anti-cheat of raven_core is told before the server moves somebody, and hears of requests the menu never sends
+- Nobody gives, changes or ends their own, also not that of their other character
+- The anti-cheat of raven_core is told before the server moves somebody, until they were outside `Config.Watch.strikes` times without staying. It also hears of requests the menu never sends
 
 ## Requirements
 

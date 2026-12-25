@@ -13,7 +13,7 @@ local settings <const> = Council.book.settings
 --@ { [playerId] = true } was in one of the jobs before, so what they ask for may only be late
 local known = {}
 
----@param right string|nil nil for any of them
+---@param right string one of config.council.lua
 ---@return boolean may, string|nil why
 function Council.may(playerId, right)
     local player = Config.FrameworkPlayer(playerId)

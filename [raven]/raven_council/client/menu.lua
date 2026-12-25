@@ -29,10 +29,6 @@ local function lent()
     return labels, order
 end
 
-local function serviceIsThere()
-    return features.service and Orders.may("give") or Orders.may("see")
-end
-
 local function rows()
     local out, labels, order = {}, lent()
     for _, name in ipairs(settings.menu.entries) do
@@ -47,7 +43,7 @@ local function rows()
                 end
             end
         elseif name == "service" then
-            if serviceIsThere() then
+            if Orders.any() then
                 out[#out + 1] = { label = L.menu_service, name = "service" }
             end
         elseif features[name] and Config.Lines[name] and runs(Config.Lines[name].resource) then
@@ -125,7 +121,7 @@ function Menu.service()
     if Orders.isOpen("service") then
         Orders.close()
         return false
-    elseif not serviceIsThere() or IsEntityDead(PlayerPedId()) or not allowed() then
+    elseif not Orders.any() or IsEntityDead(PlayerPedId()) or not allowed() then
         return false
     end
     return Orders.service()

@@ -605,6 +605,63 @@ test("leaving the character clears the screen, and without a body nobody is move
     eq(client.moved, moved)
 end)
 
+test("the resource stops: the text goes, and the hook hears of it", function()
+    served()
+    local ended = 0
+    Config.Hooks.OnServiceEnd = function()
+        ended = ended + 1
+    end
+    W.fire("onResourceStop", "raven_council")
+    eq({ ended, client.text, client.blips }, { 1, nil, 0 })
+end)
+
+test("over while the screen goes dark: nobody is moved", function()
+    start(4)
+    W.call(client.server.giveService, 4, 3, "Because", { place = "vespucci" })
+    for _ = 1, 400 do
+        W.run(10)
+        if client.dark then
+            break
+        end
+    end
+    eq(client.dark, true)
+    W.call(client.server.endService, 4)
+    W.run(1000)
+    eq({ client.moved, client.dark }, { 0, false })
+end)
+
+test("an answer that comes after the job or the menu is gone opens nothing", function()
+    start(1)
+    open()
+    top().choose({ current = { name = "service" }, elements = {} })
+    net["esx:setJob"]({ name = "unemployed", grade = 0, onDuty = true })
+    W.run(300)
+    eq(#client.open, 0)
+
+    start(1)
+    client.out.openService()
+    W.run(300)
+    W.slow = 8000
+    choose("History")
+    client.out.openService()
+    eq(#client.open, 0)
+    W.run(20000)
+    eq(#client.open, 0)
+    W.slow = nil
+    client.out.openService()
+    W.run(300)
+    eq(#client.open, 1)
+end)
+
+test("a grade with only the history finds it", function()
+    start(1, function(config)
+        config.Council.council = { [0] = { "menu", "log" } }
+    end)
+    open()
+    choose("Community service")
+    eq(labels(), { "History" })
+end)
+
 test("nothing went wrong on the way", function()
     eq(W.errors, {})
 end)

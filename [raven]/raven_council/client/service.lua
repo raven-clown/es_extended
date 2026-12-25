@@ -206,6 +206,12 @@ RegisterNetEvent("raven_council:bring", function(x, y, z, heading)
     stopWork()
     DoScreenFadeOut(250)
     Wait(300)
+    --@ It was over meanwhile
+    if not mine then
+        moving = false
+        DoScreenFadeIn(400)
+        return
+    end
     local ped = PlayerPedId()
     ClearPedTasksImmediately(ped)
     RequestCollisionAtCoord(x, y, z)
@@ -284,9 +290,7 @@ AddEventHandler("onResourceStop", function(name)
         FreezeEntityPosition(PlayerPedId(), false)
         DoScreenFadeIn(0)
     end
-    if mine then
-        clear()
-    end
+    over()
 end)
 
 return Task

@@ -16,8 +16,10 @@ local FAR <const> = 25.0
 local LAG <const> = 750
 --@ ms inside until the times they were outside are forgotten
 local STAY <const> = 60000
+--@ ms after joining in which nobody is written down for not coming, loading can take long
+local LOADING <const> = 180000
 
---@ { [playerId] = { service, place, spot, before, since, free, calm, outside, inside, working } } all moments are GetGameTimer
+--@ { [playerId] = { service, place, spot, before, since, free, calm, loaded, fetch, outside, inside, working, looking } } all moments are GetGameTimer
 --@   spot      { x, y, z, index } where they have to go, before the one that was theirs until now
 --@   since     when they got it
 --@   free      nobody can be there and begin before this
@@ -68,7 +70,8 @@ local function bring(playerId, mine)
         Config.FrameworkExempt(playerId, look.settle)
     end
     Config.FrameworkWorld(playerId)
-    mine.calm, mine.free = GetGameTimer() + look.settle, 0
+    local now = GetGameTimer()
+    mine.calm, mine.free, mine.fetch = now + look.settle, now + Rules.walk(at, mine.spot, REACH, work.fastest), nil
     TriggerClientEvent("raven_council:bring", playerId, at.x, at.y, at.z, at.w)
 end
 
@@ -82,23 +85,29 @@ local function stop(playerId, mine, why)
     end
 end
 
---@ One look at one of them
+---@return boolean|nil nil when they have no body
+local function outside(playerId, mine)
+    local at = where(playerId)
+    if at then
+        return not Rules.inside(mine.place, at) or GetPlayerRoutingBucket(playerId) ~= 0
+    end
+end
+
+--@ One look at one of them. Other resources and hooks are asked and can take a while, so everything is read again after them
 local function check(playerId, mine, now)
     local player = Config.FrameworkPlayer(playerId)
-    if not player or player.identifier ~= mine.service.identifier then
+    if not player or player.identifier ~= mine.service.identifier or now < mine.calm or not where(playerId) or Config.IsDown(playerId)
+        or here[playerId] ~= mine then
         return
     end
-    local at, ped = where(playerId)
-    if not at or now < mine.calm or Config.IsDown(playerId) then
-        return
-    end
-    if features.area and (not Rules.inside(mine.place, at) or GetPlayerRoutingBucket(playerId) ~= 0) then
-        if Config.IsHeld(playerId) or RavenHooks.blocks("IsAway", playerId) then
+    if (features.area or mine.fetch) and outside(playerId, mine) then
+        if Config.IsHeld(playerId) or RavenHooks.blocks("IsAway", playerId) or here[playerId] ~= mine or not outside(playerId, mine) then
             return
         end
         stop(playerId, mine)
         mine.outside, mine.inside = mine.outside + 1, nil
-        if mine.outside % look.strikes == 0 then
+        --@ Somebody who has just joined can still be loading, and hears nothing until then
+        if mine.outside % look.strikes == 0 and (mine.arrived or now >= mine.loaded) then
             Config.FrameworkFlag(playerId, ("was outside of community service %d times without staying in between"):format(mine.outside))
         end
         if mine.outside > 1 or mine.arrived then
@@ -107,7 +116,11 @@ local function check(playerId, mine, now)
         bring(playerId, mine)
         return
     end
-    mine.inside = mine.inside or now
+    local _, ped = where(playerId)
+    if not ped then
+        return
+    end
+    mine.inside, mine.fetch = mine.inside or now, nil
     if not mine.arrived or now - mine.inside >= STAY then
         mine.arrived, mine.outside = true, 0
     end
@@ -129,11 +142,16 @@ local function watch()
             list[playerId] = mine
         end
         for playerId, mine in pairs(list) do
-            if here[playerId] == mine then
-                local ok, why = pcall(check, playerId, mine, now)
-                if not ok then
-                    Console.error("service", "looking at a player with community service failed: %s", tostring(why))
-                end
+            if here[playerId] == mine and not mine.looking then
+                mine.looking = true
+                --@ Each in a thread, so a slow answer about one of them holds nobody else up
+                CreateThread(function()
+                    local ok, why = pcall(check, playerId, mine, now)
+                    mine.looking = nil
+                    if not ok then
+                        Console.error("service", "looking at a player with community service failed: %s", tostring(why))
+                    end
+                end)
             end
         end
     end
@@ -150,18 +168,17 @@ function Work.begin(playerId, service, wait)
         return
     end
     service.playerId, service.place = playerId, place.name
-    local mine = { service = service, place = place, outside = 0, free = 0, calm = GetGameTimer() + wait }
+    local now = GetGameTimer()
+    local mine = {
+        service = service, place = place, outside = 0, free = 0, calm = now + wait, loaded = wait > 0 and now + LOADING or 0,
+        --@ With the area off they are taken there once
+        fetch = wait == 0,
+    }
     here[playerId], count = mine, count + 1
     nextSpot(mine)
     guard(true)
     Config.Carry.forbid(playerId, true)
     send(playerId, mine)
-    if wait == 0 then
-        local at = where(playerId)
-        if at and features.area == false and not Rules.inside(place, at) then
-            bring(playerId, mine)
-        end
-    end
     if not watching then
         watching = true
         CreateThread(watch)
@@ -221,7 +238,7 @@ end
 function Work.start(playerId)
     local mine, now = here[playerId], GetGameTimer()
     --@ Pressed again, or a moment after it was over
-    if not mine or mine.working or now < mine.calm then
+    if not mine or mine.working then
         return
     end
     local at, ped = where(playerId)
@@ -257,7 +274,7 @@ function Work.start(playerId)
         end
     end
     mine.working = nil
-    if Services.task(mine.service) then
+    if Services.task(mine.service) or here[playerId] ~= mine then
         return
     end
     nextSpot(mine)

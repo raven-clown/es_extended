@@ -156,7 +156,7 @@ local function touch(by, id, right, feature)
     local service = Services.get(id)
     if not service then
         return nil, "no_service"
-    elseif by and Config.FrameworkPlayer(by).identifier == service.identifier then
+    elseif by and Rules.same(Config.FrameworkPlayer(by).identifier, service.identifier) then
         return nil, "not_self"
     end
     return service

@@ -62,6 +62,7 @@ end)
 test("a little too far away is only lag", function()
     start()
     local spot = W.spot(4)
+    W.seconds(20)
     W.move(4, spot.x + 5, spot.y)
     W.press(4)
     W.seconds(6)
@@ -249,6 +250,109 @@ test("without the area nobody is brought back, only there once", function()
     W.move(4, 0, 0)
     W.seconds(30)
     eq(W.sentTo("bring", 4), 1)
+end)
+
+test("without the area somebody in jail or dead is taken there once they are out", function()
+    start(5, function(config)
+        config.Features.area = false
+    end)
+    W.call(W.out.endService, 4)
+    local before = W.sentTo("bring", 4)
+    W.move(4, 0, 0)
+    W.jailed[4] = true
+    W.call(W.out.giveService, 4, 5, "Because")
+    W.seconds(10)
+    W.jailed[4], W.players[4].health = nil, 0
+    W.seconds(10)
+    eq(W.sentTo("bring", 4), before)
+    W.players[4].health = 200
+    W.seconds(3)
+    eq(W.sentTo("bring", 4), before + 1)
+end)
+
+test("a hook that takes its time holds nobody else up, and what it says is old when the service is over", function()
+    start()
+    W.character("other")
+    W.enter(6, "other", 0, 0)
+    W.call(W.out.giveService, 6, 5, "Because", { place = "vespucci" })
+    W.seconds(12)
+    Config.Hooks.IsAway = function(playerId)
+        if playerId == 4 then
+            Wait(30000)
+        end
+        return false
+    end
+    W.move(4, 0, 0)
+    W.move(6, 0, 0)
+    local slow, quick = W.sentTo("bring", 4), W.sentTo("bring", 6)
+    W.seconds(5)
+    eq({ W.sentTo("bring", 4), W.sentTo("bring", 6) }, { slow, quick + 1 })
+    eq(W.call(W.out.endService, 4), true)
+    W.seconds(40)
+    eq(W.sentTo("bring", 4), slow)
+end)
+
+test("somebody who ends the service when they hear of a task ends it once", function()
+    for total = 1, 2 do
+        start(total)
+        AddEventHandler("raven_council:taskDone", function(service)
+            eq(W.out.endService(service.playerId), true)
+        end)
+        W.task(4)
+        W.run(100)
+        eq({ left(), #W.heardAll("ended"), W.heardAll("ended")[1][3] }, { nil, 1, "cancelled" })
+        eq(W.sent[#W.sent].name ~= "raven_council:service", true)
+        eq(#W.log, 2)
+    end
+end)
+
+test("tasks that are added with the last one count", function()
+    start(1)
+    AddEventHandler("raven_council:taskDone", function(service)
+        if service.left == 0 then
+            eq(W.out.changeService(service.playerId, 5), true)
+        end
+    end)
+    W.task(4)
+    eq({ left(), #W.heardAll("ended") }, { 5, 0 })
+    W.run(100)
+    eq({ W.services[1].total, W.services[1].done, W.services[1].ended }, { 6, 1, 0 })
+end)
+
+test("whoever joins next to the rubbish can work at once", function()
+    start()
+    W.quit(4)
+    W.enter(4, "thief", -1370, -1390)
+    local spot = W.spot(4)
+    W.move(4, spot.x, spot.y)
+    W.press(4)
+    W.run(5100)
+    eq(left(), 4)
+end)
+
+test("brought back, nobody is at the next spot sooner than they can walk", function()
+    local spot
+    repeat
+        start()
+        spot = W.spot(4)
+    until CouncilRules.flat(Config.Places.vespucci.arrive, spot) > 80
+    W.move(4, 0, 0)
+    W.seconds(3)
+    W.move(4, spot.x, spot.y)
+    W.press(4)
+    W.run(6000)
+    eq(left(), 5)
+end)
+
+test("still loading is no cheating, never coming is", function()
+    start()
+    W.quit(4)
+    W.enter(4, "thief", 0, 0)
+    W.players[4].stubborn = true
+    W.seconds(120)
+    eq(#W.flags, 0)
+    W.seconds(180)
+    eq(#W.flags > 0, true)
 end)
 
 test("out of the vehicle, unless it is allowed", function()

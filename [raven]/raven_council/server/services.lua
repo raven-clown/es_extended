@@ -107,17 +107,18 @@ function Services.cancel(service, order)
     finish(service, "cancelled", order, Services.left(service))
 end
 
---@ One task is finished
----@return boolean over it was the last one
+--@ One task is finished. Whoever hears of it may add some or end it right there
+---@return boolean over
 function Services.task(service)
     service.done = service.done + 1
-    if service.done >= service.total then
-        tell("task", service)
+    tell("task", service)
+    if ids[service.id] ~= service then
+        return true
+    elseif service.done >= service.total then
         finish(service, "done", {}, service.total)
         return true
     end
     save(service)
-    tell("task", service)
     return false
 end
 

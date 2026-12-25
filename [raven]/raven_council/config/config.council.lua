@@ -2,8 +2,8 @@
 --@   menu      the menu itself
 --@   see       who has community service and how much is left
 --@   give      giving it
---@   change    adding tasks and taking some off
---@   cancel    ending it early
+--@   change    adding tasks and taking some off, in the menu together with see
+--@   cancel    ending it early, in the menu together with see
 --@   log       who ordered what
 --@ Nobody does any of this to themselves, whatever their grade is
 Config.Council = {

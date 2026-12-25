@@ -117,6 +117,14 @@ AddEventHandler("onServerResourceStart", function(name)
     end
 end)
 
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() then
+        Writer.flush()
+    end
+end)
+
+AddEventHandler("txAdmin:events:serverShuttingDown", Writer.flush)
+
 --@ Until it works: without the tables nobody knows who has community service
 local function prepare()
     local failed = false
