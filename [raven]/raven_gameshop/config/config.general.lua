@@ -196,7 +196,7 @@ Config.UseWhileDead = false
 --@ Extra metres the server allows on top of the radius of a machine
 Config.DistanceSlack = 1.5
 
---@ An opening from further away than this many metres past the radius is printed in the console as a cheat
+--@ An opening from further away than this many metres past the radius is reported to the anti-cheat of the core
 Config.CheatDistance = 15.0
 
 --@ Requests of one player: burst at once, then one more every refill ms

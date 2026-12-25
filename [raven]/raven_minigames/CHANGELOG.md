@@ -2,6 +2,12 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-25
+
+### Added
+- A win that was not possible reaches the anti-cheat of raven_core 3.11.0 or newer, when it runs, and the live feed of raven_admin as `minigames`. It is only logged until `Actions` of the core says otherwise. `config/functions/config.framework.server.lua` is the place to use another anti-cheat
+- `Config.Log` gets `flagged`, true when the anti-cheat was told, and then leaves the log to it
+
 ## [1.3.0] - 2026-12-25
 
 ### Added
