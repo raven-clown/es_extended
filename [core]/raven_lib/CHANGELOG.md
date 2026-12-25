@@ -2,6 +2,11 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.0] - 2026-12-24
+
+### Added
+- Marks, locks and a wallet: money between a player and a table of a resource that a crash can not lose or double
+
 ## [1.11.0] - 2026-12-24
 
 ### Added

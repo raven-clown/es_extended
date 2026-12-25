@@ -16,7 +16,12 @@ local world
 function GetGameTimer() return world.time end
 function GetCurrentResourceName() return "raven_vault" end
 function GetInvokingResource() return "raven_admin" end
-function GetResourceState() return world.gone and "stopped" or "started" end
+function GetResourceState(name)
+    if name == "raven_billing" then
+        return world.billing and "started" or "missing"
+    end
+    return world.gone and "stopped" or "started"
+end
 function CreateThread() end
 function Wait() end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
@@ -319,6 +324,32 @@ test("the_hook_can_refuse", function()
     fire(1, "raven_vault:open", "personal", 1)
     eq(last("raven_vault:opened"), nil)
     eq(notices(), { Config.Locale.no_access })
+end)
+
+test("who_owes_a_bill_puts_no_cash_away_but_everything_else_works", function()
+    load(function() Config.Vaults.personal.rules.accounts = nil end)
+    local asked = {}
+    exports.raven_billing = { isBlocked = function(_, playerId, act, amount)
+        asked[#asked + 1] = { playerId, act, amount }
+        return amount > 100, "You owe $500"
+    end }
+    world.billing = true
+    world.players[1].money = { money = 1000, black_money = 1000 }
+    fire(1, "raven_vault:open", "personal", 1)
+    fire(1, "raven_vault:action", "put", "accounts", "money", 400)
+    eq({ world.players[1].money.money, notices() }, { 1000, { "You owe $500" } })
+    fire(1, "raven_vault:action", "put", "accounts", "money", 100)
+    fire(1, "raven_vault:action", "put", "accounts", "black_money", 400)
+    fire(1, "raven_vault:action", "put", "items", "bread", 1)
+    fire(1, "raven_vault:action", "take", "accounts", "money", 100)
+    eq({ world.players[1].money, world.players[1].items.bread }, { { money = 1000, black_money = 600 }, 4 })
+    eq(asked, { { 1, "vault", 400 }, { 1, "vault", 100 } })
+    world.billing = nil
+    fire(1, "raven_vault:action", "put", "accounts", "money", 400)
+    eq({ world.players[1].money.money, #asked }, { 600, 2 })
+    world.billing, exports.raven_billing = true, nil
+    fire(1, "raven_vault:action", "put", "accounts", "money", 100)
+    eq(world.players[1].money.money, 500, "raven_billing gives no answer")
 end)
 
 test("a_script_opens_a_vault_from_anywhere", function()

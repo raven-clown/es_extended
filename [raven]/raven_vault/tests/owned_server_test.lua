@@ -815,6 +815,25 @@ test("bound_items_stay_out_of_a_vault_others_can_be_let_into", function()
     eq({ told(1), Vault.store:peek(mine.id).items.gold }, { "bound", 2 })
 end)
 
+test("cash_a_bill_needs_goes_into_no_other_vault_either", function()
+    start()
+    local box = family(1)
+    fire(1, "look")
+    fire(1, "pick", 1, 2)
+    local mine = opened(1)
+    world.players[1].money = { money = 1000, black_money = 0 }
+    fire(1, "action", "put", "accounts", "money", 1000, mine.n)
+    local blocked = true
+    exports.raven_billing = { isBlocked = function() return blocked, "You owe $500" end }
+    fire(1, "action", "pass", "accounts", "money", 400, mine.n, nil, box.n)
+    local first = { Vault.store:peek(mine.id).accounts.money, Vault.store:peek(box.id).accounts.money or 0 }
+    blocked = false
+    fire(1, "action", "pass", "accounts", "money", 400, mine.n, nil, box.n)
+    exports.raven_billing = nil
+    eq(first, { 1000, 0 })
+    eq({ Vault.store:peek(mine.id).accounts.money, Vault.store:peek(box.id).accounts.money }, { 600, 400 })
+end)
+
 test("a_member_can_leave", function()
     start()
     local box = family(1)

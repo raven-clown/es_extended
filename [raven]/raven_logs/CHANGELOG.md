@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.13.0] - 2026-12-24
+
+In a config you already changed:
+- Copy the line `billing` of `Config.Categories` from `config/config.general.lua` when you use raven_billing
+
+### Added
+- Category `billing` for raven_billing
+
 ## [1.12.0] - 2026-12-24
 
 In a config you already changed:

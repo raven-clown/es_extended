@@ -19,6 +19,14 @@ end
 Config.Hooks.Closed = function()
 end
 
+--@ The camera of the phone is on the screen, or not any more. The page of another resource is never in a picture, text that is
+--@ drawn in the world is: stop drawing it here
+Config.Hooks.CameraOn = function()
+end
+
+Config.Hooks.CameraOff = function()
+end
+
 --@ The weather and the lights. raven_weather when it runs, what the game shows otherwise
 ---@return string|nil name, boolean blackout, integer|nil degrees nil takes the ones of config.weather.lua
 Config.Hooks.Weather = function()

@@ -2,6 +2,13 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.14.0] - 2026-12-25
+
+A config from before works. In one you already changed, copy `WillMove` from the new `config.functions.server.lua` when raven_billing runs on your server.
+
+### Added
+- With raven_billing, cash a player needs for their open bills goes into no trunk. Items, black money and taking out stay free. `Config.Features.guard` of raven_billing turns it off, and without raven_billing nothing changes
+
 ## [1.13.0] - 2026-12-24
 
 A config from before works, but the vehicles of a gang need the new one: in a config you already changed, copy `GetOwner` and `CanOpen` from the new `config.functions.server.lua`.

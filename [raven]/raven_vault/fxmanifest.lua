@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_vault"
 description "Personal, family, gang and job vaults for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "2.13.0"
+version "2.14.0"
 
 dependencies {
     "raven_core",

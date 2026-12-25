@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_phone"
 description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking, bills of raven_billing and an app store other resources add their apps to"
 author "raven-clown"
-version "1.6.0"
+version "1.7.0"
 
 dependencies {
     "raven_core",
@@ -21,6 +21,7 @@ shared_scripts {
     "config/config.models.lua",
     "config/config.apps.lua",
     "config/config.pictures.lua",
+    "config/config.camera.lua",
     "config/config.messages.lua",
     "config/config.calls.lua",
     "config/config.plans.lua",
@@ -47,6 +48,7 @@ shared_scripts {
     "shared/domain/post.lua",
     "shared/domain/shop.lua",
     "shared/domain/due.lua",
+    "shared/domain/view.lua",
 }
 
 client_scripts {
@@ -56,6 +58,7 @@ client_scripts {
     "client/hand.lua",
     "client/around.lua",
     "client/shops.lua",
+    "client/camera.lua",
     "client/apps.lua",
     "client/main.lua",
 }
@@ -72,6 +75,9 @@ server_scripts {
     "config/config.database.shops.lua",
     "config/config.database.billing.lua",
     "config/config.database.music.lua",
+    "config/config.database.pictures.lua",
+    "shared/domain/secret.lua",
+    "shared/domain/sign.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "config/functions/config.storage.server.lua",
@@ -81,7 +87,6 @@ server_scripts {
     "config/functions/config.music.server.lua",
     "shared/domain/picture.lua",
     "shared/domain/song.lua",
-    "shared/domain/secret.lua",
     "shared/domain/quota.lua",
     "server/use.lua",
     "server/people.lua",
@@ -104,6 +109,7 @@ server_scripts {
     "server/feed.lua",
     "server/stories.lua",
     "server/pictures.lua",
+    "server/albums.lua",
     "server/apps.lua",
     "server/main.lua",
 }
