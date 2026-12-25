@@ -1734,6 +1734,15 @@ function W.database()
     end
 end
 
+--@ How many jobs of the config get an account on this server
+function W.agencies()
+    local count = 0
+    for job in pairs(Config.Accounts.agency.jobs) do
+        count = count + (Config.FrameworkGrades(job) and 1 or 0)
+    end
+    return count
+end
+
 --@ All the money there is, on whoever and wherever it is. begun = true counts what is on the way of a player who paid already
 function W.total()
     local sum = 0

@@ -456,7 +456,7 @@ test("every job in the config has one account, also after a restart", function()
     for _, row in ipairs(W.accounts) do
         count = count + (row.kind == "agency" and 1 or 0)
     end
-    eq(count, 4)
+    eq(count, W.agencies())
     eq({ W.call(W.out.close, number) }, { true, number })
 end)
 
