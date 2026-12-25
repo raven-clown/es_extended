@@ -56,10 +56,10 @@
         {#each people as row (row.uid)}{@render line(row, false)}{/each}
       {/if}
       {#if others.length}
-        <h4>{t(account.job ? "others_job" : "others")}</h4>
+        <h4>{t(account.job || account.gang ? "others_job" : "others")}</h4>
         {#each others as row (row.uid)}{@render line(row, false)}{/each}
       {/if}
-      {#if !book.grades.length && book.rows.length < 2}<p>{t("nobody")}</p>{/if}
+      {#if !book.grades.length && book.rows.length < (account.gang ? 1 : 2)}<p>{t("nobody")}</p>{/if}
     {/if}
   </div>
 {/key}

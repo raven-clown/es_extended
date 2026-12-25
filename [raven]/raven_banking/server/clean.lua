@@ -106,6 +106,7 @@ CreateThread(function()
         if not ok then
             Console.error("clean", "old rows could not be deleted: %s", tostring(problem))
         end
+        BankGangs.daily()
         Wait(60000)
     end
 end)

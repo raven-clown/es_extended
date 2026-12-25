@@ -379,6 +379,24 @@ test("an account of somebody else has their name and only what the member may do
     eq({ #page.rights.list, page.rights.out, page.rights.people, #page.rights.sets }, { #R.LIST, R.OUT, R.BIT.people, #Config.RightSets })
 end)
 
+test("the account of a gang has the name of the gang", function()
+    boot()
+    local R = BankRights
+    local page = show({
+        pack()[1],
+        BankWire.accounts.pack({ number = SHARED, kind = kindOf("gang"), color = 4, balance = 70, name = "", role = "gang", rights = R.of({ "see", "deposit" }), day = 900, person = "Night Hawks" }),
+        BankWire.accounts.pack({ number = POLICE, kind = kindOf("gang"), color = 4, name = "Reserve", role = "gang", rights = R.of({ "deposit" }), person = "Night Hawks" }),
+    })
+    local plain, named = page.accounts[2], page.accounts[3]
+    eq({ plain.name, plain.label, plain.own, plain.person }, { "Night Hawks", "Night Hawks", "", "Night Hawks" })
+    eq({ plain.role, plain.many, plain.job, plain.invite, plain.balance, plain.day }, { "gang", true, false, false, 70, 900 })
+    eq(plain.can, { see = true, deposit = true })
+    eq({ named.name, named.label, named.balance }, { "Reserve", "Night Hawks", nil })
+    for _, kind in ipairs(page.kinds) do
+        eq(kind.index ~= kindOf("gang"), true, "nobody opens one")
+    end
+end)
+
 test("a feature that is off is off in the window", function()
     boot(function(config)
         config.Features.playerId = false
@@ -484,10 +502,12 @@ test("the window of staff gets its own answers, and the bank ones are quiet mean
     world.handlers["raven_banking:answer"](last()[2], true, {
         BankWire.found.pack({ number = MAIN, kind = 1, color = 1, balance = 5, person = "Sara Berg", owner = "sara", id = 4, frozen = "Tax", since = 9 }),
         BankWire.found.pack({ number = OWN, kind = BankBook.new(Config).kindOfJob("police").index, color = 1, balance = 5, owner = "job:police" }),
+        BankWire.found.pack({ number = SHARED, kind = kindOf("gang"), color = 1, balance = 5, owner = "gang:12", person = "Night Hawks" }),
     }, true)
     local rows = box.value.rows
     eq({ rows[1].text, rows[1].label, rows[1].person, rows[1].job, rows[1].frozen, box.value.more }, { BankNumber.show(MAIN, Config.NumberFormat), "Main account", "Sara Berg", nil, "Tax", true })
     eq({ rows[2].job, rows[2].person }, { "police", BankBook.new(Config).kindOfJob("police").jobs.police.label })
+    eq({ rows[1].gang, rows[2].gang, rows[3].gang, rows[3].job, rows[3].person }, { nil, nil, true, nil, "Night Hawks" })
 
     box = world.nui.adminLook({ number = MAIN })
     world.handlers["raven_banking:answer"](last()[2], true, BankWire.found.pack({ number = MAIN, kind = 1, color = 1, owner = "sara" }),

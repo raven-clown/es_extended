@@ -142,7 +142,8 @@ end
 local function listOf(session, member, player)
     local out = {}
     for _, account in ipairs(Members.reach(Members.who(member.person, player), rulesOf(session).features)) do
-        if takes(session, account.kind) then
+        --@ Whoever may only pay bills from it has nothing to do with it in a window
+        if takes(session, account.kind) and (session.script or account.access.rights ~= 0 or account.access.why) then
             if account.kind == "main" then
                 account.balance = player.money(false)
             end
@@ -154,7 +155,7 @@ end
 
 --@ Who wants to close an account of two: "mine", "theirs", or "ready" when the other one had time enough to answer
 local function closingOf(account, uid)
-    if account.asker == 0 then
+    if account.asker == 0 or book.kind(account.kind).gangs then
         return nil
     end
     if account.asker ~= uid then
@@ -965,7 +966,7 @@ function does.settings(playerId, session, member, player, number, color, name, n
     account.color, account.name, account.notice = color, Wire.text(name, Config.NameMost) or "", notice
     Config.DatabaseSettings(account.id, account.name, color, notice)
     local kind = book.kind(account.kind)
-    if kind.share or kind.jobs then
+    if kind.share or kind.jobs or kind.gangs then
         Members.log(account, "settings", member.person.uid, nil, nil, account.name)
         touched(account.id, playerId)
     end
@@ -1059,6 +1060,13 @@ function BankDesk.refresh(identifier)
     local player = Config.FrameworkPlayerOf(identifier)
     if player and sessions[player.source] then
         aside(refresh, player.source)
+    end
+end
+
+--@ Several changes at once are one refresh
+function BankDesk.refreshSoon(playerId)
+    if sessions[playerId] then
+        refreshSoon(playerId)
     end
 end
 
@@ -1226,4 +1234,5 @@ Config.DatabaseReady(function()
     BankPayroll.start()
     BankSchedules.start()
     BankSalaries.start()
+    BankGangs.start()
 end)

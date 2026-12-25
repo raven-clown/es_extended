@@ -67,7 +67,7 @@
       <span class="mark" class:on={at >= 0} style="transform:translateY(calc({spot * ROW} * var(--u)))"></span>
       {#each admin.rows as row (row.number)}
         <button type="button" class="row" class:closed={row.closed} aria-pressed={row.number === admin.chosen} onmousedown={(e) => e.preventDefault()} onclick={() => choose(row.number)} animate:flip={glideTo} in:dissolve out:dissolve>
-          {#if row.job}<span class="ic"><Icon name="badge" size={18} /></span>{:else}<Face name={row.person ?? row.owner} size={36} />{/if}
+          {#if row.job || row.gang}<span class="ic"><Icon name={row.gang ? "people" : "badge"} size={18} /></span>{:else}<Face name={row.person ?? row.owner} size={36} />{/if}
           <span class="what"><b>{row.person ?? row.owner}</b><em>{row.name ?? row.label}, {row.text}</em></span>
           <span class="sum">
             <b>{row.balance == null ? "-" : tight(row.balance, 1e6)}</b>

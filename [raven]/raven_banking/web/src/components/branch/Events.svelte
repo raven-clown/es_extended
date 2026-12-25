@@ -8,7 +8,7 @@
 
   let { account, book } = $props();
 
-  const ICONS = { opened: "plus", invited: "people", joined: "people", added: "people", owner: "badge", grade: "badge", changed: "settings", settings: "settings", frozen: "close", thawed: "check", asked: "alert", kept: "check", code: "close", locked: "alert", waits: "history", approved: "check", denied: "x", payall: "people", schedule: "repeat", unschedule: "x" };
+  const ICONS = { opened: "plus", invited: "people", joined: "people", added: "people", owner: "badge", grade: "badge", changed: "settings", settings: "settings", frozen: "close", thawed: "check", asked: "alert", kept: "check", code: "close", locked: "alert", waits: "history", approved: "check", denied: "x", payall: "people", schedule: "repeat", unschedule: "x", gone: "close" };
   const now = $derived.by(() => {
     void book?.rows;
     return Date.now() / 1000;

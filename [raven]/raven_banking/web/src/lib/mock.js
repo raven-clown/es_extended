@@ -94,6 +94,7 @@ function bookOf(account) {
     ["envelope", 888, 100, pick("โทรศัพท์", "Phone"), people[3], pick("สวัสดีปีใหม่", "Happy new year")],
     ["script", 2500, 120, null, false],
   ];
+  if (account.number === 3001185526) steps.splice(1, 1, ["bill", -18500, 0.6, pick("โทรศัพท์", "Phone"), null, pick("ค่าซ่อมรถสี่คัน", "Four cars repaired")]);
   const rows = [];
   let after = account.balance;
   for (let i = 0; i < 46; i += 1) {
@@ -130,12 +131,14 @@ const rights = {
 const canOf = (mask) => Object.fromEntries(Object.entries(BITS).filter(([, bit]) => mask & bit).map(([name]) => [name, true]));
 const me = pick("ฉัน", "Me");
 const day = 86400;
+const gang = pick("เหยี่ยวราตรี", "Night Hawks");
 
 const more = [
   { number: 1207713904, label: pick("บัญชีคู่รัก", "Couple account"), own: "", color: 5, balance: 128400, equal: true, both: true, split: true, start: ALL },
   { number: 1302260418, label: pick("บัญชีครอบครัว", "Family account"), own: pick("บ้านใหญ่", "The big house"), color: 2, balance: 742900, start: 4 },
   { number: 1405518802, label: pick("บัญชีร่วม", "Shared account"), own: pick("ร้านกาแฟ", "Coffee shop"), color: 4, role: "member", rights: 12, once: 5000, day: 20000, till: now() + 20 * day, person: people[1].name, start: 7 },
   { number: 2003304417, label: pick("ตำรวจ", "Police"), own: "", color: 6, balance: 4185000, role: "job", rights: ALL, person: pick("ตำรวจ", "Police"), job: true, start: 4 },
+  { number: 3001185526, label: gang, own: "", color: 4, balance: 918300, role: "gang", rights: 31, day: 200000, person: gang },
 ].map((a, i) => ({ role: "owner", rights: ALL, ...a, kind: 3 + i, name: a.own || a.label, main: false, many: true, text: shape(a.number, FORMAT), can: canOf(a.rights ?? ALL), invite: Boolean((a.rights ?? ALL) & 32) }));
 
 const teams = {
@@ -156,9 +159,12 @@ const teams = {
       .map(([th, en, mask, once, a], grade) => ({ grade, name: pick(th, en), rights: mask, once, day: a, fixed: grade === 4 || undefined })),
     give: 95,
   },
+  3001185526: { rows: [people[1], people[0], people[3]].map((who, i) => ({ uid: 3 + i, person: who.name, fixed: true, into: [410000, 265000, 98000][i], out: [120500, 0, 18500][i] })), grades: [] },
 };
 const logs = () => [["changed", 0, people[1].name, 31], ["joined", people[2].name, null, 4], ["invited", 0, people[3].name, 4], ["frozen", null, null, null, pick("ค้างภาษี", "Tax debt")], ["thawed", null, null], ["settings", people[0].name, null], ["opened", 0, null]]
   .map(([kind, who, person, mask, text], i) => ({ id: 900 - i, at: now() - 3600 * (2 + i * 21), kind, label: locale.log[kind], who: who === 0 ? locale.ui.you : (who ?? undefined), person: person ?? undefined, rights: mask ?? undefined, text }));
+
+const logsOf = (number) => logs().filter((entry) => number !== 3001185526 || ![900, 899, 898].includes(entry.id));
 
 const schedulesOf = () => [
   { id: 1, amount: 3500, other: garage.text, person: garage.person, mine: true, every: "weekly", due: now() + 3 * day, note: pick("ค่าเช่าอู่", "Garage rent") },
@@ -181,6 +187,7 @@ const staff = full.flatMap((person, i) => {
 staff.push(
   { number: 1302260418, kind: 4, label: pick("บัญชีครอบครัว", "Family account"), name: pick("บ้านใหญ่", "The big house"), balance: 742900, opened: now() - 200 * day, id: 14, person: full[0], owner: staff[0].owner, frozen: REASONS[1] },
   { number: 2003304417, kind: 6, label: pick("บัญชีหน่วยงาน", "Department account"), balance: 4185000, opened: now() - 300 * day, person: pick("ตำรวจ", "Police"), owner: "job:police", job: "police" },
+  { number: 3001185526, kind: 7, label: pick("บัญชีแก๊ง", "Gang account"), balance: 918300, opened: now() - 64 * day, person: gang, owner: "gang:12", gang: true },
 );
 for (const [i, row] of staff.entries()) Object.assign(row, { text: shape(row.number, FORMAT), color: (i % 6) + 1, coded: i % 2 === 0 || undefined, since: row.frozen ? now() - 30 * 3600 : undefined });
 
@@ -198,7 +205,7 @@ function adminAnswer(name, body) {
     const owner = { uid: 1, person: row.person, role: "owner", fixed: true, into: 420000, out: 35000 };
     const people = team ? team.rows.map((entry) => ({ ...entry, me: undefined, fixed: true, person: entry.me ? row.person : entry.person })) : [owner];
     const rows = bookOf(row.balance == null ? { ...row, balance: 0 } : row);
-    return { ok: true, account: { ...row }, people, grades: (team?.grades ?? []).map((grade) => ({ ...grade, fixed: true })), log: (row.log ?? (row.kind > 2 || row.frozen ? logs() : [])).map((entry) => ({ ...entry, who: entry.who === locale.ui.you ? row.person : entry.who })), rows: rows.slice(0, 15), more: rows.length > 15, ...daysOf(row.balance == null ? { ...row, balance: 0 } : row) };
+    return { ok: true, account: { ...row }, people, grades: (team?.grades ?? []).map((grade) => ({ ...grade, fixed: true })), log: (row.log ?? (row.kind > 2 || row.frozen ? logsOf(row.number) : [])).map((entry) => ({ ...entry, who: entry.who === locale.ui.you ? row.person : entry.who })), rows: rows.slice(0, 15), more: rows.length > 15, ...daysOf(row.balance == null ? { ...row, balance: 0 } : row) };
   }
   if (name === "adminHistory") {
     const rows = bookOf(row);
@@ -207,7 +214,7 @@ function adminAnswer(name, body) {
   }
   if (body.reason === "no") return { ok: false, text: locale.staff_database };
   Object.assign(row, { frozen: body.reason, since: body.reason ? now() : undefined });
-  row.log = [{ id: ++serial, at: now(), kind: body.reason ? "frozen" : "thawed", label: locale.log[body.reason ? "frozen" : "thawed"], who: me, text: body.reason }, ...(row.log ?? logs())];
+  row.log = [{ id: ++serial, at: now(), kind: body.reason ? "frozen" : "thawed", label: locale.log[body.reason ? "frozen" : "thawed"], who: me, text: body.reason }, ...(row.log ?? logsOf(row.number))];
   return { ok: true, account: { ...row }, log: row.log };
 }
 
@@ -330,7 +337,7 @@ export function mockAnswer(receive, rules) {
       fresh();
       return { ok: true, text: say("schedule_ended") };
     }
-    if (name === "log") return { ok: true, rows: logs() };
+    if (name === "log") return { ok: true, rows: logsOf(body.number) };
     if (name === "player") return body.id === 12 ? { ok: true, number: people[3].number, text: people[3].text, name: people[3].name, id: 12 } : { ok: false, text: say("bad_player") };
     if (name === "answer") {
       world.invites = [];

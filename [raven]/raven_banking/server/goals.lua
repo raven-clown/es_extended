@@ -75,7 +75,7 @@ BankRemote.export("setGoal", function(_, playerId, account, goal, channelName)
     if goal ~= found.goal then
         Goals.save(found, goal)
         local kind = book.kind(found.kind)
-        if kind.share or kind.jobs then
+        if kind.share or kind.jobs or kind.gangs then
             Members.log(found, "settings", member.person.uid, nil, nil, found.name)
         end
         Desk.touched(found.id)

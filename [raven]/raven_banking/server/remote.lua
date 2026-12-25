@@ -130,8 +130,8 @@ function Remote.accounts(playerId, channelName)
         session.known[account.number] = true
         out[i] = {
             id = account.id, number = account.number, kind = account.kind, owner = account.owner, name = account.name, balance = rights.see and account.balance or nil,
-            label = kind.jobs and Members.whose(account.kind, account.owner) or kind.label, color = book.colors[account.color] and book.colors[account.color].hex,
-            role = access.role, rights = rights, once = access.once, day = access.day, frozen = Members.frozen(account, session.rules.features) and account.reason or nil,
+            label = (kind.jobs or kind.gangs) and Members.whose(account.kind, account.owner, account.person) or kind.label, color = book.colors[account.color] and book.colors[account.color].hex,
+            role = access.role, rights = rights, bill = Rights.pays(access) or nil, once = access.once, day = access.day, frozen = Members.frozen(account, session.rules.features) and account.reason or nil,
             person = access.role ~= "owner" and Members.whose(account.kind, account.owner, account.person) or nil,
             goal = rights.see and BankGoals.of(session.rules.features, account) or nil,
         }

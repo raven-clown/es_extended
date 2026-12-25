@@ -42,7 +42,7 @@
 --@                            pinned, or share an account with
 --@            needs      the settings only show while this resource runs, false always shows them
 
---@ The next eight are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
+--@ The next nine are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
 
 --@ admin      the window of staff, see Config.AdminCommand in config.general.lua. Players never see it. Whoever has the ace sees every
 --@            balance, and a group with the ace "command" for everything has it too. It is for the whole server, a channel or a place
@@ -63,7 +63,7 @@
 --@            from       this much or more
 --@            split      true counts what the same person took out today, so several small ones are one large one
 --@            hours      how long it waits, 720 at most
---@            shared     true: also for accounts players share, as long as somebody else there could say yes
+--@            shared     true: also for accounts players share, as long as somebody else there could say yes. Gangs have limits instead
 --@            bosses     true: only who manages the members can say yes. false: everybody who could take that much out alone
 --@            open       how many one person can have waiting for one account
 --@ payAll     whoever manages an account of a job can pay everybody of that job at once, in a branch
@@ -90,6 +90,9 @@
 --@            item       name of the item
 --@            most       how many one player can carry and read, 50 at most
 --@            days       until a receipt can not be read any more
+--@ gang       every gang of raven_gangsystem gets an account. Who sees it, puts money in, takes money out, pays bills from it and sets it
+--@            up is chosen for each rank in the window of the gang. Limits and what happens when a gang is gone are in
+--@            config.accounts.lua. Off, or without raven_gangsystem: nobody gets at the accounts, nothing in them is lost
 
 Config.Features = {
     number = true,
@@ -116,4 +119,5 @@ Config.Features = {
     schedule = false,   --@ { daily = true, weekly = true, monthly = true, perPlayer = 5, least = 1, misses = 3 }
     salary = false,     --@ { short = "core", jobs = false }
     slipItem = false,   --@ { item = "bank_slip", most = 10, days = 14 }
+    gang = false,
 }
