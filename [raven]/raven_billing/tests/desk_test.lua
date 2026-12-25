@@ -387,6 +387,44 @@ test("a guard that is off lets everything through", function()
     eq((W.call(W.out.isBlocked, 1, "trunk", 4000)), true)
 end)
 
+test("the core asks before cash is handed over or dropped", function()
+    start()
+    eq({ W.call(W.out[W.guard], 1, "money", 1000, 2) }, { false }, "nobody owes anything")
+    bill(1500, { minutes = 60 })
+    eq({ W.call(W.out[W.guard], 1, "money", 2500, 2) }, { false }, "1500 stay")
+    local blocked, text = W.call(W.out[W.guard], 1, "money", 2501, 2)
+    eq({ blocked, text }, { true, (Config.Locale.owes_first:gsub("%%s", "1500")) })
+    eq((W.call(W.out[W.guard], 1, "money", 2501)), true, "on the ground is the same")
+    eq((W.call(W.out[W.guard], 1, "bank", 2501, 2)), true, "a server where money of the bank can be handed over")
+    eq((W.call(W.out[W.guard], 1, "black_money", 900000, 2)), false, "bills are never paid with it")
+    eq((W.call(W.out[W.guard], 99, "money", 5, 2)), false)
+    eq((W.call(W.out.isBlocked, 1, "hand", 2501)), true)
+    W.quit(1)
+    W.run(3000)
+    W.enter(1, "sara")
+    eq({ W.call(W.out[W.guard], 1, "money", 1, 2) }, { true, Config.Locale.not_ready })
+end)
+
+test("the core is not asked to ask when that is off", function()
+    for _, off in ipairs({ { hand = false }, false }) do
+        start(function(config)
+            config.Features.guard = off
+        end)
+        bill(1500, { minutes = 60 })
+        eq(W.guard, nil)
+        eq((W.call(W.out.isBlocked, 1, "hand", 4000)), false)
+    end
+end)
+
+test("a framework file of an older version starts too, and the console names it", function()
+    W.oldFramework = true
+    start()
+    W.oldFramework = nil
+    bill(1500, { minutes = 60 })
+    eq({ BillDebtors.ready(), W.guard }, { true })
+    assert(table.concat(H.printed, "\n"):find("config.framework.server.lua", 1, true), "the console names the file")
+end)
+
 test("giving money away costs the time that was left", function()
     start()
     bill(2500, { minutes = 60 })
@@ -581,7 +619,7 @@ end)
 test("a phone gets what it needs for a screen of its own", function()
     start()
     eq(W.call(W.out.getInfo), {
-        currency = "$", history = true, others = false, pay = { part = true, all = true, choose = true }, dispute = { hours = 48, letters = 200 },
+        currency = "$", history = true, others = true, pay = { part = true, all = true, choose = true }, dispute = { hours = 48, letters = 200 },
         plan = { least = 50000, most = 5, hours = 24 },
     })
     local function ids(list)

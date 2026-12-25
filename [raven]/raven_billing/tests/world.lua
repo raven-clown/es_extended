@@ -413,6 +413,9 @@ function W.framework()
             end)
         end
     end
+    function Config.FrameworkGuard(export)
+        W.guard = export
+    end
     function Config.FrameworkDecoy(name)
         W.decoys[name] = true
     end
@@ -519,7 +522,11 @@ end
 
 local function add(payment)
     assert(not W.payments[payment.id], "a number was used twice")
+    for _, row in pairs(W.payments) do
+        assert(not payment.ref or row.ref ~= payment.ref, "duplicate ref")
+    end
     W.payments[payment.id] = {
+        ref = payment.ref,
         id = payment.id, kind = payment.kind, state = payment.state, uid = payment.uid or 0, bill = payment.bill or 0, how = payment.how or 0, money = payment.money or 0,
         bank = payment.bank or 0, account = payment.account or "",
     }
@@ -701,6 +708,27 @@ function W.database()
             return copy(W.payments[id])
         end)
     end
+    function Config.DatabasePaymentOf(ref)
+        return step(function()
+            for _, payment in pairs(W.payments) do
+                if payment.ref == ref then
+                    return copy(payment)
+                end
+            end
+        end)
+    end
+    function Config.DatabaseOwed(bill)
+        return step(function()
+            local out, seen = {}, {}
+            for _, payment in pairs(W.payments) do
+                if payment.state == M.OWED and payment.bill == bill and not seen[payment.uid] then
+                    seen[payment.uid], out[#out + 1] = true, payment.uid
+                end
+            end
+            table.sort(out)
+            return out
+        end)
+    end
     function Config.DatabaseTaken(id, now)
         return try(function()
             if not move(id, M.BEGUN, M.DONE) then
@@ -709,8 +737,9 @@ function W.database()
             for _, part in ipairs(partsOf("payment", id)) do
                 local bill = W.bills[part.bill]
                 bill.paid, bill.how = bill.paid + part.amount, W.payments[id].how
-                bill.seen = bill.seen == 0 and now or bill.seen
-                if bill.state == B.OPEN and bill.paid >= bill.amount then
+                local over = bill.state == B.OPEN and bill.paid >= bill.amount
+                bill.seen = bill.seen == 0 and (over or bill.uid == W.payments[id].uid) and now or bill.seen
+                if over then
                     bill.state, bill.closed = B.PAID, now
                 end
             end
@@ -720,6 +749,7 @@ function W.database()
         return try(function()
             move(id, M.BEGUN, M.CANCELLED)
             if W.payments[id] and W.payments[id].state == M.CANCELLED then
+                W.payments[id].ref = nil
                 drop(W.parts, function(part)
                     return part.payment ~= id
                 end)
@@ -826,7 +856,7 @@ function W.database()
             for i, part in ipairs(partsOf("bill", bill)) do
                 local payout = part.released > B.GONE and W.payments[part.released]
                 out[i] = {
-                    payment = part.payment, state = W.payments[part.payment].state, amount = part.amount, released = part.released, payout = payout and payout.state or 0,
+                    payment = part.payment, uid = W.payments[part.payment].uid, state = W.payments[part.payment].state, amount = part.amount, released = part.released, payout = payout and payout.state or 0,
                     account = payout and payout.account or "",
                 }
             end
@@ -842,9 +872,18 @@ function W.database()
         assert(row.state == bill.state and row.amount == bill.amount and row.paid == bill.paid and waits == held, "bill can not be null")
         return row
     end
+    local function owe(refunds, bill)
+        for _, refund in ipairs(refunds) do
+            assert(refund.sum > 0 or #refunds == 1, "only a single one can be empty")
+            if refund.sum > 0 then
+                add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = refund.uid, bill = bill.id, bank = refund.sum })
+            end
+        end
+    end
     function Config.DatabaseClaw(claw, bill, held, why)
         return try(function()
             local row = same(bill, held)
+            row.wasJudge, row.wasWhy = row.judge, row.why
             row.back, row.state, row.judge, row.why, row.turn = row.state, B.TURNING, why.judge, why.text, why.to or 0
             add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = bill.id, money = claw.money, account = claw.account })
         end)
@@ -854,19 +893,17 @@ function W.database()
             move(id, M.BEGUN, M.CANCELLED)
             local bill = W.bills[billId]
             if W.payments[id].state == M.CANCELLED and bill.state == B.TURNING then
-                bill.state, bill.judge, bill.why, bill.turn = bill.back, 0, "", 0
+                bill.state, bill.judge, bill.why, bill.turn = bill.back, bill.wasJudge, bill.wasWhy, 0
             end
         end)
     end
-    function Config.DatabaseRefund(bill, refund, held, claw, why, now)
+    function Config.DatabaseRefund(bill, refunds, held, claw, why, now)
         return try(function()
             local row = same(bill, held)
             if why then
                 row.judge, row.why = why.judge, why.text
             end
-            if refund.sum > 0 then
-                add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = row.uid, bill = row.id, bank = refund.sum })
-            end
+            owe(refunds, row)
             for _, part in ipairs(partsOf("bill", row.id)) do
                 part.released = B.BACK
             end
@@ -878,12 +915,10 @@ function W.database()
         end)
     end
 
-    function Config.DatabaseLower(bill, to, refund, cuts, held, claw, why, now)
+    function Config.DatabaseLower(bill, to, refunds, cuts, held, claw, why, now)
         return try(function()
             local row = same(bill, held)
-            if refund.sum > 0 then
-                add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = bill.uid, bill = bill.id, bank = refund.sum })
-            end
+            owe(refunds, row)
             for _, cut in ipairs(cuts) do
                 drop(W.parts, function(part)
                     if part.payment == cut.payment and part.bill == bill.id then
@@ -1060,15 +1095,19 @@ function W.database()
             return { held, left }
         end))
     end
-    function Config.DatabaseWriters(agency, since, most)
+    function Config.DatabaseWriters(agencies, since, most)
         return step(function()
-            local byUid, out = {}, {}
+            local wanted, byUid, out = {}, {}, {}
+            for _, name in ipairs(agencies) do
+                wanted[name] = true
+            end
             for id, bill in pairs(W.bills) do
                 local who = W.people[bill.issuer]
-                if who and bill.agency == agency and bill.created >= since then
-                    local row = byUid[who.uid] or { id = who.uid, name = who.name, count = 0, sum = 0, cancelled = 0, lowered = 0 }
-                    if not byUid[who.uid] then
-                        byUid[who.uid], out[#out + 1] = row, row
+                if who and wanted[bill.agency] and bill.created >= since then
+                    local key = who.uid .. "/" .. bill.agency
+                    local row = byUid[key] or { id = who.uid, name = who.name, agency = bill.agency, count = 0, sum = 0, cancelled = 0, lowered = 0 }
+                    if not byUid[key] then
+                        byUid[key], out[#out + 1] = row, row
                     end
                     row.count, row.sum = row.count + 1, row.sum + bill.amount
                     row.cancelled = row.cancelled + (bill.state == B.CANCELLED and 1 or 0)
@@ -1076,9 +1115,58 @@ function W.database()
                 end
             end
             table.sort(out, function(a, b)
-                return a.count > b.count or a.count == b.count and a.id < b.id
+                if a.count ~= b.count then
+                    return a.count > b.count
+                end
+                return a.id < b.id or a.id == b.id and a.agency < b.agency
             end)
             return table.move(out, 1, math.min(#out, most), 1, {})
+        end)
+    end
+    function Config.DatabaseFind(text, exact, most)
+        return step(function()
+            local first, out = {}, {}
+            for _, identifier in ipairs(exact) do
+                first[identifier] = true
+            end
+            for uid, who in pairs(W.people) do
+                if first[who.identifier] or text and who.name:lower():find(text:lower(), 1, true) then
+                    local row = { uid = uid, identifier = who.identifier, name = who.name, count = 0, owed = 0 }
+                    for _, bill in pairs(W.bills) do
+                        if bill.uid == uid and bill.state == B.OPEN then
+                            row.count, row.owed = row.count + 1, row.owed + bill.amount - bill.paid
+                        end
+                    end
+                    out[#out + 1] = row
+                end
+            end
+            table.sort(out, function(a, b)
+                local one, two = first[a.identifier] or false, first[b.identifier] or false
+                if one ~= two then
+                    return one
+                end
+                return a.name < b.name or a.name == b.name and a.uid < b.uid
+            end)
+            return table.move(out, 1, math.min(#out, most), 1, {})
+        end)
+    end
+    function Config.DatabaseNames(uids)
+        return step(function()
+            local out = {}
+            for _, uid in ipairs(uids) do
+                out[uid] = W.people[uid] and W.people[uid].name
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseRaise(bill, to, why)
+        return step(function()
+            local known = W.bills[bill.id]
+            if known.state ~= B.OPEN or known.amount ~= bill.amount then
+                return false
+            end
+            known.amount, known.judge, known.why = to, why.judge, why.text
+            return true
         end)
     end
     function Config.DatabaseCleanBills()
@@ -1204,14 +1292,15 @@ end
 
 --@ Starts the resource on what the tables have
 
-local FILES <const> = { "bill", "split", "grace", "issue", "dispute", "plan", "penalty", "features", "wire", "book" }
+local FILES <const> = { "bill", "split", "grace", "issue", "dispute", "plan", "penalty", "features", "wire", "book", "channels", "search" }
 local SERVER <const> = {
-    "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "dispute", "days", "office", "desk", "commands", "exports", "clean", "main",
+    "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "dispute", "days", "office", "desk", "admin", "commands", "remote", "exports", "clean", "main",
 }
 
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
+    W.guard = nil
     W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces, W.usable = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
     W.heard = {}
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
@@ -1225,7 +1314,7 @@ function W.boot(change)
     for _, file in ipairs({ "shared/domain/things", "shared/domain/row", "shared/domain/marks", "adapters/hooks", "adapters/locks", "adapters/wallet" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "agencies", "collect", "places" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "agencies", "collect", "places", "channels" }) do
         load_module("raven_billing/config/config." .. name .. ".lua")
     end
     if change then
@@ -1236,6 +1325,9 @@ function W.boot(change)
     end
     M, B, D = RavenMarks, BillBill, BillDispute
     W.framework()
+    if W.oldFramework then
+        Config.FrameworkGuard = nil
+    end
     W.database()
     load_module("raven_billing/config/functions/config.functions.server.lua")
     W.bankOf()

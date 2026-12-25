@@ -112,6 +112,8 @@ function Config.DatabaseCreate()
             `fee` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             `plan` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `turn` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `was_judge` INT UNSIGNED NOT NULL DEFAULT 0,
+            `was_why` VARCHAR(255) NOT NULL DEFAULT '',
             PRIMARY KEY (`id`),
             UNIQUE KEY `ref` (`ref`),
             KEY `uid` (`uid`, `state`),
@@ -133,7 +135,9 @@ function Config.DatabaseCreate()
             `money` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             `bank` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             `account` VARCHAR(64) NOT NULL DEFAULT '',
+            `ref` VARCHAR(128) NULL,
             PRIMARY KEY (`id`),
+            UNIQUE KEY `ref` (`ref`),
             KEY `state` (`state`, `id`),
             KEY `uid` (`uid`, `state`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
@@ -181,13 +185,18 @@ function Config.DatabaseUpgrade()
         { BILLS, "fee", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
         { BILLS, "plan", "TINYINT UNSIGNED NOT NULL DEFAULT 0" },
         { BILLS, "turn", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+        { BILLS, "was_judge", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { BILLS, "was_why", "VARCHAR(255) NOT NULL DEFAULT ''" },
+        { PAYMENTS, "ref", "VARCHAR(128) NULL" },
     }) do
         if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { column[1], column[2] }) then
             change(("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(column[1], column[2], column[3]))
         end
     end
-    if not ask("scalar", "SELECT 1 FROM `information_schema`.`STATISTICS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `INDEX_NAME` = 'written' LIMIT 1", { BILLS }) then
-        change(("ALTER TABLE `%s` ADD KEY `written` (`agency`, `created`)"):format(BILLS))
+    for _, key in ipairs({ { BILLS, "written", "KEY `written` (`agency`, `created`)" }, { PAYMENTS, "ref", "UNIQUE KEY `ref` (`ref`)" } }) do
+        if not ask("scalar", "SELECT 1 FROM `information_schema`.`STATISTICS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `INDEX_NAME` = ? LIMIT 1", { key[1], key[2] }) then
+            change(("ALTER TABLE `%s` ADD %s"):format(key[1], key[3]))
+        end
     end
 end
 
@@ -353,8 +362,11 @@ end
 
 local function add(payment)
     return {
-        query = ("INSERT INTO `%s` (%s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"):format(PAYMENTS, PAYMENT),
-        values = { payment.id, payment.kind, payment.state, payment.uid or 0, payment.bill or 0, payment.how or 0, payment.money or 0, payment.bank or 0, payment.account or "" },
+        query = ("INSERT INTO `%s` (%s, `ref`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))"):format(PAYMENTS, PAYMENT),
+        values = {
+            payment.id, payment.kind, payment.state, payment.uid or 0, payment.bill or 0, payment.how or 0, payment.money or 0, payment.bank or 0, payment.account or "",
+            payment.ref or "",
+        },
     }
 end
 
@@ -383,6 +395,20 @@ function Config.DatabasePayment(id)
     return paymentOf(ask("single", ("SELECT %s FROM `%s` WHERE `id` = ?"):format(PAYMENT, PAYMENTS), { id }))
 end
 
+--@ The payment a reference stands for
+function Config.DatabasePaymentOf(ref)
+    return paymentOf(ask("single", ("SELECT %s FROM `%s` WHERE `ref` = ?"):format(PAYMENT, PAYMENTS), { ref }))
+end
+
+--@ Who waits for money of a bill: { uid, ... }
+function Config.DatabaseOwed(bill)
+    local out = {}
+    for i, row in ipairs(ask("query", ("SELECT DISTINCT `uid` FROM `%s` WHERE `state` = ? AND `bill` = ?"):format(PAYMENTS), { M.OWED, bill }) or {}) do
+        out[i] = whole(row.uid)
+    end
+    return out
+end
+
 --@ What a payment is for: { { bill, amount }, ... }
 function Config.DatabasePartsOf(id)
     local rows = ask("query", ("SELECT `bill`, `amount` FROM `%s` WHERE `payment` = ? ORDER BY `bill`"):format(PARTS), { id }) or {}
@@ -392,29 +418,31 @@ function Config.DatabasePartsOf(id)
     return rows
 end
 
---@ The money left the player for sure: every bill gets its part. Counts only once. Who pays a bill has seen it
+--@ The money left the player for sure: every bill gets its part. Counts only once. Who pays their own bill has seen it, and nobody has to
+--@ look at one that is paid
 ---@return boolean ok
 function Config.DatabaseTaken(id, now)
     local mine = ("JOIN `%s` p ON p.`bill` = b.`id` AND p.`payment` = ? JOIN `%s` y ON y.`id` = p.`payment` AND y.`state` = ?"):format(PARTS, PAYMENTS)
     return run({
         move(id, M.BEGUN, M.TURNING),
         {
-            query = ("UPDATE `%s` b %s SET b.`paid` = b.`paid` + p.`amount`, b.`how` = y.`how`, b.`seen` = IF(b.`seen` = 0, ?, b.`seen`)"):format(BILLS, mine),
+            query = ("UPDATE `%s` b %s SET b.`paid` = b.`paid` + p.`amount`, b.`how` = y.`how`, b.`seen` = IF(b.`seen` = 0 AND b.`uid` = y.`uid`, ?, b.`seen`)"):format(BILLS, mine),
             values = { id, M.TURNING, now },
         },
         {
-            query = ("UPDATE `%s` b %s SET b.`state` = ?, b.`closed` = ? WHERE b.`state` = ? AND b.`paid` >= b.`amount`"):format(BILLS, mine),
-            values = { id, M.TURNING, B.PAID, now, B.OPEN },
+            query = ("UPDATE `%s` b %s SET b.`state` = ?, b.`closed` = ?, b.`seen` = IF(b.`seen` = 0, ?, b.`seen`) WHERE b.`state` = ? AND b.`paid` >= b.`amount`"):format(BILLS, mine),
+            values = { id, M.TURNING, B.PAID, now, now, B.OPEN },
         },
         move(id, M.TURNING, M.DONE),
     })
 end
 
---@ The money never left the player
+--@ The money never left the player, so its reference can be used again
 ---@return boolean ok
 function Config.DatabaseCancel(id)
     return run({
         move(id, M.BEGUN, M.CANCELLED),
+        { query = ("UPDATE `%s` SET `ref` = NULL WHERE `id` = ? AND `state` = ?"):format(PAYMENTS), values = { id, M.CANCELLED } },
         {
             query = ("DELETE p FROM `%s` p JOIN `%s` y ON y.`id` = p.`payment` WHERE p.`payment` = ? AND y.`state` = ?"):format(PARTS, PAYMENTS),
             values = { id, M.CANCELLED },
@@ -519,14 +547,14 @@ end
 
 --@ Cancelling
 
---@ Where the money of a bill is: { { payment, state, amount, released, payout = state of the payout or 0, account = where that went }, ... }
+--@ Where the money of a bill is: { { payment, uid = who paid, state, amount, released, payout = state of the payout or 0, account = where that went }, ... }
 function Config.DatabaseParts(bill)
     local rows = ask("query", ([[
-        SELECT p.`payment`, y.`state`, p.`amount`, p.`released`, COALESCE(o.`state`, 0) AS `payout`, COALESCE(o.`account`, '') AS `account` FROM `%s` p
+        SELECT p.`payment`, y.`uid`, y.`state`, p.`amount`, p.`released`, COALESCE(o.`state`, 0) AS `payout`, COALESCE(o.`account`, '') AS `account` FROM `%s` p
         JOIN `%s` y ON y.`id` = p.`payment` LEFT JOIN `%s` o ON p.`released` > ? AND o.`id` = p.`released` WHERE p.`bill` = ?
     ]]):format(PARTS, PAYMENTS, PAYMENTS), { B.GONE, bill }) or {}
     for _, row in ipairs(rows) do
-        for _, name in ipairs({ "payment", "state", "amount", "released", "payout" }) do
+        for _, name in ipairs({ "payment", "uid", "state", "amount", "released", "payout" }) do
             row[name] = whole(row[name]) or 0
         end
     end
@@ -543,13 +571,19 @@ local function lock(bill)
     return { query = ("UPDATE `%s` SET `amount` = `amount` WHERE `bill` = ?"):format(PARTS), values = { bill.id } }
 end
 
---@ The payment for what goes back to the player. It is written with nothing in it too, because it is what refuses, and leaves again
----@param refund table { id, sum }
-local function owe(refund, bill, held)
-    return {
-        query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `uid`, `bill`, `bank`) VALUES (?, ?, ?, ?, %s, ?)"):format(PAYMENTS, SAME),
-        values = { refund.id, B.REFUND, M.OWED, bill.uid, bill.id, bill.state, bill.amount, bill.paid, held, refund.sum },
-    }, { query = ("DELETE FROM `%s` WHERE `id` = ? AND `bank` = 0"):format(PAYMENTS), values = { refund.id } }
+--@ How giving back begins and ends: everybody who paid gets a payment for what goes back. There is always one, with nothing in it when
+--@ nobody gets anything, because it is what refuses. That one leaves again with the last statement
+---@param refunds table[] { id, uid, sum }
+---@return table[] first, table last
+local function owe(refunds, bill, held)
+    local list = { lock(bill) }
+    for i, refund in ipairs(refunds) do
+        list[i + 1] = {
+            query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `uid`, `bill`, `bank`) VALUES (?, ?, ?, ?, %s, ?)"):format(PAYMENTS, SAME),
+            values = { refund.id, B.REFUND, M.OWED, refund.uid, bill.id, bill.state, bill.amount, bill.paid, held, refund.sum },
+        }
+    end
+    return list, { query = ("DELETE FROM `%s` WHERE `id` = ? AND `bank` = 0"):format(PAYMENTS), values = { refunds[1].id } }
 end
 
 --@ The dispute of a bill is over with it
@@ -575,7 +609,7 @@ function Config.DatabaseClaw(claw, bill, held, why)
             values = { claw.id, B.CLAW, M.BEGUN, bill.id, bill.state, bill.amount, bill.paid, held, claw.money, claw.account },
         },
         {
-            query = ("UPDATE `%s` SET `back` = ?, `state` = ?, `judge` = ?, `why` = ?, `turn` = ? WHERE `id` = ?"):format(BILLS),
+            query = ("UPDATE `%s` SET `was_judge` = `judge`, `was_why` = `why`, `back` = ?, `state` = ?, `judge` = ?, `why` = ?, `turn` = ? WHERE `id` = ?"):format(BILLS),
             values = { bill.state, B.TURNING, why.judge, why.text, why.to or 0, bill.id },
         },
     })
@@ -587,27 +621,24 @@ function Config.DatabaseUnclaw(id, bill)
     return run({
         move(id, M.BEGUN, M.CANCELLED),
         {
-            query = ("UPDATE `%s` b JOIN `%s` y ON y.`id` = ? AND y.`state` = ? SET b.`state` = b.`back`, b.`judge` = 0, b.`why` = '', b.`turn` = 0 WHERE b.`id` = ? AND b.`state` = ?"):format(BILLS, PAYMENTS),
+            query = ("UPDATE `%s` b JOIN `%s` y ON y.`id` = ? AND y.`state` = ? SET b.`state` = b.`back`, b.`judge` = b.`was_judge`, b.`why` = b.`was_why`, b.`turn` = 0 WHERE b.`id` = ? AND b.`state` = ?")
+                :format(BILLS, PAYMENTS),
             values = { id, M.CANCELLED, bill, B.TURNING },
         },
     })
 end
 
---@ The bill is over, and what was paid on it is owed to the player. Only when the bill is still what the caller read
----@param bill table { id, uid, state, amount, paid }
----@param refund table { id, sum } sum 0 when nothing goes back
+--@ The bill is over, and what was paid on it is owed to whoever paid it. Only when the bill is still what the caller read
+---@param bill table { id, state, amount, paid }
+---@param refunds table[] { id, uid, sum }, a single one with sum 0 when nothing goes back
 ---@param held integer what waits here for the bill
 ---@param claw integer|nil The payment that got the money back from the agency
 ---@param why table|nil { judge, text }, nil when it is written already
 ---@return boolean ok
-function Config.DatabaseRefund(bill, refund, held, claw, why, now)
-    local first, last = owe(refund, bill, held)
-    local list = {
-        lock(bill),
-        first,
-        { query = ("UPDATE `%s` SET `released` = ? WHERE `bill` = ?"):format(PARTS), values = { B.BACK, bill.id } },
-        { query = ("UPDATE `%s` SET `state` = ?, `closed` = ? WHERE `id` = ?"):format(BILLS), values = { B.CANCELLED, now, bill.id } },
-    }
+function Config.DatabaseRefund(bill, refunds, held, claw, why, now)
+    local list, last = owe(refunds, bill, held)
+    list[#list + 1] = { query = ("UPDATE `%s` SET `released` = ? WHERE `bill` = ?"):format(PARTS), values = { B.BACK, bill.id } }
+    list[#list + 1] = { query = ("UPDATE `%s` SET `state` = ?, `closed` = ? WHERE `id` = ?"):format(BILLS), values = { B.CANCELLED, now, bill.id } }
     if why then
         list[#list + 1] = { query = ("UPDATE `%s` SET `judge` = ?, `why` = ? WHERE `id` = ?"):format(BILLS), values = { why.judge, why.text, bill.id } }
     end
@@ -619,19 +650,18 @@ function Config.DatabaseRefund(bill, refund, held, claw, why, now)
     return run(list)
 end
 
---@ The bill costs less from now on. What was paid too much is owed to the player. Only when the bill is still what the caller read
----@param bill table { id, uid, state, amount, paid }
+--@ The bill costs less from now on. What was paid too much is owed to whoever paid it. Only when the bill is still what the caller read
+---@param bill table { id, state, amount, paid }
 ---@param to integer what it costs now
----@param refund table { id, sum } sum 0 when nothing goes back
+---@param refunds table[] { id, uid, sum }, a single one with sum 0 when nothing goes back
 ---@param cuts table[] { payment, amount, all } the parts the money comes from
 ---@param held integer what waits here for the bill
 ---@param claw integer|nil The payment that got money back from the agency
 ---@param why table|nil { judge, text }, nil when it is written already
 ---@return boolean ok
-function Config.DatabaseLower(bill, to, refund, cuts, held, claw, why, now)
+function Config.DatabaseLower(bill, to, refunds, cuts, held, claw, why, now)
     local paid = math.min(bill.paid, to)
-    local first, last = owe(refund, bill, held)
-    local list = { lock(bill), first }
+    local list, last = owe(refunds, bill, held)
     for _, cut in ipairs(cuts) do
         list[#list + 1] = cut.all and { query = ("DELETE FROM `%s` WHERE `payment` = ? AND `bill` = ?"):format(PARTS), values = { cut.payment, bill.id } }
             or { query = ("UPDATE `%s` SET `amount` = `amount` - ? WHERE `payment` = ? AND `bill` = ?"):format(PARTS), values = { cut.amount, cut.payment, bill.id } }
@@ -807,18 +837,70 @@ function Config.DatabaseWaiting(agency)
     return held, open
 end
 
---@ Who wrote bills for the agency since then: { { name, count, sum, cancelled, lowered }, ... }
-function Config.DatabaseWriters(agency, since, most)
+--@ Who wrote bills for these agencies since then, once for each of them: { { name, agency, count, sum, cancelled, lowered }, ... }
+---@param agencies string[] "" are bills without one
+function Config.DatabaseWriters(agencies, since, most)
     local rows = ask("query", ([[
-        SELECT o.`name`, COUNT(*) AS `count`, SUM(b.`amount`) AS `sum`, SUM(b.`state` = ?) AS `cancelled`, SUM(COALESCE(d.`state`, 0) = ?) AS `lowered` FROM `%s` b
-        JOIN `%s` o ON o.`uid` = b.`issuer` LEFT JOIN `%s` d ON d.`bill` = b.`id` WHERE b.`agency` = ? AND b.`created` >= ? GROUP BY o.`uid`, o.`name` ORDER BY `count` DESC, o.`uid` LIMIT ?
-    ]]):format(BILLS, PEOPLE, DISPUTES), { B.CANCELLED, D.LOWERED, agency, since, most }) or {}
+        SELECT o.`name`, b.`agency`, COUNT(*) AS `count`, SUM(b.`amount`) AS `sum`, SUM(b.`state` = ?) AS `cancelled`, SUM(COALESCE(d.`state`, 0) = ?) AS `lowered` FROM `%s` b
+        JOIN `%s` o ON o.`uid` = b.`issuer` LEFT JOIN `%s` d ON d.`bill` = b.`id` WHERE b.`agency` IN (%s) AND b.`created` >= ?
+        GROUP BY o.`uid`, o.`name`, b.`agency` ORDER BY `count` DESC, o.`uid`, b.`agency` LIMIT ?
+    ]]):format(BILLS, PEOPLE, DISPUTES, marksFor(agencies)), join(B.CANCELLED, D.LOWERED, agencies, since, most)) or {}
     for _, row in ipairs(rows) do
         for _, name in ipairs({ "count", "sum", "cancelled", "lowered" }) do
             row[name] = whole(row[name]) or 0
         end
     end
     return rows
+end
+
+--@ What staff sees
+
+--@ People by a part of their name, and these characters: { { uid, identifier, name, count, owed }, ... }, the exact ones first.
+--@ count and owed are what they did not pay yet
+---@param text string|nil a part of the name
+---@param exact string[] identifiers
+function Config.DatabaseFind(text, exact, most)
+    local where, values, order = {}, {}, "0"
+    if #exact > 0 then
+        where[1], order = ("`identifier` IN (%s)"):format(marksFor(exact)), ("`identifier` IN (%s)"):format(marksFor(exact))
+        values = join(exact)
+    end
+    if text then
+        where[#where + 1] = "`name` COLLATE utf8mb4_general_ci LIKE ? ESCAPE '!'"
+        values[#values + 1] = "%" .. text:gsub("[!%%_]", "!%0") .. "%"
+    end
+    if #where == 0 then
+        return {}
+    end
+    --@ The people first, so the bills are only read of the ones that are shown
+    local rows = ask("query", ([[
+        SELECT o.`uid`, o.`identifier`, o.`name`, COUNT(b.`id`) AS `count`, COALESCE(SUM(b.`amount` - b.`paid`), 0) AS `owed` FROM (
+            SELECT `uid`, `identifier`, `name`, %s AS `exact` FROM `%s` WHERE %s ORDER BY `exact` DESC, `name`, `uid` LIMIT ?
+        ) o LEFT JOIN `%s` b ON b.`uid` = o.`uid` AND b.`state` = ? GROUP BY o.`uid`, o.`identifier`, o.`name`, o.`exact` ORDER BY o.`exact` DESC, o.`name`, o.`uid`
+    ]]):format(order, PEOPLE, table.concat(where, " OR "), BILLS), join(exact, values, most, B.OPEN)) or {}
+    for _, row in ipairs(rows) do
+        row.uid, row.count, row.owed = whole(row.uid), whole(row.count) or 0, whole(row.owed) or 0
+    end
+    return rows
+end
+
+--@ The names of several people: { [uid] = name }
+---@param uids integer[]
+function Config.DatabaseNames(uids)
+    local out = {}
+    for _, row in ipairs(#uids > 0 and ask("query", ("SELECT `uid`, `name` FROM `%s` WHERE `uid` IN (%s)"):format(PEOPLE, marksFor(uids)), uids) or {}) do
+        out[whole(row.uid)] = row.name
+    end
+    return out
+end
+
+--@ An open bill costs more from now on, only when it still costs what the caller read
+---@param bill table { id, amount }
+---@param why table { judge, text }
+---@return boolean ok
+function Config.DatabaseRaise(bill, to, why)
+    return (ask("update", ("UPDATE `%s` SET `amount` = ?, `judge` = ?, `why` = ? WHERE `id` = ? AND `state` = ? AND `amount` = ?"):format(BILLS),
+        { to, why.judge, why.text, bill.id, B.OPEN, bill.amount }) or 0) > 0
 end
 
 --@ Old rows

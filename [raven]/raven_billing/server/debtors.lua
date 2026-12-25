@@ -408,8 +408,8 @@ function Debtors.remove(debtor, bill)
     show(debtor.playerId)
 end
 
---@ A bill costs less now, see BillCancel.lower
-function Debtors.lowered(person, now)
+--@ A bill costs more or less now, see server/cancel.lua
+function Debtors.priced(person, now)
     touched(person.identifier)
     local debtor = byUid[person.uid]
     local bill = debtor and debtor.bills[now.id]
@@ -514,9 +514,15 @@ function Debtors.unsure(debtor)
     tick()
 end
 
+--@ Marked right now and not when the thread gets to it, somebody may be waiting to take money for the same bill
 Payments.changed = function(person)
+    touched(person.identifier)
+    local debtor = byUid[person.uid]
+    if debtor then
+        debtor.stale = os.time() + AGAIN
+    end
     aside(function()
-        local debtor = byUid[person.uid]
+        debtor = byUid[person.uid]
         local ok, problem = pcall(Debtors.reload, person)
         if not ok then
             if debtor then

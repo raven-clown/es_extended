@@ -17,7 +17,7 @@
   <div class="rows fade" use:more>
     {#each page.writers as row, i (i)}
       <div class="table">
-        <span class="who"><Face name={row.name} size={32} /><span><b class="cut">{row.name}</b><i style="transform:scaleX({bars[i]})"></i></span></span>
+        <span class="who"><Face name={row.name} size={32} /><span><b class="cut">{row.name}{#if row.agency}<small>{row.agency}</small>{/if}</b><i style="transform:scaleX({bars[i]})"></i></span></span>
         <span class="n">{num(row.count)}</span>
         <strong class="n">{money(row.sum)}</strong>
         <span class="n"><em>{share(row.cancelled, row.count)}</em>{num(row.cancelled)}</span>
@@ -74,6 +74,12 @@
     font-weight: 600;
     line-height: 1.5;
     color: var(--text);
+  }
+  small {
+    margin-left: calc(9 * var(--u));
+    font-size: calc(12.5 * var(--u));
+    font-weight: 400;
+    color: var(--muted);
   }
   i {
     display: block;

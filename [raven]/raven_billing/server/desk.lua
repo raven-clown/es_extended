@@ -24,9 +24,12 @@ local function reply(playerId, name, ...)
     TriggerClientEvent("raven_billing:" .. name, playerId, ...)
 end
 
+--@ Set by server/admin.lua: the window of staff is not open any more
+Desk.left = function() end
+
 --@ What is sent
 
-local function row(bill)
+function Desk.row(bill)
     local agency, now, lines = book.agency(bill.agency), os.time(), {}
     for i, line in ipairs(bill.lines) do
         local template = agency and line[1] and agency.byCode[line[1]]
@@ -62,7 +65,7 @@ local function openRows(debtor)
         return a.id > b.id
     end)
     for i, bill in ipairs(list) do
-        list[i] = Wire.bills.pack(row(bill))
+        list[i] = Wire.bills.pack(Desk.row(bill))
     end
     return list
 end
@@ -76,7 +79,7 @@ local function history(person, before)
     local more = #rows > PAGE
     rows[PAGE + 1] = nil
     for i, bill in ipairs(rows) do
-        rows[i] = Wire.bills.pack(row(bill))
+        rows[i] = Wire.bills.pack(Desk.row(bill))
     end
     return rows, more
 end
@@ -218,9 +221,15 @@ function Desk.open(playerId, index)
         Config.FrameworkNotify(playerId, what, "error")
         return false
     end
+    Desk.left(playerId)
     sessions[playerId] = { window = index, answers = {}, order = {} }
     reply(playerId, "window", index, what)
     return true
+end
+
+--@ Another window takes the place of ours
+function Desk.away(playerId)
+    sessions[playerId] = nil
 end
 
 Config.FrameworkEvent("raven_billing:open", function(playerId, index, place)
@@ -247,7 +256,8 @@ end)
 
 Config.FrameworkEvent("raven_billing:close", function(playerId)
     sessions[playerId] = nil
-end)
+    Desk.left(playerId)
+end, nil, true)
 
 --@ Requests
 
