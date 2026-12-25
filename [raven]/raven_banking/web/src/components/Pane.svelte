@@ -3,18 +3,20 @@
   import Amount from "./Amount.svelte";
   import Code from "./branch/Code.svelte";
   import Digits from "./Digits.svelte";
+  import Hold from "./Hold.svelte";
   import Said from "./Said.svelte";
   import Sure from "./Sure.svelte";
   import Card from "./Card.svelte";
+  import Icon from "./Icon.svelte";
   import Look from "./Look.svelte";
   import Recipient from "./Recipient.svelte";
   import Segmented from "./Segmented.svelte";
-  import { bank, chosen, dateOf, money, readPeople, send, sumOf, t, whyText } from "../lib/bank.svelte.js";
+  import { bank, call, chosen, dateOf, money, readPeople, send, sumOf, t, whyText } from "../lib/bank.svelte.js";
   import { fill, num } from "../lib/format.js";
   import { dissolve } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
   import { has } from "../lib/people.js";
-  import { counted, isFull } from "../lib/rules.js";
+  import { counted, isFull, sureWay, touched } from "../lib/rules.js";
 
   let { mode, account, brief = false, leave = null, payee = null, done = null } = $props();
 
@@ -28,6 +30,14 @@
   let kindIndex = $state(null);
   let asking = $state(null);
   let notice = $state(0);
+  let aim = $state(0);
+  let ask = $state(null);
+  let envelope = $state(null);
+  let forced = $state(null);
+  let typing = $state(false);
+  let code = $state("");
+  let asked = null;
+  let was = {};
   let said = $state(null);
   let field = $state();
   let timer = 0;
@@ -57,12 +67,20 @@
   const kind = $derived(bank.kinds.find((k) => k.index === kindIndex) ?? bank.kinds[0]);
   const full = $derived(mode === "create" && isFull(bank.accounts, kind));
   const poor = $derived(mode === "create" && kind?.price && (kind.price.cash ? bank.cash : (bank.accounts.find((a) => a.main)?.balance ?? Infinity)) < kind.price.count);
-  const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (goal && goal.number !== account?.number)) : mode === "create" ? kind && !full && !poor : name.trim() !== account?.own || color !== account?.color || notice !== (account?.notice ?? 0)));
+  const saves = $derived(mode === "settings" && account?.goal !== undefined);
+  const hears = $derived(mode === "settings" && account?.ask);
+  const changed = $derived(name.trim() !== account?.own || color !== account?.color || notice !== (account?.notice ?? 0) || (saves && aim !== account.goal) || (hears && (ask !== account.ask || envelope !== account.envelope)));
+  const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (goal && goal.number !== account?.number)) : mode === "create" ? kind && !full && !poor : changed));
+  const isMine = (number) => bank.accounts.some((a) => a.number === number && (!a.role || a.role === "owner"));
+  const between = $derived(isMine(number) && isMine(goal?.number));
+  const way = $derived(mode === "transfer" ? (forced ?? sureWay(bank.features.confirm, amount, between, account?.lock === "has")) : null);
+  const order = $derived(`${mode}:${number}:${goal?.number}:${amount}:${every}`);
+  const pinSize = $derived(bank.features.pin?.digits ?? 4);
   const amounts = $derived(moves ? bank.quick.slice(0, 5) : []);
   const face = $derived(
     mode === "create"
       ? { name: name.trim() || kind?.label, color, balance: 0, text: bank.format.replaceAll("#", "0") }
-      : { ...account, name: name.trim() || account?.label, color },
+      : { ...account, name: name.trim() || account?.label, color, goal: saves ? aim : undefined },
   );
   const rule = $derived(bank.rules[mode] || {});
   const own = $derived(mode === "deposit" ? {} : { once: account?.once, day: account?.day });
@@ -80,9 +98,32 @@
       asking = null;
       said = null;
       notice = editing ? (chosen()?.notice ?? 0) : 0;
+      aim = editing ? (chosen()?.goal ?? 0) : 0;
+      ask = chosen()?.ask ?? null;
+      envelope = chosen()?.envelope ?? null;
       name = editing ? (chosen()?.own ?? "") : "";
       color = editing ? (chosen()?.color ?? 1) : (bank.kinds[0]?.color ?? 1);
     });
+  });
+
+  // What nobody touched here follows the account, somebody else may change it meanwhile
+  $effect(() => {
+    const now = { goal: account?.goal, ask: account?.ask, envelope: account?.envelope };
+    untrack(() => {
+      if (mode === "settings") {
+        if (aim === (was.goal ?? 0)) aim = now.goal ?? 0;
+        if (ask === (was.ask ?? null)) ask = now.ask ?? null;
+        if (envelope === (was.envelope ?? null)) envelope = now.envelope ?? null;
+      }
+      was = now;
+    });
+  });
+
+  $effect(() => {
+    void order;
+    forced = null;
+    typing = false;
+    code = "";
   });
 
   $effect(() => {
@@ -97,22 +138,64 @@
 
   function say(answer) {
     clearTimeout(timer);
-    said = answer.text ? { text: answer.text, bad: !answer.ok, waits: answer.asked } : null;
+    said = answer.text ? { text: answer.text, bad: !answer.ok && !answer.ask, waits: answer.asked || answer.ask } : null;
     timer = setTimeout(() => (said = null), 6000);
   }
 
-  async function submit(e) {
+  const wish = (confirm) => ({ number, amount, to: goal?.number, note: note.trim() || undefined, every: again ? every : undefined, times: (again && times) || undefined, confirm });
+
+  function begin() {
+    const mine = order;
+    if (asked?.order === mine) return asked.answer;
+    const own = number;
+    const target = goal?.number;
+    const count = amount;
+    const answer = call(again ? "schedule" : "transfer", wish(false)).then((back) => {
+      if (asked?.order === mine) asked = null;
+      if (back?.ask === "hold") return true;
+      if (back?.ask) forced = back.ask;
+      settle(back?.asked ? { ...back, ok: true } : (back ?? { ok: false }), "transfer", own, target, count);
+      return false;
+    });
+    asked = { order: mine, answer };
+    return answer;
+  }
+
+  const hint = () => say({ ok: false, ask: "hold", text: t("hold_hint") });
+
+  function submit(e) {
     e?.preventDefault();
     if (!ready) return;
+    if (way === "hold") return hint();
+    if (way === "pin") {
+      if (!typing) {
+        typing = true;
+        said = null;
+        return;
+      }
+      if (code.length !== pinSize) return;
+      const value = code;
+      code = "";
+      return go(value);
+    }
+    return go();
+  }
+
+  async function go(confirm) {
     const own = number;
     const did = mode;
     const target = goal?.number;
     const count = amount;
     let answer;
-    if (again) answer = await send("schedule", { number: own, amount, to: target, note: note.trim() || undefined, every, times: times || undefined });
-    else if (moves) answer = await send(mode, { number: own, amount, to: target, note: note.trim() || undefined });
+    if (mode === "transfer") answer = await send(again ? "schedule" : "transfer", wish(confirm));
+    else if (moves) answer = await send(mode, { number: own, amount });
     else if (mode === "create") answer = await send("create", { kind: kind.index, color, name: name.trim() || undefined });
-    else answer = await send("settings", { number: own, color, name: name.trim() || undefined, notice: account.many ? notice : undefined });
+    else answer = await send("settings", { number: own, color, name: name.trim() || undefined, notice: account.many ? notice : undefined, goal: saves ? touched(aim, account.goal) : undefined, ask: hears ? touched(ask, account.ask) : undefined, envelope: hears ? touched(envelope, account.envelope) : undefined });
+    if (answer.ask) forced = answer.ask;
+    settle(answer, did, own, target, count);
+  }
+
+  function settle(answer, did, own, target, count) {
     if (answer.ok && did === "transfer" && to?.number === target) {
       to = null;
       note = "";
@@ -137,8 +220,12 @@
     both ? t(account.split ? "ask_split" : "ask_both") : maybe ? t(account.both ? "ask_maybe" : "close_empty") : pair && account.split && account.balance > 0 ? t("close_split") : account?.balance > 0 ? fill(t("close_sure"), money(account.balance)) : t("close_empty"),
   );
 
+  const WHO = ["all", "known", "none"];
+  const whos = $derived(WHO.map((name) => ({ name, label: t(`write_${name}`) })));
+  const focus = (node) => node.focus();
+
   const button = $derived(
-    moves ? fill(t(payee ? "do_pay" : again ? "do_schedule" : `do_${mode}`), amount > 0 ? money(amount) : "").trim() : t(mode === "create" ? "do_open" : "save"),
+    typing ? t("confirm") : way === "hold" ? fill(t(payee ? "hold_pay" : again ? "hold_schedule" : "hold_transfer"), money(amount)) : moves ? fill(t(payee ? "do_pay" : again ? "do_schedule" : `do_${mode}`), amount > 0 ? money(amount) : "").trim() : t(mode === "create" ? "do_open" : "save"),
   );
 </script>
 
@@ -146,7 +233,7 @@
   {#key mode}
     <div class="inner" class:tall={!moves} use:more in:dissolve>
       {#if moves}
-        {#if mode === "transfer" && !payee}<Recipient bind:to {account} onpick={() => field?.focus()} />{/if}
+        {#if mode === "transfer" && !payee}<Recipient bind:to {account} {say} onpick={() => field?.focus()} />{/if}
         {#if set !== null}
           <div class="amount set" class:bad={why}><span>{t("amount")}</span><span class="big"><span>{money(set)}</span></span><em></em></div>
         {:else if mode !== "transfer" || goal}
@@ -184,6 +271,16 @@
         {#if mode === "create" || change}<Look bind:name bind:color label={mode === "create" ? kind?.label : account?.label} />{/if}
         {#if mode === "settings"}
           {#if change && account?.many && bank.features.notice}<Digits bind:value={notice} label={t("notice")} hint={t("notice_never")} top={bank.most} money />{/if}
+          {#if change && saves}<Digits bind:value={aim} label={t("goal")} hint={t("goal_none")} top={bank.most} money />{/if}
+          {#if change && hears}
+            <div class="hears">
+              <span>{t("ask_me")}</span>
+              <Segmented small items={whos} value={ask} onchange={(next) => (ask = next)} />
+              <span>{t("send_me")}</span>
+              <Segmented small items={whos} value={envelope} onchange={(next) => (envelope = next)} />
+              <span class="faint">{t("known_text")}</span>
+            </div>
+          {/if}
           {#if change && bank.features.pin}<Code {account} {say} />{/if}
           {#if account?.role && account.role !== "owner" && !account.equal}
             <dl class="mine">
@@ -221,7 +318,15 @@
       {#if mode !== "transfer" || goal}
         <div class="last">
           {#if !moves && leave}<button type="button" class="act" class:wide={mode === "settings" && !change} onclick={leave}>{t("back")}</button>{/if}
-          {#if mode !== "settings" || change}<button type="submit" class="act go" disabled={!ready}>{button}</button>{/if}
+          {#if way === "hold"}
+            <Hold label={button} seconds={bank.features.confirm?.seconds ?? 1.2} disabled={!ready} {begin} finish={() => go(true)} early={hint} />
+          {:else if mode !== "settings" || change}
+            {#if typing}
+              <button type="button" class="act back" aria-label={t("back")} onclick={() => ((typing = false), (code = ""))}><Icon name="left" size={16} /></button>
+              <input class="field code" type="password" inputmode="numeric" autocomplete="off" placeholder={t("pin")} aria-label={t("pin_ask")} value={code} use:focus in:dissolve oninput={(e) => (code = e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "").slice(0, pinSize))} />
+            {/if}
+            <button type="submit" class="act go" disabled={!ready || (typing && code.length !== pinSize)}>{button}</button>
+          {/if}
         </div>
       {/if}
     {/if}
@@ -360,6 +465,25 @@
   }
   .last .act:not(.go) {
     height: calc(46 * var(--u));
+  }
+  .last .back {
+    width: calc(46 * var(--u));
+    padding: 0;
+  }
+  .code {
+    flex: 1.4 1 0;
+    min-width: 0;
+    height: calc(46 * var(--u));
+  }
+  .hears {
+    display: grid;
+    gap: calc(6 * var(--u));
+    font-size: calc(12 * var(--u));
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .hears .faint {
+    color: var(--muted);
   }
   @media (prefers-reduced-motion: reduce) {
     .quick button {

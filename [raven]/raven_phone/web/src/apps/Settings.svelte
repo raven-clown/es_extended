@@ -271,6 +271,10 @@
       <div class="group"><Row icon="eye" label={t("set_hide")} on={s.hide} onclick={() => change({ hide: !s.hide })} /></div>
       <p class="hint">{t("set_hide_text")}</p>
     {/if}
+    {#if can("near")}
+      <div class="group" style="margin-top:18px"><Row icon="share" label={t("set_near")} on={s.near !== false} onclick={() => change({ near: s.near === false })} /></div>
+      <p class="hint">{t("set_near_text")}</p>
+    {/if}
     <p class="lead">{t("set_blocked")}</p>
     {#if !blocked}<Skeleton rows={2} height={60} />
     {:else if blocked.length}
@@ -349,7 +353,7 @@
     <div class="pin">{#key `${code.step}${code.first}`}<Pad title={codeTitle} size={code.step === "old" ? phone.me.code : 4} check={codeCheck} oncancel={() => (code = null)} />{/key}</div>
   </Page>
 {/if}
-{#if picking}<PickPicture onclose={() => (picking = null)} onpick={(name) => change({ [picking]: `p:${name}` })} />{/if}
+{#if picking}<PickPicture fit="screen" onclose={() => (picking = null)} onpick={(name) => change({ [picking]: `p:${name}` })} />{/if}
 {#if asking}<Confirm text={t("wipe_text")} yes={t("wipe_do")} onyes={() => (phone.me.code ? startCode("wipe") : wipe())} onclose={() => (asking = false)} />{/if}
 
 <style>

@@ -26,6 +26,14 @@ export const phone = $state({
   me: { uid: null, number: "", name: "", about: "", picture: null, named: null, code: null },
   settings: null,
   addons: [],
+  // Whether a bank runs, without one there is no bank app
+  bank: false,
+  // Whether that bank has envelopes, null when nobody asked it yet
+  wraps: false,
+  // Whether there are bills, and which chats one can be sent to: { pair, group }
+  dues: null,
+  // Whether players set up shops here
+  shops: false,
   job: null,
   badges: {},
   notices: [],
@@ -39,6 +47,8 @@ export const phone = $state({
   city: { minute: null, length: 2000, weather: null, blackout: false, degrees: null },
   device: { size: 100, side: "right", volume: 60, brightness: 100 },
   refresh: 0,
+  // Apps with something dark over the whole screen, the clock is white there
+  over: {},
 });
 
 // What config.features.lua lets the phone do
@@ -48,9 +58,13 @@ export const number = (digits) => showNumber(digits, phone.cfg?.number || "");
 export const pictureUrl = (name, small) => (name ? `${phone.cfg.pictures.files}/${name}${small ? "_s" : ""}.webp` : null);
 export const wallUrl = (value, small) => (value?.startsWith("p:") ? pictureUrl(value.slice(2), small) : `./img/wall-${value || "wine"}.webp`);
 
+const bankHere = () => phone.bank && phone.cfg.apps.some((app) => app.id === "bank" && app.enable !== false);
+const duesHere = () => !!phone.dues && can("billing");
+// Bills are a page of the bank app, and an app of their own where there is no bank
+export const duesApp = () => (bankHere() ? "bank" : "bills");
 const everyApp = $derived.by(() => {
   if (!phone.cfg) return [];
-  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable)).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
+  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable) && (app.id !== "bank" || phone.bank) && (app.id !== "bills" || (duesHere() && !bankHere()))).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
   return [...own, ...(phone.cfg.store ? phone.addons : [])].filter((app) => jobOk(app.jobs, phone.job));
 });
 const installed = $derived(phone.settings ? everyApp.filter((app) => isInstalled(app, phone.settings)) : []);
@@ -271,6 +285,11 @@ export function putAway() {
   document.activeElement?.blur?.();
   if (!phone.ring && !phone.tone) hush();
   send("close");
+}
+
+export function darkens(node, id) {
+  phone.over[id] = (phone.over[id] || 0) + 1;
+  return { destroy: () => (phone.over[id] -= 1) };
 }
 
 export const setLight = (on) => {

@@ -1,12 +1,12 @@
 <script>
   import { initial, toneOf } from "../lib/format.js";
 
-  let { name = "", color = null, size = 30 } = $props();
+  let { name = "", of = name, color = null, size = 30 } = $props();
 
   const TONES = ["#4aa8b8", "#c4578c", "#b98a3a", "#5f7fc4", "#8b6bc9", "#4a9b6e"];
 </script>
 
-<span class="face" style="--s:{size};--tone:{color ? color : TONES[toneOf(name)]}">{initial(name)}</span>
+<span class="face" style="--s:{size};--tone:{color ? color : TONES[toneOf(of)]}">{initial(name)}</span>
 
 <style>
   .face {

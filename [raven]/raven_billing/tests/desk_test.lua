@@ -315,6 +315,17 @@ test("money can not be hidden, but what is not needed for the bills is free", fu
     eq((W.call(W.out.isBlocked, 99, "vault", 5)), false)
 end)
 
+test("savings go to somebody else only while cash and the main account cover the bills", function()
+    start()
+    eq((W.call(W.out.isBlocked, 1, "savings", 4000)), false)
+    bill(4000, { minutes = 60 })
+    eq((W.call(W.out.isBlocked, 1, "savings", 4000)), false, "1000 in cash and 3000 in the bank are enough")
+    bill(1, { minutes = 60 })
+    local blocked, text = W.call(W.out.isBlocked, 1, "savings", 1)
+    eq(blocked, true)
+    assert(text:find("$4001", 1, true), text)
+end)
+
 test("nothing is moved away while nobody knows what a player owes", function()
     start()
     bill(1500, { minutes = 60 })

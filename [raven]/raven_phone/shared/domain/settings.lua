@@ -68,6 +68,10 @@ function Settings.fresh(config)
         theme = d.theme, clock = d.clock, hour24 = d.hour24 ~= false, text = d.text, lock = d.lock, home = d.home,
         ring = d.ring, call = d.call, ping = d.ping, finish = config.Finishes[1].name, silent = d.silent == true,
         vibrate = d.vibrate or "silent", around = d.around ~= false, still = d.still == true,
+        --@ The bank app does not show how much there is
+        cover = d.cover == true,
+        --@ People nearby can send a contact or the number of an account
+        near = d.near ~= false,
         --@ until ends it by itself, days is a bit for each weekday with Sunday first, calls says who still rings: 0 nobody, 1 favourites,
         --@ 2 contacts, 3 everybody. again lets a second call within a few minutes through, apps are the ones that may still notify
         quiet = { on = false, ["until"] = 0, from = 0, to = 0, days = 127, calls = d.quietCalls or 1, again = d.quietAgain ~= false, apps = {} },
@@ -105,7 +109,7 @@ function Settings.clean(raw, config)
     if raw.clock == "real" or raw.clock == "game" then
         out.clock = raw.clock
     end
-    for _, key in ipairs({ "hour24", "silent", "peek", "widgets", "hide", "around", "still" }) do
+    for _, key in ipairs({ "hour24", "silent", "peek", "widgets", "hide", "around", "still", "cover", "near" }) do
         if type(raw[key]) == "boolean" then
             out[key] = raw[key]
         end

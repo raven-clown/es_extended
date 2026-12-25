@@ -30,7 +30,7 @@
     <div class="guests">{#each guests as g (g.number)}<span><Avatar name={nameOf(g.number, g.name)} picture={faceOf(g.number, g.picture)} size={58} /><small class="cut">{nameOf(g.number, g.name)}</small></span>{/each}</div>
   {/if}
 </Page>
-{#if picking}<PickPicture none={!!picture} onclose={() => (picking = false)} onpick={(v) => (picture = v)} />{/if}
+{#if picking}<PickPicture fit="face" none={!!picture} onclose={() => (picking = false)} onpick={(v) => (picture = v)} />{/if}
 
 <style>
   .face {

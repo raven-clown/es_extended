@@ -5,8 +5,10 @@ BankWire = {}
 local Wire = BankWire
 
 --@ What a player can ask for. The place in the list is what is sent
-Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings", "invite", "answer", "member", "remove", "leave", "owner", "grade", "keep", "unlock", "code", "judge", "payall", "schedule", "unschedule" }
+Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings", "invite", "answer", "member", "remove", "leave", "owner", "grade", "keep", "unlock", "code", "judge", "payall", "schedule", "unschedule", "favorite", "print" }
 Wire.READ = { "history", "number", "people", "player", "members", "log", "schedules", "staff" }
+--@ Who a player hears from. The numbers are saved, 0 is what the config says
+Wire.WHO = { "all", "known", "none" }
 --@ What staff can ask for in their own window
 Wire.ADMIN = { "find", "look", "history", "freeze" }
 Wire.DOES, Wire.READS, Wire.ADMINS = {}, {}, {}
@@ -22,9 +24,10 @@ end
 
 --@ number, kind and color are numbers of the book, name is what the player called it. balance is nil without the right to see it.
 --@ role is nil for the owner, everybody else gets rights, their limits and whose it is. frozen is the reason, closing says that
---@ closing it waits for the other one. lock is about the PIN: it has one, this ATM has to hear it first, or it needs one first
-Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "role", "rights", "once", "day", "till", "person", "frozen", "closing", "notice", "why", "lock" }, {
-    lock = { "has", "ask", "none" },
+--@ closing it waits for the other one. lock is about the PIN: it has one, this ATM has to hear it first, or it needs one first.
+--@ goal is what they save for. ask and envelope are on the main account: who may ask its owner for money and send them envelopes
+Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "role", "rights", "once", "day", "till", "person", "frozen", "closing", "notice", "why", "lock", "goal", "ask", "envelope" }, {
+    lock = { "has", "ask", "none" }, ask = Wire.WHO, envelope = Wire.WHO,
     role = { "partner", "member", "job" },
     closing = { "mine", "theirs", "ready" },
     why = { "off_duty" },
@@ -49,7 +52,11 @@ Wire.log = RavenRow.new({ "id", "kind", "who", "person", "rights", "text" })
 --@ who is nil when it was the player, other is the number of the other account and person who it belongs to
 Wire.history = RavenRow.new({ "id", "kind", "amount", "after", "channel", "place", "x", "y", "who", "other", "person", "note" })
 
-Wire.people = RavenRow.new({ "number", "person" })
+--@ name is what the player calls somebody they pinned
+Wire.people = RavenRow.new({ "number", "person", "name" })
+
+--@ A printed receipt. person and number are whose account printed it, to and other the other side. Half of every number is hidden already
+Wire.slips = RavenRow.new({ "id", "kind", "amount", "fee", "person", "number", "to", "other", "place", "x", "y", "note" })
 
 --@ An account for staff. owner is an identifier or a job, id is the server id of the owner while they are here, frozen is the reason and
 --@ since when that was, opened is when the account was made

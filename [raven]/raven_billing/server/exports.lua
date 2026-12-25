@@ -226,8 +226,9 @@ exports("getInfo", function()
     }
 end)
 
---@ Whether a player who owes something may move money away: "vault", "trunk" or "bank". Or whether they get no vehicle and can not trade
---@ after days without paying: "garage" or "shops". The second value is a text that says why not
+--@ Whether a player who owes something may move money away: "vault", "trunk", "bank", or "savings" for money of a savings account that
+--@ goes to somebody else. Or whether they get no vehicle and can not trade after days without paying: "garage" or "shops". The second
+--@ value is a text that says why not
 ---@param amount integer|string|nil the money, or the id of the shop
 ---@return boolean blocked, string|nil text
 exports("isBlocked", function(player, act, amount)

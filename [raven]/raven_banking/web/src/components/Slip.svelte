@@ -1,30 +1,22 @@
 <script>
   import { tick } from "svelte";
-  import Face from "./Face.svelte";
   import Icon from "./Icon.svelte";
-  import { bank, money, t } from "../lib/bank.svelte.js";
-  import { clock, hide } from "../lib/format.js";
-  import { sides } from "../lib/slip.js";
+  import Paper from "./Paper.svelte";
+  import { bank, call, t } from "../lib/bank.svelte.js";
+  import { fill } from "../lib/format.js";
 
-  let { slip, close } = $props();
+  let { slips, close, bare = false } = $props();
 
   let open = $state(false);
   let leaving = $state(false);
   let button = $state();
+  let at = $state(0);
+  let printing = $state(false);
+  let said = $state(null);
+  let timer = 0;
 
-  const row = $derived(slip.row);
-  const both = $derived(sides(row, { name: slip.account?.name, text: slip.account?.text, color: bank.colors[(slip.account?.color ?? 1) - 1]?.hex }, t("cash")));
-  const at = $derived(new Date(row.at * 1000));
-  const lines = $derived(
-    [
-      [t("time"), `${at.getDate()} ${bank.months[at.getMonth()] ?? at.getMonth() + 1} ${at.getFullYear()}, ${clock(at)}`],
-      row.fee > 0 && [t("fee"), money(row.fee)],
-      row.where && [t("place"), row.where],
-      row.who && row.who !== row.person && [t("done_by"), row.who],
-      row.note && [t("note"), row.note],
-      row.id && [t("slip_number"), String(row.id)],
-    ].filter(Boolean),
-  );
+  const slip = $derived(slips[at]);
+  const prints = $derived(!bare && bank.features.print && slip.account?.number && slip.row.id);
 
   $effect(() => {
     tick().then(() => {
@@ -32,6 +24,7 @@
       open = true;
       button?.focus();
     });
+    return () => clearTimeout(timer);
   });
 
   export function shut() {
@@ -40,29 +33,41 @@
     open = false;
     setTimeout(close, 150);
   }
+
+  export function turn(by) {
+    at = Math.min(slips.length - 1, Math.max(0, at + by));
+  }
+
+  async function print() {
+    if (printing) return;
+    printing = true;
+    const answer = await call("print", { number: slip.account.number, id: slip.row.id });
+    printing = false;
+    clearTimeout(timer);
+    said = answer?.text ? { text: answer.text, bad: !answer.ok } : null;
+    timer = setTimeout(() => (said = null), 4000);
+  }
 </script>
 
-<div class="over t-scrim" class:is-open={open} class:is-closing={leaving} role="presentation" onclick={(e) => e.target === e.currentTarget && shut()}>
-  <div class="slip t-modal" class:is-open={open} class:is-closing={leaving} role="dialog" aria-modal="true" aria-label={row.label}>
-    <div class="paper">
-      <span class="ok" class:into={row.amount >= 0}><Icon name="check" size={22} /></span>
-      <h2>{row.label}</h2>
-      <strong>{money(Math.abs(row.amount))}</strong>
-      <div class="sides">
-        {#each [["from", both.from], ["to", both.to]] as [key, side] (key)}
-          <div>
-            <Face name={side.name} color={side.color} size={34} />
-            <span><em>{t(key)}</em><b>{side.name}</b></span>
-            {#if side.text}<i>{hide(side.text)}</i>{/if}
-          </div>
-        {/each}
-      </div>
-      <hr />
-      <dl>
-        {#each lines as [name, value] (name)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}
-      </dl>
+<div class="over t-scrim" class:bare class:is-open={open} class:is-closing={leaving} role="presentation" onclick={(e) => e.target === e.currentTarget && shut()}>
+  <div class="slip t-modal" class:is-open={open} class:is-closing={leaving} role="dialog" aria-modal="true" aria-label={slip.row.label}>
+    <div class="papers">
+      {#each slips as entry, i (i)}
+        <div class="page" class:before={i < at} class:after={i > at} aria-hidden={i !== at}><Paper slip={entry} /></div>
+      {/each}
     </div>
-    <button type="button" class="act" bind:this={button} onclick={shut}>{t("close")}</button>
+    <div class="low">
+      {#if slips.length > 1}
+        <div class="turn">
+          <button type="button" disabled={at === 0} onclick={() => turn(-1)} aria-label={t("last_slip")}><Icon name="left" size={16} /></button>
+          <span>{fill(t("new_count"), at + 1, slips.length)}</span>
+          <button type="button" disabled={at === slips.length - 1} onclick={() => turn(1)} aria-label={t("next_slip")}><Icon name="right" size={16} /></button>
+        </div>
+      {/if}
+      {#if prints}<button type="button" class="act" onclick={print}><Icon name="print" />{t("print")}</button>{/if}
+      <button type="button" class="act" bind:this={button} onclick={shut}>{t("close")}</button>
+    </div>
+    <p class:in={said} class:bad={said?.bad} role="status">{said?.text ?? ""}</p>
   </div>
 </div>
 
@@ -75,119 +80,114 @@
     place-items: center;
     background: rgba(5, 8, 14, 0.62);
   }
+  .over.bare {
+    background: none;
+  }
   .slip {
+    position: relative;
     width: calc(360 * var(--u));
     display: grid;
     gap: calc(12 * var(--u));
   }
-  .paper {
-    --cut: calc(9 * var(--u));
+  .papers {
     display: grid;
-    justify-items: center;
-    padding: calc(24 * var(--u)) calc(20 * var(--u)) calc(28 * var(--u));
-    border-radius: calc(14 * var(--u)) calc(14 * var(--u)) 0 0;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0) 40%), #171d2a;
-    -webkit-mask: radial-gradient(circle at 50% 100%, transparent calc(var(--cut) * 0.62), #000 calc(var(--cut) * 0.66)) 0 0 / calc(var(--cut) * 2) 100%;
-    mask: radial-gradient(circle at 50% 100%, transparent calc(var(--cut) * 0.62), #000 calc(var(--cut) * 0.66)) 0 0 / calc(var(--cut) * 2) 100%;
   }
-  .ok {
-    width: calc(46 * var(--u));
-    height: calc(46 * var(--u));
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
-    color: var(--accent);
+  .page {
+    grid-area: 1 / 1;
+    z-index: 1;
+    min-width: 0;
+    transition:
+      transform var(--dur) var(--ease),
+      opacity var(--dur) var(--ease);
   }
-  .ok.into {
-    background: rgba(62, 207, 142, 0.13);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(62, 207, 142, 0.35);
-    color: var(--ok);
+  .page.before,
+  .page.after {
+    z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 0s linear var(--dur),
+      opacity 0s linear var(--dur);
   }
-  h2 {
-    margin: calc(10 * var(--u)) 0 0;
-    font-family: var(--font-head);
-    font-size: calc(14 * var(--u));
-    font-weight: 600;
-    line-height: 1.6;
-    color: var(--text-2);
+  .page.before {
+    transform: translateX(calc(-28 * var(--u)));
   }
-  strong {
-    font-family: var(--font-head);
-    font-size: calc(32 * var(--u));
-    font-weight: 600;
-    line-height: 1.35;
-    letter-spacing: -0.015em;
+  .page.after {
+    transform: translateX(calc(28 * var(--u)));
   }
-  .sides {
-    width: 100%;
-    display: grid;
+  .low {
+    display: flex;
     gap: calc(8 * var(--u));
-    margin-top: calc(14 * var(--u));
   }
-  .sides div {
-    display: flex;
-    align-items: center;
-    gap: calc(11 * var(--u));
-  }
-  .sides span:not(:first-child) {
+  .low .act {
     flex: 1 1 0;
-    min-width: 0;
-  }
-  em,
-  .sides b {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    line-height: 1.5;
-  }
-  em {
-    font-style: normal;
-    font-size: calc(12 * var(--u));
-    color: var(--muted);
-  }
-  .sides b {
-    font-size: calc(14 * var(--u));
-    font-weight: 600;
-  }
-  .sides i {
-    font-family: var(--font-head);
-    font-style: normal;
-    font-size: calc(12.5 * var(--u));
-    color: var(--muted);
-  }
-  hr {
-    width: 100%;
-    margin: calc(16 * var(--u)) 0 calc(10 * var(--u));
-    border: 0;
-    border-top: calc(1 * var(--u)) dashed var(--line-strong);
-  }
-  dl {
-    width: 100%;
-    margin: 0;
-    font-size: calc(13 * var(--u));
-  }
-  dl div {
-    display: flex;
-    justify-content: space-between;
-    gap: calc(16 * var(--u));
-    line-height: 1.5;
-    padding: calc(2.5 * var(--u)) 0;
-  }
-  dt {
-    flex-shrink: 0;
-    color: var(--muted);
-  }
-  dd {
-    min-width: 0;
-    margin: 0;
-    text-align: right;
-    overflow-wrap: anywhere;
-  }
-  .act {
     height: calc(44 * var(--u));
     background: #1d2433;
+  }
+  .low .act:hover {
+    background: #273043;
+  }
+  .turn {
+    display: flex;
+    align-items: center;
+    height: calc(44 * var(--u));
+    border-radius: calc(8 * var(--u));
+    background: #1d2433;
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+    font-family: var(--font-head);
+    font-size: calc(13 * var(--u));
+    font-weight: 600;
+  }
+  .turn span {
+    min-width: calc(64 * var(--u));
+    text-align: center;
+    white-space: nowrap;
+  }
+  .turn button {
+    width: calc(40 * var(--u));
+    height: 100%;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: calc(8 * var(--u));
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
+  }
+  .turn button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .turn button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  p {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: calc(10 * var(--u)) 0 0;
+    text-align: center;
+    font-size: calc(13.5 * var(--u));
+    line-height: 1.5;
+    color: var(--money);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  p.in {
+    opacity: 1;
+  }
+  p.bad {
+    color: #ff9c9c;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page,
+    .turn button,
+    p {
+      transition: none;
+    }
   }
 </style>
