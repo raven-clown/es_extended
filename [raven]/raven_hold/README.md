@@ -30,7 +30,7 @@ Take out any other script for carrying players.
 | none | `/carrybody` | Picks up the nearest body and puts it down again |
 | `E`, `Q` | `/carryaccept`, `/carryrefuse` | The answer to somebody who wants to carry you |
 
-Players change the keys in the settings of the game. `raven_playersname` has `F9` as well, for turning the names off. Change one of the two in the config when you use both.
+Players change the keys in the settings of the game. `raven_playersname` had `F9` for the names before 1.2.1, and players who joined back then keep it there until they change it.
 
 | Pose | Name | For |
 | --- | --- | --- |

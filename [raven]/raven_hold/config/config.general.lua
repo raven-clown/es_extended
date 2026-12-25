@@ -6,7 +6,6 @@ Config = {}
 Config.Keys = {
     --@ The list of poses. While you carry somebody or are carried it puts them down or lets you go.
     --@ /carry with the key of a pose, for example /carry piggyback, takes that pose without the list.
-    --@ raven_playersname has F9 for the names as well, change one of the two when you use both
     menu = { command = "carry", key = "F9" },
     --@ Picks up the nearest body at once, and puts it down again
     body = { command = "carrybody", key = "" },

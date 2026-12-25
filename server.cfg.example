@@ -264,7 +264,7 @@ add_ace group.admin raven_notify.announce allow
 ensure raven_notify
 
 ## Names over the heads of players with id, ping, health and armor. Optional. Who sees what of whom is set by group
-## and job in its config, F9 turns the names on and off for a player and /names does it for the whole server.
+## and job in its config, L turns the names on and off for a player and /names does it for the whole server.
 ensure raven_playersname
 
 ## Inventory UI, hotbar and player search from this repository. Optional, leave it out if you use

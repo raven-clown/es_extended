@@ -39,7 +39,7 @@ Config.RememberChoice = true
 --@ name = false leaves a command out, key = false gives it no key. Players change the keys in the settings of the game
 Config.Commands = {
     --@ Turns names on and off, or shows them while it is held (Config.Show)
-    toggle = { name = "togglename", key = "F9" },
+    toggle = { name = "togglename", key = "L" },
     --@ Turns only the ping on and off
     ping = { name = "toggleping", key = "F11" },
     --@ For the whole server: /names everyone, /names staff, /names off, and one part: /names ping off, /names ping on

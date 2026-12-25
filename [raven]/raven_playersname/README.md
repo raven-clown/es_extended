@@ -67,7 +67,7 @@ The rules decide what the screen shows. The name, group and job of every player 
 
 | Command | Key | What it does |
 | --- | --- | --- |
-| `/togglename` | F9 | Names on or off for this player, or shown while the key is held with `Config.Show = "hold"` |
+| `/togglename` | L | Names on or off for this player, or shown while the key is held with `Config.Show = "hold"` |
 | `/toggleping` | F11 | Only the ping |
 | `/names everyone`, `staff` or `off` | | For the whole server. Staff and the console |
 | `/names ping off`, `/names ping on` | | One part for the whole server |
