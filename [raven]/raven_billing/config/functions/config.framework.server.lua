@@ -130,9 +130,15 @@ function Config.FrameworkDecoy(name)
     end)
 end
 
---@ Something the window can never send. What happens then is set in the anti-cheat of the core
+--@ Something the window can never send. The anti-cheat of the core writes it down, and does more once Actions there names "billing"
 function Config.FrameworkFlag(playerId, detail)
-    exports.raven_core:flag(playerId, "billing", detail)
+    --@ raven_core before 3.11.0 has no report. flag would follow Action there and could ban
+    local ok, taken = pcall(function()
+        return exports.raven_core:report(playerId, "billing", detail)
+    end)
+    if not ok or taken ~= true then
+        Console.cheat("bills", "%s (id %s) %s", GetPlayerName(playerId), playerId, detail)
+    end
 end
 
 local notice = RavenNotice.new(Config.Locale)

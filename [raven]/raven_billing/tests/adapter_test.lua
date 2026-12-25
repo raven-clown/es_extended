@@ -168,6 +168,19 @@ test("messages are numbers, flags name this resource", function()
     boot()
     Config.FrameworkNotify(7, "no_money", "error")
     eq({ sent[1][1], sent[1][2], RavenNotice.new(Config.Locale).read(table.unpack(sent[1], 3)) }, { "raven_billing:notify", 7, "x", "error", "no_money" })
+    local printed, answer = {}, true
+    GetPlayerName = function() return "Sara" end
+    Console = { cheat = function(part, text, ...) printed[#printed + 1] = part .. ": " .. text:format(...) end }
+    exports.raven_core.report = function(_, ...)
+        flags[#flags + 1] = { ... }
+        return answer
+    end
     Config.FrameworkFlag(7, "pay: x")
-    eq(flags[1], { 7, "billing", "pay: x" })
+    eq({ flags, printed }, { { { 7, "billing", "pay: x" } }, {} })
+    answer = false
+    Config.FrameworkFlag(7, "pay: y")
+    eq(printed, { "bills: Sara (id 7) pay: y" })
+    exports.raven_core.report = nil
+    Config.FrameworkFlag(7, "pay: z")
+    eq(printed[2], "bills: Sara (id 7) pay: z")
 end)
