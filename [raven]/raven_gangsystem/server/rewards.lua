@@ -30,6 +30,8 @@ local waiting = {}
 local gone, marked = {}, {}
 --@ The last reading failed, and when it was. While the database is down not every look asks it again
 local late, asked = false, 0
+--@ Readings are counted: the newest one, and the newest one that failed
+local reading, failed = 0, 0
 local AGAIN_MS <const> = 5000
 
 function Rewards.on(type)
@@ -75,32 +77,54 @@ local function read(row)
     }
 end
 
+local function heard(type, holder)
+    Views.rank(type)
+    if type ~= PEOPLE then
+        return State.tell("market", holder, "rewards")
+    end
+    local someone = Rankings.live(PEOPLE, holder)
+    local person = someone and State.personOf(someone.identifier)
+    State.tell("market", false, "rewards", person and person.source or nil)
+end
+
 --@ Adds what waits in the database to what is known. Rewards are taken while it answers, so nothing is ever dropped here
 ---@return boolean read false when it has to be done again, which the clock does, or somebody who looks
 function Rewards.read()
     if not State.on("prizes") then
         return true
     end
-    local again = late
+    reading = reading + 1
+    local mine = reading
     asked = GetGameTimer()
     local ok, rows = pcall(Config.DatabaseLoadRewards, os.time())
-    late = not ok
     if not ok then
+        late, failed = true, math.max(failed, mine)
         Console.error("ranking", "the rewards could not be read: %s", tostring(rows))
         return false
     end
+    local new = {}
     for _, row in ipairs(rows) do
         if not waiting[row.id] and not gone[row.id] then
             waiting[row.id] = read(row)
+            new[row.type] = new[row.type] or {}
+            new[row.type][row.holder] = true
         end
     end
-    --@ Pages that are open showed the rewards without these
-    if again then
-        for _, kind in ipairs(kinds.list) do
-            Views.rank(kind.name)
-        end
-        Views.rank(PEOPLE)
+    if not late then
+        return true
     end
+    --@ Pages and shops that are open showed the rewards without these
+    for type, holders in pairs(new) do
+        for holder in pairs(holders) do
+            heard(type, holder)
+        end
+    end
+    --@ One that began before the failed one can miss what was saved in between
+    late = mine < failed
+    for _, kind in ipairs(kinds.list) do
+        Views.rank(kind.name)
+    end
+    Views.rank(PEOPLE)
     return true
 end
 
@@ -257,16 +281,6 @@ function Rewards.set(actor, type, given)
     end)
 end
 
-local function heard(type, holder)
-    Views.rank(type)
-    if type ~= PEOPLE then
-        return State.tell("market", holder, "rewards")
-    end
-    local someone = Rankings.live(PEOPLE, holder)
-    local person = someone and State.personOf(someone.identifier)
-    State.tell("market", false, "rewards", person and person.source or nil)
-end
-
 --@ One apart from the places
 ---@param find fun(): integer|nil, string|nil As in Rankings.add
 ---@param given table[] goods
@@ -401,11 +415,15 @@ function Rewards.take(actor, gang, id)
         return not cars and "no_garage" or cars >= Cars.room(gang) and "cars_full" or nil
     end, nil, function()
         local good = reward.thing
-        local heardBack, saved = pcall(Config.DatabaseTakeReward, id, os.time(), actor.identifier, actor.name, marked[id])
-        marked[id] = marked[id] or not heardBack or nil
+        --@ The clock comes back by itself for one that was marked before
+        local before = marked[id]
+        local heardBack, saved = pcall(Config.DatabaseTakeReward, id, os.time(), actor.identifier, actor.name, before)
+        marked[id] = before or not heardBack or nil
         if not heardBack then
             Console.error("ranking", "the reward %d could not be marked as taken: %s", id, tostring(saved))
-            GangClock.plan()
+            if not before then
+                GangClock.plan()
+            end
         end
         if not saved or not heardBack then
             if marked[id] then
@@ -433,7 +451,9 @@ function Rewards.take(actor, gang, id)
             waiting[id], gone[id] = reward, nil
             if not leave(id) then
                 Console.error("ranking", "the reward %d of %s waits again, but that could not be saved", id, actor.name)
-                GangClock.plan()
+                if not before then
+                    GangClock.plan()
+                end
             end
             return nil, left or "not_handed"
         end

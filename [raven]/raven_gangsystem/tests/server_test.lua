@@ -3395,6 +3395,53 @@ test("rewards_that_could_not_be_read_show_up_by_themselves", function()
     eq(#E("getRewards", 2, b).rows, 1)
 end)
 
+test("the_clock_is_woken_once_for_a_reward_that_is_tried_again_and_again", function()
+    local _, b = ladder()
+    act(ROOT, "o_reward", "gang", gift(b))
+    local id = look(2, "won").rows[1].id
+    local planned = 0
+    GangClock.plan = function() planned = planned + 1 end
+    lost("DatabaseTakeReward", 3)
+    for _ = 1, 3 do eq({ act(2, "reward_take", b, id) }, { nil, "failed" }) end
+    world.players[2].jam = 0
+    lost("DatabaseLeaveReward")
+    eq({ act(2, "reward_take", b, id) }, { nil, "not_handed" })
+    eq(planned, 1)
+end)
+
+test("an_old_answer_does_not_hide_that_a_later_reading_failed", function()
+    local _, b = ladder()
+    still()
+    local real = Config.DatabaseLoadRewards
+    Config.DatabaseLoadRewards = function(...)
+        local rows = real(...)
+        Config.DatabaseLoadRewards = real
+        lost("DatabaseLoadRewards")
+        eq({ act(ROOT, "o_reward", "gang", gift(b)) }, { true })
+        return rows
+    end
+    GangRewards.read()
+    eq(#E("getRewards", 2, b).rows, 0)
+    eq({ GangRewards.look(), #E("getRewards", 2, b).rows }, { nil, 1 })
+end)
+
+test("a_shop_hears_when_rewards_are_there_after_a_failed_reading", function()
+    local _, b = ladder()
+    still()
+    lost("DatabaseLoadRewards")
+    act(ROOT, "o_reward", "gang", gift(b))
+    lost("DatabaseLoadRewards")
+    act(ROOT, "o_reward", "*", gift(nil, { player = 3 }))
+    world.told = {}
+    eq(GangRewards.look(), nil)
+    local heard = {}
+    for _, entry in ipairs(world.told) do
+        if entry[1] == "market" then heard[#heard + 1] = ("%s %s %s"):format(entry[2], entry[3], entry[4]) end
+    end
+    table.sort(heard)
+    eq(heard, { b .. " rewards nil", "false rewards 3" })
+end)
+
 test("a_gang_that_is_disbanded_before_points_are_saved_harms_nobody", function()
     local a = ladder()
     E("addCitizenPoints", 3, 1, "event")
