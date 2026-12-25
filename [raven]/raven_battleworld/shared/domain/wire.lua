@@ -5,7 +5,8 @@ BattleWire = {}
 local Wire = BattleWire
 
 --@ What a player asks for with raven_battleworld:do
-Wire.DO = { join = 1, leave = 2, look = 3, ready = 4, base = 5, stop = 6, go = 7, cancel = 8, pause = 9, resume = 10, locker = 11, revive = 12, let = 13, table = 14, gangs = 15, lock = 16, dropset = 17, story = 18 }
+Wire.DO = { join = 1, leave = 2, look = 3, ready = 4, base = 5, stop = 6, go = 7, cancel = 8, pause = 9, resume = 10, locker = 11, revive = 12, let = 13, table = 14, gangs = 15, lock = 16, dropset = 17, story = 18,
+    watch = 19, unwatch = 20, claim = 21, done = 22, deaf = 23, stuck = 24, agree = 25 }
 Wire.DOES = {}
 for name, code in pairs(Wire.DO) do
     Wire.DOES[code] = name
@@ -44,7 +45,30 @@ end
 --@ Why a hand was emptied
 Wire.HAND = { most = 1, banned = 2 }
 
---@ What a line of the log is about. The first ones are shown to the council
-Wire.LOG = { weapon = 1, pause = 2, resume = 3, cancel = 4 }
+--@ What a line of the log is about. From raise on it is what the council put right, and what raven_battleworld:fix asks for
+Wire.LOG = {
+    weapon = 1, pause = 2, resume = 3, cancel = 4, enter = 5, exit = 6, stuck = 7, raise = 8, spawn = 9, arm = 10, remove = 11, swap = 12, bring = 13, time = 14, score = 15, replay = 16,
+    limits = 17,
+}
+Wire.LOGS = {}
+for name, code in pairs(Wire.LOG) do
+    Wire.LOGS[code] = name
+end
+
+--@ Whom a line of the chat is for
+Wire.TO = { side = 1, council = 2 }
+
+--@ What somebody asked the council. age in ms, by is who took it, mine is true for that one, here while the one who asked is in the match
+Wire.report = RavenRow.new({ "id", "code", "place", "side", "name", "round", "text", "age", "by", "mine", "here" })
+
+--@ The weapon in a hand together with the place of its owner, 0 is none
+function Wire.hand(place, code)
+    return place << 12 | code
+end
+
+---@return integer place, integer code
+function Wire.readHand(value)
+    return value >> 12, value & 4095
+end
 
 return Wire

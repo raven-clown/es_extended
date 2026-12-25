@@ -9,6 +9,8 @@
 
   const feed = $derived(app.config.feed);
   const left = $derived(feed.side === "left");
+  // In council mode both sides stand below it
+  const rows = $derived(here.watch ? here.feed.slice(-2) : here.feed);
 
   function come(node, { x }) {
     return { duration: reduced() ? 0 : 250, easing: glideOut, css: (t, u) => `opacity:${t};transform:translateX(calc(${u * x} * var(--u)))` };
@@ -17,7 +19,7 @@
 </script>
 
 <div class="feed" class:left class:slant={app.look === "slant"} class:away={here.table} style="--top:{feed.top};--edge:{feed.edge};--k:{feed.scale};--own:{shades[own].text};--other:{shades[3 - own].text};--me:{shades[own].main}">
-  {#each here.feed as row (row.id)}
+  {#each rows as row (row.id)}
     <div class="row" class:me={row.me} animate:flip={{ duration: reduced() ? 0 : 250, easing: glideOut }} in:come={{ x: left ? -24 : 24 }} out:go>
       {#if row.killer}<span class:own={row.killer.own}>{row.killer.name}</span>{/if}
       {#if row.ring}<b><Icon name="out" size={18} width={2.2} /></b>{:else if row.killer}<Arm code={row.weapon} width={46} height={22} />{:else}<b><Icon name="down" size={16} width={2.4} /></b>{/if}

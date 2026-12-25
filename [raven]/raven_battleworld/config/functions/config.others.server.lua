@@ -64,14 +64,15 @@ local function brief(gang)
 end
 
 --@ The gangs of a player that can fight
----@return table { gangs = { [gang id] = true }, citizen = boolean, unknown = true when raven_gangsystem can not say it right now }
+---@return table { gangs = { [gang id] = true }, leads = the same of those they lead, citizen = boolean, unknown = true when raven_gangsystem can not say it right now }
 function Config.Gang.of(playerId)
-    local out = { gangs = {}, citizen = true }
+    local out = { gangs = {}, leads = {}, citizen = true }
     local _, list = kinds()
     for _, kind in ipairs(list) do
         local answered, gang = call(GANGS, "getGang", playerId, kind)
         if answered and type(gang) == "table" and gang.id then
-            out.gangs[math.tointeger(tonumber(gang.id))] = true
+            local id = math.tointeger(tonumber(gang.id))
+            out.gangs[id], out.leads[id] = true, gang.isLeader == true or nil
             out.citizen = false
         elseif not answered and installed(GANGS) then
             out.unknown = true

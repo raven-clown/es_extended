@@ -2,6 +2,7 @@
 
 local Book, State, Rooms, Match, Fight, Live, Buffs, Bodies = BattleBook, BattleState, BattleRooms, BattleMatch, BattleFight, BattleLive, BattleBuffs, BattleBodies
 local Window, Sides, Points, Records, Wire = BattleWindow, BattleSides, BattlePoints, BattleRecords, BattleWire
+local Council, Chat = BattleCouncil, BattleChat
 
 local function answer(playerId, ok, why)
     if not ok and why and Config.FrameworkPlayer(playerId) then
@@ -73,7 +74,12 @@ local DO <const> = {
     go = decided(function(room)
         return Rooms.count(room, true)
     end),
-    cancel = decided(Rooms.cancel),
+    cancel = decided(function(room, by)
+        if room.flow and Book.features.correct then
+            return false, "no_reason"
+        end
+        return Rooms.cancel(room, by)
+    end),
     pause = decided(function(room, by)
         return room.flow and Match.pause(room, true, by) or false, "not_now"
     end),
@@ -90,6 +96,19 @@ local DO <const> = {
         return Window.drop(playerId, math.tointeger(id))
     end,
     story = Window.story,
+    watch = Council.enter,
+    unwatch = function(playerId)
+        return Council.exit(playerId)
+    end,
+    claim = function(playerId, id)
+        return Chat.claim(playerId, math.tointeger(id))
+    end,
+    done = function(playerId, id)
+        return Chat.done(playerId, math.tointeger(id))
+    end,
+    deaf = Chat.deaf,
+    stuck = playing(Chat.stuck),
+    agree = playing(Chat.agree),
 }
 
 Config.FrameworkEvent("raven_battleworld:do", function(playerId, code, a, b, c)
@@ -123,6 +142,23 @@ if Book.features.lock and Book.features.lock.sets then
     Config.FrameworkEvent("raven_battleworld:save", function(playerId, name, limits)
         answer(playerId, Window.save(playerId, name, limits))
     end, { args = 2, string = 160, entries = 200 })
+end
+
+if Book.features.chat or Book.features.reports then
+    --@ A text, and whom it is for: one of Wire.TO, or the number of a report as a negative one
+    Config.FrameworkEvent("raven_battleworld:say", function(playerId, to, text)
+        to = math.tointeger(to) or 0
+        if to < 0 then
+            return answer(playerId, Chat.answer(playerId, -to, text))
+        end
+        answer(playerId, Chat.say(playerId, to, text))
+    end, { args = 2, string = 800 })
+end
+
+if Book.features.correct then
+    Config.FrameworkEvent("raven_battleworld:fix", function(playerId, code, kind, target, value, reason)
+        answer(playerId, Council.fix(playerId, code, Wire.LOGS[math.tointeger(kind) or 0], target, value, reason))
+    end, { args = 5, string = 400, entries = 220 })
 end
 
 Config.FrameworkEvent("raven_battleworld:hand", function(playerId, hash)
@@ -212,6 +248,8 @@ local function leave(playerId)
         return
     end
     Window.close(playerId)
+    Council.exit(playerId, true)
+    Chat.leave(playerId)
     if State.of(playerId) then
         Rooms.leave(playerId, false)
     end
@@ -226,6 +264,7 @@ AddEventHandler(Config.EventRoute.playerDropped, leave)
 
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
+        Council.stop()
         Match.stop()
     end
 end)

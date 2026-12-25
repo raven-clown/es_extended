@@ -19,7 +19,12 @@ test("60 people fight while 2,000 are on the server", function()
     for i = 1, 30 do
         W.act(i, "table", true)
     end
-    W.run(500)
+    --@ Two of the council look after it
+    W.act(900, "watch", code)
+    W.enter(901, "council two", { job = "council" })
+    W.act(901, "watch", code)
+    W.run(1000)
+    eq({ W.out.getCouncil(900), W.out.getCouncil(901) }, { code, code })
 
     local function measure(seconds, run)
         W.sent, W.traffic = {}, 0
@@ -59,8 +64,8 @@ test("60 people fight while 2,000 are on the server", function()
     eq(room.flow.fighting(), true)
     eq(W.errors, {})
     eq(quiet, 0.0, "messages while nothing happens")
-    --@ Five looks a second for 60 people, and the table of 30 of them twice a second
-    eq(sent <= 60 * 5 + 30 * 2 + 5, true, "messages while fighting")
+    --@ Five looks a second for 60 people, the table of 30 of them twice a second, and what the council sees
+    eq(sent <= 60 * 5 + 30 * 2 + 5 + 2 * 10, true, "messages while fighting")
     for _, message in ipairs(messages) do
         eq(message.to < 1000 or message.to == nil, true, "somebody outside got " .. message.name)
     end

@@ -3,7 +3,7 @@ BattleState = {}
 --@ Every room there is, and which one a player is in
 --@
 --@ room = { code, terms, state, sides = { side, side }, people = { [place] = person }, byWho = { [identifier] = person }, creator, made, till, counting, stopped,
---@   id, world, flow, tally, limits, story, finale }
+--@   id, world, flow, tally, limits, story, finale, viewers = { [player id] = viewer } of council mode, invited = { [identifier or side] = true or count } }
 --@ person = { place, id, who, name, side, here, waiting, gone, quit, alive, health, armour, hand, version, ready, votes, saved, ... }, id is nil while they are not on
 --@   the server, here is true while the match has their body
 
@@ -109,14 +109,36 @@ function State.brief(room)
     }
 end
 
+--@ Without a side it also goes to whoever is in council mode there
 ---@param event string
 ---@param side integer|nil
 function State.tell(room, side, event, ...)
+    if not side then
+        State.show(room, event, ...)
+    end
     for _, person in ipairs(room.people) do
         if person.here and (not side or person.side == side) then
             TriggerClientEvent(event, person.id, ...)
         end
     end
+end
+
+--@ Only to whoever is in council mode there
+function State.show(room, event, ...)
+    for playerId in pairs(room.viewers or {}) do
+        TriggerClientEvent(event, playerId, ...)
+    end
+end
+
+--@ The how-manieth of their side somebody is, for the place in a base
+---@return integer
+function State.index(room, person)
+    for i, other in ipairs(State.present(room, person.side)) do
+        if other == person then
+            return i
+        end
+    end
+    return 1
 end
 
 return State

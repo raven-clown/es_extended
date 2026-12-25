@@ -2,6 +2,20 @@
 
 All notable changes to raven_battleworld. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-26
+
+### Added
+- Council mode: the council flies through a match, nobody sees or hits them, with names, health, armour and buffs over everybody and both sides in a list. A click follows somebody
+- Putting a running match right from there: health and getting up, the base, lost weapons, a substitute, a pause, time, score, the round again, weapon limits from the next round on, and cancelling. Score, a round again, taking somebody out and cancelling need a reason. Everything is written down with the name of who did it
+- A chat for the own side, and one that goes to the council. The first one of the council who takes a report has it, answers in the same place and can go there at once. Reports nobody takes are shown again
+- Help without the council: once in a match whoever is stuck goes back to the base, and the heads of both sides can agree on a pause or on playing a round again
+- The exports `enterCouncil`, `leaveCouncil`, `getCouncil`, `correct` and `getReports`, the events `council`, `reported`, `corrected` and `replay`, and three hooks
+- `Config.Watch`, `Config.Correct` and `Config.Reports`, and the key `U` for the chat
+
+### Changed
+- Cancelling a match that runs asks for a reason, as long as the feature `correct` is on
+- The table `raven_battleworld_log` has a column more, and there is a new table for reports. Both are made at the start
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

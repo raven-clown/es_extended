@@ -24,6 +24,14 @@
 --@ substitutes free places are filled during a break
 --@ ready       both sides skip a break when everybody is ready
 --@
+--@ When something goes wrong
+--@ watch       council mode: the council flies through a match unseen
+--@ correct     the council puts a running match right: health, places, weapons, people, time, score, the round again
+--@ chat        a chat of the own side
+--@ reports     players write to the council from the match
+--@ unstuck     whoever is stuck goes back to the base once in a match
+--@ agree       the heads of both sides agree on a pause or on playing the round again
+--@
 --@ Screen while a match runs
 --@ bar         the score bar
 --@             faces      pictures of the characters
@@ -60,6 +68,13 @@ Config.Features = {
     back = true,
     substitutes = true,
     ready = true,
+
+    watch = true,
+    correct = true,
+    chat = true,
+    reports = true,
+    unstuck = true,
+    agree = true,
 
     bar = { faces = true },
     table = true,

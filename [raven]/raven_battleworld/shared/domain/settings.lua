@@ -116,6 +116,22 @@ local function buffs(say, raw)
     return out, of
 end
 
+--@ Council mode, the chat and what goes with them
+local function council(say, config)
+    local reports, watch, correct = Read.table(say, "Config.Reports", config.Reports), Read.table(say, "Config.Watch", config.Watch), Read.table(say, "Config.Correct", config.Correct)
+    return {
+        remind = Read.number(say, "Config.Reports.remind", reports.remind, 60, 5, 3600), length = Read.whole(say, "Config.Reports.length", reports.length, 160, 20, 200),
+        every = Read.number(say, "Config.Reports.every", reports.every, 5, 0, 600), team = Read.number(say, "Config.Reports.team", reports.team, 1, 0, 600),
+        shown = Read.number(say, "Config.Reports.shown", reports.shown, 10, 1, 120), calm = Read.number(say, "Config.Reports.calm", reports.calm, 10, 0, 600),
+        pause = Read.whole(say, "Config.Reports.pause", reports.pause, 120, 5, 3600), most = Read.whole(say, "Config.Reports.most", reports.most, 100, 5, 1000),
+    }, {
+        speed = Read.number(say, "Config.Watch.speed", watch.speed, 12, 1, 200), fast = Read.number(say, "Config.Watch.fast", watch.fast, 45, 1, 500),
+        names = Read.number(say, "Config.Watch.names", watch.names, 150, 5, 400), height = Read.number(say, "Config.Watch.height", watch.height, 20, 0, 300),
+    }, {
+        step = Read.whole(say, "Config.Correct.step", correct.step, 30, 5, 600), most = Read.whole(say, "Config.Correct.most", correct.most, 600, 5, 3600),
+    }
+end
+
 ---@param config table
 ---@param features table from BattleFeatures.read
 ---@param hashOf fun(name: string): integer
@@ -175,6 +191,7 @@ function Settings.read(config, features, hashOf, say)
         out.mvp[name] = Read.number(say, "Config.MVP." .. name, mvp[name], ({ kill = 3, assist = 1, revive = 2, closer = 2, death = -1 })[name], -1000, 1000)
     end
     out.buffs, out.buffOf = buffs(say, config.Buffs)
+    out.reports, out.watch, out.correct = council(say, config)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")
     end

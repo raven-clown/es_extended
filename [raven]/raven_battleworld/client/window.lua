@@ -6,7 +6,7 @@ local Window, Screen, Keys, Wire = BattleWindow, BattleScreen, BattleKeys, Battl
 
 --@ open is what the player sees, asked waits for the answer of the server
 local open, asked = false, false
---@ { code, till } of the card
+--@ { code } of the card, and report when somebody needs the council
 local offer = nil
 
 local function ask(name, ...)
@@ -22,7 +22,7 @@ end
 
 ---@return boolean asked the server has the last word
 function Window.open()
-    if open or asked or IsPauseMenuActive() or not Config.FrameworkLoaded() then
+    if open or asked or BattleHere.seen() or IsPauseMenuActive() or not Config.FrameworkLoaded() then
         return false
     end
     local ok, why = RavenHooks.allow("CanOpen")
@@ -123,25 +123,45 @@ RegisterNetEvent("raven_battleworld:created", function(code)
     Screen.send("created", code or false)
 end)
 
-if Screen.features.call then
+local function drop()
+    offer = nil
+    Screen.send("ask", false)
+end
+
+--@ A card with a key. The next one takes its place
+---@param mine table { code, report }
+---@param card table what the page shows
+function Window.offer(mine, card)
+    offer = mine
+    card.key, card.seconds = Keys.label("join"), card.seconds or Screen.settings.reports.remind
+    Screen.send("ask", card)
+    SetTimeout(math.floor(card.seconds * 1000), function()
+        if offer == mine then
+            drop()
+        end
+    end)
+end
+
+--@ Somebody else has that report
+function Window.settled(report)
+    if offer and offer.report == report then
+        drop()
+    end
+end
+
+if Screen.features.call or Screen.features.reports then
     RegisterNetEvent("raven_battleworld:ask", function(row)
-        local a, b = Wire.side.unpack(row[4]), Wire.side.unpack(row[5])
-        local mine = { code = row[1] }
-        offer = mine
-        Screen.send("ask", { code = row[1], arena = row[2], size = row[3], a = a, b = b, seconds = row[6], key = Keys.label("join") })
-        SetTimeout(math.floor(row[6] * 1000), function()
-            if offer == mine then
-                offer = nil
-                Screen.send("ask", false)
-            end
-        end)
+        Window.offer({ code = row[1] }, { code = row[1], arena = row[2], size = row[3], a = Wire.side.unpack(row[4]), b = Wire.side.unpack(row[5]), seconds = row[6] })
     end)
 
     Keys.on("join", function(down)
         if down and offer then
-            ask("join", offer.code)
-            offer = nil
-            Screen.send("ask", false)
+            if offer.report then
+                ask("claim", offer.report)
+            else
+                ask("join", offer.code)
+            end
+            drop()
         end
     end)
 end

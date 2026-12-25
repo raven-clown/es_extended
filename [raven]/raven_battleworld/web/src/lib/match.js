@@ -32,7 +32,7 @@ export function setPeople(match, rows) {
 
 export function fresh(data, now) {
   const match = {
-    code: data.code, place: data.place, side: data.side, arena: data.arena, size: data.size, need: data.need, time: data.time, locker: data.locker, limits: data.limits ?? [],
+    code: data.code, place: data.place, side: data.side, arena: data.arena, size: data.size, need: data.need, time: data.time, locker: data.locker, weapons: data.weapons, limits: data.limits ?? [],
     sides: [data.a, data.b], people: {}, phase: 0, ready: null, closer: 0, took: 0, final: null,
   };
   setPeople(match, data.people ?? []);
@@ -85,7 +85,7 @@ export function kill(match, row) {
   match.closer = row.killer;
   return {
     killer: killer && { name: killer.name, own: killer.side === match.side }, victim: { name: victim.name, own: victim.side === match.side }, weapon: row.weapon, ring: row.ring, head: row.head,
-    me: row.killer === match.place || row.victim === match.place,
+    me: match.place > 0 && (row.killer === match.place || row.victim === match.place),
   };
 }
 

@@ -56,7 +56,7 @@ function Fight.fall(room, person, now, ringed)
     if not kill then
         return
     end
-    kill.at = room.terms.time - room.flow.left(now) / 1000
+    kill.at = room.terms.time + (room.flow.given - room.flow.left(now)) / 1000
     person.version = person.version + 1
     for _, who in ipairs({ kill.killer, table.unpack(kill.assists) }) do
         room.byWho[who].version = room.byWho[who].version + 1
@@ -194,7 +194,9 @@ end
 function Fight.hit(attacker, victim, hash, head)
     local room, by = State.inside(attacker)
     local other, person = State.inside(victim)
-    if not room and not other then
+    if BattleCouncil.of(attacker) or BattleCouncil.of(victim) then
+        return false
+    elseif not room and not other then
         return nil
     end
     if room ~= other or not room.flow.fighting() or not person.alive or by.side == person.side and not room.terms.friendly then
@@ -220,7 +222,7 @@ function Fight.hit(attacker, victim, hash, head)
     end
     local health, armour = Config.FrameworkVitals(victim)
     settle(person, health, armour, now, room.tally)
-    person.hits = person.hits or {}
+    person.hits, person.fought, by.fought = person.hits or {}, now, now
     if #person.hits < 32 then
         person.hits[#person.hits + 1] = { by = by, code = code or 0, at = now, head = head, far = far }
     end
@@ -238,6 +240,10 @@ function Fight.prepare(room, now)
         person.gave, person.saves, person.played, person.died, person.zero = false, 0, room.flow.round, nil, 0
         person.seen, person.claims, person.logged, person.carried, person.doubt = {}, {}, {}, nil, nil
         BattleMatch.shut(person)
+        if features.correct then
+            --@ With the locker shut nothing leaves the bag but by losing it
+            person.arms = Config.FrameworkArms(person.id)
+        end
         if settings.round.health then
             Config.FrameworkExempt(person.id, 5000, "vitals")
             TriggerClientEvent("raven_battleworld:fit", person.id, settings.round.health, settings.round.armour)

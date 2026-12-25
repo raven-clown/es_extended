@@ -51,3 +51,15 @@ end
 
 Config.Hooks.Cancelled = function(match)
 end
+
+--@ Somebody came into council mode, or left it
+Config.Hooks.Watching = function(playerId, match, on)
+end
+
+--@ Somebody asked the council
+Config.Hooks.Reported = function(playerId, match, text)
+end
+
+--@ The council put something right. name is what was done, playerId is who did it, nil for a script. target is a player id or nil
+Config.Hooks.Corrected = function(playerId, match, name, target, reason)
+end

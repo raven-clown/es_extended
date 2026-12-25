@@ -112,6 +112,13 @@ function Sides.fits(room, playerId, side)
     return true
 end
 
+--@ Whether somebody leads the gang of their side
+---@return boolean
+function Sides.leads(playerId, room, side)
+    local gang = room.sides[side].id
+    return gang ~= 0 and Config.Gang.of(playerId).leads[gang] == true
+end
+
 --@ Everybody who is asked to join a room
 ---@return integer[]
 function Sides.asked(terms, sides)

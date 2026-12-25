@@ -83,14 +83,16 @@ local function alone(on)
     end
 end
 
-Here.listen(function(what)
+local function cover(what)
     if what == "enter" then
         Window.close()
         alone(true)
     elseif what == "leave" then
         alone(false)
     end
-end)
+end
+Here.listen(cover)
+Here.look(cover)
 
 RegisterNetEvent(Config.EventRoute.playerLogout, function()
     Window.close()
@@ -102,7 +104,7 @@ AddEventHandler("onResourceStop", function(name)
         if Window.isOpen() then
             SetNuiFocus(false, false)
         end
-        if Here.match() then
+        if Here.match() or Here.seen() then
             alone(false)
         end
     end
@@ -119,6 +121,12 @@ exports("getMatch", function()
         code = match.code, side = match.side, arena = Here.arena().name, size = match.size, need = match.need, round = match.round, scoreA = match.scoreA, scoreB = match.scoreB,
         fighting = Here.fighting(),
     } or nil
+end)
+
+---@return string|nil code of the match the player watches in council mode
+exports("getCouncil", function()
+    local match = Here.seen()
+    return match and match.code or nil
 end)
 
 ---@return boolean asked the server has the last word

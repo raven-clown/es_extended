@@ -162,7 +162,27 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_log` (
     `name` VARCHAR(100) NOT NULL DEFAULT '',
     `what` VARCHAR(100) NOT NULL DEFAULT '',
     `count` INT NOT NULL DEFAULT 0,
+    `whom` VARCHAR(100) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`),
     KEY `code` (`code`, `id`),
     KEY `kind` (`kind`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_battleworld_reports` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `code` CHAR(5) NOT NULL,
+    `identifier` VARCHAR(64) NOT NULL,
+    `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `side` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `round` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `x` FLOAT NOT NULL DEFAULT 0,
+    `y` FLOAT NOT NULL DEFAULT 0,
+    `z` FLOAT NOT NULL DEFAULT 0,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `by` VARCHAR(100) NOT NULL DEFAULT '',
+    `lines` TEXT NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `code` (`code`, `id`),
+    KEY `state` (`state`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -8,24 +8,34 @@ Here.PHASE = { base = 1, intro = 2, fight = 3, result = 4, field = 5, final = 6,
 local PHASE <const> = Here.PHASE
 
 --@ { code, place, side, arena = place in the config, size, need, time, locker, revives, people = { [place] = person }, phase, round, till, paused, scoreA,
---@   scoreB, based, last = who won the last round }, nil outside of a match
+--@   scoreB, based, last = who won the last round, watched = true in council mode }, nil outside of a match
 local match = nil
-local listeners = {}
+local listeners, lookers = {}, {}
 
 ---@param run fun(what: string, match: table, value: any) what is "enter", "phase", "person" or "leave"
 function Here.listen(run)
     listeners[#listeners + 1] = run
 end
 
+--@ The same for a match that is only watched in council mode
+function Here.look(run)
+    lookers[#lookers + 1] = run
+end
+
 local function tell(what, value)
-    for _, run in ipairs(listeners) do
+    for _, run in ipairs(match.watched and lookers or listeners) do
         run(what, match, value)
     end
 end
 
----@return table|nil
+---@return table|nil the match the player fights in
 function Here.match()
-    return match
+    return match and not match.watched and match or nil
+end
+
+---@return table|nil the match the player watches in council mode
+function Here.seen()
+    return match and match.watched and match or nil
 end
 
 ---@return table arena of the settings
@@ -35,7 +45,7 @@ end
 
 ---@return boolean
 function Here.fighting()
-    return match ~= nil and match.phase == PHASE.fight and not match.paused
+    return match ~= nil and not match.watched and match.phase == PHASE.fight and not match.paused
 end
 
 ---@return table the own person
@@ -45,7 +55,7 @@ end
 
 ---@return boolean
 function Here.standing()
-    return match ~= nil and not Here.me().out
+    return match ~= nil and not match.watched and not Here.me().out
 end
 
 --@ Seconds the phase still has
@@ -79,18 +89,34 @@ local function people(rows)
     return list
 end
 
-RegisterNetEvent("raven_battleworld:enter", function(data)
+---@param watched boolean council mode
+local function begin(data, watched)
     match = {
+        watched = watched,
         code = data.code, place = data.place, side = data.side, arena = data.arena, size = data.size, need = data.need, time = data.time, locker = data.locker, revives = data.revives,
         limits = data.limits, people = {}, phase = 0,
     }
     data.people = people(data.people)
     match.a, match.b = Wire.side.unpack(data.a), Wire.side.unpack(data.b)
-    data.a, data.b, data.phase = match.a, match.b, readPhase(data.phase)
+    data.a, data.b, data.phase, data.watched = match.a, match.b, readPhase(data.phase), watched
     Screen.send("enter", data)
     tell("enter")
     tell("phase")
+end
+
+RegisterNetEvent("raven_battleworld:enter", function(data)
+    begin(data, false)
     RavenHooks.run("Entered", { code = match.code, side = match.side, arena = Here.arena().name, size = match.size, need = match.need })
+end)
+
+RegisterNetEvent("raven_battleworld:watch", function(data)
+    begin(data, true)
+end)
+
+RegisterNetEvent("raven_battleworld:unwatch", function()
+    if Here.seen() then
+        Here.leave()
+    end
 end)
 
 RegisterNetEvent("raven_battleworld:phase", function(row)
@@ -101,7 +127,7 @@ RegisterNetEvent("raven_battleworld:phase", function(row)
     local phase = readPhase(row)
     Screen.send("phase", phase)
     tell("phase")
-    if phase.phase == PHASE.result and before ~= PHASE.result then
+    if phase.phase == PHASE.result and before ~= PHASE.result and not match.watched then
         RavenHooks.run("RoundOver", phase.round, phase.last, match.side)
     end
 end)
@@ -152,6 +178,25 @@ RegisterNetEvent("raven_battleworld:stats", function(rows)
     end
 end)
 
+--@ What is in the hands, only council mode gets it
+RegisterNetEvent("raven_battleworld:hands", function(values)
+    if not match then
+        return
+    end
+    local out = {}
+    for i, value in ipairs(values) do
+        out[i] = { Wire.readHand(value) }
+    end
+    Screen.send("hands", out)
+end)
+
+RegisterNetEvent("raven_battleworld:limits", function(limits)
+    if match then
+        match.limits = limits
+        Screen.send("limits", limits)
+    end
+end)
+
 RegisterNetEvent("raven_battleworld:ready", function(a, allA, b, allB)
     if match then
         Screen.send("ready", { a, allA, b, allB })
@@ -182,10 +227,13 @@ function Here.leave()
     if not match then
         return
     end
+    local watched = match.watched
     tell("leave")
     match = nil
     Screen.send("leave")
-    RavenHooks.run("Left")
+    if not watched then
+        RavenHooks.run("Left")
+    end
 end
 
 return Here

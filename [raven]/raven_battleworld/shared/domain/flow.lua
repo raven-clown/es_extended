@@ -15,7 +15,7 @@ Flow.HOW = { out = 1, time = 2, health = 3, draw = 4, left = 5, gave = 6, counci
 function Flow.new(terms, settings)
     local self = {
         phase = PHASE.base, round = 0, need = terms.need, score = { 0, 0 }, rounds = {}, draws = 0,
-        since = 0, till = 0, paused = false, winner = nil, walkover = false,
+        since = 0, till = 0, given = 0, paused = false, winner = nil, walkover = false,
     }
     local last <const> = {
         [PHASE.base] = terms.base * 1000, [PHASE.intro] = settings.round.intro * 1000, [PHASE.fight] = terms.time * 1000,
@@ -24,7 +24,7 @@ function Flow.new(terms, settings)
     }
 
     local function enter(phase, now)
-        self.phase, self.since, self.till = phase, now, now + (last[phase] or 0)
+        self.phase, self.since, self.till, self.given = phase, now, now + (last[phase] or 0), 0
         if phase == PHASE.intro then
             self.round = self.round + 1
         end
@@ -86,7 +86,7 @@ function Flow.new(terms, settings)
         if self.phase ~= PHASE.fight then
             return false
         end
-        local seconds = math.max(0, math.floor((last[PHASE.fight] - self.left(now)) / 1000 + 0.5))
+        local seconds = math.max(0, math.floor((last[PHASE.fight] + self.given - self.left(now)) / 1000 + 0.5))
         self.rounds[#self.rounds + 1] = { winner = side, how = how, seconds = seconds }
         if side == 0 then
             self.draws = self.draws + 1
@@ -158,6 +158,54 @@ function Flow.new(terms, settings)
     --@ The next round decides the match for both
     function self.deciding()
         return self.score[1] == self.need - 1 and self.score[2] == self.need - 1
+    end
+
+    --@ The council gives or takes time. A few seconds always stay
+    ---@return integer|nil ms that were really added
+    function self.time(ms, now)
+        if self.phase == PHASE.over or self.phase == PHASE.result or self.phase == PHASE.intro then
+            return nil
+        end
+        local left = self.left(now)
+        local added = math.max(math.min(left, 5000), math.min(3600000, left + ms)) - left
+        if self.paused then
+            self.rest = left + added
+        else
+            self.till = self.till + added
+        end
+        self.given = self.given + added
+        return added
+    end
+
+    --@ Another score. The match never ends with it, a round has to
+    ---@return boolean
+    function self.rate(a, b)
+        if self.winner or self.phase == PHASE.over or a < 0 or b < 0 or a >= self.need or b >= self.need then
+            return false
+        end
+        self.score[1], self.score[2] = a, b
+        return true
+    end
+
+    --@ The round that runs, or the one that just ended, is played again
+    ---@return integer|nil round whose number is free again
+    function self.replay(now)
+        local ended = self.phase == PHASE.result or self.phase == PHASE.field
+        if self.winner or not ended and self.phase ~= PHASE.intro and self.phase ~= PHASE.fight then
+            return nil
+        end
+        if ended then
+            local round = table.remove(self.rounds)
+            if round and round.winner == 0 then
+                self.draws = self.draws - 1
+            elseif round then
+                self.score[round.winner] = math.max(0, self.score[round.winner] - 1)
+            end
+        end
+        local number = self.round
+        self.round, self.paused, self.resumes = number - 1, false, nil
+        enter(PHASE.base, now)
+        return number
     end
 
     --@ Longer than the config says, for the big screens that come first

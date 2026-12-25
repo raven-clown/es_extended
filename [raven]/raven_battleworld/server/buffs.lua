@@ -25,6 +25,7 @@ local function tell(room, person, place, seconds)
             State.tell(room, side, "raven_battleworld:buff", person.place, place, seconds)
         end
     end
+    State.show(room, "raven_battleworld:buff", person.place, place, seconds)
 end
 
 ---@param name string from Config.Buffs
@@ -65,7 +66,7 @@ end
 function Buffs.whole(room, viewer)
     local now = GetGameTimer()
     for _, person in ipairs(room.people) do
-        if person.here and (person.side == viewer.side or settings.enemies.buffs) then
+        if person.here and (viewer.all or person.side == viewer.side or settings.enemies.buffs) then
             for place, till in pairs(person.buffs) do
                 if till > now then
                     TriggerClientEvent("raven_battleworld:buff", viewer.id, person.place, place, (till - now) / 1000)

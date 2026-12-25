@@ -10,6 +10,7 @@ local OPTIONS <const> = {
     locker = {}, lock = { "sets" }, revive = {}, friendly = {}, surrender = {}, ring = {}, shrink = {}, back = {}, substitutes = {}, ready = {},
     bar = { "faces" }, table = {}, feed = {}, buffs = {}, round = {}, result = {}, winner = {}, victory = {}, summary = {}, sounds = {}, slow = {},
     points = {}, story = {}, mvp = {}, awards = {},
+    watch = {}, correct = {}, chat = {}, reports = {}, unstuck = {}, agree = {},
 }
 
 --@ Off until somebody turns them on

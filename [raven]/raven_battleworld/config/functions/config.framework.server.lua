@@ -22,6 +22,12 @@ function Config.FrameworkPlayer(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
+---@return integer|nil server id of somebody who is here
+function Config.FrameworkByIdentifier(identifier)
+    local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
+    return xPlayer and not xPlayer.dropping and xPlayer.source or nil
+end
+
 ---@return integer[] server ids of everybody with a character
 function Config.FrameworkPlayers()
     local out = {}
@@ -43,7 +49,7 @@ function Config.FrameworkAdmin(playerId)
 end
 
 --@ The anti-cheat leaves one thing alone. ms -1 is until 0 is said
----@param what string "movement", "godmode" or "vitals"
+---@param what string "movement", "godmode", "vitals", "invisible", "camera" or "abilities"
 function Config.FrameworkExempt(playerId, ms, what)
     pcall(function()
         exports.raven_core:setAntiCheatExempt(playerId, ms, what)
@@ -155,6 +161,36 @@ end
 function Config.FrameworkHand(playerId)
     local ped = GetPlayerPed(playerId)
     return ped ~= 0 and GetSelectedPedWeapon(ped) or 0
+end
+
+--@ The weapons somebody has, with what it takes to give one back
+---@return table[] { name, ammo, tint, components }
+function Config.FrameworkArms(playerId)
+    local xPlayer, out = ESX.GetPlayerFromId(playerId), {}
+    for i, weapon in ipairs(xPlayer and xPlayer.getLoadout() or {}) do
+        local components = {}
+        for k, component in ipairs(weapon.components or {}) do
+            components[k] = component
+        end
+        out[i] = { name = weapon.name, ammo = weapon.ammo, tint = weapon.tintIndex, components = components }
+    end
+    return out
+end
+
+--@ Gives a weapon of that list back
+function Config.FrameworkArmsGive(playerId, weapon)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer or xPlayer.hasWeapon(weapon.name) then
+        return false
+    end
+    xPlayer.addWeapon(weapon.name, weapon.ammo or 0)
+    if weapon.tint and weapon.tint > 0 then
+        xPlayer.setWeaponTint(weapon.name, weapon.tint)
+    end
+    for _, component in ipairs(weapon.components) do
+        xPlayer.addWeaponComponent(weapon.name, component)
+    end
+    return true
 end
 
 ---@return table|nil { x, y, z, h }

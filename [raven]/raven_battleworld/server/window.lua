@@ -118,7 +118,7 @@ function Window.open(playerId)
     local council = Sides.council(playerId)
     local inside = State.of(playerId)
     viewers[playerId] = { council = council, look = nil }
-    TriggerClientEvent("raven_battleworld:window", playerId, { council = council, gangs = gangs, citizen = who.citizen, rooms = rows, inside = inside and inside.code or nil, gang = Config.Gang.here() })
+    TriggerClientEvent("raven_battleworld:window", playerId, { council = council, gangs = gangs, citizen = who.citizen, rooms = rows, inside = inside and inside.code or nil, gang = Config.Gang.here(), deaf = council and BattleChat.isDeaf(playerId) or nil })
     if inside then
         Window.look(playerId, inside.code)
     end
