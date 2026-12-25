@@ -64,6 +64,7 @@ local function tellMissing(shop, missing, skipped)
 end
 
 local function checkItems()
+    local tickets = false
     for _, shop in ipairs(catalog.list) do
         local keep, byId = {}, {}
         local missing, seen = {}, {}
@@ -86,8 +87,10 @@ local function checkItems()
             end
         end
         shop.offers, shop.byId = keep, byId
+        tickets = tickets or Tickets.any(keep)
         tellMissing(shop, missing, #shop.all - #keep)
     end
+    RavenHooks.run("TicketTrade", tickets)
 end
 
 local function loadItems(timeout)

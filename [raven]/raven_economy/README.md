@@ -81,7 +81,7 @@ The two old resources are already set up in `config/shops/economy.lua` and `conf
 | `config/config.database.lua` | Every query of this resource |
 | `config/config.events.lua` | Event names of the framework |
 | `config/functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
-| `config/functions/config.gangs.server.lua` | Which gang gets tickets, who may earn them, and how they are added and taken back: `TicketGang`, `GiveTickets`, `TakeTickets` |
+| `config/functions/config.gangs.server.lua` | Which gang gets tickets, who may earn them, and how they are added and taken back: `TicketGang`, `GiveTickets`, `TakeTickets`. `TicketTrade` hides the page of the gang window that does the same |
 | `config/functions/config.functions.server.lua` | Hooks: `CanUse`, `CanTrade`, `OnTrade`, `GetLevel` |
 | `config/functions/config.functions.client.lua` | Hooks: messages, text UI, stepping into and out of a point, can a shop open, opened, closed, before and after a trade |
 
@@ -139,11 +139,12 @@ An exchange can give tickets to the gang of the player. `{ tickets = 3 }` goes i
 - Only a member with the right `ticket_trade` in raven_gangsystem can use it. The server checks that when the trade happens. Everybody else sees the offer locked with the reason, or not at all with `hideLocked = true`
 - The page shows how many tickets the gang has, next to the balances and in the offer
 - The trade is still one unit. When the gang cannot take every ticket, because tickets were turned off, the gang is gone or it would have more than the most it can have, the player gets everything back
+- With raven_gangsystem 1.7.0 or newer the page for handing in things in the gang window is hidden while a shop has such an offer, so players have one place for it. It is there again when this resource stops
 - Without raven_gangsystem, or with tickets off there, these offers are hidden and refused, and the rest of the shop works as before. `Config.GangTickets.enabled = false` leaves them out of every shop
 - The price guide lists prices in money, so it leaves these offers out
 - A player who is in more than one gang earns for the first one where they have the right
 
-Tickets can only be a reward. An offer with `tickets` in `give` is skipped with a warning. For another gang script change the three functions in `config/functions/config.gangs.server.lua`.
+Tickets can only be a reward. An offer with `tickets` in `give` is skipped with a warning. For another gang script change the functions in `config/functions/config.gangs.server.lua`.
 
 ## Your own notifications and text UI
 
@@ -187,7 +188,7 @@ Client export `isOpen()`.
 - **The old set bonus is an exchange offer.** The old seafood shop added 400% on full sets based on numbers sent by the client. Here the full set (one of each seafood) is its own offer that pays 625, the same as 5 x 25 plus 400%, and the server never takes a total or bonus from the client.
 - **Limits are counted in memory and written to SQL after each trade.** The count is checked and raised with no wait in between, which is what keeps concurrent trades inside the limit. Each write stores the full count from memory and keeps the higher of the stored and written count in the same period (`GREATEST(used, n)`), so a retried write never counts twice and a write that arrives late never lowers the count. Memory is the source for a player's rows because they are read once when the player first opens a shop and kept until the player leaves and every write has finished. The shared stock rows (`owner = '*'`) are read once at start, so two servers on one database do not share stock live; with `GREATEST` the stored stock is never lowered by either of them. A crash can lose at most the writes that were still in flight.
 - **Every give and take is checked by its result.** The trade reads the count or balance before and after each step, so a script that overrides an xPlayer method and returns nothing cannot fool it.
-- **Tickets are the last step of a trade.** The gang system saves them before it answers, so the trade waits there. The limit and stock it uses are held during that time and are free again when the trade is undone.
+- **Tickets are added before the other rewards.** The gang system saves them before it answers, so the trade waits there, and nobody gets anything until they are in. The limit and stock it uses are held during that time and are free again when the trade is undone. If added tickets ever cannot be taken back, what was given for them stays away too and the console and the log name it for the staff.
 - **Weekly resets are on Monday.** Times follow the server clock unless `Config.Reset.utcOffset` is set.
 - **Example shops start disabled** so that installing the resource only brings back the two old points.
 - **Limits belong to the xPlayer identifier.** With `Config.Multicharacter = false` (this server) that is the license, so a player has one count. With multicharacter on, each character has its own count.

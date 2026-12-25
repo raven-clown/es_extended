@@ -82,6 +82,7 @@ end }
 --@ raven_gangsystem as it answers in 1.6.0: one change after the other, saved with a wait, what is over the most is left out
 local MOST <const> = 100
 local gangs, members, state, saves, queue
+local parts = { ready = true, asked = {} }
 local function reset()
     gangs = {
         { id = 1, type = "gang", tier = 1, name = "Hawks", tickets = 10 },
@@ -133,13 +134,20 @@ local system = {
     hasRightIn = function(_, player, id, right) return right == "ticket_trade" and members[player] ~= nil and members[player][id] == true end,
     addTickets = change(1),
     removeTickets = change(-1),
+    isReady = function() return parts.ready end,
 }
+
+--@ raven_gangsystem 1.7.0 hides the page of a part another resource does
+local function newer()
+    system.takeOver = function(_, part) table.insert(parts.asked, "take " .. part) return true end
+    system.giveBack = function(_, part) table.insert(parts.asked, "give " .. part) return true end
+end
 
 function GetResourceState(name)
     return name == "raven_gangsystem" and state or "missing"
 end
 
-local bags, away = {}, {}
+local bags, away, stock = {}, {}, nil
 local function person(id)
     bags[id] = bags[id] or { scrap = 200, water = 0, money = 0 }
     local bag = bags[id]
@@ -158,7 +166,7 @@ local function person(id)
 end
 
 local ESX = {
-    GetItems = function() return { scrap = { label = "Scrap", weight = 0 }, water = { label = "Water", weight = 0 } } end,
+    GetItems = function() return stock or { scrap = { label = "Scrap", weight = 0 }, water = { label = "Water", weight = 0 } } end,
     RegisterServerCallback = function(name, fn) answers[name] = fn end,
     GetPlayerFromId = function(id) return not away[id] and person(id) or nil end,
     DiscordLog = function() end,
@@ -385,6 +393,64 @@ test("a_gang_system_that_stops_meanwhile_does_not_keep_the_items", function()
     eq(reason(got.res), "failed")
     eq(bags[1].scrap, 200)
     eq(#lines, 1, "the staff can look whether the tickets were saved")
+end)
+
+local function booted(ready, offers, tickets, missing)
+    reset()
+    bags, away, sleeping, stock = {}, {}, {}, nil
+    parts = { ready = ready, asked = {} }
+    state = missing and "missing" or "started"
+    load_all(shop(offers), tickets or { enabled = true })
+end
+
+test("the_page_of_the_gang_window_is_taken_over_while_a_shop_gives_tickets", function()
+    newer()
+    booted(true)
+    eq(parts.asked, { "take trade" })
+    tell("raven_gangsystem:ready")
+    eq(parts.asked, { "take trade", "take trade" }, "it forgot while it was restarted")
+end)
+
+test("a_gang_system_that_is_not_ready_is_asked_once_it_is", function()
+    newer()
+    for _, missing in ipairs({ false, true }) do
+        booted(false, nil, nil, missing)
+        eq(parts.asked, {})
+        state, parts.ready = "started", true
+        tell("raven_gangsystem:ready")
+        eq(parts.asked, { "take trade" })
+    end
+end)
+
+test("the_page_stays_when_no_shop_gives_tickets", function()
+    newer()
+    local GONE <const> = { id = "gone", give = { { item = "nothing", count = 1 } }, get = { { tickets = 1 } } }
+    for _, case in ipairs({ { { WATER } }, { { SCRAP, WATER }, { enabled = false } }, { { GONE, WATER } } }) do
+        quiet(function() booted(true, case[1], case[2]) end)
+        tell("raven_gangsystem:ready")
+        eq(parts.asked, {})
+    end
+end)
+
+test("the_page_comes_back_when_the_items_of_the_offers_are_gone", function()
+    newer()
+    booted(true)
+    stock = { water = { label = "Water", weight = 0 } }
+    quiet(function() tell(Config.EventRoute.itemsRefreshed) end)
+    eq(parts.asked, { "take trade", "give trade" })
+    stock = nil
+    tell(Config.EventRoute.itemsRefreshed)
+    eq(parts.asked, { "take trade", "give trade", "take trade" })
+end)
+
+test("a_gang_system_without_the_export_goes_on_quietly", function()
+    system.takeOver, system.giveBack, lines = nil, nil, {}
+    quiet(function()
+        booted(true)
+        tell("raven_gangsystem:ready")
+    end)
+    eq(#lines, 0)
+    eq(trade(1, "water").res.ok, true)
 end)
 
 test("what_can_not_go_back_to_somebody_who_left_is_told", function()

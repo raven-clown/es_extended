@@ -112,8 +112,9 @@ AddEventHandler("onResourceStop", function(name)
         return
     end
     usedTill = 0
-    for answer in pairs(waiting) do
-        waiting[answer] = nil
+    local list = waiting
+    waiting = {}
+    for answer in pairs(list) do
         Console.warning("gangs", "%s stopped while it changed the tickets of a gang, look there whether they were saved", RESOURCE)
         answer.promise:resolve({ false, "failed" })
     end
@@ -150,8 +151,34 @@ Config.Hooks.GiveTickets = function(gangId, count, playerName, reason)
     return got, now and got < count and "tickets_full" or why
 end
 
---@ Takes back what GiveTickets added when not all of them fit
+--@ Takes back what GiveTickets added when the trade does not go through
 ---@return integer removed
 Config.Hooks.TakeTickets = function(gangId, count, playerName, reason)
     return inTime("removeTickets", gangId, count, reason, playerName) and count or 0
 end
+
+local trades = false
+
+--@ raven_gangsystem 1.7.0 hides its own page for handing in things while the shops do it. It shows it again when this resource
+--@ stops. Older ones do not have the export, then both are there
+local function page()
+    ask(trades and "takeOver" or "giveBack", "trade")
+end
+
+--@ Runs when the shops are loaded and when the items change
+---@param here boolean True while at least one shop has an offer that gives tickets
+Config.Hooks.TicketTrade = function(here)
+    if here == trades then
+        return
+    end
+    trades = here
+    if ask("isReady") then
+        page()
+    end
+end
+
+AddEventHandler("raven_gangsystem:ready", function()
+    if trades then
+        page()
+    end
+end)
