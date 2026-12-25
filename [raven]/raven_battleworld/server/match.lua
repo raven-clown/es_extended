@@ -560,6 +560,8 @@ function Match.locker(room, person, which)
     end
     local vaults = type(Config.Locker) == "table" and type(Config.Locker.vaults) == "table" and Config.Locker.vaults or {}
     person.vault = true
+    --@ What they have again can lie in there afterwards
+    person.lost = person.lost and BattleFight.lost(person)
     Config.Vault.open(person.id, which == 1 and (vaults.personal or "personal") or (vaults.gang or "gang"))
     return true
 end

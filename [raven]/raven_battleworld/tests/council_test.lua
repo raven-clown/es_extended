@@ -366,6 +366,51 @@ test("a weapon lost in one round comes back in the next, one given away in a bre
     calm()
 end)
 
+--@ Loses the only knife in the first round, answers in the break after it
+local function lostOne()
+    fresh()
+    local code = W.room(1, { need = 3, locker = 4 })
+    W.enter(1, "char1", { arms = { { name = "WEAPON_KNIFE", ammo = 0, components = {} } } })
+    W.enter(101, "char101")
+    W.act(1, "join", code, 1)
+    W.act(101, "join", code, 2)
+    W.till(code, PHASE.fight)
+    local knife = table.remove(W.players[1].arms, 1)
+    W.players[101].health = 0
+    W.fall(W.players[101])
+    W.run(500)
+    W.till(code, PHASE.base)
+    W.run(500)
+    return code, BattleState.rooms[code].byWho.char1, knife
+end
+
+test("a lost weapon that turned up again and went into the locker is not lost", function()
+    local code, person, knife = lostOne()
+    table.insert(W.players[1].arms, knife)
+    local base = BattleBook.settings.arenas[1].bases[1]
+    W.players[1].coords = vector3(base.x, base.y, base.z)
+    W.act(1, "locker", 1)
+    eq(W.vaults[1] ~= nil, true)
+    table.remove(W.players[1].arms, 1)
+    W.fix(900, code, "arm", person.place)
+    eq(#W.players[1].arms, 0)
+    eq(W.said(900), "nothing_lost")
+    calm()
+end)
+
+test("whoever left the match and came back has lost nothing in it", function()
+    local code, person = lostOne()
+    W.act(1, "leave")
+    W.run(500)
+    W.enter(1, "char1")
+    W.act(1, "join", code, 1)
+    W.run(1000)
+    if BattleState.rooms[code] and person.id == 1 then
+        W.fix(900, code, "arm", person.place)
+    end
+    eq({ #W.players[1].arms, person.lost }, { 0, nil })
+end)
+
 test("somebody who is down gets up during a pause as well", function()
     fresh()
     local room, code = W.fight(2)

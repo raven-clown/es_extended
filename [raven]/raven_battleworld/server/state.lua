@@ -47,7 +47,7 @@ function State.drop(person)
     if person.id then
         where[person.id] = nil
     end
-    person.id, person.here, person.alive, person.waiting, person.arms = nil, false, false, false, nil
+    person.id, person.here, person.alive, person.waiting, person.arms, person.lost = nil, false, false, false, nil, nil
 end
 
 --@ Somebody who left a room that did not start yet never was in it
