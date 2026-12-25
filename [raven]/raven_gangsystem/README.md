@@ -358,9 +358,9 @@ AddType("crew", {
 - The council never pays, never waits and never asks.
 - The form has only the fields somebody may change. The server looks at every field again and refuses the whole save when one of them is not allowed.
 - Several fields with a price in one save are one payment for each account. What could not be saved or paid stays as it was. When the bank can not say whether it took the money, the gang keeps the change and the bank is asked again for about 20 minutes and after the next start.
-- With `ask` it is paid with the yes, by the account of the gang or by whoever asked, who has to be online and in the gang then. How often somebody can ask in an hour is `hourly` in `config/config.logo.lua`.
+- With `ask` it is paid with the yes, by the account of the gang or by whoever asked, who has to be online, in the gang and still allowed to change it then. It costs what it cost when it was asked for, also when the gang got another tier since. How often somebody can ask in an hour is `hourly` in `config/config.logo.lua`.
 - Whoever founds a gang chooses its first name and tag in any case, and the rest where members may change it for free and at once.
-- A line with a mistake is named in the console, and members do not change that field until it is right.
+- A line with a mistake is named in the console, and members do not change that field until it is right. A price, days or `ask` for a field members do not change is named too.
 
 A config from before 1.9.0 with `Config.LogoBy`, `logoFee`, `logoWait` or `logoAsk` works on for the logo until it has a line here.
 

@@ -431,6 +431,10 @@ export function changesOf(before, after, council) {
   return out;
 }
 
+// The gang can change while the form is open: what waits now, is not theirs any more or is there already does not go with the save
+export const openOf = (changes, gang, can, still) =>
+  Object.fromEntries(Object.entries(changes).filter(([name, value]) => !FIELDS.includes(name) || (can[name] && !still(name) && value !== (gang[name] || ""))));
+
 // One gang of the board changed or is gone. What is older than the board is in it already
 export function boardChange(board, { id, gang, rev }) {
   if (rev < board.rev) return board;

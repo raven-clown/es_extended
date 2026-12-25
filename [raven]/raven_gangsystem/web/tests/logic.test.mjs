@@ -212,6 +212,15 @@ test("only what changed is sent, and only the council sends its own fields", () 
   assert.deepEqual(L.changesOf({ ...before, most: 30 }, { ...before, tier: "F", marks: [] }, true), { tier: "F", most: false, marks: [] });
 });
 
+test("a form that is open follows the gang", () => {
+  const now = { name: "New", tag: "AA", color: "1", shape: "hex" };
+  const can = { name: { price: 5 }, tag: {}, logo: {}, color: {} };
+  const typed = { name: "Mine", tag: "BB", shape: "round", logo: "", tier: "F" };
+  assert.deepEqual(L.openOf(typed, now, can, () => false), { name: "Mine", tag: "BB", tier: "F" });
+  assert.deepEqual(L.openOf(typed, now, can, (name) => name === "name"), { tag: "BB", tier: "F" });
+  assert.deepEqual(L.openOf({ ...typed, name: "New" }, now, can, () => false), { tag: "BB", tier: "F" });
+});
+
 // The form with fields of its own, and the council with a right for each
 function form(fields, off = []) {
   const rights = [...COUNCIL, "edit_name", "edit_tag", "edit_color", "edit_shape", "edit_logo"];

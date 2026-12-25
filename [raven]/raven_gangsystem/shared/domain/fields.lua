@@ -122,12 +122,13 @@ end
 --@ The rules of one tier. What stands later goes over what stands before it
 ---@param config table Config, for the settings of before
 ---@param on fun(switch: string): boolean For this type and tier
+---@param idle fun(field: string) Told a field with a price, days or ask that do nothing, because members do not change it
 ---@param ... table<string, table> From Fields.read: of the server, the type and the tier
 ---@return table<string, table> rules { [field] = { by, price, from, days, ask } }, the rest is only there for by = "gang"
-function Fields.rules(config, on, ...)
+function Fields.rules(config, on, idle, ...)
     local out = {}
     for name, by in pairs(BASE) do
-        local all = { by = by }
+        local all, named, more = { by = by }, 0, 0
         for i = 1, select("#", ...) do
             local given = select(i, ...)[name]
             if i == 1 and name == "logo" and not given then
@@ -135,7 +136,15 @@ function Fields.rules(config, on, ...)
             end
             for key, value in pairs(given or {}) do
                 all[key] = value
+                if key == "by" then
+                    named = i
+                elseif value and value ~= 0 then
+                    more = i
+                end
             end
+        end
+        if all.by ~= "gang" and more > named and not all.shut then
+            idle(name)
         end
         if all.by == "gang" and all.shut then
             all.by = "council"

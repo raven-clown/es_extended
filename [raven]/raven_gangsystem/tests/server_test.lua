@@ -116,7 +116,7 @@ local function database(db)
         for _, c in ipairs(changes) do db.gangs[which][c[1]] = c[2] end
         db.fields[which] = db.fields[which] or {}
         for field, entry in pairs(states) do
-            db.fields[which][field] = { gang = which, field = field, changed = entry.changed, wanted = entry.wanted, asked = entry.asked, asked_by = entry.by, asked_name = entry.name }
+            db.fields[which][field] = { gang = which, field = field, changed = entry.changed, wanted = entry.wanted, asked = entry.asked, asked_by = entry.by, asked_name = entry.name, price = entry.price, pay_from = entry.from }
         end
         if due then db.dues[due.ref] = copy(due) end
         if over then db.dues[over] = nil end
@@ -4036,10 +4036,9 @@ test("a_file_a_gang_still_has_here_is_never_removed", function()
     eq({ act(1, "edit", id, { logo = first }) }, { true })
     local second = upload(1, id)
     local save, times = Config.DatabaseSetFields, 0
-    Config.DatabaseSetFields = function(...) times = times + 1 if times == 2 then return false end return save(...) end
+    Config.DatabaseSetFields = function(...) times = times + 1 if times > 1 then return false end return save(...) end
     world.account.jam = "no_money"
     eq({ act(1, "edit", id, { logo = second }) }, { nil, "no_money_gang" })
-    Config.DatabaseSetFields = save
     eq({ gangOf(id).logo, world.db.gangs[id].logo }, { first, second })
     later()
     eq({ world.db.stored["uploads" .. first .. ".png"] ~= nil, (request("GET", "/logo" .. first .. ".png")) }, { true, 200 })
@@ -4308,6 +4307,96 @@ test("a_change_that_is_not_paid_is_taken_back_with_its_states_and_the_money_of_t
     eq({ has(id), world.players[1].bank, world.account.money[account] }, { before, 1000, 1000 })
     world.fieldJam = nil
     eq({ act(1, "edit", id, { name = "Night Hawks", shape = "hex" }), world.players[1].bank, world.account.money[account] }, { true, 960, 900 })
+end)
+
+test("a_change_that_could_not_be_taken_back_is_paid_once_in_the_end", function()
+    local rules = fielded({ name = { by = "gang", price = 100 } }, function(config) config.EditHours = 0 end)
+    boot(PEOPLE(), rules)
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account], world.account.jam = 1000, "no_money"
+    local save, times, broken = Config.DatabaseSetFields, 0, true
+    Config.DatabaseSetFields = function(...) times = times + 1 if broken and times > 1 then return false end return save(...) end
+    eq({ act(1, "edit", id, { name = "Night Hawks" }) }, { nil, "no_money_gang" })
+    eq({ gangOf(id).name, world.db.gangs[id].name, next(world.db.dues) ~= nil }, { "The Hawks", "Night Hawks", true })
+    world.account.jam = nil
+    eq({ act(1, "edit", id, { name = "Third Hawks" }), world.account.money[account] }, { nil, 1000 })
+    broken = false
+    eq({ act(1, "edit", id, { name = "Third Hawks" }), world.account.money[account], next(world.db.dues) }, { true, 900 })
+    local money, refs = world.account.money, world.account.refs
+    boot(PEOPLE(), rules, world.db)
+    world.account.money, world.account.refs = money, refs
+    run(10)
+    eq({ gangOf(id).name, world.account.money[account] }, { "Third Hawks", 900 })
+end)
+
+test("a_change_that_could_not_be_taken_back_is_tried_again_by_itself", function()
+    boot(PEOPLE(), fielded({ name = { by = "gang", price = 100 } }))
+    local id = found(1)
+    world.account.money["gang:" .. id], world.account.jam = 1000, "no_money"
+    local save, times = Config.DatabaseSetFields, 0
+    Config.DatabaseSetFields = function(...) times = times + 1 if times == 2 then return false end return save(...) end
+    eq({ act(1, "edit", id, { name = "Night Hawks" }) }, { nil, "no_money_gang" })
+    world.ms = world.ms + 11000
+    run(5)
+    eq({ times, world.db.gangs[id].name, next(world.db.dues) }, { 3, "The Hawks" })
+end)
+
+test("a_yes_costs_what_was_said_when_it_was_asked_for", function()
+    local rules = fielded({ name = { by = "gang", price = 100, ask = true }, tag = { by = "gang", ask = true } }, function(config)
+        config.EditHours = 0
+        config.Defaults.tiers[1].fields = { name = { price = 900, from = "bank" }, tag = { price = 50 } }
+    end)
+    boot(PEOPLE(), rules)
+    local id = found(1)
+    local account, dear = "gang:" .. id, Config.Defaults.tiers[1].name
+    eq(gangOf(id).tier == dear, false)
+    world.account.money[account] = 1000
+    eq({ act(1, "edit", id, { name = "Night Hawks", tag = "NHK" }), act(9, "o_edit", id, { tier = dear }) }, { true, true })
+    local db = world.db
+    boot(PEOPLE(), rules, db)
+    world.account.money[account], world.players[1].bank = 1000, 5000
+    eq({ act(9, "o_answer", id, "name", true, "Night Hawks"), act(9, "o_answer", id, "tag", true, "NHK") }, { true, true })
+    eq({ gangOf(id).name, gangOf(id).tag, world.account.money[account], world.players[1].bank }, { "Night Hawks", "NHK", 900, 5000 })
+end)
+
+test("who_lost_the_right_does_not_pay_for_what_they_asked", function()
+    boot(PEOPLE(), fielded({ name = { by = "gang", price = 100, from = "bank", ask = true } }))
+    local id = found(1)
+    world.players[1].bank = 1000
+    eq({ act(1, "edit", id, { name = "Night Hawks" }) }, { true })
+    local can = GangState.can
+    GangState.can = function(gang, member, right) return right ~= "edit" and can(gang, member, right) end
+    eq({ act(9, "o_answer", id, "name", true, "Night Hawks") }, { nil, "field_payer" })
+    eq({ gangOf(id).name, world.players[1].bank }, { "The Hawks", 1000 })
+    GangState.can = can
+    eq({ act(9, "o_answer", id, "name", true, "Night Hawks"), world.players[1].bank }, { true, 900 })
+end)
+
+test("a_locale_without_the_new_texts_still_pays", function()
+    boot(PEOPLE(), fielded({ name = { by = "gang", price = 100 }, shape = { by = "gang", price = 40, from = "bank" } }, function(config) config.Locale.field_note = nil end))
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account], world.players[1].bank = 1000, 1000
+    eq({ act(1, "edit", id, { name = "Night Hawks", shape = "hex" }) }, { true })
+    eq({ gangOf(id).name, world.account.money[account], world.players[1].bank, next(world.db.dues) }, { "Night Hawks", 900, 960 })
+end)
+
+test("who_left_before_the_money_came_back_gets_it_when_they_return", function()
+    boot(PEOPLE(), fielded({ name = { by = "gang", price = 100 }, shape = { by = "gang", price = 40, from = "bank" } }))
+    local id = found(1)
+    world.account.money["gang:" .. id], world.players[1].bank = 1000, 1000
+    local ask = Config.BankTake
+    Config.BankTake = function() gone(1) return false, "no_money" end
+    act(1, "edit", id, { name = "Night Hawks", shape = "hex" })
+    Config.BankTake = ask
+    eq({ gangOf(id).name, world.players[1].bank }, { "The Hawks", 960 })
+    world.players[1].dropping = nil
+    for _ = 1, 2 do
+        for _, fn in ipairs(world.events["esx:playerLoaded"]) do CreateThread(function() fn(1) end) end
+        run(3)
+        eq(world.players[1].bank, 1000)
+    end
 end)
 
 test("each_field_waits_its_own_days_and_the_hours_count_for_the_others", function()

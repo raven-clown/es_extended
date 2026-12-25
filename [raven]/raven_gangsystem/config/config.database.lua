@@ -340,7 +340,8 @@ function Config.DatabaseCreate()
             KEY `at` (`at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
-    --@ field is name, tag, color, shape or logo. changed is when members changed it last, wanted what waits for the council
+    --@ field is name, tag, color, shape or logo. changed is when members changed it last, wanted what waits for the council and
+    --@ price and pay_from what it cost when it was asked for
     MySQL.query.await(sql([[
         CREATE TABLE IF NOT EXISTS `$fields` (
             `gang` INT UNSIGNED NOT NULL,
@@ -350,6 +351,8 @@ function Config.DatabaseCreate()
             `asked` INT UNSIGNED NULL,
             `asked_by` VARCHAR(64) NULL,
             `asked_name` VARCHAR(80) NULL,
+            `price` BIGINT NULL,
+            `pay_from` VARCHAR(20) CHARACTER SET ascii NULL,
             PRIMARY KEY (`gang`, `field`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
@@ -523,14 +526,14 @@ function Config.DatabaseRemoveGang(id)
     }) == true
 end
 
----@return table[] rows { gang, field, changed, wanted, asked, asked_by, asked_name }
+---@return table[] rows { gang, field, changed, wanted, asked, asked_by, asked_name, price, pay_from }
 function Config.DatabaseLoadFields()
-    return MySQL.query.await(sql("SELECT `gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name` FROM `$fields`")) or {}
+    return MySQL.query.await(sql("SELECT `gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`, `price`, `pay_from` FROM `$fields`")) or {}
 end
 
 --@ All of it or nothing
 ---@param changes table[] As for DatabaseSetGang
----@param states table<string, table> { [field] = { changed, wanted, asked, by, name } }
+---@param states table<string, table> { [field] = { changed, wanted, asked, by, name, price, from } }
 ---@param due table|nil { ref, gang, amount, fields, at } The gang still has to pay this
 ---@param over string|nil The ref of a payment that does not happen
 ---@return boolean
@@ -542,10 +545,10 @@ function Config.DatabaseSetFields(id, changes, states, due, over)
     end
     for field, entry in pairs(states) do
         queries[#queries + 1] = {
-            query = sql([[INSERT INTO `$fields` (`gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`)
-                VALUES (?, ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''))
-                ON DUPLICATE KEY UPDATE `changed` = VALUES(`changed`), `wanted` = VALUES(`wanted`), `asked` = VALUES(`asked`), `asked_by` = VALUES(`asked_by`), `asked_name` = VALUES(`asked_name`)]]),
-            values = { id, field, entry.changed or 0, entry.wanted or "", entry.asked or 0, entry.by or "", entry.name or "" },
+            query = sql([[INSERT INTO `$fields` (`gang`, `field`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`, `price`, `pay_from`)
+                VALUES (?, ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, -1), NULLIF(?, ''))
+                ON DUPLICATE KEY UPDATE `changed` = VALUES(`changed`), `wanted` = VALUES(`wanted`), `asked` = VALUES(`asked`), `asked_by` = VALUES(`asked_by`), `asked_name` = VALUES(`asked_name`), `price` = VALUES(`price`), `pay_from` = VALUES(`pay_from`)]]),
+            values = { id, field, entry.changed or 0, entry.wanted or "", entry.asked or 0, entry.by or "", entry.name or "", entry.price or -1, entry.from or "" },
         }
     end
     if due then

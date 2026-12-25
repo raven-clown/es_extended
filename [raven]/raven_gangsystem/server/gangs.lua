@@ -759,9 +759,10 @@ function Gangs.answer(actor, gang, field, yes, value)
     local text = field == "name" or field == "tag"
     local name, tag = field == "name" and value or nil, field == "tag" and value or nil
     local entry, bill
-    --@ Somebody who left the gang does not pay for it any more
+    --@ Somebody who left the gang or lost the right does not pay for it any more
     local function payer()
-        local person = book:memberIn(entry.by, gang.id) and State.personOf(entry.by) or {}
+        local member = book:memberIn(entry.by, gang.id)
+        local person = member and State.can(gang, member, "edit") and State.personOf(entry.by) or {}
         return { source = person.source, identifier = entry.by }
     end
     return change(function()
@@ -785,7 +786,7 @@ function Gangs.answer(actor, gang, field, yes, value)
         if fine ~= value then
             return wrong
         end
-        bill = GangFields.bill(State.fields(gang), { [field] = true })
+        bill = Wishes.bill(gang, field, entry)
         return book:taken(name or gang.name, tag or gang.tag, gang) or Wishes.short(gang, bill, payer())
     end, yes and text and function()
         return RavenHooks.allow("WillName", State.actor(actor), name or gang.name, tag or gang.tag, State.info(gang))

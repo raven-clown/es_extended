@@ -19,6 +19,7 @@ All notable changes to raven_gangsystem. Versions follow [semantic versioning](h
 - The server refuses a save as a whole when one field in it is not allowed. Before it left out what belongs to the council
 - Whoever founds a gang chooses its name and tag. The rest can be chosen where members may change it for free and at once, otherwise the gang gets the first colour and badge of the config
 - A payment from the account of a gang is written down with the change. When the server stops in between it is taken after the next start, once
+- What waits for the council costs with the yes what it cost when it was asked for
 - `hourly` in `config/config.logo.lua` also counts what somebody sends to the council
 - `Config.LogoBy`, `logoFee`, `logoWait`, `logoAsk` and `price`, `from` and `days` in `config/config.logo.lua` are gone from the config. They still count in a config that has them, until the logo has a line in `config/config.fields.lua`
 

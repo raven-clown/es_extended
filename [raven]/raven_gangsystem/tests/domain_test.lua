@@ -398,6 +398,18 @@ test("a wrong line of a field is told and never gives more", function()
     eq({ rules.name, #problems }, { { by = "council" }, 1 })
 end)
 
+test("a price nobody can pay is told once, on whatever level it stands", function()
+    local rules, problems = fieldsOf(function(c) c.Fields = { name = { price = 100, ask = true } } end)
+    eq({ rules.name, #problems }, { { by = "council" }, 1 })
+    _, problems = fieldsOf(function(c) c.Defaults.tiers[2].fields = { name = { price = 100 } } end)
+    eq(#problems, 1)
+    _, problems = fieldsOf(function(c)
+        c.Fields = { name = { by = "gang", price = 100 } }
+        for _, entry in ipairs(c.Types) do entry.def.fields = { name = "council" } end
+    end)
+    eq(problems, {})
+end)
+
 test("the logo settings of before count until the logo has a line", function()
     local function old(c)
         c.LogoBy = "leader"

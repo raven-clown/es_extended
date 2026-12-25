@@ -272,6 +272,8 @@ CREATE TABLE IF NOT EXISTS `raven_gangsystem_fields` (
     `asked` INT UNSIGNED NULL,
     `asked_by` VARCHAR(64) NULL,
     `asked_name` VARCHAR(80) NULL,
+    `price` BIGINT NULL,
+    `pay_from` VARCHAR(20) CHARACTER SET ascii NULL,
     PRIMARY KEY (`gang`, `field`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 

@@ -1,7 +1,7 @@
 GangWishes = { of = {} }
 
 --@ What members ask for when they change a field: what it costs, when the next change can come, and what waits for the council.
---@ of is { [gang id] = { [field] = { changed, wanted, asked, by, name } } }
+--@ of is { [gang id] = { [field] = { changed, wanted, asked, by, name, price, from } } }
 
 local Wishes, Fields = GangWishes, GangFields
 local State, Sign = GangState, GangSign
@@ -11,6 +11,10 @@ local LATER <const> = { 10, 30, 60, 300, 900 }
 local OLD <const> = 20 * 86400
 local ACCOUNTS <const> = Fields.ACCOUNTS
 local HOUR_MS <const> = 3600000
+--@ Changes that were not paid and are still in the database: { [gang id] = { ref, columns, fields } }
+local undo = {}
+--@ Own money of somebody who left before it could be given back: { [identifier] = { [account] = price } }
+local owed = {}
 
 local seed = { os.time(), os.clock(), GetGameTimer(), tostring({}), tostring(print) }
 for i = 1, 4 do
@@ -112,12 +116,18 @@ end
 --@ What the account of the gang shows for it
 ---@param fields string "name,logo"
 local function note(fields)
-    if fields == "logo" then
+    if fields == "logo" and Config.Locale.logo_note then
         return Config.Locale.logo_note
     end
-    return Config.Locale.field_note:format((fields:gsub("(%a+)(,?)", function(field, more)
+    --@ A locale from before 1.9.0 has no field_note
+    return (Config.Locale.field_note or "%s"):format((fields:gsub("(%a+)(,?)", function(field, more)
         return (Config.Locale["field_" .. field] or field) .. (more ~= "" and ", " or "")
     end)))
+end
+
+---@param due table { ref, gang, amount, fields, at }
+local function take(due)
+    return Config.BankTake(due.gang, due.amount, note(due.fields), due.ref)
 end
 
 local function settled(due)
@@ -133,10 +143,12 @@ local function later(due)
     CreateThread(function()
         for _, seconds in ipairs(LATER) do
             Wait(seconds * 1000)
-            local ok, paid, why = pcall(Config.BankTake, due.gang, due.amount, note(due.fields), due.ref)
-            if ok and paid and why ~= "later" then
+            local ok, paid, why = pcall(take, due)
+            if not ok then
+                Console.error("fields", "the payment %s failed: %s", due.ref, tostring(paid))
+            elseif paid and why ~= "later" then
                 return settled(due)
-            elseif ok and why == "no_money" then
+            elseif why == "no_money" then
                 settled(due)
                 return Console.warning("fields", "the gang %d has its change and not the %d it costs (%s)", due.gang, due.amount, due.ref)
             end
@@ -154,7 +166,10 @@ local function pay(bill, payer, due)
             if there(payer) then
                 Config.FrameworkRefund(payer.source, account, price, "gang not changed")
             else
-                Console.warning("fields", "%s left before %d %s could be given back", payer.identifier, price, account)
+                local mine = owed[payer.identifier] or {}
+                owed[payer.identifier] = mine
+                mine[account] = (mine[account] or 0) + price
+                Console.warning("fields", "%s left before %d %s could be given back and gets it when they are here again, unless the server restarts first", payer.identifier, price, account)
             end
         end
         return false, why
@@ -173,7 +188,7 @@ local function pay(bill, payer, due)
     if not due then
         return true
     end
-    local ok, paid, why = pcall(Config.BankTake, due.gang, due.amount, note(due.fields), due.ref)
+    local ok, paid, why = pcall(take, due)
     if ok and paid then
         return true, why == "later" and why or nil
     elseif not ok then
@@ -181,6 +196,53 @@ local function pay(bill, payer, due)
         why = "failed"
     end
     return back(why == "no_money" and "no_money_gang" or why)
+end
+
+--@ What somebody did not get back because they left in between
+---@param person table { source, identifier }
+function Wishes.arrive(person)
+    local mine = owed[person.identifier]
+    owed[person.identifier] = nil
+    for account, price in pairs(mine or {}) do
+        Config.FrameworkRefund(person.source, account, price, "gang not changed")
+    end
+end
+
+--@ Puts the database back to what the gang has, and drops the payment that did not happen
+---@return boolean done
+local function takeBack(gang)
+    local left = undo[gang.id]
+    if not left then
+        return true
+    end
+    local back, before = {}, {}
+    for i, column in ipairs(left.columns) do
+        back[i] = { column, gang[column] }
+    end
+    for _, field in ipairs(left.fields) do
+        before[field] = entryOf(gang, field)
+    end
+    local ok, done = pcall(Config.DatabaseSetFields, gang.id, back, before, nil, left.ref)
+    if ok and done then
+        undo[gang.id] = nil
+        return true
+    end
+    return false
+end
+
+--@ While it is not taken back, a restart would take the money for it
+local function takeBackLater(gang)
+    local left = undo[gang.id]
+    Console.error("fields", "the change of %s was not paid and could not be taken back in the database. It is tried again, until then the gang can not be changed", gang.name)
+    CreateThread(function()
+        for _, seconds in ipairs(LATER) do
+            Wait(seconds * 1000)
+            if undo[gang.id] ~= left or State.inTurn(takeBack, gang) then
+                return
+            end
+        end
+        Console.error("fields", "the change of %s is still in the database. It is tried again with its next change, after a restart the gang has it and pays for it", gang.name)
+    end)
 end
 
 --@ Saved first and paid after it, so nobody pays for what could not be saved. The payment is written down with the change: when the
@@ -191,6 +253,9 @@ end
 ---@param payer table|nil { source, identifier }
 ---@return boolean|nil done, string|nil why
 function Wishes.store(gang, save, states, bill, payer)
+    if not takeBack(gang) then
+        return nil, "failed"
+    end
     states = states or {}
     local due = bill and bill.gang and {
         ref = ("fields:%d:%s"):format(gang.id, Sign.short(make(GetGameTimer() .. ":" .. math.random(0)))), gang = gang.id, amount = bill.gang, fields = bill.fields, at = os.time(),
@@ -207,16 +272,16 @@ function Wishes.store(gang, save, states, bill, payer)
     if bill then
         local ok, why = pay(bill, payer, due)
         if not ok then
-            local back, before = {}, {}
+            local left = { ref = due and due.ref, columns = {}, fields = {} }
             for i, entry in ipairs(save) do
-                back[i] = { entry[1], gang[entry[1]] }
+                left.columns[i] = entry[1]
             end
             for field in pairs(states) do
-                before[field] = entryOf(gang, field)
+                left.fields[#left.fields + 1] = field
             end
-            local undone, is = pcall(Config.DatabaseSetFields, gang.id, back, before, nil, due and due.ref)
-            if not undone or not is then
-                Console.error("fields", "the change of %s was not paid and could not be taken back in the database, after a restart the gang has it", gang.name)
+            undo[gang.id] = left
+            if not takeBack(gang) then
+                takeBackLater(gang)
             end
             return nil, why or "failed"
         elseif why == "later" then
@@ -258,9 +323,21 @@ function Wishes.after(gang, field, mine, value)
     end
 end
 
---@ Puts a value before the council, in the place of the one that waited
+--@ Puts a value before the council, in the place of the one that waited. The price is the one of now, also when the rules change
 function Wishes.ask(gang, field, value, actor)
-    return { changed = entryOf(gang, field).changed, wanted = value, asked = os.time(), by = actor.identifier, name = actor.name }
+    local rule = State.fields(gang)[field]
+    return { changed = entryOf(gang, field).changed, wanted = value, asked = os.time(), by = actor.identifier, name = actor.name, price = rule.price or 0, from = rule.from }
+end
+
+--@ What a yes to it costs. One from before 1.9.0 does not know its price
+---@param entry table From Wishes.asked
+---@return table|nil bill
+function Wishes.bill(gang, field, entry)
+    local rule = State.fields(gang)[field]
+    if entry.price then
+        rule = { price = entry.price > 0 and entry.price or nil, from = entry.from }
+    end
+    return Fields.bill({ [field] = rule }, { [field] = true })
 end
 
 --@ Nothing waits any more
@@ -275,7 +352,7 @@ function Wishes.load()
     end
     for _, row in ipairs(Config.DatabaseLoadFields()) do
         Wishes.of[row.gang] = Wishes.of[row.gang] or {}
-        Wishes.of[row.gang][row.field] = { changed = row.changed, wanted = row.wanted, asked = row.asked, by = row.asked_by, name = row.asked_name }
+        Wishes.of[row.gang][row.field] = { changed = row.changed, wanted = row.wanted, asked = row.asked, by = row.asked_by, name = row.asked_name, price = row.price, from = row.pay_from }
     end
     for _, due in ipairs(Config.DatabaseLoadDues()) do
         if due.at + OLD < os.time() then
@@ -289,7 +366,7 @@ end
 
 --@ The gang is gone for good
 function Wishes.drop(gangId)
-    Wishes.of[gangId] = nil
+    Wishes.of[gangId], undo[gangId] = nil, nil
 end
 
 return Wishes

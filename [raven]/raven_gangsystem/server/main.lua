@@ -1085,6 +1085,7 @@ local function arrive(playerId)
     end
     Views.mine(person)
     Rankings.arrive(person)
+    Wishes.arrive(person)
     Cards.settle(person.identifier)
 end
 

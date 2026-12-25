@@ -5,7 +5,7 @@
   import LogoPick from "../components/LogoPick.svelte";
   import Switch from "../components/Switch.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { changesOf, costOf, fieldsOf, fill, money, office as holds, on, rgbOf, tierOf, toneOf, typeOf } from "../lib/logic.js";
+  import { changesOf, costOf, fieldsOf, fill, money, office as holds, on, openOf, rgbOf, tierOf, toneOf, typeOf } from "../lib/logic.js";
 
   // Found a gang or change one. office: the council does it and sets more
   let { dialog } = $props();
@@ -31,13 +31,13 @@
   let leader = $state("");
 
   const type = $derived(typeOf(config, form.type));
-  const tier = $derived(tierOf(type, form.tier));
+  const tier = $derived(tierOf(type, whole ? form.tier : base.tier));
   const before = gang && { type: gang.type, tier: gang.tierSet || gang.tier, name: gang.name, tag: gang.tag, color: gang.color, shape: gang.shape, logo: gang.logo || "", marks: gang.marks || [], most: gang.own || false };
   // What this person can change. The rules are those of the tier the gang has, not of the one the council picks right now
-  const base = $derived(before || form);
+  const live = $derived(gang && app.own?.gang.id === gang.id ? app.own.gang : gang);
+  const base = $derived(live ? { type: live.type, tier: live.tierSet || live.tier } : form);
   const can = $derived(fieldsOf(config, base, { council: office ? app.council : null, founding: !gang }));
   const whole = $derived(office && (!gang || holds(config, app.council, "edit")));
-  const live = $derived(gang && app.own?.gang.id === gang.id ? app.own.gang : gang);
   const still = (name) => !office && live?.tills?.[name] > app.now;
   const upload = $derived(!!gang && !!can.logo && on(config, "logoUpload", base));
   // Without shapes to choose from there is only the logo, so nothing to switch between
@@ -52,7 +52,7 @@
   const marks = $derived(whole && gang && on(config, "marks", form) ? config.marks : []);
   const price = $derived(!gang && !office && config.create.price > 0 ? `${fill(t.found_price, { price: money(config.create.price, t.date_locale) })} ${t[`account_${config.create.account}`] || ""}` : "");
   const sum = $derived({ ...form, most: most.trim() ? Number(most) : false });
-  const changes = $derived(gang ? changesOf(before, sum, whole) : null);
+  const changes = $derived(gang ? openOf(changesOf(before, sum, whole), live, can, still) : null);
   const ready = $derived(gang ? Object.keys(changes).length > 0 : form.name.trim().length >= config.name.least && form.tag.length >= config.tag.least && (!office || /^\d+$/.test(leader)));
 
   const saves = $derived.by(() => {
@@ -122,7 +122,7 @@
   {#if lines.length > 0}<p class="note muted">{#each lines as line (line)}<span>{line}</span>{/each}</p>{/if}
   {#if !office && live?.asks?.[name] && !(name === "logo" && upload)}
     <div class="waits">
-      {#if name === "logo"}<Badge gang={{ ...gang, logo: live.asks.logo.to }} size={46} />{:else}<FieldValue {gang} field={name} value={live.asks[name].to} />{/if}
+      {#if name === "logo"}<Badge gang={{ ...live, logo: live.asks.logo.to }} size={46} />{:else}<FieldValue gang={live} field={name} value={live.asks[name].to} />{/if}
       <span class="muted cut">{t.ask_mark}</span>
       <button type="button" class="btn slim" disabled={app.busy} onclick={() => app.act("ask_back", gang.id, name)}>{t.ask_back}</button>
     </div>
@@ -131,7 +131,7 @@
 
 {#snippet shapes()}
   {#if still("shape")}
-    <FieldValue {gang} field="shape" value={gang.shape} />
+    <FieldValue gang={live} field="shape" value={live.shape} />
   {:else}
     <div class="picks">
       {#each config.shapes as shape (shape)}
@@ -158,7 +158,7 @@
 {/snippet}
 
 {#snippet picture_own()}
-  <LogoPick gang={{ ...gang, asks: live.asks }} look={form} {office} still={still("logo")} onpick={setLogo} />
+  <LogoPick gang={live} look={form} {office} still={still("logo")} onpick={setLogo} />
   {@render ready_logos()}
 {/snippet}
 
@@ -185,14 +185,14 @@
           {#if can.name}
             <div>
               <div class="label">{t.field_name}</div>
-              {#if still("name")}<FieldValue {gang} field="name" value={gang.name} />{:else}<label class="field"><input type="text" maxlength={config.name.most} spellcheck="false" bind:value={form.name} /></label>{/if}
+              {#if still("name")}<FieldValue gang={live} field="name" value={live.name} />{:else}<label class="field"><input type="text" maxlength={config.name.most} spellcheck="false" bind:value={form.name} /></label>{/if}
               {@render about("name")}
             </div>
           {/if}
           {#if can.tag}
             <div>
               <div class="label">{t.field_tag}</div>
-              {#if still("tag")}<FieldValue {gang} field="tag" value={gang.tag} />{:else}<label class="field tag"><input type="text" maxlength={config.tag.most} spellcheck="false" value={form.tag} oninput={(e) => (form.tag = e.currentTarget.value = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></label>{/if}
+              {#if still("tag")}<FieldValue gang={live} field="tag" value={live.tag} />{:else}<label class="field tag"><input type="text" maxlength={config.tag.most} spellcheck="false" value={form.tag} oninput={(e) => (form.tag = e.currentTarget.value = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></label>{/if}
               {@render about("tag")}
             </div>
           {/if}
@@ -242,7 +242,7 @@
         <div>
           <div class="label">{t.field_color}</div>
           {#if still("color")}
-            <FieldValue {gang} field="color" value={gang.color} />
+            <FieldValue gang={live} field="color" value={live.color} />
           {:else}
             <div class="picks">
               {#each config.colors as color (color)}<button type="button" class="color" class:chosen={color === form.color} style="--tone:{rgbOf(color)}" aria-label={color} onclick={() => pick("color", color)}></button>{/each}
