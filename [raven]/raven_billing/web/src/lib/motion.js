@@ -22,6 +22,8 @@ export function dissolve(node, { duration = 180, delay = 0 } = {}) {
   return { duration: reduced() ? 0 : duration, delay: reduced() ? 0 : delay, easing: level, css: (t) => `opacity:${t}` };
 }
 
+export const glideTo = { duration: () => (reduced() ? 0 : 250), easing: glideOut };
+
 const places = (list) => new Map([...list.children].map((node) => [node, node.getBoundingClientRect().top]));
 
 // Rows that get a new place glide there. Rows on their way out stay in the flow, so nothing lies on top of each other

@@ -25,7 +25,7 @@ The bank of a server on raven_core: a main account for every player, savings acc
 - Players pin who they pay often, with a nickname only they see
 - A savings goal for an account, with a bar on its card
 - Players choose who may ask them for money and who may send them an envelope
-- If you want them: receipts as items, a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, transfers that repeat, and a window for staff to find any account, look into it and freeze it
+- If you want them: receipts as items, a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, transfers that repeat, an account for every gang, and a window for staff to find any account, look into it and freeze it
 - Every one of these can be turned off, for the whole server, for a kind of place or for a single one
 - Exports for other scripts, hooks for your own rules, and logs with every account number
 
@@ -42,10 +42,10 @@ One setting belongs to the database, not to this resource. With `innodb_flush_lo
 
 ## Requirements
 
-- raven_core 3.8.0 or newer, 3.9.0 for salaries from the account of a job
+- raven_core 3.8.0 or newer, 3.9.0 for salaries from the account of a job, 3.11.0 so that its anti-cheat hears about use from far away, as `bankingFar`
 - [raven_lib](../../[core]/raven_lib/README.md) 1.11.0 or newer
 - oxmysql
-- Optional: [raven_notify](../raven_notify/README.md) for the text at an ATM, [raven_logs](../raven_logs/README.md) for searching in the logs
+- Optional: [raven_notify](../raven_notify/README.md) for the text at an ATM, [raven_logs](../raven_logs/README.md) for searching in the logs, [raven_gangsystem](../raven_gangsystem/README.md) for the accounts of gangs, [raven_billing](../raven_billing/README.md) for bills
 
 ## Install
 
@@ -100,7 +100,7 @@ What is wrong in the config is left out and named in the console at the start. A
 { name = "atm", channel = "atm", features = { playerId = false } },
 ```
 
-Turning off shared or job accounts deletes nothing. The accounts and their members are back when it is on again. The same goes for pinned people and goals.
+Turning off the accounts of friends, jobs or gangs deletes nothing. The accounts and their members are back when it is on again. The same goes for pinned people and goals.
 
 ### Before a large transfer
 
@@ -120,18 +120,19 @@ With `"pin"` the player types the PIN of the account. That needs the switch `pin
 
 ### Things that start turned off
 
-These eight are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
+These nine are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
 
 | Switch | What it does |
 | --- | --- |
 | `card` | An ATM opens only for a player who carries a card. It is an item of your server, `bank_card` by default, so add it and sell it in a shop first. The bank hands none out |
 | `pin` | An ATM asks for the PIN of an account before it shows anything. The PIN is set at a branch. After 3 wrong tries every ATM is closed for that account for 15 minutes, a new PIN at a branch opens it again. Keep `digits` the same at every place, after a change everybody sets a new PIN. The database only has a hash of it |
-| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it |
+| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it, and a bill of that size can not be paid from it. Accounts of gangs have limits for each rank instead |
 | `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice. It counts as a transfer for every limit, but costs no fee. Who left the job in the meantime gets nothing |
 | `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
 | `admin` | The window of staff, for whoever has the ace. See below |
 | `salary` | The salaries of a job with an account come out of that account. See below |
 | `slipItem` | A button on every receipt at an ATM or a branch prints it as an item, `bank_slip` by default. Add it to your items first. Using it opens the receipts a player carries, the newest first. Handing the item to somebody hands over the newest receipt. After 14 days nothing can be read any more, and `most` is how many the bank remembers for one player |
+| `gang` | Every gang of raven_gangsystem gets an account. See [Accounts of a gang](#accounts-of-a-gang) |
 
 ```lua
 card = true,
@@ -206,6 +207,29 @@ Nobody can give more than they have, not a right and not a limit. `Config.RightS
 
 `jobs` in the kind `agency` says which job has an account and what its grades may do. The first account is made at the start. Whoever has `people` can open more, invite others and change what the lower grades may do, up to `give`. That one right only comes from the config, so nobody gives themselves the account in the game. With `duty = true` money only leaves while they are on duty.
 
+### Accounts of a gang
+
+With `gang = true` and raven_gangsystem on the server, the bank makes an account for a gang when one of its members first looks at their accounts. It is called like the gang. Who sees it, puts money in, takes money out, pays bills from it and changes its settings is chosen for each rank in the window of the gang. The bank asks again for every request, so whoever is out of the gang is out of the account at once.
+
+The kind `gang` in `config.accounts.lua` has the rest:
+
+```lua
+gangs = {
+    limits = { [1] = {}, [2] = { day = 500000 }, [3] = { once = 50000, day = 200000 } },
+    types = { "gang", "family" },
+    rest = "leader",
+    days = 30,
+},
+```
+
+`limits` is what one member takes out, and bills count too. 1 is the leader, and a rank that is not in the list has the limits of the closest one above it. `types` limits the accounts to some types of gangs.
+
+While a gang that was disbanded can still come back, nobody gets at the money. When it is gone for good, what is left goes to whoever led it last and the account closes. `rest = "job:police"` or the number of an account sends it there, `false` leaves it where it is. A frozen account waits until it is free again. `days` is for a gang that disappeared while the bank was stopped, keep it longer than the days a gang can be brought back. The console says when that time starts. A gang whose type you took out of raven_gangsystem looks the same, so put the type back within these days or set `rest = false` before.
+
+Transfers that repeat rest while the gang is disbanded and go on when it is back. While raven_gangsystem is stopped or still loading they wait, and nothing happens to the money of a gang. With the switch `gang` off they stop for good at their next date.
+
+Another gang script goes into `config/functions/config.gangs.server.lua`, nothing else has to change for it. Mind the difference between `false`, there is no such gang, and `nil`, it can not be said right now.
+
 ### Freezing an account
 
 ```
@@ -249,7 +273,7 @@ add_ace group.admin command.bankplace allow
 
 ## Exports
 
-On the server. An account is its number, `"main:" .. identifier` for a main account, or `"job:police"` for the first account of a job. A player is a player id or an identifier.
+On the server. An account is its number, `"main:" .. identifier` for a main account, `"job:police"` for the first account of a job, or `"gang:12"` for the gang with the id 12. A player is a player id or an identifier.
 
 ```lua
 local ok, why = exports.raven_banking:add(number, 500, { note = "Refund", ref = "order-1042" })
@@ -265,7 +289,7 @@ local ok, why = exports.raven_banking:add(number, 500, { note = "Refund", ref = 
 | `transfer(from, to, amount, options)` | From one to the other, without fee and limit |
 | `create(player, kind, options)` | Opens an account without its price. `options` is `{ name, color }` |
 | `close(account)` | Closes an empty one |
-| `can(player, account, right)` | Whether a player may do that right now, and what they can take out at once and a day |
+| `can(player, account, right)` | Whether a player may do that right now, and what they can take out at once and a day. `"bill"` as the right is paying bills from it |
 | `setMember(account, player, options)` | Adds a member or changes them, `options` is `{ set, rights, once, day, days }` |
 | `removeMember(account, player)` | Takes them out |
 | `freeze(account, reason)` | Nothing leaves it through the bank any more, `false` as the reason ends that |
@@ -303,7 +327,7 @@ These act for a player, with their rights and limits. `channel` is `"phone"` whe
 | Export | What it does |
 | --- | --- |
 | `getInfo(channel)` | Currency, format of a number, longest note, limits, and what is on |
-| `getAccounts(player, { channel })` | Shared and job accounts too, with `role`, `rights`, `once`, `day`, `frozen` and `goal`. Without the right to see it there is no balance |
+| `getAccounts(player, { channel })` | Shared, job and gang accounts too, with `role`, `rights`, `once`, `day`, `frozen` and `goal`. `bill = true` says that they may pay bills from it. Without the right to see it there is no balance |
 | `getRecent(player, channel)` | Who got their last transfers: `{ number, person }` |
 | `lookup(player, to, options)` | Whose account it is, before the money leaves: `{ number, person, own, fee }`. `options` is `{ from, amount, channel }`, or with `sign` like in `pay` that sign |
 | `pay(player, from, to, amount, options)` | Sends money. `options` is `{ note, ref, channel, sign }`. `sign` is the `place` of `getSign`, or `true` for the closest one. Answers `true`, the number of the payment, whether it is pending, the fee, and the row in the history |
@@ -329,6 +353,16 @@ With `approve` on, `pay` can answer `false, "approval_asked"`: nothing went wron
 
 `to` is a number, `"main:" .. identifier`, `"job:police"`, or `{ id = 12 }` for the id of a player. Wrong numbers and ids that a player types count, after a few of them they have to wait. Look up yourself whether a player is allowed to open an envelope at all, the bank does not know your chats.
 
+### Paying a bill
+
+```lua
+local ok, id, extra = exports.raven_banking:payBill(playerId, account, 1200, { ref = "bill-88", note = "Car repair", channel = "phone" })
+```
+
+It takes the money out of an account of `getAccounts` with `bill = true` for a player who is here, and leaves the rest to your script: whose bill it is, whether it is still open, and who gets the money. There is no fee and nothing to confirm. What one member may take out of an account at once and a day counts.
+
+`ref` can not be left out. The same call with the same `ref` takes nothing a second time and answers like the first one, so ask again after `database` or a restart. After `true` comes the number of the payment, and a third `true` when the bank is still working on it. After `false` comes why, a key of `config.locale.lua` as everywhere. Three answers are worth a text of your own: `no_right`, they may not pay bills from it, `ask_owner`, the money does not go out and they may not see the balance, and `approval_transfer`, with `approve` on this much needs a second person and a bill can not wait for one. A `ref` belongs to the player who paid with it, for everybody else it is `ref_used`.
+
 ### When money moves
 
 `raven_banking:changed` is a server event for every change of an account:
@@ -346,6 +380,10 @@ It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, nu
 ## Hooks
 
 `config/functions/config.functions.server.lua` has the rules that hold: `WillOpen`, `WillMove`, `WillCreate`, `WillClose`, `WillInvite` and `WillPrint` can say no with a reason, `Fee` changes what it costs, `CanBeSeen` hides somebody from the list of players close by. `Opened`, `Closed`, `Moved`, `Created`, `Joined` and `ClosedAccount` run afterwards.
+
+`WillMove` asks raven_billing out of the box, while it runs, whether somebody with open bills may send money out of their main account or their savings to others. Between their own accounts it goes as before. Transfers that repeat out of savings to somebody else wait for the player then, see `WaitsForOwner`. If you keep your old file, copy both over.
+
+`config/functions/config.gangs.server.lua` asks the gangs who is in them and what a member may do.
 
 `config/functions/config.functions.client.lua` has the notification, the text at an ATM, and `Opened` and `Closed` for an animation.
 

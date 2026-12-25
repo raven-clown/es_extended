@@ -79,6 +79,7 @@ if type(Config.Admin) == "table" then
         local id = math.tointeger(tonumber((tostring(args[1] or ""):gsub("^#", ""))))
         local bill = id and id > 0 and id < 4294967296 and Config.DatabaseBill(id) or nil
         local who = me()
+        who.fair = agency ~= nil
         if bill and agency then
             if bill.agency ~= agency.name then
                 return say("not_your_agency", "error")

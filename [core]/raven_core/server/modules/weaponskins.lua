@@ -725,7 +725,9 @@ RegisterNetEvent("esx:weaponSkinReport", function(target, componentHash)
     Core.Flag(target, "weaponskin", ("%s component %d, %d witnesses after a resync"):format(weaponName, componentHash, witnesses))
 
     if verify.Action == "kick" then
-        DropPlayer(tostring(target), TranslateCap("anticheat_kick"))
+        if not (Core.IsBeingBanned and Core.IsBeingBanned(target)) then
+            DropPlayer(tostring(target), TranslateCap("anticheat_kick"))
+        end
     elseif verify.Action == "strip" then
         pcall(function()
             RemoveWeaponComponentFromPed(targetPed, joaat(weaponName), componentHash)

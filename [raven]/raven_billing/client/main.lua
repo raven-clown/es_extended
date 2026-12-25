@@ -129,6 +129,14 @@ RegisterNetEvent("raven_billing:window", function(index, data)
     Window[name](place, data)
 end)
 
+RegisterNetEvent("raven_billing:admin", function(writers)
+    if not free("admin") then
+        return TriggerServerEvent("raven_billing:close")
+    end
+    asked = nil
+    Window.admin(writers)
+end)
+
 RegisterNetEvent("raven_billing:bills", function(rows, cash, bank, plan)
     Window.update(rows, cash, bank, plan)
 end)

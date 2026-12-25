@@ -17,13 +17,16 @@
 --@            part       true lets the player pay a part of a bill
 --@            all        a button that pays everything at once
 --@            choose     the player chooses where the money comes from, false takes it in the order of Config.Collect
+--@            others     somebody else can pay a bill through another script, for example the phone. It goes back to them when the bill is cancelled
 --@ hold       money of a bill waits before the agency gets it, so there is always something to give back. Off: it goes there at once
 --@            hours      counted from when the player saw the bill
 --@ guard      a player who owes something can not hide money as long as less than the debt would stay with them
 --@            vault      in a vault
 --@            trunk      in the trunk of a vehicle
 --@            bank       away from the bank to somebody else, when the bank asks for it
---@            given      whoever gives cash to somebody while they owe something loses the time they had left. It is logged too
+--@            hand       to somebody else by hand, or on the ground. Needs raven_core 3.11.0
+--@            given      whoever gave cash to somebody anyway loses the time they had left. It is logged too
+--@            others     into the bills of somebody else, their own come first
 --@ dispute    a player can say once that a bill is wrong. A leader of the agency decides, never the one who wrote it: the bill stays,
 --@            costs less or is gone, and what was paid too much goes back. The money is still taken meanwhile, the agency gets it after
 --@            hours      how long after the player saw the bill
@@ -54,6 +57,14 @@
 --@ history    bills that are over, in the window
 --@ points     places on the map that open a window, see config.places.lua
 --@ items      items that open a window, see Config.Items
+--@ channels   what players can do through a phone or another script, see config.channels.lua
+--@ staff      a window for staff with the bills of anybody, also of people who are away, see Config.Admin.window. Every change needs a
+--@            reason and is kept with the name of whoever made it
+--@            write      new bills, only with admin above
+--@            edit       another amount. What was paid too much goes back
+--@            cancel     cancelling a bill, everything that was paid goes back
+--@            clear      nothing of what somebody owes has to be paid any more, what was paid stays paid
+--@            writers    who writes how many bills in all agencies, and how many of them were wrong
 
 Config.Features = {
     fine = true,
@@ -63,9 +74,9 @@ Config.Features = {
 
     collect = { join = true, due = true, income = true, sweep = true },
     accounts = { self = true, auto = true },
-    pay = { part = true, all = true, choose = true },
+    pay = { part = true, all = true, choose = true, others = true },
     hold = { hours = 48 },
-    guard = { vault = true, trunk = true, bank = true, given = true },
+    guard = { vault = true, trunk = true, bank = true, hand = true, given = true, others = true },
 
     dispute = { hours = 48, staff = 72, kinds = { "fine", "invoice" } },
     plan = { least = 50000, most = 5, hours = 24 },
@@ -81,4 +92,6 @@ Config.Features = {
     history = true,
     points = true,
     items = true,
+    channels = true,
+    staff = { write = true, edit = true, cancel = true, clear = true, writers = true },
 }

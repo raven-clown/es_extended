@@ -1,5 +1,5 @@
---@ For other scripts. account is the number of an account, with or without the signs in it, "main:<identifier>" or "job:police" for
---@ the first account of a job.
+--@ For other scripts. account is the number of an account, with or without the signs in it, "main:<identifier>", "job:police" for the
+--@ first account of a job or "gang:12" for the one of a gang.
 --@ player is a player id or an identifier. What moves money answers true and a number, or false and a key of config.locale.lua
 
 local Accounts, Moves, People, Desk, Remote = BankAccounts, BankMoves, BankPeople, BankDesk, BankRemote
@@ -130,7 +130,7 @@ end)
 ---@return boolean ok, integer|string number
 open("create", function(_, player, kind, options)
     local identifier, entry = identifierOf(player), type(kind) == "string" and book.kind(kind)
-    if not entry or kind == "main" or entry.jobs then
+    if not entry or kind == "main" or entry.jobs or entry.gangs then
         return false, "no_access"
     end
     local person = identifier and People.find(identifier)
@@ -165,21 +165,26 @@ open("close", function(_, account)
     return true, account.number
 end)
 
---@ Whether a player may do something with an account right now: "see", "history", "deposit", "withdraw", "transfer", "people" or "settings".
---@ Somebody who is not here only has what they were given by name, not what comes with a job
+--@ Whether a player may do something with an account right now: "see", "history", "deposit", "withdraw", "transfer", "people", "settings"
+--@ or "bill" for payBill. Somebody who is not here only has what they were given by name or by their gang, not what comes with a job
 ---@return boolean can, integer|nil once, integer|nil day What they can take out at once and a day, nil is no limit
 open("can", function(_, player, account, right)
     local identifier = identifierOf(player)
     account = accountOf(account)
-    local person = identifier and account and Rights.BIT[right] and People.find(identifier)
+    local bill = right == "bill"
+    local person = identifier and account and (bill or Rights.BIT[right]) and People.find(identifier)
     if not person then
         return false
     end
     local found = Members.find(account.number, Members.who(person, Config.FrameworkPlayerOf(identifier) or {}), book.features)
-    if not found or not Rights.has(found.access.rights, right) then
+    if not found then
         return false
     end
-    if Rights.BIT[right] & Rights.OUT ~= 0 and Members.frozen(found, book.features) then
+    local has = Rights.pays(found.access)
+    if not bill then
+        has = Rights.has(found.access.rights, right)
+    end
+    if not has or (bill or Rights.BIT[right] & Rights.OUT ~= 0) and Members.frozen(found, book.features) then
         return false
     end
     return true, found.access.once, found.access.day

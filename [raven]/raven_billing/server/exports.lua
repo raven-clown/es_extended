@@ -1,26 +1,9 @@
 --@ For other scripts. player is a player id or an identifier, also of somebody who is not here. What changes something answers true and
 --@ a number, or false and a key of config.locale.lua
 
-local Debtors, Collect, Cancel, Court, Write, Desk, People, Bill, Wire = BillDebtors, BillCollect, BillCancel, BillCourt, BillWrite, BillDesk, BillPeople, BillBill, BillWire
+local Remote, Debtors, Collect, Cancel, Court, Write, Desk, People, Wire = BillRemote, BillDebtors, BillCollect, BillCancel, BillCourt, BillWrite, BillDesk, BillPeople, BillWire
 
-local ROWS_MOST <const> = 200
-local AMOUNT_MOST <const> = math.tointeger(Config.AmountMost) or 100000000
-
---@ run gets the name of the resource that called first, it is only known until something waits
-local function open(name, run)
-    exports(name, function(...)
-        local caller = GetInvokingResource() or GetCurrentResourceName()
-        if not Debtors.ready() then
-            return false, "not_ready"
-        end
-        local result = table.pack(pcall(run, caller, ...))
-        if not result[1] then
-            Console.error("exports", "%s for %s: %s", name, caller, tostring(result[2]))
-            return false, "database"
-        end
-        return table.unpack(result, 2, result.n)
-    end)
-end
+local open <const> = Remote.export
 
 local function personOf(player)
     if type(player) == "number" then
@@ -53,54 +36,83 @@ open("create", function(caller, target, data)
     return Write.create(person, type(data) == "table" and data or {}, nil, caller)
 end)
 
---@ What was paid goes back to the player
+--@ What was paid goes back to whoever paid it
 ---@return boolean ok, integer|string refund
 open("cancel", function(caller, bill, reason)
-    local id = RavenThings.whole(bill, 1, 4294967295)
+    local id = Remote.idOf(bill)
     if not id then
         return false, "bill_gone"
     end
     return Cancel.run(id, reason, { name = caller })
 end)
 
+--@ Another amount for a bill. Less also when it is paid already, more only while it is open
+---@param amount integer
+---@return boolean ok, integer|string what goes back to the player, or why
+open("change", function(caller, bill, amount, reason)
+    local id = Remote.idOf(bill)
+    if not id then
+        return false, "bill_gone"
+    end
+    amount = BillBill.amount(amount, math.tointeger(Config.AmountMost) or 100000000)
+    if not amount then
+        return false, "bad_amount"
+    end
+    return Cancel.price(id, amount, reason, { name = caller })
+end)
+
+--@ Nothing of what somebody owes has to be paid any more, what was paid stays paid. 100 bills at once at most
+---@return boolean ok, integer|string how much that is, or why
+open("clear", function(caller, player, reason)
+    return BillAdmin.clear(identifierOf(player), reason, { name = caller })
+end)
+
+--@ People by a name, a player id, an identifier or the number of a bill
+---@return table[] { { player = identifier, name, source = when they are here, count, owed, bill }, ... }
+open("find", function(_, text)
+    return BillAdmin.find(type(text) == "number" and tostring(text) or text)
+end)
+
+--@ The window of staff, only for whoever has the ace of its command
+---@return boolean ok, string|nil why
+open("openStaff", function(_, player)
+    return BillAdmin.open(tonumber(player))
+end)
+
 ---@param bill integer|nil nil pays all of them
 ---@param amount integer|nil nil pays what is left
 ---@param from string|nil "money", "bank" or the number of an account. nil takes the order of the config
+---@param ref string|nil the same one again takes nothing and answers like the first time, for at least 30 days. After false and
+---@   "pay_waits" or "database" ask again with the same one
 ---@return boolean ok, integer|string paid
-open("pay", function(_, player, bill, amount, from)
-    local found = type(player) == "number" and Config.FrameworkPlayer(player) or type(player) == "string" and Config.FrameworkPlayerOf(player)
-    if not found then
-        return false, "offline"
+open("pay", function(caller, player, bill, amount, from, ref)
+    return Remote.pay(caller, player, bill, amount, from, ref)
+end)
+
+--@ A player who is here pays a bill of somebody else, who may be away. It goes back to who paid it when the bill is cancelled or costs less
+---@param payer integer|string
+---@param bill integer
+---@return boolean ok, integer|string paid
+open("payFor", function(caller, payer, bill, amount, from, ref)
+    if bill == nil then
+        return false, "bill_gone"
     end
-    if amount ~= nil then
-        amount = Bill.amount(amount, AMOUNT_MOST)
-        if not amount then
-            return false, "bad_amount"
-        end
-    end
-    from = from == "money" and 1 or from == "bank" and 2 or from
-    return Collect.pay(found.source, bill ~= nil and (RavenThings.whole(bill, 1, 4294967295) or 0) or nil, amount, from)
+    return Remote.pay(caller, payer, bill, amount, from, ref, true)
 end)
 
 --@ A player who is here says that a bill is wrong, once for each bill
 ---@param text string what is wrong with it
 ---@return boolean ok, string|nil why
 open("dispute", function(_, player, bill, text)
-    local id, person = RavenThings.whole(bill, 1, 4294967295), personOf(player)
-    local found = person and Config.FrameworkPlayerOf(person.identifier)
-    if not id or not found then
-        return false, id and "offline" or "bill_gone"
-    end
-    local ok, why = Court.open(person, found.source, id, text)
-    return ok, why
+    return Remote.dispute(player, bill, text)
 end)
 
 --@ Decides about a disputed bill, like staff does
 ---@param verdict string "keep", "lower" or "cancel"
 ---@param amount integer|nil what it costs from now on, for "lower"
----@return boolean ok, integer|string what goes back to the player, or why
+---@return boolean ok, integer|string what goes back, or why
 open("judge", function(caller, bill, verdict, amount, reason)
-    local id = RavenThings.whole(bill, 1, 4294967295)
+    local id = Remote.idOf(bill)
     if not id then
         return false, "bill_gone"
     end
@@ -113,19 +125,13 @@ end)
 ---@param from string|nil like in pay
 ---@return boolean ok, integer|string paid
 open("plan", function(_, player, bill, count, from)
-    local found = type(player) == "number" and Config.FrameworkPlayer(player) or type(player) == "string" and Config.FrameworkPlayerOf(player)
-    if not found then
-        return false, "offline"
-    end
-    from = from == "money" and 1 or from == "bank" and 2 or from
-    return Collect.plan(found.source, bill ~= nil and (RavenThings.whole(bill, 1, 4294967295) or 0) or nil, count, from)
+    return Remote.plan(player, bill, count, from)
 end)
 
 --@ The instalments of a player who is here
 ---@return table|nil { left, next = os.time() of the next one, amount, owed, bills = { number, ... } }
 open("getPlan", function(_, player)
-    local identifier = identifierOf(player)
-    local found = identifier and Config.FrameworkPlayerOf(identifier)
+    local found = Remote.playerOf(player)
     local plan = found and Debtors.plan(Debtors.of(found.source))
     if not plan then
         return nil
@@ -139,11 +145,7 @@ end)
 
 ---@param accepted boolean|nil false declines it
 open("accept", function(_, player, bill, accepted)
-    local id = RavenThings.whole(bill, 1, 4294967295)
-    if not id or not Debtors.known(tonumber(player)) then
-        return false, "bill_gone"
-    end
-    return Write.accept(tonumber(player), id, accepted ~= false)
+    return Remote.answer(player, bill, accepted)
 end)
 
 --@ Everything that has to be paid. Invoices nobody accepted yet are not in it
@@ -160,44 +162,14 @@ end)
 --@ { { id, kind, agency, amount, paid, owed, state, player, issuer, reasons, note, created, closed, left }, ... }, the newest first
 ---@param filter table|nil { state = "open" or "closed", count = 20, before = number of the last bill you have }
 open("getBills", function(_, player, filter)
-    filter = type(filter) == "table" and filter or {}
     local identifier = identifierOf(player)
-    local out = {}
-    if not identifier then
-        return out
-    end
-    if filter.state ~= "closed" then
-        local found = Config.FrameworkPlayerOf(identifier)
-        local debtor = found and Debtors.known(found.source) and Debtors.of(found.source)
-        local list = {}
-        if found and Debtors.known(found.source) then
-            for _, bill in pairs(debtor and debtor.bills or {}) do
-                list[#list + 1] = bill
-            end
-        else
-            list = Config.DatabaseOpenBills({ identifier })
-        end
-        table.sort(list, function(a, b)
-            return a.id > b.id
-        end)
-        for i, bill in ipairs(list) do
-            out[i] = Debtors.shown(bill, { identifier = identifier })
-        end
-    end
-    if filter.state ~= "open" then
-        local person = Config.DatabasePerson(identifier)
-        local most = RavenThings.whole(filter.count, 1, ROWS_MOST) or 20
-        for _, bill in ipairs(person and Config.DatabaseHistory(person.uid, RavenThings.whole(filter.before, 0, 4294967295) or 0, most) or {}) do
-            out[#out + 1] = Debtors.shown(bill, { identifier = identifier })
-        end
-    end
-    return out
+    return identifier and Remote.bills(identifier, type(filter) == "table" and filter or {}) or {}
 end)
 
 --@ One bill like in getBills, whoever it belongs to. Who may see it is up to the script that asks
 ---@return table|nil
 open("getBill", function(_, bill)
-    local id = RavenThings.whole(bill, 1, 4294967295)
+    local id = Remote.idOf(bill)
     local row = id and Config.DatabaseBill(id)
     local person = row and Config.DatabasePersonOf(row.uid)
     local found = person and Config.FrameworkPlayerOf(person.identifier)
@@ -208,25 +180,40 @@ end)
 
 --@ Where a player can pay from: { { id = "money", "bank" or the number of an account, name, balance }, ... }. id is from in the export pay
 open("getSources", function(_, player)
-    local found = type(player) == "number" and Config.FrameworkPlayer(player) or type(player) == "string" and Config.FrameworkPlayerOf(player)
+    local found = Remote.playerOf(player)
     return found and Collect.sources(found.source) or {}
 end)
 
 --@ What a window of another script should offer. The export pay itself does not look at the switches
----@return table { currency, history, others, pay = false or { part, all, choose }, dispute = false or { hours, letters },
----  plan = false or { least, most, hours } }
-exports("getInfo", function()
-    local features = Debtors.book.features
-    local pay, dispute, plan = features.pay, features.dispute, features.plan
-    return {
-        dispute = dispute and { hours = dispute.hours, letters = Config.DisputeMost } or false,
-        plan = plan and { least = plan.least, most = plan.most, hours = plan.hours } or false,
-        currency = Config.Currency, history = features.history ~= false, others = false,
-        pay = pay and { part = pay.part == true, all = pay.all == true, choose = pay.choose == true } or false,
-    }
+---@param channel string|nil only what this channel of config.channels.lua may do, false when there is no such channel
+---@return table|false { currency, history, others = whether payFor works, pay = false or { part, all, choose },
+---  dispute = false or { hours, letters }, plan = false or { least, most, hours } }
+exports("getInfo", function(channel)
+    return Remote.info(channel)
 end)
 
---@ Whether a player who owes something may move money away: "vault", "trunk", "bank", or "savings" for money of a savings account that
+--@ The way in for a phone or anything else a player holds: only what the channel in config.channels.lua may do, and only for the bills of
+--@ this player
+---@param player integer the id of the player who asks for it
+---@param channel string "phone"
+---@param action string "info", "bills", "sources", "pay", "plan", "dispute" or "answer"
+---@param data table|nil bills = { state, count, before }, pay = { bill, amount, from, ref }, plan = { bill, count, from },
+---@   dispute = { bill, text }, answer = { bill, accept }
+---@return boolean ok, any result or why
+open("request", function(caller, player, channel, action, data)
+    return Remote.request(caller, player, channel, action, data)
+end)
+
+--@ What the core asks before a player hands over or drops money, see hand in Features.guard and Config.FrameworkGuard
+---@return boolean blocked, string|nil text
+exports("keepsDebt", function(player, account, amount)
+    if account ~= Debtors.book.names.money and account ~= Debtors.book.names.bank then
+        return false
+    end
+    return Desk.blocks(tonumber(player), "hand", amount)
+end)
+
+--@ Whether a player who owes something may move money away: "vault", "trunk", "bank", "hand", or "savings" for money of a savings account that
 --@ goes to somebody else. Or whether they get no vehicle and can not trade after days without paying: "garage" or "shops". The second
 --@ value is a text that says why not
 ---@param amount integer|string|nil the money, or the id of the shop

@@ -50,7 +50,7 @@ export async function send(name, body) {
   return answer ?? { ok: false };
 }
 
-const bill = (raw) => ({ ...raw, lines: list(raw.lines), until: raw.argue ? performance.now() + raw.argue * 1000 : 0 });
+export const bill = (raw) => ({ ...raw, lines: list(raw.lines), until: raw.argue ? performance.now() + raw.argue * 1000 : 0 });
 
 export function words(msg) {
   ui.locale = msg.locale ?? ui.locale;
@@ -74,6 +74,10 @@ export function load(msg) {
     return;
   }
   ui.letters = Number(msg.letters) || 200;
+  if (msg.screen === "admin") {
+    ui.page = { ...msg, agencies: list(msg.agencies), writers: msg.writers ? list(msg.writers) : null, rules: msg.rules ?? {} };
+    return;
+  }
   if (msg.screen === "office") {
     ui.page = {
       ...msg, disputes: msg.disputes ? cases(msg.disputes) : null, debtors: msg.debtors ? list(msg.debtors) : null, income: msg.income ? list(msg.income) : null,

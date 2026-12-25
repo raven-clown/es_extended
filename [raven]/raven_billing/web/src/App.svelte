@@ -1,5 +1,6 @@
 <script>
   import { tick as paint } from "svelte";
+  import Admin from "./components/admin/Admin.svelte";
   import Bills from "./components/Bills.svelte";
   import Office from "./components/Office.svelte";
   import Pad from "./components/Pad.svelte";
@@ -86,7 +87,7 @@
   {#key session}
     <div class="stage t-scrim" data-side={ui.look.side} class:is-open={ui.visible} class:is-closing={ui.closing}>
       <div class="t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
-        {#if ui.screen === "pad"}<Pad {close} bind:this={screen} />{:else if ui.screen === "office"}<Office {close} bind:this={screen} />{:else}<Bills {close} bind:this={screen} />{/if}
+        {#if ui.screen === "pad"}<Pad {close} bind:this={screen} />{:else if ui.screen === "office"}<Office {close} bind:this={screen} />{:else if ui.screen === "admin"}<Admin {close} bind:this={screen} />{:else}<Bills {close} bind:this={screen} />{/if}
       </div>
     </div>
   {/key}

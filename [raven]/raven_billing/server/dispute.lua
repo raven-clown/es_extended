@@ -141,7 +141,7 @@ local function decide(id, verdict, amount, text, judge)
         return false, "dispute_over"
     end
     local agency = book.agency(bill.agency)
-    local why = Dispute.barred({ uid = bill.uid, issuer = bill.issuer, agency = bill.agency, passed = dispute.passed },
+    local why = Dispute.barred({ uid = bill.uid, issuer = bill.issuer, agency = bill.agency, passed = dispute.passed, parts = Config.DatabaseParts(id) },
         { uid = judge.person and judge.person.uid, agency = judge.agency, grade = judge.grade, staff = judge.staff }, agency and agency.judge or false)
     if why then
         return false, why
@@ -213,6 +213,7 @@ function Court.judge(id, verdict, amount, text, judge)
         amount = nil
     end
     text = Bill.text(text, TEXT_MOST) or ""
+    judge.fair = true
     return People.locks.run({ "judge:" .. id }, decide, id, verdict, amount, text, judge)
 end
 

@@ -11,6 +11,10 @@ local EVERY <const> = math.max(5, tonumber(Config.Settle.every) or 60)
 local PART <const> = 50
 local TIMES_MOST <const> = 1000
 
+--@ Money of a gang that waits because nobody can say who is in it: since when, and whether the console said so
+local unsure, warned = nil, false
+local PATIENCE <const> = 600
+
 --@ Players whose waiting ones could not be woken up because the database did not answer
 local asleep = {}
 
@@ -30,9 +34,13 @@ local function tell(player, ...)
     end
 end
 
+local function refOf(row)
+    return ("schedule:%d:%d"):format(row.id, row.due)
+end
+
 ---@return boolean|nil ok nil when it has to be tried again, string|nil why, any
 local function send(row, person, player, inside)
-    local ref = ("schedule:%d:%d"):format(row.id, row.due)
+    local ref = refOf(row)
     local before = Moves.of(ref)
     if before then
         if Moves.took(before) then
@@ -114,6 +122,26 @@ end
 --@ What ends it for good. Everything else is only a date without a payment
 local ENDS <const> = { gone = true, target_gone = true, no_right = true }
 
+--@ Whether it only goes out while the player it belongs to is here
+local function needs(row, account)
+    local other = account.kind ~= "main" and Accounts.find(row.target)
+    if other == nil or other and RavenHooks.ask("WaitsForOwner", false, Desk.shown(account), Desk.shown(other)) ~= true then
+        return false
+    end
+    --@ A date that is paid already is only written down. Its reference would be gone after a month of waiting
+    local before = Moves.of(refOf(row))
+    return not before or not Moves.took(before)
+end
+
+local function hesitate()
+    unsure = unsure or os.time()
+    if not warned and os.time() - unsure >= PATIENCE then
+        warned = true
+        Console.warning("schedules", "transfers that repeat out of the account of a gang wait, because the gangs can not be asked who is in them")
+    end
+    return nil, "not_ready"
+end
+
 --@ Does the date that is due, if there is one
 ---@param inside boolean|nil The player it belongs to is waiting for it right now
 ---@return boolean|nil ok, string|nil why, any
@@ -127,8 +155,8 @@ local function step(id, inside)
         Config.DatabaseScheduleState(id, Office.ON, Office.OVER)
         return false, "gone"
     end
-    local account = Config.DatabaseAccountOf(row.account)
-    if account and account.kind == "main" and not player then
+    local account = Accounts.tidy(Config.DatabaseAccountOf(row.account))
+    if account and not player and needs(row, account) then
         Config.DatabaseAway(row.uid, id)
         --@ They may have come in the meantime
         if Config.FrameworkPlayerOf(person.identifier) then
@@ -140,8 +168,22 @@ local function step(id, inside)
     if ok == nil then
         return nil, why
     end
+    local channel = why == "no_right" and account and book.channel(row.channel)
+    local doubt = channel and Members.doubt(person, account, "transfer", channel.rules.features)
+    if doubt == "unsure" then
+        return hesitate()
+    end
+    if account and Rights.gangOf(account.owner) then
+        unsure, warned = nil, false
+    end
     local rule = book.features.schedule or {}
     local turned = { state = Office.ON, due = Office.next(row.first, row.every, os.time()), times = row.times, misses = 0 }
+    if doubt then
+        --@ This date goes by, the gang can still come back
+        turned.misses = row.misses
+        Config.DatabaseTurnSchedule(id, row.due, turned)
+        return nil, why
+    end
     if ok then
         turned.times = row.times > 0 and row.times - 1 or 0
         turned.state = row.times == 1 and Office.OVER or Office.ON
@@ -382,11 +424,12 @@ end
 function Schedules.start()
     CreateThread(function()
         while true do
+            --@ First, so resources that start after the bank can say something about it
+            Wait(EVERY * 1000)
             local ok, problem = pcall(Schedules.work)
             if not ok then
                 Console.error("schedules", "what is due could not be read, it is tried again: %s", tostring(problem))
             end
-            Wait(EVERY * 1000)
         end
     end)
 end

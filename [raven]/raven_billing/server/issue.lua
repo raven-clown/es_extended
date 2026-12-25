@@ -13,6 +13,8 @@ local LIMITS <const> = {
 }
 local NOTE_MOST <const> = math.min(255, math.tointeger(Config.NoteMost) or 120)
 local AGAIN <const> = 15
+--@ Staff writes as much as their window takes. Texts of scripts are only cut
+local STAFF_LETTERS <const>, BYTES_MOST <const> = 120, 4096
 
 local function small(value)
     return math.max(-SMALL_MOST, math.min(SMALL_MOST, math.floor(tonumber(value) or 0)))
@@ -249,7 +251,8 @@ end
 --@ From staff and scripts
 
 --@ { { code = "speeding", amount = 500 }, { label = "Broken window", amount = 200 } } as it is saved
-local function linesOf(data, agency)
+---@param letters integer how long a reason can be
+local function linesOf(data, agency, letters)
     local list = type(data.reasons) == "table" and data.reasons or { { label = data.reason or data.note, amount = data.amount } }
     local out, sum = {}, 0
     for _, entry in ipairs(list) do
@@ -258,7 +261,7 @@ local function linesOf(data, agency)
             return nil
         end
         local known = agency and type(entry.code) == "string" and agency.byCode[entry.code]
-        out[#out + 1] = known and { known.code, amount } or { false, amount, Bill.text(entry.label or entry.code, LIMITS.text) or "" }
+        out[#out + 1] = known and { known.code, amount } or { false, amount, Bill.text(entry.label or entry.code, letters, BYTES_MOST) or "" }
         sum = sum + amount
     end
     return sum >= 1 and sum <= AMOUNT_MOST and out or nil, sum
@@ -281,7 +284,7 @@ function Write.create(person, data, writer, caller)
             return false, "bad_agency"
         end
     end
-    local lines, sum = linesOf(data, agency)
+    local lines, sum = linesOf(data, agency, writer and STAFF_LETTERS or LIMITS.text)
     if not lines then
         return false, "bad_amount"
     end
@@ -315,7 +318,7 @@ function Write.create(person, data, writer, caller)
         end
         local at = player and coordsOf(player.source) or vector3(0.0, 0.0, 0.0)
         local ok, bill = write(person, {
-            kind = kind, agency = agency and agency.name or "", amount = sum, lines = lines, note = Bill.text(data.note, NOTE_MOST), seconds = seconds, asks = data.accept == true, ref = ref,
+            kind = kind, agency = agency and agency.name or "", amount = sum, lines = lines, note = Bill.text(data.note, NOTE_MOST, BYTES_MOST), seconds = seconds, asks = data.accept == true, ref = ref,
             x = at.x, y = at.y,
         }, writer)
         return ok, ok and bill.id or bill

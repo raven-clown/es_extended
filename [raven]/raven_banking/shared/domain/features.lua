@@ -130,6 +130,7 @@ local OPTIONS <const> = {
     },
     share = {},
     agency = {},
+    gang = {},
     freeze = {},
     notice = {},
     slip = {},
@@ -161,7 +162,7 @@ local OPTIONS <const> = {
 --@ These change how a bank is used or who sees it, so a config without them has them off
 local OFF <const> = {
     admin = true, card = true, pin = true, approve = true, payAll = true, schedule = true, salary = true,
-    confirm = true, favorites = true, goal = true, privacy = true, slipItem = true,
+    confirm = true, favorites = true, goal = true, privacy = true, slipItem = true, gang = true,
 }
 Features.NAMES = {}
 for name in pairs(OPTIONS) do

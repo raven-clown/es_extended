@@ -194,6 +194,24 @@ test("items: how many, one more when it fits, and what happens when it is used",
     eq(Config.FrameworkUsable("bank_slip", run), false, "a framework that is still loading its items")
 end)
 
+test("use from far away is reported, never flagged, and nobody was told by a core that does not know reports", function()
+    boot()
+    local calls, state, answer = {}, "started", true
+    GetResourceState = function() return state end
+    exports.raven_core.flag = function() calls[#calls + 1] = "flag" end
+    eq(Config.FrameworkReport(7, "bankingFar", "used atm"), false, "a core with only flag")
+    exports.raven_core.report = function(_, ...)
+        calls[#calls + 1] = { ... }
+        return answer
+    end
+    eq(Config.FrameworkReport(7, "bankingFar", "used atm"), true)
+    answer = false
+    eq(Config.FrameworkReport(7, "bankingFar", "used atm"), false, "its cooldown held it back")
+    state = "stopped"
+    eq(Config.FrameworkReport(7, "bankingFar", "used atm"), false)
+    eq(calls, { { 7, "bankingFar", "used atm" }, { 7, "bankingFar", "used atm" } })
+end)
+
 test("events run with the player and what was sent, holes too", function()
     boot()
     local got

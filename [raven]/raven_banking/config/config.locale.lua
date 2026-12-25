@@ -173,6 +173,7 @@ Config.Locale = {
         envelope = "Envelope",
         refund = "Envelope came back",
         wage = "Paid out by the job",
+        bill = "Bill",
     },
 
     --@ What waits for a second person
@@ -208,6 +209,7 @@ Config.Locale = {
         payall = "Paid everybody",
         schedule = "Repeating transfer started",
         unschedule = "Repeating transfer ended",
+        gone = "The gang is gone, closed",
     },
 
     rights = {

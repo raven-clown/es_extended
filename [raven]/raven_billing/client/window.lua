@@ -47,7 +47,7 @@ local function holdPause()
     end)
 end
 
----@return string|nil name "bills", "pad" or "office"
+---@return string|nil name "bills", "pad", "office" or "admin"
 function Window.shown()
     return open and open.name
 end
@@ -100,7 +100,7 @@ local function billsOf(rows)
         out[i] = {
             id = row.id, kind = Bill.KINDS[row.kind], sender = sender, amount = row.amount, paid = row.paid, held = row.held or 0, state = Bill.STATES[row.state], left = row.left,
             who = row.issuer, where = placeName(row.x, row.y), at = row.created, lines = linesOf(row, sender, agency), note = row.note, closed = row.closed, auto = row.how == Bill.AUTO,
-            argue = row.argue, fight = Dispute.STATES[row.fight], verdict = row.verdict, plan = row.plan, fee = row.fee,
+            argue = row.argue, fight = Dispute.STATES[row.fight], verdict = row.verdict, plan = row.plan, fee = row.fee, by = row.by, why = row.why,
         }
     end
     return out
@@ -301,6 +301,23 @@ function Window.disputes(rows)
     end
 end
 
+--@ The window of staff, only the server opens it
+function Window.admin(writers)
+    local book, agencies, rows = Window.book, {}, writers and Wire.writers.unpackAll(writers) or false
+    for i, agency in ipairs(book.agencies) do
+        agencies[i] = { index = i, label = agency.label }
+    end
+    for _, row in ipairs(rows or {}) do
+        local agency = row.agency and book.agencies[row.agency]
+        row.agency = agency and agency.label or nil
+    end
+    local rule = book.features.staff or {}
+    show("admin", nil, { page = {
+        agencies = agencies, writers = rows, letters = 120,
+        rules = { write = rule.write == true and book.features.admin ~= false, edit = rule.edit == true, cancel = rule.cancel == true, clear = rule.clear == true },
+    } })
+end
+
 ---@return boolean closed
 function Window.close()
     if not open then
@@ -426,6 +443,64 @@ on("issue", "pad", function(data, cb)
     act("issue", cb, function(id)
         return { ok = true, id = id }
     end, whole(data.kind), whole(data.target), lines, type(data.note) == "string" and data.note ~= "" and data.note or nil)
+end)
+
+local function staff(name, cb, shape, ...)
+    ask("raven_billing:staff", cb, shape, Wire.STAFFS[name], ...)
+end
+
+---@param person table|nil { identifier, name, id }
+---@param one table|nil the bill it is about, when it is not in the others
+local function lookOf(person, rows, over, more, one)
+    if type(person) ~= "table" then
+        return { ok = true }
+    end
+    return {
+        ok = true, person = { identifier = person[1], name = person[2], id = person[3] }, bills = billsOf(rows), over = billsOf(over), more = more == true, one = billsOf(one)[1],
+    }
+end
+
+--@ value is the number of a new bill, or what goes back or does not have to be paid any more
+local function changedOf(value, ...)
+    local out = lookOf(...)
+    out.value = value
+    return out
+end
+
+local function textOf(value)
+    return type(value) == "string" and value or nil
+end
+
+on("staffFind", "admin", function(data, cb)
+    staff("find", cb, function(rows, more)
+        return { ok = true, rows = Wire.found.unpackAll(rows or {}), more = more == true }
+    end, textOf(data.text) or "")
+end)
+
+on("staffLook", "admin", function(data, cb)
+    staff("look", cb, lookOf, textOf(data.identifier), whole(data.bill))
+end)
+
+on("staffOlder", "admin", function(data, cb)
+    staff("older", cb, function(rows, more)
+        return { ok = true, rows = billsOf(rows), more = more == true }
+    end, textOf(data.identifier), whole(data.before) or 0)
+end)
+
+on("staffWrite", "admin", function(data, cb)
+    staff("write", cb, changedOf, textOf(data.identifier), whole(data.amount), textOf(data.reason), whole(data.agency))
+end)
+
+on("staffEdit", "admin", function(data, cb)
+    staff("edit", cb, changedOf, whole(data.id), whole(data.amount), textOf(data.reason))
+end)
+
+on("staffCancel", "admin", function(data, cb)
+    staff("cancel", cb, changedOf, whole(data.id), textOf(data.reason))
+end)
+
+on("staffClear", "admin", function(data, cb)
+    staff("clear", cb, changedOf, textOf(data.identifier), textOf(data.reason))
 end)
 
 RegisterNUICallback("close", function(data, cb)

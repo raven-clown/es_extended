@@ -102,7 +102,7 @@ local function sumsOf(agency)
         out.held, out.open = Config.DatabaseWaiting(agency.name)
     end
     if features.office.writers then
-        out.writers = Wire.writers.packAll(Config.DatabaseWriters(agency.name, os.time() - WRITER_DAYS * DAY, WRITERS_MOST))
+        out.writers = Wire.writers.packAll(Config.DatabaseWriters({ agency.name }, os.time() - WRITER_DAYS * DAY, WRITERS_MOST))
     end
     sums[agency.name] = out
     return out

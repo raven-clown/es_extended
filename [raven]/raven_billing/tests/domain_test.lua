@@ -7,7 +7,7 @@ for _, file in ipairs({ "general", "locale", "features", "agencies", "collect", 
     end
     load_module("raven_billing/config/config." .. file .. ".lua")
 end
-for _, file in ipairs({ "bill", "split", "grace", "dispute", "plan", "penalty", "features", "wire", "issue", "book" }) do
+for _, file in ipairs({ "bill", "split", "grace", "dispute", "plan", "penalty", "features", "channels", "wire", "issue", "book" }) do
     load_module("raven_billing/shared/domain/" .. file .. ".lua")
 end
 
@@ -305,6 +305,68 @@ test("twenty thousand random cuts: exactly the sum goes back, what still waits h
             eq({ cut, claw }, { sum, math.max(0, sum - here) })
         end
     end
+end)
+
+test("twenty thousand random refunds: everybody gets what they paid, the rest is for the owner", function()
+    math.randomseed(20261226)
+    for _ = 1, 20000 do
+        local from, all, paid = {}, 0, {}
+        for i = 1, math.random(0, 6) do
+            local uid, amount = math.random(1, 4), math.random(0, 9000)
+            from[i], all, paid[uid] = { uid = uid, amount = amount }, all + amount, (paid[uid] or 0) + amount
+        end
+        local sum = all + math.random(-50, 50)
+        local back = Split.back(from, 1, sum)
+        if sum < all then
+            eq(back, nil)
+        else
+            local total, seen = 0, {}
+            for _, row in ipairs(back) do
+                assert(not seen[row.uid] and row.sum > 0)
+                seen[row.uid], total = true, total + row.sum
+                eq(row.sum, (paid[row.uid] or 0) + (row.uid == 1 and sum - all or 0))
+            end
+            eq(total, sum)
+        end
+    end
+end)
+
+test("some of the money is theirs", function()
+    local parts = { { uid = 4 }, { uid = 7 } }
+    eq({ BillDispute.paidBy(parts, 7), BillDispute.paidBy(parts, 5), BillDispute.paidBy(parts, nil), BillDispute.paidBy(nil, 7) }, { true, false, false, false })
+    eq({ BillDispute.barred({ uid = 1, issuer = 2, agency = 5, parts = parts }, { uid = 7, staff = true }, false) }, { "not_yourself" })
+end)
+
+test("a channel never does more than the switches", function()
+    local function channels(raw, change)
+        local features, said = Features.read(copy(Config.Features), function() end), {}
+        if change then
+            change(features)
+        end
+        return BillChannels.read(raw, features, function(what, text)
+            said[#said + 1] = what .. " " .. text
+        end), said
+    end
+    local shipped = {}
+    load_module("raven_billing/config/config.channels.lua")
+    shipped = Config.Channels
+    local out, said = channels(shipped)
+    eq({ said, out.phone.pay, out.phone.plan, out.phone.dispute }, { {}, { part = true, all = true, choose = true, others = true }, true, true })
+    out = channels(shipped, function(features)
+        features.pay.others, features.pay.part, features.dispute, features.plan, features.history = false, false, false, false, false
+    end)
+    eq(out.phone, { bills = true, history = false, sources = true, answer = true, dispute = false, plan = false, pay = { part = false, all = true, choose = true, others = false } })
+    out = channels(shipped, function(features)
+        features.pay = false
+    end)
+    eq({ out.phone.pay, out.phone.plan }, { false, false })
+    eq(channels(shipped, function(features)
+        features.channels = false
+    end), {})
+    out, said = channels({ tablet = { bills = true, pay = { others = false } }, off = false, kiosk = {}, bad = 5, odd = { bills = "yes", magic = true, pay = { tip = true } } })
+    eq({ out.tablet.pay, out.off, out.bad }, { { part = true, all = true, choose = true, others = false } })
+    eq(out.kiosk, { bills = false, history = false, sources = false, answer = false, dispute = false, plan = false, pay = false })
+    eq({ out.odd.bills, #said }, { false, 4 })
 end)
 
 test("instalments always end at nothing, whatever is paid in between", function()

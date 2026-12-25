@@ -44,7 +44,7 @@ local function complete(rows)
     local away = {}
     for _, row in ipairs(rows) do
         Accounts.tidy(row)
-        row.player = not Rights.jobOf(row.owner) and Config.FrameworkPlayerOf(row.owner) or nil
+        row.player = not Rights.isGroup(row.owner) and Config.FrameworkPlayerOf(row.owner) or nil
         if row.kind == "main" then
             row.balance = row.player and row.player.money(false) or nil
             away[#away + 1] = not row.player and row.owner or nil

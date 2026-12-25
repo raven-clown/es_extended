@@ -26,7 +26,8 @@ export function titleOf(bill) {
 export function extras(bill) {
   const late = bill.fee || 0;
   const sum = bill.lines.reduce((all, line) => all + line.amount, 0);
-  return { late, off: Math.max(0, sum - (bill.amount - late)) };
+  const rest = bill.amount - late - sum;
+  return { late, off: Math.max(0, -rest), more: bill.lines.length ? Math.max(0, rest) : 0 };
 }
 
 export function merge(known, fresh) {
@@ -72,6 +73,16 @@ export function judged(entry, verdict, amount) {
   if (verdict === "keep") return { back: 0, why: null };
   if (verdict === "cancel") return { back: entry.paid, why: null };
   return { back: Math.max(0, entry.paid - amount), why: amount < 1 ? "empty" : amount >= entry.amount ? "over" : null };
+}
+
+// What staff is about to do with a bill, and what stands in the way
+export function edited(bill, mode, amount, most) {
+  if (!bill) return { back: 0, why: "gone" };
+  if (bill.state === "cancelling") return { back: 0, why: "turns" };
+  if (!["asked", "open", "paid"].includes(bill.state) || (mode === "change" && bill.state === "asked")) return { back: 0, why: "over" };
+  if (mode === "cancel") return { back: bill.paid, why: null };
+  const why = amount < 1 ? "empty" : amount === bill.amount ? "same" : bill.state === "paid" && amount > bill.amount ? "less" : amount > most ? "most" : null;
+  return { back: Math.max(0, bill.paid - amount), why };
 }
 
 export function heights(values) {
