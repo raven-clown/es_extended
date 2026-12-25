@@ -34,9 +34,13 @@ local function tell(player, ...)
     end
 end
 
+local function refOf(row)
+    return ("schedule:%d:%d"):format(row.id, row.due)
+end
+
 ---@return boolean|nil ok nil when it has to be tried again, string|nil why, any
 local function send(row, person, player, inside)
-    local ref = ("schedule:%d:%d"):format(row.id, row.due)
+    local ref = refOf(row)
     local before = Moves.of(ref)
     if before then
         if Moves.took(before) then
@@ -120,11 +124,13 @@ local ENDS <const> = { gone = true, target_gone = true, no_right = true }
 
 --@ Whether it only goes out while the player it belongs to is here
 local function needs(row, account)
-    if account.kind == "main" then
-        return true
+    local other = account.kind ~= "main" and Accounts.find(row.target)
+    if other == nil or other and RavenHooks.ask("WaitsForOwner", false, Desk.shown(account), Desk.shown(other)) ~= true then
+        return false
     end
-    local other = Accounts.find(row.target)
-    return other ~= nil and RavenHooks.ask("WaitsForOwner", false, Desk.shown(account), Desk.shown(other)) == true
+    --@ A date that is paid already is only written down. Its reference would be gone after a month of waiting
+    local before = Moves.of(refOf(row))
+    return not before or not Moves.took(before)
 end
 
 local function hesitate()
@@ -418,11 +424,12 @@ end
 function Schedules.start()
     CreateThread(function()
         while true do
+            --@ First, so resources that start after the bank can say something about it
+            Wait(EVERY * 1000)
             local ok, problem = pcall(Schedules.work)
             if not ok then
                 Console.error("schedules", "what is due could not be read, it is tried again: %s", tostring(problem))
             end
-            Wait(EVERY * 1000)
         end
     end)
 end

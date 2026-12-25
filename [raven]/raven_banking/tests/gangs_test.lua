@@ -681,6 +681,54 @@ test("schedule: savings for somebody else wait for the player while bills are as
     eq(bank(KIM), 100200)
 end)
 
+local function billed(config)
+    repeating(config)
+    W.running.raven_billing = true
+    exports.raven_billing = { isBlocked = function()
+        return false
+    end }
+end
+
+test("schedule: a date that is paid does not wait for the player to be written down as paid", function()
+    for _, kind in ipairs({ "main", "personal" }) do
+        start(billed)
+        local number = kind == "main" and out("getAccount", "main:omar").number or select(2, out("create", OMAR, kind, {}))
+        assert(out("add", number, 5000))
+        local ok, id = out("addSchedule", OMAR, number, out("getAccount", "main:kim").number, 100, { every = "daily", channel = "phone" })
+        assert(ok, tostring(id))
+        local turn = Config.DatabaseTurnSchedule
+        Config.DatabaseTurnSchedule = function()
+            error("the database is away")
+        end
+        W.run(DAY * 1000 + 60000)
+        eq(bank(KIM), 100200, kind)
+        W.quit(OMAR)
+        Config.DatabaseTurnSchedule = turn
+        W.run(180000)
+        assert(W.schedules[id].due > os.time(), kind .. " still has the paid date")
+        eq(bank(KIM), 100200, kind)
+        W.errors = {}
+    end
+end)
+
+test("schedule: what is due at a start waits a moment for the other resources", function()
+    start(billed)
+    local _, savings = out("create", OMAR, "personal", {})
+    assert(out("add", savings, 5000))
+    assert(out("addSchedule", OMAR, savings, out("getAccount", "main:kim").number, 100, { every = "daily", channel = "phone" }))
+    W.quit(OMAR)
+    W.saveAll()
+    W.epoch = W.epoch + DAY
+    boot(function(config)
+        repeating(config)
+        W.running.raven_billing = nil
+    end)
+    W.run(10000)
+    W.running.raven_billing = true
+    W.run(180000)
+    eq(balance(savings), 4900)
+end)
+
 test("hook: open bills hold back what leaves the main account, not bills and not other accounts", function()
     start(function()
         W.running.raven_billing = true
@@ -734,6 +782,25 @@ test("hook: open bills hold back savings that go to somebody else, not what stay
 end)
 
 --@ When a gang is gone
+
+test("gone: nothing is tried again and again when the money stays anyway", function()
+    start(function(config)
+        config.Accounts.gang.gangs.rest = false
+    end)
+    filled()
+    disband(7)
+    remove(7)
+    local lines, warning, saved = 0, Console.warning, script.getInfo
+    Console.warning = function(part)
+        lines = lines + (part == "gangs" and 1 or 0)
+    end
+    script.getInfo = function()
+        error("broken")
+    end
+    W.run(2 * DAY * 1000)
+    Console.warning, script.getInfo = warning, saved
+    assert(lines <= 3, lines .. " lines")
+end)
 
 test("gone: for good, but nobody could be asked in that moment: it is tried again after ten minutes", function()
     start()

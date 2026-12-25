@@ -182,7 +182,7 @@ function Gangs.sweep()
             elseif id and gang == nil then
                 silent = silent + 1
                 --@ Its money should have left already
-                done = done and (row.asked == 0 or row.asked > over)
+                done = done and (row.asked == 0 or row.asked > over or book.gangs.gangs.rest == false)
             elseif id and row.asked == 0 then
                 gone(id, os.time())
                 if book.gangs.gangs.rest ~= false then

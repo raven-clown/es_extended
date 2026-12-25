@@ -18,6 +18,8 @@ All notable changes to raven_banking. Versions follow [semantic versioning](http
 - An old `config.accounts.lua` has no kind for gangs. Copy `gang` over before you turn the switch on
 
 ### Fixed
+- A transfer that repeats could go out twice for one date, when the database failed right after it and the player then stayed away for more than a month
+- Transfers that repeat start a minute after the bank, so other resources can have a say in the ones that are due at a start
 - The last account in the list stayed faded after choosing it when there were many
 - The overview showed $0 for a moment while the numbers of an account were on their way
 
