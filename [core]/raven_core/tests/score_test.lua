@@ -100,6 +100,25 @@ test("groups_of_the_config_are_added", function()
     eq({ #flags, #warnings, (exported.getAntiCheatScore(7)) }, { 0, 1, 65 })
 end)
 
+test("an_own_group_takes_a_reason_out_of_a_built_in_one", function()
+    for _, name in ipairs({ "mine", "a", "zz", "own", "soft", "x1", "x2" }) do
+        boot({ Enabled = true, Groups = { client = { Max = 40, Reasons = { "ammo", "skin" } }, hidden = {}, connection = {}, [name] = { Max = 5, Reasons = { "ammo" } } } })
+        for _ = 1, 3 do flag("ammo") end
+        eq({ (exported.getAntiCheatScore(7)), #warnings }, { 5, 0 }, name)
+    end
+    boot({ Enabled = true, Groups = { one = { Max = 5, Reasons = { "ammo" } }, two = { Max = 7, Reasons = { "ammo" } } } })
+    flag("ammo")
+    eq({ (exported.getAntiCheatScore(7)), #warnings }, { 7, 1 })
+end)
+
+test("a_group_that_gives_nothing_is_no_reason", function()
+    boot({ Enabled = true, Groups = { client = { Max = 0 } } })
+    flag("honeypot", "honeypot", "weaponEvent", "guardSilent")
+    eq(#flags, 0)
+    flag("a")
+    eq(#flags, 1)
+end)
+
 test("a_flag_that_kicks_or_bans_gives_no_points", function()
     boot({ Enabled = true, Limit = 20 }, { Actions = { a = "ban", b = "kick" } })
     flag("a", "b")

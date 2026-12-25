@@ -11,7 +11,7 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 Both are off
 
 ### Fixed
-- A kick for another reason waits while the ban resource still writes the ban of the same player
+- A kick for another reason is left out while the ban resource still writes the ban of the same player, so it does not cut the ban short
 
 ## [3.12.0] - 2026-12-25
 

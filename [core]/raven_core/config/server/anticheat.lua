@@ -71,13 +71,13 @@ Config.AntiCheat = {
         --@ Points for each reason, 0 = does not count
         Points = {
             --@ Guesses that lag or somebody else can cause
-            speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10,
+            teleport = 10, speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10,
             skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, entityAmbient = 10, captureBlocked = 10,
             --@ Hardly ever happens to an honest player
             honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30,
         },
         --@ Reasons with one cause count as one reason and give at most Max points together, always less than Limit
-        --@ What is listed here is added to the groups, a name of your own makes a new group
+        --@ These three are built in, taking a reason out here changes nothing. A name of your own makes a new group and can take reasons out of them
         Groups = {
             --@ Told by the client of the player or by other players
             client = {
