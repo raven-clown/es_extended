@@ -220,6 +220,68 @@ export function start(receive, mock, asked) {
       return has("fail") ? { ok: false, text: locale.again.replace("%s", "9") } : { ok: true, id: 4186 };
     },
   };
+  const known = Array.from({ length: many || 6 }, (_, i) => ({
+    person: { identifier: `char${1 + (i % 3)}:${(7919 * (i + 11)).toString(16).padStart(12, "a4c")}`, name: [pick("Theo Winter", "ธีรภัทร วงศ์สว่าง"), pick("May Kessler", "เมย์ เกษม"), longName, "Ada Moss"][i] ?? `Player ${i + 1}`, id: i % 3 === 2 ? undefined : 12 + i * 7 },
+    bills: i === 1 ? [] : (many ? world.bills : world.bills.slice(0, 3 - (i % 3))).map((row, at) => ({ ...row, id: row.id + i * 40, ...(i === 0 && at === 0 ? { amount: 26000, by: pick("Sam R.", "แอดมินแซม"), why: pick("The weapon was a second one", "อาวุธมีสองชิ้น") } : {}) })),
+    over: i === 1 ? [] : world.over.map((row) => ({ ...row, id: row.id - i, ...(row.state === "cancelled" ? { by: pick("Sam R.", "แอดมินแซม"), why: pick("Wrong person", "ออกผิดคน") } : {}) })),
+  }));
+  const personOf = (key) => known.find((entry) => entry.person.identifier === key);
+  const lookAt = (entry, value) => ({ ok: true, value, person: { ...entry.person }, bills: entry.bills.map((row) => ({ ...row })), over: entry.over.slice(0, 20).map((row) => ({ ...row })), more: many > 0 });
+  const holder = (id) => known.find((entry) => [...entry.bills, ...entry.over].some((row) => row.id === id));
+  const shut = (entry, row, rest) => {
+    entry.bills = entry.bills.filter((other) => other !== row);
+    entry.over = [Object.assign(row, { closed: now(), ...rest }), ...entry.over.filter((other) => other !== row)];
+  };
+  const me = pick("Sam R.", "แอดมินแซม");
+  Object.assign(answers, {
+    async staffFind({ text }) {
+      await wait(slow);
+      if (has("fail")) return { ok: false, text: locale.database };
+      const number = Number(text.replace("#", ""));
+      const rows = known.filter((entry) => entry.person.name.toLowerCase().includes(text.toLowerCase()) || entry.person.id === number || entry.bills.some((row) => row.id === number));
+      return { ok: true, more: many > 0, rows: rows.map((entry) => ({ ...entry.person, bill: entry.bills.some((row) => row.id === number) ? number : undefined, count: entry.bills.filter((row) => row.state === "open").length, owed: entry.bills.reduce((sum, row) => sum + (row.state === "open" ? owed(row) : 0), 0) })) };
+    },
+    async staffLook({ identifier }) {
+      await wait(slow);
+      return lookAt(personOf(identifier));
+    },
+    async staffOlder({ before }) {
+      await wait(slow);
+      return { ok: true, more: before > 4860, rows: Array.from({ length: 20 }, (_, i) => bill(before - 1 - i, police, [[words.parking, 300]], { state: "paid", closed: now() - 20 * 86400 })) };
+    },
+    async staffWrite({ identifier, amount, reason, agency }) {
+      await wait(slow);
+      if (has("refuse")) return { ok: false, text: locale.database };
+      const entry = personOf(identifier);
+      entry.bills = [bill(4190 + entry.bills.length, agency ? police : locale.ui.admin, [[reason, amount]], { kind: "admin", left: 600, who: me, at: now() }), ...entry.bills];
+      return lookAt(entry, entry.bills[0].id);
+    },
+    async staffEdit({ id, amount, reason }) {
+      await wait(slow);
+      if (has("refuse")) return { ok: false, text: locale.agency_poor };
+      const entry = holder(id);
+      const row = [...entry.bills, ...entry.over].find((other) => other.id === id);
+      const back = Math.max(0, row.paid - amount);
+      Object.assign(row, { amount, paid: row.paid - back, by: me, why: reason });
+      if (row.paid >= amount) shut(entry, row, { state: "paid" });
+      return lookAt(entry, back);
+    },
+    async staffCancel({ id, reason }) {
+      await wait(slow);
+      if (has("refuse")) return { ok: false, waits: true, text: locale.cancel_waits };
+      const entry = holder(id);
+      const row = [...entry.bills, ...entry.over].find((other) => other.id === id);
+      shut(entry, row, { state: "cancelled", by: me, why: reason });
+      return lookAt(entry, row.paid);
+    },
+    async staffClear({ identifier, reason }) {
+      await wait(slow);
+      const entry = personOf(identifier);
+      const sum = entry.bills.reduce((all, row) => all + owed(row), 0);
+      for (const row of [...entry.bills]) shut(entry, row, { ...(row.paid ? { state: "paid", amount: row.paid } : { state: "cancelled" }), by: me, why: reason });
+      return lookAt(entry, sum);
+    },
+  });
   mock.answer = (name, body) => answers[name]?.(body) ?? { ok: false };
 
   const slip = (data) => receive({ ...common, action: "slip", look: { side: asked.get("slip") || "right", top: has("top"), seconds: 9 }, slip: data });
@@ -227,6 +289,15 @@ export function start(receive, mock, asked) {
 
   const screen = asked.get("screen") || "bills";
   if (screen === "slip") return slip({ money: 3150, bank: 6250, other: 0, owed: 13600, left: 2000 });
+  if (screen === "admin") {
+    const names = [police, doctor, garage, ...(many ? Array.from({ length: 9 }, (_, i) => `${pick("Agency", "หน่วยงาน")} ${i + 1}`) : [])];
+    const rows = [[pick("Nolan P.", "ร.ต.อ. นนท์"), police, 64, 212400, 3, 5], [pick("Dr. Pim S.", "หมอพิม"), doctor, 58, 96100, 1, 0], [pick("Benny K.", "ช่างเบน"), garage, 41, 98700, 0, 1], [pick("Iris V.", "ร.ต.ท. ไอริส"), police, 22, 61000, 6, 2], [longName, doctor, 12, 45000, 4, 0], [pick("Sam R.", "แอดมินแซม"), null, 3, 9000, 0, 0]];
+    return receive({
+      ...common, action: "open", screen, letters: 120, agencies: names.map((label, i) => ({ index: i + 1, label })),
+      writers: has("nowriters") ? false : has("empty") ? [] : Array.from({ length: many ? 5 : 1 }, () => rows).flat().map(([name, agency, count, sum, cancelled, lowered]) => ({ name, agency, count, sum, cancelled, lowered })),
+      rules: { write: !has("nowrite"), edit: !has("noedit"), cancel: !has("nocancel"), clear: !has("noclear") },
+    });
+  }
   if (screen === "office") {
     const days = [12400, 9100, 18800, 0, 24100, 31900, 27750, 8800, 14300, 16250, 40100, 22900, 19400, 11050];
     const writers = [[pick("Nolan P.", "ร.ต.อ. นนท์"), 64, 212400, 3, 5], [pick("Iris V.", "ร.ต.ท. ไอริส"), 41, 98700, 0, 1], [longName, 12, 45000, 4, 0], ["Cole D.", 7, 8100, 0, 0]];
