@@ -304,6 +304,27 @@ test("a body that got up somewhere else is not pulled back to its carrier", func
     state(2, 2, BODY)
     step()
     eq(world.attached[1], 100, "down by the state, with health")
+    load(function(config) config.Poses[1].who = "any" end)
+    world.peds[0].dead = true
+    state(2, 2, BODY)
+    step()
+    world.peds[0].dead, world.attached = nil, nil
+    step(2)
+    eq(world.attached, nil, "in a pose for both as well")
+    state(2, 2, BODY)
+    step()
+    eq(world.attached[1], 100, "alive from the start")
+end)
+
+test("a body that is not on its carrier any more is not put next to the vehicle", function()
+    load()
+    world.peds[0].dead = true
+    state(2, 2, BODY)
+    world.peds[1].vehicle = 9
+    step()
+    world.attached = nil
+    state(0)
+    eq(world.moved, nil)
 end)
 
 test("a config without keys or controls takes the defaults", function()

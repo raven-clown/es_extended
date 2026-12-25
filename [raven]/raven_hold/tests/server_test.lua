@@ -99,7 +99,7 @@ end
 local function pass(ms)
     local till = world.time + ms
     while world.time < till do
-        world.time = math.min(world.time + 100, till)
+        world.time = math.min(world.time + 20, till)
         local due = world.timeouts
         world.timeouts = {}
         for _, entry in ipairs(due) do
@@ -506,7 +506,7 @@ test("one look too far apart is lag, and who is attached is never too far", func
     world.players[1].at = vector3(90.0, 0.0, 0.0)
     pass(2000)
     world.players[1].at = at
-    pass(2000)
+    pass(3000)
     world.players[1].at = vector3(90.0, 0.0, 0.0)
     pass(2000)
     carries(1, 2)
@@ -662,6 +662,115 @@ test("who is far away right after they were put down is reported, everybody else
     eq(ends(function() jump() world.players[2].bucket = 4 end), 0, "a script moved them")
     eq(ends(function() jump() world.players[2].health = 200 end, true), 0, "they got up in a hospital")
     eq(ends(function() drop(2) end), 0)
+    eq(ends(function() pass(4500) jump() end), 1, "as long as the anti-cheat can look away")
+    eq(ends(function()
+        for i = 1, 6 do
+            world.players[2].at = vector3(60.0 * i, 0.0, 0.0)
+            pass(1000)
+        end
+    end), 0, "in a fast car")
+end)
+
+test("who stays behind while their carrier is suddenly somewhere else is not reported", function()
+    for _, after in ipairs({ 0, 5000 }) do
+        load()
+        die(2)
+        send(1, "carry", 2, BODY)
+        pass(5000)
+        world.players[1].at = vector3(600.0, 0.0, 0.0)
+        pass(after)
+        send(1, "release")
+        pass(10000)
+        eq(world.flags, {})
+    end
+end)
+
+test("who was moved together with their carrier is not reported", function()
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    pass(5000)
+    world.players[1].at = vector3(600.0, 0.0, 0.0)
+    world.players[2].at = vector3(600.0, 0.0, 0.0)
+    send(1, "release")
+    pass(10000)
+    eq(world.flags, {})
+end)
+
+test("who was just put down is not reported for the old place the server has of them", function()
+    load()
+    send(1, "carry", 2, ARMS)
+    send(2, "answer", last("question", 2)[1], true)
+    world.players[2].attached = 101
+    world.players[1].at = vector3(200.0, 0.0, 0.0)
+    pass(5000)
+    send(1, "release")
+    world.players[2].attached = nil
+    near(3, 1)
+    send(2, "carry", 3, ARMS)
+    eq(said(2), "too_far")
+    eq(world.flags, {})
+end)
+
+test("a body that a script moved is not picked up where it was", function()
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    pass(5000)
+    world.api.release(2)
+    send(1, "carry", 2, BODY)
+    carries(1, 2)
+    pass(5000)
+    send(1, "release")
+    world.players[2].at = vector3(3000.0, 0.0, 0.0)
+    send(1, "carry", 2, BODY)
+    eq(said(1), "too_far", "the server has a new place")
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    world.players[2].attached = 101
+    world.players[1].at = vector3(200.0, 0.0, 0.0)
+    pass(5000)
+    world.api.release(2)
+    send(1, "carry", 2, BODY)
+    eq(said(1), "too_far", "a script ended it")
+end)
+
+test("away every other look is let go in the end, and a short check counts the same time", function()
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    pass(6000)
+    local at = world.players[2].at
+    for _ = 1, 4 do
+        world.players[2].at = vector3(90.0, 0.0, 0.0)
+        pass(1000)
+        world.players[2].at = at
+        pass(1000)
+    end
+    carries(1, nil)
+    load(function(config) config.Limits.check = 200 end)
+    die(2)
+    send(1, "carry", 2, BODY)
+    world.players[2].at = vector3(90.0, 0.0, 0.0)
+    pass(2000)
+    carries(1, 2)
+    pass(1500)
+    carries(1, nil)
+end)
+
+test("a state that is put back at once wakes nobody", function()
+    load()
+    world.running.raven_ambulance = true
+    world.players[2].state.isDead = true
+    send(1, "carry", 2, BODY)
+    world.players[2].state.isDead = false
+    for _, bag in ipairs(world.bags) do
+        bag("player:2", "isDead", false)
+    end
+    SetTimeout(0, function() world.players[2].state.isDead = true end)
+    pass(500)
+    carries(1, 2)
 end)
 
 test("a body that was just put down is where its carrier stood, also while the server has its old place", function()

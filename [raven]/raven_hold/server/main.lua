@@ -16,7 +16,7 @@ Config.FrameworkEvent("raven_hold:carry", function(playerId, targetId, index)
         return Config.FrameworkNotify(playerId, "off", "error")
     end
     local done, why, gap = Desk.start(playerId, targetId, pose, {})
-    if gap and limits.report > 0 and gap > limits.report and not HoldPeople.landed(targetId) then
+    if gap and limits.report > 0 and gap > limits.report then
         Config.FrameworkFlag(playerId, ("wanted to carry %s from %.0f m away"):format(targetId, gap))
     end
     if why then
@@ -51,11 +51,11 @@ AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
     Desk.leave(tonumber(playerId))
 end)
 
---@ Somebody went down or woke up. The state itself is read afterwards, and only when IsDead believes it
+--@ Somebody went down or woke up. The state is read a little later, so a change the server does not accept is put back by then
 AddStateBagChangeHandler(Config.DeadState.name, nil, function(bagName)
     local playerId = GetPlayerFromStateBagName(bagName)
     if playerId and playerId ~= 0 and book.of(playerId) then
-        SetTimeout(0, function()
+        SetTimeout(50, function()
             Desk.examine(playerId)
         end)
     end

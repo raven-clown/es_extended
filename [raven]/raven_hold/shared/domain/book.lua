@@ -27,7 +27,7 @@ function HoldBook.new()
         if carrier == target or self.of(carrier) or self.of(target) then
             return nil
         end
-        local hold = { carrier = carrier, target = target, pose = pose, dead = dead, since = now, strikes = 0 }
+        local hold = { carrier = carrier, target = target, pose = pose, dead = dead, since = now, looked = now, away = 0, calm = 0 }
         carrying[carrier], carried[target] = hold, hold
         return hold
     end

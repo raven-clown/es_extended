@@ -29,7 +29,7 @@ Config.JobsOnDuty = true
 Config.Limits = {
     --@ Added to the distance of a pose, for players who move while the server hears of it
     room = 1.5,
-    --@ Further apart than this again and again, three looks as a rule, and the carrying is over
+    --@ Further apart than this for 3 seconds, also in pieces, and the carrying is over
     gap = 8.0,
     --@ How often the server looks at everyone who carries somebody. Nothing runs while nobody does
     check = 1000,

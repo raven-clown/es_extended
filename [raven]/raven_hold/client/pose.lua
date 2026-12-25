@@ -108,7 +108,7 @@ end
 --@ carrierId is a server id. Their ped can come later than the message, and be another one after a change of clothes
 function Pose.carried(pose, carrierId)
     Pose.stop()
-    local mine, at = turn, nil
+    local mine, at, body = turn, nil, false
     SetCurrentPedWeapon(PlayerPedId(), UNARMED, true)
     loop(mine, blocked.carried, function(ped)
         local player = GetPlayerFromServerId(carrierId)
@@ -119,7 +119,9 @@ function Pose.carried(pose, carrierId)
         local place = pose.seat and truthy(IsPedInAnyVehicle(carrier, false)) and pose.seat or pose.carried
         local down = truthy(IsEntityDead(ped))
         --@ A body that got up can be in a hospital by now, and the server ends this in a moment
-        local up = not pose.alive and not RavenHooks.blocks("IsDead", GetPlayerServerId(PlayerId()), ped)
+        local dead = RavenHooks.blocks("IsDead", GetPlayerServerId(PlayerId()), ped)
+        local up = not dead and (body or not pose.alive)
+        body = body or dead
         if not up and (place ~= at or not truthy(IsEntityAttachedToEntity(ped, carrier))) then
             at = place
             if not held or held.ped ~= ped then
@@ -148,12 +150,13 @@ function Pose.stop()
     if not was or not truthy(DoesEntityExist(was.ped)) then
         return
     end
+    local carrier = was.carrier and truthy(DoesEntityExist(was.carrier)) and was.carrier or nil
+    local vehicle = carrier and truthy(IsEntityAttachedToEntity(was.ped, carrier)) and GetVehiclePedIsIn(carrier, false) or 0
     DetachEntity(was.ped, true, false)
     SetEntityCollision(was.ped, true, true)
     if was.frozen then
         FreezeEntityPosition(was.ped, false)
     end
-    local vehicle = was.carrier and truthy(DoesEntityExist(was.carrier)) and GetVehiclePedIsIn(was.carrier, false) or 0
     if vehicle ~= 0 then
         local at = GetOffsetFromEntityInWorldCoords(vehicle, -ASIDE, 0.0, 0.0)
         SetEntityCoords(was.ped, at.x, at.y, at.z, false, false, false, false)

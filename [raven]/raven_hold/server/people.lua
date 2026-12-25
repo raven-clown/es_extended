@@ -32,7 +32,7 @@ local People = HoldPeople
 
 --@ How long the server can still have the old place of somebody who was put down
 local LANDED <const> = 5000
---@ Where players were put down: { at, dead, till }
+--@ Where players were put down: { at, own = where the server had them, body = a body that stays there, till }
 local landed = {}
 
 ---@return integer|nil ped nil while the server has none for this player
@@ -57,15 +57,13 @@ function People.look(playerId)
 end
 
 --@ Somebody is put down at this place
----@return table place
-function People.land(playerId, at, dead)
-    local place = { at = at, dead = dead, till = GetGameTimer() + LANDED }
-    landed[playerId] = place
-    return place
+---@param body boolean Nobody else moves them, they stay there
+function People.land(playerId, at, body)
+    local ped = People.ped(playerId)
+    landed[playerId] = { at = at, own = ped and GetEntityCoords(ped) or at, body = body, till = GetGameTimer() + LANDED }
 end
 
----@return table|nil place Where they were put down a moment ago
-function People.landed(playerId)
+local function placeOf(playerId)
     local place = landed[playerId]
     if place and GetGameTimer() > place.till then
         landed[playerId] = nil
@@ -78,18 +76,36 @@ function People.forget(playerId)
     landed[playerId] = nil
 end
 
---@ Metres from at to a player. Someone who is carried is where their carrier is, and a body that was just put down can be where that
---@ was, their own place can be an old one
+local function placeNow(playerId, side)
+    local hold = Setup.book.held(playerId)
+    return GetEntityCoords(hold and People.ped(hold.carrier) or side.ped)
+end
+
+--@ Metres from at to a player. Someone who is carried is where their carrier is. A body that was just put down is where that was,
+--@ until the server has a new place of it
 ---@param side table What People.look returned for this player
 function People.gap(at, playerId, side)
-    local hold = Setup.book.held(playerId)
-    local ped = hold and People.ped(hold.carrier) or side.ped
-    local gap = #(at - GetEntityCoords(ped))
-    local place = not hold and side.dead and People.landed(playerId)
-    if place and place.dead then
+    local now = placeNow(playerId, side)
+    local gap = #(at - now)
+    local place = side.dead and not Setup.book.held(playerId) and placeOf(playerId)
+    if place and place.body and (#(now - place.own) < 1.0 or GetEntityAttachedTo(side.ped) ~= 0) then
         gap = math.min(gap, #(at - place.at))
     end
     return gap
+end
+
+--@ The least two players can be apart, with the places where they were put down a moment ago. Only for what is reported
+function People.least(playerId, me, targetId, other)
+    local mine, theirs = placeOf(playerId), placeOf(targetId)
+    local a, b = GetEntityCoords(me.ped), placeNow(targetId, other)
+    local least = #(a - b)
+    if mine then
+        least = math.min(least, #(mine.at - b))
+    end
+    if theirs then
+        least = math.min(least, #(a - theirs.at), mine and #(mine.at - theirs.at) or math.huge)
+    end
+    return least
 end
 
 --@ One of Config.Jobs, on duty when it has to be

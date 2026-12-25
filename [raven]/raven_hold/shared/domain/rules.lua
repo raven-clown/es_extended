@@ -4,8 +4,9 @@ HoldRules = {}
 
 local Rules, Check, Poses = HoldRules, HoldCheck, HoldPoses
 
---@ It is over after three looks too far apart, one alone can be lag. A look that is close enough takes back only one of them
-local STRIKES <const> = 3
+--@ ms too far apart until it is over. One look counts at most so much, it alone can be lag
+local AWAY <const> = 3000
+local ONE <const> = 1500
 --@ The game of both needs a moment to put them together, in ms. The carrier can run off meanwhile, in metres a second
 local SETTLE <const> = 4000
 local RUN <const> = 10
@@ -57,13 +58,15 @@ function Rules.takeover(options, hold, carrier, guarded, now)
     end
 end
 
---@ Whether it is over. hold.strikes counts the looks that were too far apart
+--@ Whether it is over. hold.away is the time they were too far apart, it goes down from the second look on that is close enough
 ---@param together boolean The game has the one attached to the other
 ---@param gap number Metres between them
----@param age number ms since it began
+---@param now number
 ---@return string|nil reason
 ---@return boolean|nil far This look found them too far apart
-function Rules.over(hold, me, other, together, gap, most, age, zone)
+function Rules.over(hold, me, other, together, gap, most, now, zone)
+    local age, passed = now - hold.since, math.min(now - hold.looked, ONE)
+    hold.looked = now
     if me.dead then
         return "carrier_dead"
     elseif hold.dead and not other.dead then
@@ -84,11 +87,14 @@ function Rules.over(hold, me, other, together, gap, most, age, zone)
         most = most + RUN * age / 1000
     end
     if together or gap <= most then
-        hold.strikes = math.max(hold.strikes - 1, 0)
+        hold.calm = hold.calm + 1
+        if hold.calm > 1 then
+            hold.away = math.max(hold.away - passed, 0)
+        end
         return nil, false
     end
-    hold.strikes = hold.strikes + 1
-    return hold.strikes >= STRIKES and "apart" or nil, true
+    hold.calm, hold.away = 0, hold.away + passed
+    return hold.away >= AWAY and "apart" or nil, true
 end
 
 ---@param raw any Config.Zones
