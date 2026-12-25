@@ -61,6 +61,26 @@ if not next(active) then
     return
 end
 
+--@ The game makes its own until the client got the density settings, so nobody counts before that
+local SETTLE <const> = 30000
+local loadedAt = {}
+
+AddEventHandler("esx:playerLoaded", function(playerId)
+    if type(source) ~= "number" then
+        loadedAt[tonumber(playerId)] = GetGameTimer()
+    end
+end)
+
+AddEventHandler("esx:playerLogout", function(playerId)
+    if tonumber(playerId) then
+        loadedAt[tonumber(playerId)] = nil
+    end
+end)
+
+AddEventHandler("playerDropped", function()
+    loadedAt[source] = nil
+end)
+
 Core.Ambient = {}
 
 ---@param kind number entity type
@@ -72,9 +92,13 @@ end
 ---@param playerId number
 ---@param kind number entity type
 ---@param model number
+---@param bucket number
 ---@return boolean refused
-function Core.Ambient.refuses(playerId, kind, model)
-    if Core.RateLimit(playerId, "ambient", BURST, REFILL)
+function Core.Ambient.refuses(playerId, kind, model, bucket)
+    local since <const> = loadedAt[playerId]
+
+    if not since or GetGameTimer() - since < SETTLE or (Core.PopulatedBuckets and Core.PopulatedBuckets[bucket])
+        or Core.RateLimit(playerId, "ambient", BURST, REFILL)
         or (settings.ExemptAdmins ~= false and Core.IsPlayerAdmin(playerId)) then
         return false
     end

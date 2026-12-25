@@ -31,6 +31,7 @@ local function boot(entities, extra)
     GetEntityModel = function(entity) return population[entity].model end
     GetEntityType = function(entity) return population[entity].kind end
     GetEntityPopulationType = function(entity) return population[entity].pop end
+    GetEntityRoutingBucket = function(entity) return population[entity].bucket or 0 end
     GetVehicleType = function() return "plane" end
     NetworkGetEntityOwner = function(entity) return population[entity].owner end
     exports = setmetatable({}, { __call = function() end })
@@ -49,8 +50,16 @@ local function boot(entities, extra)
     assert(load(text, "@anticheat.lua"))()
 end
 
-local function create(entity, kind, model, pop, owner, player)
-    population[entity] = { kind = kind, model = type(model) == "string" and hash(model) or model, pop = pop or 7, owner = owner or 7, player = player }
+local function loaded(...)
+    source = ""
+    for _, id in ipairs({ ... }) do
+        for _, fn in ipairs(handlers["esx:playerLoaded"] or {}) do fn(id) end
+    end
+    now = now + 30000
+end
+
+local function create(entity, kind, model, pop, owner, player, bucket)
+    population[entity] = { kind = kind, model = type(model) == "string" and hash(model) or model, pop = pop or 7, owner = owner or 7, player = player, bucket = bucket }
     for _, fn in ipairs(handlers.entityCreating) do fn(entity) end
 end
 
@@ -86,6 +95,19 @@ test("what_the_server_allowed_gets_through_a_set", function()
     eq({ cancelled, #reports }, { 0, 0 })
     create(4, 2, "jet")
     eq(cancelled, 1)
+    Core.AllowServerEntity("jet")
+    Core.AuthorizeEntity(7, "jet")
+    create(5, 2, "jet", 5, 9)
+    create(6, 2, "jet", 5)
+    eq({ cancelled, #reports }, { 3, 1 })
+    create(7, 2, "jet")
+    create(8, 2, "jet")
+    eq({ cancelled, #reports }, { 3, 1 }, "traffic did not use the permits up")
+end)
+
+test("sets_given_as_true_are_told", function()
+    boot({ BlockedSets = true })
+    eq({ #warnings, Core.BlockedSetModels }, { 1 })
 end)
 
 test("mistakes_in_the_sets_are_told", function()
@@ -113,11 +135,13 @@ end)
 test("only_more_than_the_quota_is_reported", function()
     convar = "false"
     boot({ Ambient = { Enabled = true, Burst = 3 } })
+    loaded(7)
     for i = 1, 3 do create(i, 2, "car", 5) end
     eq({ #reports, #tracked }, { 0, 3 })
     create(4, 1, "ped", 4)
     eq({ reports[1][1], reports[1][2], cancelled }, { 7, "entityAmbient", 0 })
     boot({ Ambient = { Enabled = true, Burst = 1, Block = true } })
+    loaded(7)
     create(1, 2, "car", 5)
     create(2, 2, "car", 5)
     eq({ #reports, cancelled, #tracked }, { 1, 1, 1 })
@@ -129,14 +153,31 @@ end)
 test("the_ambient_check_leaves_others_alone", function()
     convar = "false"
     boot({ Ambient = { Enabled = true, Burst = 1, Block = true } })
+    loaded(7, 8)
     admins[8] = true
     for i = 1, 5 do create(i, 2, "car", 5, 8) end
     for i = 6, 9 do create(i, 1, "ped", 6, 7, true) end
     for i = 10, 13 do create(i, 2, "car", 5, 0) end
-    Core.AuthorizeEntity(7, "car", 4)
-    for i = 14, 17 do create(i, 2, "car", 5) end
     for i = 18, 21 do create(i, 2, "car", 7) end
+    Core.PopulatedBuckets = { [3] = true }
+    for i = 22, 25 do create(i, 2, "car", 5, 7, nil, 3) end
     eq({ #reports, cancelled }, { 0, 0 })
+end)
+
+test("nobody_counts_until_the_client_had_time_to_turn_its_own_off", function()
+    convar = "false"
+    boot({ Ambient = { Enabled = true, Burst = 1, Block = true } })
+    for i = 1, 5 do create(i, 2, "car", 5) end
+    loaded(7)
+    now = now - 1
+    for i = 6, 10 do create(i, 2, "car", 5) end
+    eq(#reports, 0)
+    now = now + 1
+    for i = 11, 12 do create(i, 2, "car", 5) end
+    eq(#reports, 1)
+    for _, fn in ipairs(handlers["esx:playerLogout"]) do fn(7) end
+    for i = 13, 18 do create(i, 2, "car", 5) end
+    eq(#reports, 1, "back in the character selection")
 end)
 
 test("traffic_of_a_kind_that_is_not_watched_is_not_touched", function()

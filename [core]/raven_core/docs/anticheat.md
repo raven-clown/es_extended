@@ -111,15 +111,15 @@ exports.raven_core:authorizeEntity(playerId, `prop_box`, 3, 30000) -- three with
 | --- | --- |
 | `hugeVehicles` | Planes, airships and the submarine, 35 meters and longer. The game makes some of these itself, they stay away too |
 | `hugeScenery` | Ships, dock cranes, big wheels and windmills |
-| `trackPieces` | Ramps, loops, tubes and road pieces of the stunt races |
+| `trackPieces` | Ramps, loops, tubes, road pieces, building blocks and giant balls of the stunt races, jumps of the arena |
 
 The lists are in `config/server/modelsets.lua`. Change them, or add one of your own and turn it on by its name. A player who tries is reported as `entityModel`, which stays a log until `Actions` names it. Unlike `BlockedModels`, a list lets through what `authorizeEntity` or `allowServerEntity` allowed, so a race script can keep its track.
 
 ### Random peds and traffic
 
-The rules per type only look at entities a script created. `Entities.Ambient` looks at the rest: peds and vehicles that say the game made them, on a server where the game makes none. It is off by default and only works without random peds and traffic. The core sees that by `onesync_population false` in server.cfg, or by the values of `Config.Multipliers` all being 0. When a script of yours turns them off, set `Ambient.TurnedOff = true`. In every other case the check stays off and the console says so.
+`Entities.Ambient` limits random peds and vehicles on servers that have none. It is off by default and only works without random peds and traffic. The core sees that by `onesync_population false` in server.cfg, or by the values of `Config.Multipliers` all being 0. When a script of yours turns them off, set `Ambient.TurnedOff = true`. In every other case the check stays off and the console says so.
 
-A few can still come from the game or from a script that lets go of an entity at once, so `Burst` and `Refill` give each player a quota. Over it the player is reported as `entityAmbient`, a log until `Actions` names it. `Block = true` also refuses them.
+A few can still come from the game, so `Burst` and `Refill` give each player a quota. Over it the player is reported as `entityAmbient`, a log until `Actions` names it. `Block = true` also refuses them. The first 30 seconds after a character is loaded do not count, and neither do dimensions with `population = true`.
 
 ### Cleaning up after a cheater
 
@@ -127,7 +127,7 @@ A few can still come from the game or from a script that lets go of an entity at
 
 These stay: entities made with `ESX.OneSync` or `CreateVehicleServerSetter`, entities allowed with `authorizeEntity`, and vehicles another player sits in.
 
-Two things look the same as an entity of the player and go too:
+With `Entities.Ambient` on, the random peds and vehicles of that player go as well. Two things look the same as an entity of the player and go too:
 
 - What a server script creates with `CreateObject`, `CreatePed` or `CreateVehicle`, because the game of a player close by creates it. Allow it right before: `exports.raven_core:allowServerEntity(model)`
 - Props of the map the player knocked loose
@@ -136,7 +136,7 @@ Leave it off when one of your scripts creates vehicles that players own on their
 
 ## Weapons on every hit
 
-The scan sees the weapon in hand every 3 seconds. `Weapons.OnHit` also looks at every hit. It is off by default:
+`Weapons.OnHit` checks the weapon of every hit. It is off by default:
 
 ```lua
 OnHit = { Enabled = true, Hits = 3, Window = 30000, Grace = 5000, Block = false },
@@ -146,7 +146,8 @@ OnHit = { Enabled = true, Hits = 3, Window = 30000, Grace = 5000, Block = false 
 
 - Hits by peds, which come from the game of a player close by
 - Vehicle weapons, collisions and fire
-- A weapon the server took away less than `Grace` ms ago
+- A weapon the server took away less than `Grace` ms ago, and every weapon for that long after a character is loaded
+- Bombs and mines that go off after the player has none left
 - Weapons in `Whitelist`, admins, and players exempted with `'weapon'`
 
 It does nothing with `Config.CustomInventory`, the core does not know who owns which weapon then.

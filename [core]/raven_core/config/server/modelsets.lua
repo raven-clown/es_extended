@@ -14,7 +14,7 @@ Config.ModelSets = {
         'prop_ld_ferris_wheel', 'prop_windmill_01',
     },
 
-    --@ Large ramps, loops, tubes and road pieces of the stunt races. Leave it off when a race script on the client builds with them
+    --@ Large ramps, loops, tubes, road pieces, building blocks and giant balls of the stunt races, jumps of the arena. Leave it off when a race script on the client builds with them
     trackPieces = {
         'stt_prop_ramp_adj_hloop', 'stt_prop_ramp_adj_loop', 'stt_prop_ramp_jump_l', 'stt_prop_ramp_jump_xl', 'stt_prop_ramp_jump_xxl',
         'stt_prop_ramp_multi_loop_rb', 'stt_prop_ramp_spiral_l', 'stt_prop_ramp_spiral_l_l', 'stt_prop_ramp_spiral_l_m',

@@ -805,13 +805,16 @@ if entities.Enabled ~= false then
             return
         end
 
-        if take(serverPermits, model & 0xFFFFFFFF) then
-            uncounted[entity] = true
-            return
-        end
+        --@ A permit is for what a script creates, traffic of the same model must not use it up
+        if scripted then
+            if take(serverPermits, model & 0xFFFFFFFF) then
+                uncounted[entity] = true
+                return
+            end
 
-        if take(authorized[owner], model & 0xFFFFFFFF) then
-            return
+            if take(authorized[owner], model & 0xFFFFFFFF) then
+                return
+            end
         end
 
         if set then
@@ -825,7 +828,7 @@ if entities.Enabled ~= false then
         end
 
         if ambient then
-            if Core.Ambient.refuses(owner, kind, model) then
+            if Core.Ambient.refuses(owner, kind, model, GetEntityRoutingBucket(entity)) then
                 CancelEvent()
             elseif Core.Leftovers then
                 Core.Leftovers.expect(entity, owner)

@@ -118,8 +118,8 @@ Config.AntiCheat = {
         Whitelist = {
             -- [`WEAPON_PETROLCAN`] = true,
         },
-        --@ Looks at every hit as well, for a weapon that is put away before the next scan round. Reason weaponHit
-        --@ Peds, vehicle weapons and collisions do not count. true = on with the values below
+        --@ Checks the weapon of every hit. Reason weaponHit
+        --@ Peds, vehicle weapons, collisions and bombs that go off later do not count. true = on with the values below
         OnHit = {
             Enabled = false,
             Hits = 3, --@ Hits with weapons that are not in the loadout before a flag
@@ -317,9 +317,9 @@ Config.AntiCheat = {
         BlockedSets = {
             hugeVehicles = false, --@ Planes, airships and the submarine, also those the game makes itself
             hugeScenery = false, --@ Ships, dock cranes, big wheels and windmills
-            trackPieces = false, --@ Ramps, loops and tubes of the stunt races
+            trackPieces = false, --@ Ramps, loops, tubes, building blocks and giant balls of the stunt races, jumps of the arena
         },
-        --@ Peds and vehicles that say the game made them, which the rules below do not look at. Reason entityAmbient
+        --@ Limits random peds and vehicles on servers that have none. Reason entityAmbient
         --@ Only for servers without random peds and traffic (onesync_population false, or Config.Multipliers all 0). With them it stays off and the console says so
         Ambient = {
             Enabled = false,

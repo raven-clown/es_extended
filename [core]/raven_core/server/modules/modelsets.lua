@@ -4,8 +4,14 @@ local entities <const> = settings.Entities or {}
 ---@return table? models [hash, signed and unsigned] = name of the set, nil when no set is on
 local function read()
     local models = {}
+    local sets = entities.BlockedSets or {}
 
-    for name, on in pairs(entities.BlockedSets or {}) do
+    if type(sets) ~= "table" then
+        Console.warning("anticheat", "Entities.BlockedSets is a list like { hugeVehicles = true }, nothing is blocked")
+        return nil
+    end
+
+    for name, on in pairs(sets) do
         local set = (Config.ModelSets or {})[name]
 
         if on and type(set) ~= "table" then

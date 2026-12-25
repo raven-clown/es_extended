@@ -138,6 +138,16 @@ test("a_report_is_a_log_until_its_reason_is_named", function()
     eq(#dropped, 1)
 end)
 
+test("a_burst_of_reports_kicks_once", function()
+    boot({ Actions = { crafting = "kick" } })
+    for _ = 1, 50 do eq(Core.Report(7, "crafting", "x"), true) end
+    eq({ #dropped, #printed }, { 1, 2 })
+    source = 7
+    TriggerEvent("playerDropped")
+    Core.Report(7, "crafting", "x")
+    eq(#dropped, 2, "the next player with this id")
+end)
+
 test("reports_during_the_cooldown_become_one_line_at_its_end", function()
     boot({})
     local timers = {}

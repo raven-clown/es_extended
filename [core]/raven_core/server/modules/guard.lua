@@ -448,6 +448,8 @@ end
 local flagged = {}
 --@ [playerId][reason] = { count, details, action } of reports that came during the cooldown
 local held = {}
+--@ [playerId][reason] = true once a report kicked or banned, a burst of them must not do it again before the player is gone
+local punished = {}
 local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown or 10000
 local actions <const> = Config.AntiCheat and Config.AntiCheat.Actions or {}
 
@@ -567,7 +569,7 @@ AddEventHandler("playerDropped", function()
     local playerId <const> = source
     local player <const> = held[playerId]
 
-    held[playerId], flagged[playerId] = nil, nil
+    held[playerId], flagged[playerId], punished[playerId] = nil, nil, nil
 
     if player then
         for reason, entry in pairs(player) do
@@ -597,6 +599,18 @@ function Core.Report(playerId, reason, detail)
 
     action = action or "log"
     detail = detail and tostring(detail):sub(1, 500) or nil
+
+    if action ~= "log" then
+        local done = punished[playerId]
+
+        if done and done[reason] then
+            return true
+        end
+
+        done = done or {}
+        done[reason] = true
+        punished[playerId] = done
+    end
 
     if not Core.Flag(playerId, reason, detail, action) then
         hold(playerId, reason, detail, action)

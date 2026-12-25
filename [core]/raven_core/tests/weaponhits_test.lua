@@ -114,6 +114,33 @@ test("hits_of_peds_are_not_the_players", function()
     eq(#reports, 1, "the event names the player")
 end)
 
+test("a_bomb_that_goes_off_later_is_no_cheat", function()
+    boot(true)
+    ESX.GetWeaponFromHash = function() return { name = "WEAPON_STICKYBOMB", throwable = true } end
+    Core.WeaponLost(7, "WEAPON_STICKYBOMB")
+    now = now + 20000
+    hand[7] = nil
+    hit(5, { damageType = 2, parentGlobalId = 700 })
+    eq(#reports, 0)
+    hand[7] = PISTOL
+    hit(3, { damageType = 2, parentGlobalId = 700 })
+    eq(#reports, 1, "in the hand it counts")
+end)
+
+test("a_new_character_starts_over", function()
+    boot(true)
+    hit(2)
+    source = ""
+    handlers["esx:playerLoaded"](7)
+    hit(5)
+    eq(#reports, 0, "grace for everything the last one had")
+    now = now + 5000
+    hit(2)
+    eq(#reports, 0)
+    hit(1)
+    eq(#reports, 1)
+end)
+
 test("a_name_that_does_not_hold_up_excuses_nobody", function()
     for _, id in ipairs({ 555, 556, 800, 12345 }) do
         boot(true)

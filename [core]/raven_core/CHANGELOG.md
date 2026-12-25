@@ -13,7 +13,8 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 All four are off, and the three reasons stay a log until `Actions` names them
 
 ### Changed
-- `report` answers `true` during the cooldown too, so the resource that asked does not print a line of its own each time. What came meanwhile is written as one line at the end of the cooldown
+- `report` answers `true` during the cooldown too, so the resource that asked does not print a line of its own each time. What came meanwhile is written as one line at the end of the cooldown, or when the player leaves
+- A `kick` or `ban` that `Actions` names for a reported reason happens once per player, also when many reports come at the same moment
 
 ## [3.11.0] - 2026-12-25
 

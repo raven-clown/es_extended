@@ -38,7 +38,7 @@ for hash, value in pairs(weapons.Whitelist or {}) do
     end
 end
 
---@ [playerId] = { since, count } and [playerId][weapon name] = time
+--@ [playerId] = { since, count } and [playerId][weapon name, or all] = time
 local hits, lost = {}, {}
 
 ---The server took this weapon away, a shot that was already on its way is not a cheat
@@ -73,7 +73,8 @@ local function isShooter(playerId, data, hash, weapon)
     if data.damageType ~= ON_PLAYER and (data.parentGlobalId or 0) ~= 0 then
         local source = NetworkGetEntityFromNetworkId(data.parentGlobalId)
 
-        if source == ped and weapon then
+        --@ A bomb goes off long after the last one left the loadout, so for these only the hand counts
+        if source == ped and weapon and not weapon.throwable then
             return true
         elseif isTheirPed(source, playerId, hash) then
             return false
@@ -118,9 +119,10 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     end
 
     local now = GetGameTimer()
-    local lostAt = weapon and lost[sender] and lost[sender][weapon.name]
+    local gone = lost[sender]
+    local lostAt = gone and math.max(gone.all or 0, weapon and gone[weapon.name] or 0) or 0
 
-    if lostAt and now - lostAt < GRACE or not isShooter(sender, data, hash, weapon)
+    if lostAt > 0 and now - lostAt < GRACE or not isShooter(sender, data, hash, weapon)
         or (settings.ExemptAdmins ~= false and Core.IsPlayerAdmin(sender))
         or (Core.IsAntiCheatExempt and Core.IsAntiCheatExempt(sender, "weapon", now)) then
         return
@@ -137,6 +139,16 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     end
 
     Core.Report(sender, "weaponHit", ("%s, %d hits without owning it"):format(weapon and weapon.name or hash, total))
+end)
+
+--@ Another character has another loadout
+AddEventHandler("esx:playerLoaded", function(playerId)
+    playerId = tonumber(playerId)
+
+    if playerId and type(source) ~= "number" then
+        hits[playerId] = nil
+        lost[playerId] = { all = GetGameTimer() }
+    end
 end)
 
 AddEventHandler("playerDropped", function()
