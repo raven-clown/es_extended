@@ -2,6 +2,11 @@
 
 All notable changes to raven_stealjobs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- While raven_police runs, an alert is a case on its board and not a message to every officer. In a config you already changed, copy `Config.Hooks.Alert` from the new `config.functions.server.lua`, without it alerts work as before
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

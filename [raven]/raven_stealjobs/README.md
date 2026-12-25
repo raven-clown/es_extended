@@ -35,7 +35,7 @@ The server does not know the props of the map. It checks that the coords a playe
 - raven_core 3.7.0 or newer
 - [raven_lib](../../[core]/raven_lib/README.md) 1.6.0 or newer
 - oxmysql
-- Optional: [raven_notify](../raven_notify/README.md) 1.2.0 or newer for the texts, keys to hold, the bar and sounds, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.1 or newer
+- Optional: [raven_notify](../raven_notify/README.md) 1.2.0 or newer for the texts, keys to hold, the bar and sounds, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.1 or newer, [raven_police](../raven_police/README.md), which has the alerts as cases on its board
 
 ## Install
 
