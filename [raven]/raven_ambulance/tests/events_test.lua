@@ -136,6 +136,47 @@ test("the team is asked, not everybody, and not again at once", function()
     eq({ W.count("call", 2), W.told(1) }, { 1, "call_wait" })
 end)
 
+test("a press counts when only the numbers on the screen changed in the meantime", function()
+    start()
+    W.out.setMode(1, battle())
+    W.kill(1)
+    local seen = stamp()
+    W.out.setMode(1, battle(function(mode)
+        mode.actions[3].count = { 2, 3 }
+    end))
+    W.press(1, PLUS + 3, seen)
+    eq({ W.event("chose") }, { 1, "battle", "vote", "custom" })
+end)
+
+test("a press does not count when another button is there now, or it costs something else", function()
+    for i, change in ipairs({
+        function(mode) mode.actions[3], mode.actions[4] = mode.actions[4], mode.actions[3] end,
+        function(mode) mode.actions[3].id = "skip" end,
+        function(mode) mode.actions[3].fee = 500 end,
+        function(mode) mode.name = "final" end,
+    }) do
+        start()
+        W.out.setMode(1, battle())
+        W.kill(1)
+        local seen = stamp()
+        W.out.setMode(1, battle(change))
+        W.press(1, PLUS + 3, seen)
+        eq({ W.event("chose") }, {}, "number " .. i)
+    end
+end)
+
+test("the pause of asking for help stays when the screen changes", function()
+    start()
+    W.out.setMode(1, battle())
+    W.kill(1)
+    W.press(1, PLUS + 2, stamp())
+    W.out.setMode(1, battle(function(mode)
+        mode.actions[3].count = { 2, 3 }
+    end))
+    W.press(1, PLUS + 2, stamp())
+    eq({ W.count("call", 2), W.told(1) }, { 1, "call_wait" })
+end)
+
 test("leaving ends the mode and wakes them at a hospital", function()
     start()
     W.out.setMode(1, battle())
@@ -231,6 +272,50 @@ test("the team sees who still stands", function()
     local n = W.count("team", 1)
     W.seconds(10)
     eq(W.count("team", 1), n)
+end)
+
+test("a vote that arrives while a hook is thinking does not lose the press", function()
+    start(nil, function(hooks)
+        hooks.WillRevive = function()
+            Wait(500)
+            return true
+        end
+        hooks.WillCall = function()
+            Wait(500)
+            return true
+        end
+    end)
+    W.out.setMode(1, battle())
+    W.kill(1)
+    W.seconds(6)
+    W.press(1, PLUS + 2, stamp())
+    W.press(1, PLUS + 2, stamp())
+    W.press(1, PLUS + 1, stamp())
+    W.out.setMode(1, battle(function(mode)
+        mode.actions[3].count = { 2, 3 }
+    end))
+    W.seconds(3)
+    eq({ W.isDead(1), W.count("call", 2) }, { false, 1 })
+    W.kill(1)
+    eq(select(2, W.screen(1)).lives, 1)
+end)
+
+test("a button that was turned off while a hook is thinking does nothing", function()
+    start(nil, function(hooks)
+        hooks.WillRevive = function()
+            Wait(500)
+            return true
+        end
+    end)
+    W.out.setMode(1, battle())
+    W.kill(1)
+    W.seconds(6)
+    W.press(1, PLUS + 1, stamp())
+    W.out.setMode(1, battle(function(mode)
+        mode.actions[1].on = false
+    end))
+    W.seconds(3)
+    eq({ W.isDead(1), select(2, W.screen(1)).lives }, { true, 2 })
 end)
 
 test("a hook that says no keeps the life", function()

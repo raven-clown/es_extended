@@ -95,7 +95,7 @@ On the server. What changes something answers `true`, or `false` and why. Call `
 | Export | |
 | --- | --- |
 | `isDown(player)` | |
-| `getDown(player)` | `nil` or `{ id, playerId, identifier, name, since, till, left, kind, coords, cause, killer, called, mode }`. `killer` is a player id, and only there when the server saw who it was |
+| `getDown(player)` | `nil` or `{ id, playerId, identifier, name, since, till, left, kind, coords, cause, killer, called, mode }`. `killer` is a player id. It is `nil` when nobody did it, for example after a fall, fire, drowning, a car without a driver or their own weapon, when the game does not name the source, when that player already left, and for a death from before a restart |
 | `revive(player, options)` | Brings somebody back. `options`: `by` a player id, `how` is `"admin"`, `"item"` or `"script"`, `health` and `armour` in percent, `at` a vector4, `place` a text for the case |
 | `heal(player, options)` | For somebody who is not down. `health` in percent on top, `armour` in percent |
 | `setMode(player, mode)` | The buttons and places of an event, see below |

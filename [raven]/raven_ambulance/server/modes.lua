@@ -5,13 +5,27 @@ MedicModes = {}
 
 local Modes, Mode = MedicModes, MedicMode
 
---@ { [playerId] = { mode, used, owner, stamp } }
+--@ { [playerId] = { mode, used, askAgain, owner, stamp } } askAgain is when the team can be asked again, stamp changes with the buttons
 local modes = {}
 local stamps = 0
 
 ---@return table|nil { mode, used, owner, stamp }
 function Modes.of(playerId)
     return modes[playerId]
+end
+
+--@ Whether a press on the screen before still means the same
+local function sameButtons(a, b)
+    if #a.actions ~= #b.actions then
+        return false
+    end
+    for i, action in ipairs(a.actions) do
+        local other = b.actions[i]
+        if action.id ~= other.id or action.kind ~= other.kind or action.fee ~= other.fee then
+            return false
+        end
+    end
+    return true
 end
 
 ---@param raw table see README
@@ -29,8 +43,12 @@ function Modes.set(playerId, raw, owner)
     --@ The same event again only changes the screen, whoever is out of lives stays out
     local same = before and before.mode.name == mode.name
     mode.till = mode.ends and os.time() + mode.ends or nil
+    if same and sameButtons(before.mode, mode) then
+        before.mode = mode
+        return true
+    end
     stamps = stamps + 1
-    modes[playerId] = { mode = mode, used = same and before.used or 0, owner = owner, stamp = stamps }
+    modes[playerId] = { mode = mode, used = same and before.used or 0, askAgain = same and before.askAgain or nil, owner = owner, stamp = stamps }
     return true
 end
 

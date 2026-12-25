@@ -103,11 +103,13 @@ function Calls.team(playerId, down, entry)
     if (entry.askAgain or 0) > now then
         return false, "call_wait"
     end
+    --@ Taken before the hook waits, a second press in the meantime does nothing
+    entry.askAgain = now + settings.events.ask
     local ok, why = allowed(playerId, "team")
     if not ok then
+        entry.askAgain = nil
         return false, why
     end
-    entry.askAgain = now + settings.events.ask
     for _, memberId in ipairs(entry.mode.team) do
         if memberId ~= playerId and not Down.of(memberId) and GetPlayerName(memberId) then
             send(memberId, down, playerId, "team")

@@ -352,8 +352,8 @@ function Down.act(playerId, index, stamp, help)
     if not down or not entry or entry.stamp ~= stamp or not action then
         return false, "not_now"
     end
-    local mode, name = entry.mode, entry.mode.name
-    local why, early = Mode.refuses(mode, action, entry.used, Down.lain(down) + 1)
+    local name = entry.mode.name
+    local why, early = Mode.refuses(entry.mode, action, entry.used, Down.lain(down) + 1)
     if why then
         if early and early > 5 then
             Config.FrameworkFlag(playerId, ("pressed %s of %s %d s too early"):format(action.id, name, math.floor(early)))
@@ -374,7 +374,7 @@ function Down.act(playerId, index, stamp, help)
                 if Modes.of(playerId) ~= entry then
                     return false, "not_now"
                 elseif not leaves then
-                    local again = Mode.refuses(mode, action, entry.used, Down.lain(down) + 1)
+                    local again = Mode.refuses(entry.mode, entry.mode.actions[index], entry.used, Down.lain(down) + 1)
                     if again then
                         return false, again
                     end

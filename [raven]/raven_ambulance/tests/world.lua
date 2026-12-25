@@ -790,7 +790,9 @@ end
 
 --@ A button of the screen, by its name
 function W.press(id, name, stamp)
-    W.events["raven_ambulance:ask"](id, MedicWire.ASK[name] or name, stamp)
+    CreateThread(function()
+        W.events["raven_ambulance:ask"](id, MedicWire.ASK[name] or name, stamp)
+    end)
     W.run(50)
 end
 
