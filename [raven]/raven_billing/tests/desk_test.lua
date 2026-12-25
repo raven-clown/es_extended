@@ -719,3 +719,37 @@ test("many debtors: collecting stays within what is allowed at once, and everybo
     end
     eq({ done, most, W.unfinished() }, { 78, 4, 0 })
 end)
+
+test("nobody is forgotten who gets in line while others are being served", function()
+    for _, gap in ipairs({ 40, 300, 700 }) do
+        for _, atOnce in ipairs({ 1, 4 }) do
+            H.start(function(config)
+                config.Collect.atOnce = atOnce
+            end)
+            for i = 3, 22 do
+                W.character("p" .. i, 5000, 0)
+                W.enter(i, "p" .. i)
+            end
+            W.run(3000)
+            local collect = BillDebtors.collect
+            BillDebtors.collect = function(...)
+                Wait(900)
+                collect(...)
+            end
+            for i = 3, 22 do
+                CreateThread(function()
+                    W.out.create(i, { amount = 1000, minutes = 0 })
+                end)
+                W.run(gap)
+            end
+            W.run(60 * 1000)
+            local left = {}
+            for i = 3, 22 do
+                if W.players[i].cash ~= 4000 then
+                    left[#left + 1] = i
+                end
+            end
+            eq(left, {}, ("%d at once, one every %d ms"):format(atOnce, gap))
+        end
+    end
+end)

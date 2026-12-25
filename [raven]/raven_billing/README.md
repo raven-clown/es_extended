@@ -116,9 +116,10 @@ A bank asks the same way. For raven_banking put this into its `config.functions.
 
 ```lua
 Config.Hooks.WillMove = function(playerId, action, account, amount, target)
-    if action == "transfer" and GetResourceState("raven_billing") == "started" then
+    --@ Money of an agency is not theirs. What leaves savings is not in cash and main account
+    if action == "transfer" and account.kind ~= "agency" and GetResourceState("raven_billing") == "started" then
         local ok, blocked, text = pcall(function()
-            return exports.raven_billing:isBlocked(playerId, "bank", amount)
+            return exports.raven_billing:isBlocked(playerId, account.kind == "main" and "bank" or "savings", amount)
         end)
         if ok and blocked then
             return false, text

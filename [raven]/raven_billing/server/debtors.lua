@@ -143,8 +143,8 @@ local function aside(run, ...)
     end)
 end
 
---@ Whoever waits for their turn, and the place of the first one
-local line, first = {}, 1
+--@ Whoever waits for their turn, and the places of the first and the last one. # can not count a list that starts empty
+local line, first, last = {}, 1, 0
 
 --@ As many as Config.Collect.atOnce at the same time, the next one starts as soon as one is done
 local function work()
@@ -168,8 +168,8 @@ local function work()
             end)
         end
     end
-    if not line[first] then
-        line, first = {}, 1
+    if first > last then
+        line, first, last = {}, 1, 0
     end
 end
 
@@ -217,7 +217,8 @@ local function look(debtor, now)
     debtor.want = why or debtor.want
     if debtor.want and Debtors.collect and not debtor.busy and not debtor.inLine then
         debtor.inLine = true
-        line[#line + 1] = debtor
+        last = last + 1
+        line[last] = debtor
         work()
     end
 end
