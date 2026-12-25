@@ -29,6 +29,13 @@ Config.Hooks.WillMove = function(playerId, action, account, amount, target)
     return true
 end
 
+--@ A transfer that repeats out of the main account only goes out while its player is here. Return true when one out of another account
+--@ has to wait for the player as well. By default that is savings that go to somebody else while raven_billing runs, because
+--@ WillMove can only ask about open bills of somebody who is here
+Config.Hooks.WaitsForOwner = function(account, target)
+    return account.kind == "personal" and target.owner ~= account.owner and GetResourceState("raven_billing") == "started"
+end
+
 --@ Before a new account of the kind is opened
 Config.Hooks.WillCreate = function(playerId, kind)
     return true

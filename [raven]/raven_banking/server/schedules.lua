@@ -11,6 +11,10 @@ local EVERY <const> = math.max(5, tonumber(Config.Settle.every) or 60)
 local PART <const> = 50
 local TIMES_MOST <const> = 1000
 
+--@ Money of a gang that waits because nobody can say who is in it: since when, and whether the console said so
+local unsure, warned = nil, false
+local PATIENCE <const> = 600
+
 --@ Players whose waiting ones could not be woken up because the database did not answer
 local asleep = {}
 
@@ -114,6 +118,24 @@ end
 --@ What ends it for good. Everything else is only a date without a payment
 local ENDS <const> = { gone = true, target_gone = true, no_right = true }
 
+--@ Whether it only goes out while the player it belongs to is here
+local function needs(row, account)
+    if account.kind == "main" then
+        return true
+    end
+    local other = Accounts.find(row.target)
+    return other ~= nil and RavenHooks.ask("WaitsForOwner", false, Desk.shown(account), Desk.shown(other)) == true
+end
+
+local function hesitate()
+    unsure = unsure or os.time()
+    if not warned and os.time() - unsure >= PATIENCE then
+        warned = true
+        Console.warning("schedules", "transfers that repeat out of the account of a gang wait, because the gangs can not be asked who is in them")
+    end
+    return nil, "not_ready"
+end
+
 --@ Does the date that is due, if there is one
 ---@param inside boolean|nil The player it belongs to is waiting for it right now
 ---@return boolean|nil ok, string|nil why, any
@@ -127,8 +149,8 @@ local function step(id, inside)
         Config.DatabaseScheduleState(id, Office.ON, Office.OVER)
         return false, "gone"
     end
-    local account = Config.DatabaseAccountOf(row.account)
-    if account and account.kind == "main" and not player then
+    local account = Accounts.tidy(Config.DatabaseAccountOf(row.account))
+    if account and not player and needs(row, account) then
         Config.DatabaseAway(row.uid, id)
         --@ They may have come in the meantime
         if Config.FrameworkPlayerOf(person.identifier) then
@@ -140,9 +162,13 @@ local function step(id, inside)
     if ok == nil then
         return nil, why
     end
-    local doubt = why == "no_right" and account and Members.doubt(person, account, "transfer")
+    local channel = why == "no_right" and account and book.channel(row.channel)
+    local doubt = channel and Members.doubt(person, account, "transfer", channel.rules.features)
     if doubt == "unsure" then
-        return nil, "not_ready"
+        return hesitate()
+    end
+    if account and Rights.gangOf(account.owner) then
+        unsure, warned = nil, false
     end
     local rule = book.features.schedule or {}
     local turned = { state = Office.ON, due = Office.next(row.first, row.every, os.time()), times = row.times, misses = 0 }

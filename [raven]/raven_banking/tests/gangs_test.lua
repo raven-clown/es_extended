@@ -617,6 +617,70 @@ test("schedule: ends with the account when the gang is gone for good", function(
     eq({ W.schedules[id].state, theirs().state, bank(KIM) }, { BankOffice.STOPPED, M.CLOSED, 100100 })
 end)
 
+test("schedule: stops when gangs are switched off for its channel, and is not looked at for ever", function()
+    start(repeating)
+    local id = daily()
+    W.saveAll()
+    again(function(config)
+        repeating(config)
+        config.Channels.phone.features = config.Channels.phone.features or {}
+        config.Channels.phone.features.gang = false
+    end)
+    W.run(DAY * 1000 + 120000)
+    eq({ W.schedules[id].state, bank(KIM) }, { BankOffice.STOPPED, 100100 })
+end)
+
+test("schedule: says once in the console that it waits for the gangs, and again when it happens again", function()
+    start(repeating)
+    daily()
+    local lines, warning = {}, Console.warning
+    Console.warning = function(part, text, ...)
+        if part == "schedules" then
+            lines[#lines + 1] = text:format(...)
+        end
+        return warning(part, text, ...)
+    end
+    for round = 1, 2 do
+        script.ready = false
+        W.run(2 * DAY * 1000)
+        eq(#lines, round)
+        script.ready = true
+        W.run(DAY * 1000)
+        eq(#lines, round)
+    end
+    Console.warning = warning
+end)
+
+test("schedule: savings for somebody else wait for the player while bills are asked for", function()
+    local owes = true
+    start(function(config)
+        repeating(config)
+        W.running.raven_billing = true
+        exports.raven_billing = { isBlocked = function(_, _, act)
+            return act == "savings" and owes, "Pay your bills first"
+        end }
+    end)
+    local _, savings = out("create", OMAR, "personal", {})
+    local _, other = out("create", OMAR, "personal", {})
+    assert(out("add", savings, 5000))
+    owes = false
+    local ok, id = out("addSchedule", OMAR, savings, out("getAccount", "main:kim").number, 100, { every = "daily", channel = "phone" })
+    assert(ok, tostring(id))
+    assert(out("addSchedule", OMAR, savings, other, 100, { every = "daily", channel = "phone" }))
+    eq({ balance(savings), bank(KIM) }, { 4800, 100100 })
+    owes = true
+    W.quit(OMAR)
+    W.run(3 * DAY * 1000 + 120000)
+    eq({ bank(KIM), W.schedules[id].state, W.schedules[id].misses }, { 100100, BankOffice.ON, 0 })
+    eq(balance(other), 400, "what stays with the player goes on")
+    W.enter(OMAR, "omar")
+    W.run(120000)
+    eq({ bank(KIM), W.schedules[id].misses }, { 100100, 1 })
+    owes = false
+    W.run(DAY * 1000 + 120000)
+    eq(bank(KIM), 100200)
+end)
+
 test("hook: open bills hold back what leaves the main account, not bills and not other accounts", function()
     start(function()
         W.running.raven_billing = true
@@ -670,6 +734,23 @@ test("hook: open bills hold back savings that go to somebody else, not what stay
 end)
 
 --@ When a gang is gone
+
+test("gone: for good, but nobody could be asked in that moment: it is tried again after ten minutes", function()
+    start()
+    local number = filled()
+    disband(7)
+    local saved = script.getInfo
+    script.getInfo = function()
+        error("broken")
+    end
+    remove(7)
+    W.run(11 * 60000)
+    script.getInfo = saved
+    eq(balance(number), 50000)
+    W.run(11 * 60000)
+    eq(theirs().state, M.CLOSED)
+    clean(ALL + 50000)
+end)
 
 test("gone: the money waits while the gang can come back, and is there when it does", function()
     start()

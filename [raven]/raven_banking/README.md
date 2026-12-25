@@ -226,7 +226,7 @@ gangs = {
 
 While a gang that was disbanded can still come back, nobody gets at the money. When it is gone for good, what is left goes to whoever led it last and the account closes. `rest = "job:police"` or the number of an account sends it there, `false` leaves it where it is. A frozen account waits until it is free again. `days` is for a gang that disappeared while the bank was stopped, keep it longer than the days a gang can be brought back. The console says when that time starts. A gang whose type you took out of raven_gangsystem looks the same, so put the type back within these days or set `rest = false` before.
 
-Transfers that repeat rest while the gang is disbanded and go on when it is back. While raven_gangsystem is stopped or still loading they wait, and nothing happens to the money of a gang.
+Transfers that repeat rest while the gang is disbanded and go on when it is back. While raven_gangsystem is stopped or still loading they wait, and nothing happens to the money of a gang. With the switch `gang` off they stop for good at their next date.
 
 Another gang script goes into `config/functions/config.gangs.server.lua`, nothing else has to change for it. Mind the difference between `false`, there is no such gang, and `nil`, it can not be said right now.
 
@@ -381,7 +381,7 @@ It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, nu
 
 `config/functions/config.functions.server.lua` has the rules that hold: `WillOpen`, `WillMove`, `WillCreate`, `WillClose`, `WillInvite` and `WillPrint` can say no with a reason, `Fee` changes what it costs, `CanBeSeen` hides somebody from the list of players close by. `Opened`, `Closed`, `Moved`, `Created`, `Joined` and `ClosedAccount` run afterwards.
 
-`WillMove` asks raven_billing out of the box, while it runs, whether somebody with open bills may send money out of their main account or their savings to others. Between their own accounts it goes as before. If you keep your old file, copy that part over.
+`WillMove` asks raven_billing out of the box, while it runs, whether somebody with open bills may send money out of their main account or their savings to others. Between their own accounts it goes as before. Transfers that repeat out of savings to somebody else wait for the player then, see `WaitsForOwner`. If you keep your old file, copy both over.
 
 `config/functions/config.gangs.server.lua` asks the gangs who is in them and what a member may do.
 

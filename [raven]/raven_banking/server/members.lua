@@ -42,10 +42,11 @@ end
 
 --@ Whether somebody only has no right in the account of a gang because of how things are with the gang right now
 ---@param right string
+---@param features table Of the channel it is about
 ---@return string|nil doubt "unsure" while it can not be asked, "resting" while it is disbanded, nil when they really may not
-function Members.doubt(person, account, right)
+function Members.doubt(person, account, right, features)
     local id, kind = Rights.gangOf(account.owner), book.kind(account.kind)
-    if not id or not kind or not kind.gangs or not book.features.gang then
+    if not id or not kind or not kind.gangs or not features.gang then
         return nil
     end
     if not RavenHooks.ask("GangsReady", false) then
