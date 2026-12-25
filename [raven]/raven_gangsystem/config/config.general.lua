@@ -103,6 +103,15 @@ Config.Features = {
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
     logoLink = false,
+    --@ Gangs upload a PNG of their own. See config.logo.lua, and Config.LogoBy for who may do it
+    logoUpload = false,
+    --@ These three count for every new logo, wherever it is from. They do not count for the council.
+    --@ A new logo costs money
+    logoFee = false,
+    --@ Days between two new logos
+    logoWait = false,
+    --@ The council looks at a new logo before others see it. It needs the right logo in config.council.lua
+    logoAsk = false,
 
     --@ Items for members, and a job. See config/types
     cards = false,
@@ -140,7 +149,8 @@ Config.Tag = { least = 2, most = 4 }
 Config.NoticeLength = 200
 Config.ReasonLength = 80
 
---@ Hours before the leader can change name, tag, colour or badge again. The council does not wait
+--@ Hours before the leader can change name, tag, colour or badge again. The council does not wait. With logoWait = true a logo has
+--@ days of its own
 Config.EditHours = 24
 
 --@ Colours a gang can choose, and the shapes of its badge: shield, hex, diamond, disc, flag, cut
@@ -149,7 +159,7 @@ Config.Shapes = { "shield", "hex", "diamond", "disc", "flag", "cut" }
 
 --@ Files in web/public/logos, or html/logos of the built window, with their ending
 Config.Logos = {}
---@ Who may set a logo: "council" or "leader"
+--@ Who may set a logo: "council" alone, or "leader" for the members with the right to change name and badge as well
 Config.LogoBy = "council"
 --@ Hosts a logo may come from, for example "i.imgur.com". Every player who looks at the gang loads the picture from there, so the
 --@ host sees their address. Empty allows none

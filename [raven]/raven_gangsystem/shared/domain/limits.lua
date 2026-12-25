@@ -38,6 +38,12 @@ local NUMBERS <const> = {
     { "Ranking.page", 1, 100, 20, true },
     { "Ranking.days", 0, 3650, 365, true },
     { "Prizes.days", 0, 3650, 30, true },
+    { "Logo.side", 64, 1024, 512, true },
+    { "Logo.least", 1, 1024, 512, true },
+    { "Logo.size", 16, 4096, 512, true },
+    { "Logo.price", 0, 1000000000000, 25000, true },
+    { "Logo.days", 0, 3650, 7 },
+    { "Logo.hourly", 1, 1000, 10, true },
 }
 
 --@ { path, what it can be, value for a wrong one }
@@ -45,6 +51,7 @@ local CHOICES <const> = {
     { "Story.banner.who", { gangs = true, all = true }, "gangs" },
     { "Garage.gone", { leader = true, delete = true }, "leader" },
     { "Ranking.reset", { month = true, never = true }, "month" },
+    { "Logo.from", { gang = true, money = true, bank = true, black_money = true }, "gang" },
 }
 
 --@ Only true or false, false for a wrong one
@@ -95,6 +102,10 @@ function Limits.fix(config)
             problems[#problems + 1] = ("Config.%s has to be true or false, false is used"):format(path)
             at[key] = false
         end
+    end
+    if config.Logo.least > config.Logo.side then
+        problems[#problems + 1] = ("Config.Logo.least can not be more than side, %d is used"):format(config.Logo.side)
+        config.Logo.least = config.Logo.side
     end
     return problems
 end

@@ -69,6 +69,13 @@ function Config.FrameworkFits(playerId, require)
     return exports.raven_core:meetsRequirement(playerId, require) == true
 end
 
+---@return number
+function Config.FrameworkMoney(playerId, account)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local held = xPlayer and xPlayer.getAccount(account)
+    return held and tonumber(held.money) or 0
+end
+
 ---@return boolean paid false when there is not enough
 function Config.FrameworkPay(playerId, account, amount, reason)
     local xPlayer = ESX.GetPlayerFromId(playerId)

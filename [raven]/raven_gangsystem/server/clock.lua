@@ -150,6 +150,7 @@ function Clock.clean()
             if State.on("tickets") then
                 pcall(Config.DatabaseCleanPaid, os.time() - PAID_DAYS * DAY)
             end
+            GangLogos.sweep()
             while State.on("ranking") do
                 local ok, rows = pcall(GangRankings.clean, 1000)
                 if not ok or rows < 1000 then

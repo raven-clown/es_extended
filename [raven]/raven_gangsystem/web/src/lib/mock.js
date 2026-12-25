@@ -1,5 +1,6 @@
 // The page in a browser without the game: made-up gangs and a small stand-in for the server.
 // ?page=board  ?off=history,reserve  ?as=alone|member|leader  ?view  ?invite  ?banner=1  ?theme=#e5484d
+// ?logo=upload,fee,wait,ask,link  &asks: one waits for the council  &still: too early for the next one
 import locale from "virtual:mock-locale";
 import { setMock } from "./nui.js";
 
@@ -39,12 +40,13 @@ const RIGHTS = [
 ];
 const WHOLE = { carRules: "cars", carLock: "cars", bankBills: "bank", shop: "tickets" };
 const ALL = RIGHTS.map((r) => r[0]);
-const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize"];
-const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take points points_reset reward reward_take month_won ticket_back".split(" ");
+const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize", "logo"];
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take points points_reset reward reward_take month_won ticket_back logo_ask logo_yes logo_no".split(" ");
 const RIDES = "lent given back out in pound drop gone lock unlock rules".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare ranking rankLog rankPeople prizes logo logoLink cards job".split(" ");
-const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare ranking rankLog rankPeople prizes logo logoLink logoUpload logoFee logoWait logoAsk cards job".split(" ");
+const logoParts = query.has("logo") ? ["", ...query.get("logo").split(",")] : [];
+const features = Object.fromEntries(names.map((name) => [name, name.startsWith("logo") ? logoParts.includes(name.slice(4).toLowerCase()) : !["cards", "job"].includes(name) && !off.includes(name)]));
 if (!features.story) features.winrate = features.banner = features.stake = false;
 if (!features.cars) features.carLend = features.carGive = features.carRules = features.carLock = features.carHistory = false;
 if (!features.vault) features.vaultHistory = features.vaultLimit = features.vaultAnywhere = false;
@@ -76,7 +78,8 @@ const config = {
   colors: ["ce702e", "d8a52c", "5ca854", "2c968c", "3f78c8", "7a62ce", "c25594", "8a92a0", "c4443c", "4a4f5c"],
   shapes: ["shield", "hex", "diamond", "disc", "flag", "cut"],
   logos: [],
-  logoBy: "council",
+  logoBy: on("logo") ? "leader" : "council",
+  logo: on("logo") ? { base: "", up: "mock:", side: 512, least: 512, size: 512, small: 160, smallSize: 96, price: 25000, from: "gang", days: 7 } : undefined,
   marks: on("marks") ? [{ name: "blacklist", label: "Blacklist", color: "red" }] : [],
   rights: RIGHTS.map(([name, group, feature], bit) => ({ name, bit, group, feature, whole: WHOLE[feature] })).filter((r) => !r.feature || on(r.feature)),
   types: [
@@ -133,6 +136,18 @@ GANGS.forEach(([type, tier, name, tag, color, shape, count, marks, protect], i) 
   });
 });
 
+const drawn = (inner) => `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>${inner}</svg>`.replaceAll("#", "%23");
+const LOGOS = {
+  1: drawn("<path d='M50 6 90 30 78 62 50 94 22 62 10 30z' fill='#3b1d0c'/><path d='M50 14 82 33 72 59 50 84 28 59 18 33z' fill='#ce702e'/><path d='M50 24c10 6 20 8 26 10-4 10-12 14-18 15l-8 24-8-24c-6-1-14-5-18-15 6-2 16-4 26-10z' fill='#fff4e6'/>"),
+  3: drawn("<path d='M12 30 32 50 50 16 68 50 88 30 80 80H20z' fill='#d8a52c' stroke='#5b3f06' stroke-width='4' stroke-linejoin='round'/><circle cx='50' cy='64' r='7' fill='#5b3f06'/>"),
+  5: drawn("<circle cx='50' cy='50' r='42' fill='#16243f'/><path d='M50 14 60 46 86 50 60 56 50 86 40 56 14 50 40 46z' fill='#8fb8ff'/>"),
+};
+if (on("logo")) {
+  for (const id of query.has("bare") ? [3, 5] : [1, 3, 5]) board.get(id).logo = LOGOS[id];
+  if (query.has("asks")) board.get(1).asks = { logo: LOGOS[5], by: "Gavin Porter", at: NOW - 5 * 3600 };
+  if (query.has("still")) board.get(1).logoTill = NOW + 5 * DAY;
+}
+
 const LAST = { 1: "wwlwdww", 2: "wwwwlw", 3: "wlwwlwc", 4: "llwd", 5: "lw", 6: "llll", 13: "wwl" };
 const count = (text, letter) => text.split(letter).length - 1;
 function record(id) {
@@ -142,8 +157,8 @@ function record(id) {
 for (const id of board.keys()) record(id);
 
 const face = (id) => {
-  const { name, tag, color, shape } = board.get(id);
-  return { id, name, tag, color, shape };
+  const { name, tag, color, shape, logo } = board.get(id);
+  return { id, name, tag, color, shape, logo };
 };
 const tale = (id, a, b, state, sa, sb, name, from, till, more = {}) => ({
   id, a: face(a), b: face(b), state, sa, sb, name, fights: 9, need: 5, from: NOW + from * 3600, till: NOW + till * 3600, at: state > 3 ? NOW + till * 3600 : undefined,
@@ -302,8 +317,8 @@ if (on("ranking") && !empty) {
 }
 const holderOf = (type, id) => {
   if (type === "*") return people.find((p) => p.id === id);
-  const { name, tag, color, shape } = board.get(id);
-  return { id, name, tag, color, shape };
+  const { name, tag, color, shape, logo } = board.get(id);
+  return { id, name, tag, color, shape, logo };
 };
 function standing(type, span, group) {
   const back = span ? oldMonths.indexOf(span) + 1 : 0;
@@ -528,6 +543,7 @@ const edit = (n, change) => {
   return true;
 };
 
+let sentBig = 0;
 const ACT = {
   reward_take(gang, id) {
     wonRows = wonRows.filter((row) => row.id !== id);
@@ -623,7 +639,15 @@ const ACT = {
     moved();
     return true;
   },
-  edit(id, given) {
+  logo_ticket: (id, big) => ((sentBig = big), "ticket"),
+  logo_back: (id) => ACT.o_edit(id, { asks: undefined }),
+  o_logo: (id, yes, logo) => ACT.o_edit(id, { asks: undefined, ...(yes ? { logo } : {}) }),
+  edit(id, { logo, ...given }) {
+    if (!logo) return ACT.o_edit(id, logo === undefined ? given : { ...given, logo });
+    if (on("logoAsk")) return ACT.o_edit(id, { ...given, asks: { logo, by: "Gavin Porter", at: NOW } });
+    return ACT.o_edit(id, { ...given, logo, logoTill: on("logoWait") ? NOW + 7 * DAY : undefined });
+  },
+  o_edit(id, given) {
     const line = { ...board.get(id), ...given };
     if (given.most === false) line.most = tierOf(line.type, line.tier).members;
     board.set(id, line);
@@ -652,7 +676,7 @@ const ACT = {
     return id;
   },
   o_add: () => true,
-  o_protect: (id, till) => ACT.edit(id, { protect: till || undefined }),
+  o_protect: (id, till) => ACT.o_edit(id, { protect: till || undefined }),
   o_restore(id) {
     const line = gone.find((g) => g.id === id);
     gone = gone.filter((g) => g !== line);
@@ -685,6 +709,8 @@ const ACT = {
 };
 
 export function start() {
+  const real = window.fetch;
+  window.fetch = async (url, given) => (String(url).startsWith("mock:") ? new Response(JSON.stringify({ logo: URL.createObjectURL(given.body.slice(0, sentBig)) })) : real(url, given));
   document.body.style.background = "radial-gradient(120% 90% at 30% 10%, #2a3546, #11151d 70%)";
   setMock((name, given) => {
     const body = JSON.parse(JSON.stringify(given));

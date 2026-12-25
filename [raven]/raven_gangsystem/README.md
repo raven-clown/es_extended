@@ -30,7 +30,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
 - Disbanded gangs can be brought back with their members for some days
 - Protection until a date and marks such as a blacklist, for other scripts to ask about
-- Badges made of the tag, a shape and a colour. Logos from a folder or from sites you allow are possible
+- Badges made of the tag, a shape and a colour, or a logo of its own the gang uploads as a PNG, with every size of it to look at before saving. A fee, days to wait and a yes of the council are possible. Logos from a folder or from sites you allow are possible as well
 - Items and a job for members, for scripts that go by those
 - One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
 - Changes show up in open windows at once. Nobody has to close and open them
@@ -114,7 +114,11 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `tickets` | Tickets and the shop. What a gang has stays until it is on again. Off at the start |
 | `shop` | The shop, which needs `tickets`. Without it the tab only has the tickets. Off at the start |
 | `welfare` | Signing, the store and its tab. What is in the store stays until it is on again. Off at the start |
-| `logo`, `logoLink`, `cards`, `job` | Off from the start |
+| `logo` | Logos, with everything below. Every gang has its badge then, and its logo again when it is on. Off at the start |
+| `logoUpload` | A PNG of the gang. Off at the start |
+| `logoLink` | A link to a picture on a site in `Config.LogoHosts`. Off at the start |
+| `logoFee`, `logoWait`, `logoAsk` | What a new logo costs, the days between two and the yes of the council. Off at the start |
+| `cards`, `job` | Off at the start |
 
 A type turns off more for itself, and so does a tier:
 
@@ -317,6 +321,34 @@ Every gang has a channel from `Config.Radio.first` to `last`, in the order they 
 
 `names` puts the tag above the head with raven_playersname. Everybody who sees the name then sees which gang they are in, so it is off at the start.
 
+## Logos
+
+A gang without a logo has a badge of its tag, a shape and a colour. A logo stands alone, without a badge around it, in the window, on the bar and in what other resources get. There are three ways to one, each with its own switch, and all of them need `logo`:
+
+| Way | What it needs |
+| --- | --- |
+| A file of the server | A picture in `html/logos` and its name in `Config.Logos` |
+| A link | `logoLink` and the site in `Config.LogoHosts` |
+| An upload | `logoUpload`, numbers in `config/config.logo.lua` |
+
+`Config.LogoBy` says who may set one, `"council"` out of the box. With `"leader"` the members with the right for name and badge may as well.
+
+An upload is a PNG with a transparent background, square, 512 x 512 and 512 KB at most. The form says so and shows the logo in every size it has in the game before it is saved. A larger picture is made smaller and one that is not square gets a transparent edge. One that is too small is refused. The server looks at the file again and gives it a name of its own.
+
+The form opens the file window of the computer. Not every game client may show it, so keep one of the other two ways on until you have seen it work on yours.
+
+| Switch | What it does |
+| --- | --- |
+| `logoFee` | A new logo costs `price`, from the account of the gang in raven_banking or from money of the member who changes it, `from` says which. A logo that is not saved costs nothing |
+| `logoWait` | `days` between two new logos |
+| `logoAsk` | Others see a new logo after the council said yes, with the right `logo`. It is paid with the yes, by the account of the gang or by whoever asked, who has to be online then |
+
+They count for all three ways, and never for the council itself. Taking a logo off is free.
+
+Files are in `uploads` in this resource. Keep that folder when you update. For many players a store that speaks the S3 protocol is better, `config/functions/config.logos.server.lua` says how to write it into `server.cfg`, and the three functions there can be your own. Files no gang uses are deleted.
+
+Players upload to this server and read from it at the address they joined with. Behind a proxy, and for other resources on the server that want the address of an uploaded logo, set `url` in `config/config.logo.lua`.
+
 ## The council
 
 `Config.Council.jobs` says which grade of which job can do what. A grade has everything the grades below it have.
@@ -334,6 +366,7 @@ Every gang has a channel from `Config.Radio.first` to `last`, in the order they 
 | `points` | Give and take points of the ranking |
 | `reset` | Set points of the ranking back to zero |
 | `prize` | Set prizes and give rewards, only with a table in `Config.Prizes.council` |
+| `logo` | Say yes or no to new logos, with `logoAsk` |
 | `log` | Read what the council did |
 
 A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait, touch a story their gang is in, disband the gang on the other side of it, change the points of their gang, or reset the board and set the prizes of its type. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
@@ -385,7 +418,7 @@ A member of the council can not change the gang they are in, found one for thems
 
 `by` is a name for the history and can be left out.
 
-A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `logo`, `members`, `reserves`, `leader`, `created`, `protected` and `marks`. `getGang` adds `rank`, `rankName`, `rankLabel`, `reserve`, `joined` and `isLeader`.
+A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `logo`, `members`, `reserves`, `leader`, `created`, `protected` and `marks`. `getGang` adds `rank`, `rankName`, `rankLabel`, `reserve`, `joined` and `isLeader`. `logo` is an address an `<img>` can use as it is, and `nil` for a gang without one. For an uploaded one the server has to know its own address, see `url` in `config/config.logo.lua`.
 
 A story is a table with `id`, `name`, `state` (`waiting`, `running`, `paused`, `ended` or `cancelled`), `a` and `b` with `id`, `type`, `name` and `tag`, `scoreA`, `scoreB`, `winner` (the number of the gang), `fights`, `need`, `count`, `place`, `stake`, `from`, `till`, `ended` and `by`.
 
@@ -411,7 +444,8 @@ raven_market and raven_economy show the shop, the items for tickets, the welfare
 | --- | --- |
 | `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board`, `rank`, `story` or `council` |
 | `block(on)` | Keeps the window shut, for a cutscene. Every resource lifts only its own |
-| `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server |
+| `hideBanner(on)` | Keeps the bar with the points of a story off this screen. Every resource lifts only its own, and one that stops lifts it too. What was missed does not come later |
+| `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server. `logo` is an address for an `<img>`, or `nil` |
 | `getGangs()` | All of them, for somebody in one of each type |
 
 ### Events on the server
@@ -483,6 +517,7 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.shop.lua` | Tickets, what they are given for, what the shop sells |
 | `config/config.welfare.lua` | The round and the levels of the welfare |
 | `config/config.together.lua` | The map, the radio channels and the tag |
+| `config/config.logo.lua` | Uploaded logos: size, price, days, where they are |
 | `config/config.types.lua` | Rights, and what a type has when its file does not say it |
 | `config/types/*.lua` | One type each |
 | `config/config.locale.lua` | All texts |
@@ -501,11 +536,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=rank`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?away=shop,trade`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=rank`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?away=shop,trade`, `?logo=upload,fee,wait,ask,link`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/goods_test.lua" "[raven]/raven_gangsystem/tests/ranking_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
+node tools/unit/run.js "[raven]/raven_gangsystem/tests/client_test.lua" "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/goods_test.lua" "[raven]/raven_gangsystem/tests/logo_test.lua" "[raven]/raven_gangsystem/tests/ranking_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
 node --test "[[]raven]/raven_gangsystem/web/tests/*.test.mjs"
 ```

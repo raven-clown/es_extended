@@ -18,10 +18,12 @@ local PRIZES <const> = "raven_gangsystem_prizes"
 local REWARDS <const> = "raven_gangsystem_rewards"
 local PEOPLE <const> = "raven_gangsystem_people"
 local PAID <const> = "raven_gangsystem_paid"
+local LOGOS <const> = "raven_gangsystem_logos"
+local FILES <const> = "raven_gangsystem_files"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { ranks = RANKS, ranklog = RANKLOG, months = MONTHS, prizes = PRIZES, rewards = REWARDS, people = PEOPLE, paid = PAID, store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
+    return (text:gsub("%$(%w+)", { logos = LOGOS, files = FILES, ranks = RANKS, ranklog = RANKLOG, months = MONTHS, prizes = PRIZES, rewards = REWARDS, people = PEOPLE, paid = PAID, store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -335,6 +337,27 @@ function Config.DatabaseCreate()
             KEY `at` (`at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
+    --@ changed is when a gang got its last logo, wanted the one that waits for the council
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$logos` (
+            `gang` INT UNSIGNED NOT NULL,
+            `changed` INT UNSIGNED NULL,
+            `wanted` VARCHAR(255) NULL,
+            `asked` INT UNSIGNED NULL,
+            `asked_by` VARCHAR(64) NULL,
+            `asked_name` VARCHAR(80) NULL,
+            PRIMARY KEY (`gang`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Every uploaded logo that is in the folder or the store
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$files` (
+            `name` CHAR(12) CHARACTER SET ascii NOT NULL,
+            `gang` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`name`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
 end
 
 --@ Follows Config.OnePerType after it was changed. Who is in two gangs already stays in both
@@ -464,8 +487,51 @@ function Config.DatabaseRestore(id, gone, back)
     return MySQL.query.await(sql("SELECT `id`, `identifier`, `gang`, `name`, `sex`, `rank`, `reserve`, `joined`, `by_name`, `seen` FROM `$members` WHERE `gang` = ?"), { id })
 end
 
+--@ An uploaded logo goes with it, one from a link or the folder of the config stays for the past of players
 function Config.DatabaseRemoveGang(id)
-    return MySQL.update.await(sql("UPDATE `$gangs` SET `removed` = 1, `roster` = NULL WHERE `id` = ?"), { id }) ~= nil
+    return MySQL.transaction.await({
+        { query = sql("UPDATE `$gangs` SET `removed` = 1, `roster` = NULL, `logo` = IF(`logo` LIKE '/%', NULL, `logo`) WHERE `id` = ?"), values = { id } },
+        { query = sql("DELETE FROM `$logos` WHERE `gang` = ?"), values = { id } },
+    }) == true
+end
+
+---@return table[] rows { gang, changed, wanted, asked, asked_by, asked_name }
+function Config.DatabaseLoadLogos()
+    return MySQL.query.await(sql("SELECT `gang`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name` FROM `$logos`")) or {}
+end
+
+---@param entry table { changed, wanted, asked, by, name }
+---@return boolean
+function Config.DatabaseSetLogo(gang, entry)
+    return MySQL.query.await(sql([[INSERT INTO `$logos` (`gang`, `changed`, `wanted`, `asked`, `asked_by`, `asked_name`)
+        VALUES (?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''))
+        ON DUPLICATE KEY UPDATE `changed` = VALUES(`changed`), `wanted` = VALUES(`wanted`), `asked` = VALUES(`asked`), `asked_by` = VALUES(`asked_by`), `asked_name` = VALUES(`asked_name`)]]), {
+        gang, entry.changed or 0, entry.wanted or "", entry.asked or 0, entry.by or "", entry.name or "",
+    }) ~= nil
+end
+
+--@ Written down before the file is saved, so one that is left over is found again
+---@return boolean
+function Config.DatabaseAddLogoFile(name, gang, now)
+    return MySQL.query.await(sql("INSERT INTO `$files` (`name`, `gang`, `at`) VALUES (?, ?, ?)"), { name, gang, now }) ~= nil
+end
+
+--@ Files that are neither the logo of a gang nor waiting for the council. A gang that can come back still has its logo
+---@return string[] names
+function Config.DatabaseLooseLogos(limit)
+    local rows = MySQL.query.await(sql([[SELECT f.`name` FROM `$files` f
+        LEFT JOIN `$gangs` g ON g.`id` = f.`gang` AND g.`logo` = CONCAT('/', f.`name`)
+        LEFT JOIN `$logos` l ON l.`gang` = f.`gang` AND l.`wanted` = CONCAT('/', f.`name`)
+        WHERE g.`id` IS NULL AND l.`gang` IS NULL ORDER BY f.`at` LIMIT ?]]), { limit }) or {}
+    local out = {}
+    for i, row in ipairs(rows) do
+        out[i] = row.name
+    end
+    return out
+end
+
+function Config.DatabaseDropLogoFile(name)
+    MySQL.query.await(sql("DELETE FROM `$files` WHERE `name` = ?"), { name })
 end
 
 function Config.DatabaseClearWait(identifier, now)

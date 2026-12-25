@@ -12,6 +12,8 @@ local PAGES <const> = { board = "board", council = "council", story = "story", r
 
 local page, shown, asked = false, false, false
 local mine, blocked = {}, {}
+--@ Resources that keep the banner of the stories away
+local quiet = {}
 --@ Requests of the page: { [id] = callback }
 local pending, lastId = {}, 0
 --@ An invitation that waits for an answer: { till }
@@ -186,10 +188,15 @@ local function running()
     return table.concat(out, ",")
 end
 
+--@ How this player reaches the server, for uploaded logos
+local function address()
+    return ("http://%s/%s"):format(GetCurrentServerEndpoint() or "127.0.0.1:30120", RESOURCE)
+end
+
 local function windowConfig()
     return GangWindow.build(Config, kinds, function(resource)
         return GetResourceState(resource) == "started"
-    end)
+    end, address())
 end
 
 local others = nil
@@ -414,6 +421,9 @@ end
 
 RegisterNetEvent("raven_gangsystem:mine", function(list)
     mine = list or {}
+    for _, gang in ipairs(mine) do
+        gang.logo = GangLogo.address(gang.logo, RESOURCE, (GangLogo.base(Config.Logo, address())))
+    end
     TriggerEvent("raven_gangsystem:gang", mine[1])
     if shown then
         local ids = {}
@@ -480,7 +490,7 @@ end)
 
 if on.banner then
     RegisterNetEvent("raven_gangsystem:banner", function(story, what)
-        if page and Config.FrameworkLoaded() then
+        if page and Config.FrameworkLoaded() and not next(quiet) then
             send("banner", { story = story, what = what })
         end
     end)
@@ -510,7 +520,7 @@ if on.window and #Config.Places > 0 then
     RavenPoints.refreshBlips()
 end
 
---@ { id, type, name, tag, color, tier, rank, rankName, reserve } or nil. kind picks one with Config.OnePerType
+--@ { id, type, name, tag, color, shape, logo, tier, rank, rankName, reserve } or nil. logo is an address for an <img>, or nil. kind picks one with Config.OnePerType
 exports("getGang", function(kind)
     for _, gang in ipairs(mine) do
         if not kind or gang.type == kind then
@@ -545,6 +555,16 @@ exports("block", function(state)
     end
 end)
 
+--@ Keeps the banner with the points of a story off this screen. Every resource lifts only its own, and one that stops lifts it too.
+--@ A banner that was missed does not come later
+exports("hideBanner", function(state)
+    local by = GetInvokingResource() or RESOURCE
+    quiet[by] = state ~= false or nil
+    if quiet[by] and page and on.banner then
+        send("banner", {})
+    end
+end)
+
 AddEventHandler("onClientResourceStart", function()
     if shown then
         refresh()
@@ -552,7 +572,7 @@ AddEventHandler("onClientResourceStart", function()
 end)
 
 AddEventHandler("onClientResourceStop", function(name)
-    blocked[name] = nil
+    blocked[name], quiet[name] = nil, nil
     if name == RESOURCE and shown then
         shown = false
         SetNuiFocus(false, false)

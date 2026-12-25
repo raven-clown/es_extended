@@ -7,13 +7,13 @@ local Kinds = GangKinds
 
 --@ A switch that does nothing without another one
 local NEEDS <const> = {
-    logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
+    logoLink = "logo", logoUpload = "logo", logoFee = "logo", logoWait = "logo", logoAsk = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
     carLend = "cars", carGive = "cars", carRules = "cars", carLock = "cars", carHistory = "cars",
     vaultHistory = "vault", vaultLimit = "vault", vaultAnywhere = "vault",
     bankBills = "bank", shop = "tickets", rankLog = "ranking", rankPeople = "ranking", prizes = "ranking",
 }
 --@ Not a word about the others, they are parts that go off with the whole
-local TELL <const> = { logoLink = true, winrate = true, shop = true, prizes = true }
+local TELL <const> = { logoLink = true, logoUpload = true, logoFee = true, logoWait = true, logoAsk = true, winrate = true, shop = true, prizes = true }
 
 local function whole(value, least)
     return math.type(value) == "integer" and value >= least and value or nil
