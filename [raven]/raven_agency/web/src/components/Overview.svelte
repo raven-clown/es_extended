@@ -72,7 +72,7 @@
       <h2 class="title">{L.latest}</h2>
       <div class="lines" use:more>
         {#each board.latest ?? [] as line (line.id)}
-          {@const text = happened(line, (grade) => rankName(board, grade), L)}
+          {@const text = happened(line, (grade) => rankName(board, grade), L, config.currency)}
           <div class="did" in:dissolve animate:glide><span>{short(line.at, now, L)}</span><b>{text.who}</b><p>{text.what}</p></div>
         {:else}
           <p class="none">{board.latest ? L.nothing_yet : L.failed}</p>

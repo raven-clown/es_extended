@@ -2,6 +2,14 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.2] - 2026-12-26
+
+In a config you already changed:
+- Copy `council` of `Config.Agencies` from `config/config.agencies.lua` when you use raven_council
+
+### Added
+- The agency `council`, which writes fines. The money goes to `job:council`, an account raven_banking has from 1.7.1 on
+
 ## [1.2.1] - 2026-12-25
 
 ### Fixed

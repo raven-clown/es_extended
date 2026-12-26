@@ -4,6 +4,7 @@
   import History from "./History.svelte";
   import Members from "./Members.svelte";
   import Overview from "./Overview.svelte";
+  import Pay from "./Pay.svelte";
   import Segmented from "./Segmented.svelte";
   import Sign from "./Sign.svelte";
   import { close, read, tabs, win } from "../lib/agency.svelte.js";
@@ -11,14 +12,14 @@
 
   let { config } = $props();
 
-  const PAGES = { overview: Overview, members: Members, history: History };
+  const PAGES = { overview: Overview, members: Members, pay: Pay, history: History };
   const L = $derived(config.locale);
   const known = $derived(tabs(config));
   // Built when they are looked at the first time, and there from then on
   let seen = $state({});
   // The page in front. A new one is drawn before it comes in, otherwise it has nothing to come in from
   let front = $state("");
-  // { kind = "kick" or "quit", row } what has to be confirmed
+  // What has to be confirmed, see Dialog.svelte
   let sure = $state.raw(null);
 
   const place = (name) => Object.keys(PAGES).indexOf(name);

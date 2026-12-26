@@ -19,6 +19,9 @@ function AgencyBook.new(config, say)
         if features.duty and not agency.anywhere and #agency.points == 0 then
             speaker("the config:")("nobody can come on duty in %s, it has no points and anywhere is not true", name)
         end
+        if features.pay and agency.pay and not agency.pay.every and not features.pay.now then
+            speaker("the config:")("nobody is ever paid in %s, every and Features.pay.now are both false", name)
+        end
     end
     return { features = features, settings = settings }
 end
@@ -34,6 +37,14 @@ function AgencyBook.line(text, most)
     text = text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
     local at = utf8.offset(text, most + 1)
     return at and text:sub(1, at - 1) or text
+end
+
+--@ 12,500
+---@param value integer
+---@return string
+function AgencyBook.number(value)
+    local text = tostring(math.abs(value)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+    return (value < 0 and "-" or "") .. text
 end
 
 return AgencyBook

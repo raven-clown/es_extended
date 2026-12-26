@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EMPTY, ahead, below, changed, crew, days, listed, may, members, mine, opened, ranks, week } from "../src/lib/board.js";
+import { change, every, rules } from "../src/lib/pay.js";
 import { clock, happened, hours, initials, long, short, weekday, when } from "../src/lib/format.js";
 
 const DAY = 86400;
@@ -152,4 +153,52 @@ test("a line of the history names who did it", () => {
   assert.deepEqual(happened({ kind: "rank", about: "Kit", a: 2 }, rank, L), { who: "Kit", what: "is R2", reason: "" });
   assert.equal(happened({ kind: "off", about: "Kit", a: 120, why: "idle" }, rank, L).what, "idle 2 min");
   assert.equal(happened({ kind: "off", about: "Kit", a: 120, why: "off" }, rank, L).what, "off 2 min");
+});
+
+const P = {
+  tab_pay: "Pay", log_extra: "gets {money} more", log_extra_less: "gets {money} less", log_extra_by: "gives {name} {money}", log_extra_less_by: "takes {money} from {name}", log_rules: "changed", log_paid: "{n} got {money}", log_paid_by: "paid {n} {money}",
+  log_rule: "{rule}: {old} to {new}", log_fast: "Fast", percent: "{n} %", rule_share: "Share", rule_case: "Case", rule_fast: "Within {time}", rule_fund: "Fund", rule_salary: "Hour as {rank}", minutes: "{m} min", hours_minutes: "{h} h", seconds: "{n} s",
+  weekdays: "Sun, Mon, Tue, Wed, Thu, Fri, Sat", every_day: "Daily {at}", every_week: "{day} {at}", every_month: "Day {n} {at}", every_never: "By hand",
+};
+const wages = { share: 60, perCase: 200, bonus: 150, fund: 10, salary: [{ grade: 0, value: 1000 }, { grade: 2, value: 1500 }] };
+const paid = { rules: wages, every: "week", day: 7, at: "23:59", within: 180, most: { share: 100, perCase: 2000, bonus: 2000, salary: 5000, fund: 100 } };
+const rank = (grade) => `R${grade}`;
+
+test("the pay in the history", () => {
+  const say = (line) => Object.values(happened({ a: 0, b: 0, about: "Kit", ...line }, rank, P));
+  assert.deepEqual(say({ kind: "extra", a: -1500, by: "Mara", reason: "Late" }), ["Mara", "takes $1,500 from Kit", "Late"]);
+  assert.deepEqual(say({ kind: "extra", a: 20 }), ["Kit", "gets $20 more", ""]);
+  assert.deepEqual(say({ kind: "paid", a: 41235, b: 7, about: "" }), ["Pay", "7 got $41,235", ""]);
+  assert.deepEqual(say({ kind: "rules", about: "Mara", by: "Mara", reason: "share 50 60,s2 1500 1700,bonus 1 2" }), ["Mara", "changed", "Share: 50 % to 60 %, Hour as R2: 1,500 to 1,700, Fast: 1 to 2"]);
+  const line = (id, kind) => ({ id, kind });
+  assert.deepEqual(["all", "people", "duty", "pay"].map((filter) => ahead([], [line(1, "on"), line(2, "paid"), line(3, "rank")], filter).map((row) => row.id)), [[3, 2, 1], [3], [1], [2]]);
+});
+
+test("only the rules that are other ones are sent, and none that is too high", () => {
+  const all = rules({ ...paid, coming: { ...wages, share: 50 } }, true, rank, P);
+  assert.deepEqual(all.map((rule) => [rule.key, rule.value, rule.next]), [["share", 60, 50], ["perCase", 200, 200], ["bonus", 150, 150], ["fund", 10, 10], ["s2", 1500, 1500], ["s0", 1000, 1000]]);
+  const typed = { share: "50", perCase: "0250", bonus: "150", fund: "10", s2: "1700", s0: "1000" };
+  assert.equal(change(all, typed), "perCase 250,s2 1700");
+  assert.equal(change(all, { share: "50" }), "");
+  // Somebody else changed the share since this was opened
+  assert.equal(change(all, { share: "60", fund: "12" }, { share: "60", fund: "10" }), "fund 12");
+  for (const bad of ["", "101", "-1", "1.5", "x"]) assert.equal(change(all, { ...typed, share: bad }), null);
+  assert.deepEqual(rules(paid, false, rank, P).map((rule) => rule.key), ["fund", "s2", "s0"]);
+  assert.deepEqual(rules({ ...paid, within: 0 }, true, rank, P).some((rule) => rule.key === "bonus"), false);
+});
+
+test("when it is paid", () => {
+  assert.deepEqual([paid, { ...paid, day: 1 }, { ...paid, every: "day" }, { ...paid, every: "month", day: 31 }, { ...paid, every: false }].map((page) => every(page, P)), ["Sun 23:59", "Mon 23:59", "Daily 23:59", "Day 31 23:59", "By hand"]);
+});
+
+test("what stays of a run is nothing when the account could not pay all of it", async () => {
+  const { stays } = await import("../src/lib/pay.js");
+  const row = (total, pay) => ({ total, pay });
+  assert.equal(stays(1000, [row(300, 300), row(200, 200)]), 500);
+  assert.equal(stays(100, [row(300, 300), row(200, 200)]), -400);
+  assert.equal(stays(1000, [row(300, 186), row(200, 124)]), 0);
+  assert.equal(stays(100, [row(300, 186), row(200, 124)]), -210);
+  // Who owes gets nothing, that is not an account without money
+  assert.equal(stays(1000, [row(300, 300), row(-50, 0)]), 700);
+  assert.equal(stays(undefined, []), 0);
 });
