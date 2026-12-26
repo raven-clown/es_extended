@@ -49,7 +49,7 @@ test("curfew: the settings that come with it are good, and mistakes are said", f
     config.Curfew.usual, config.Curfew.most = 7, 900
     config.Chase.seconds = "soon"
     local settings = PoliceSettings.read(config, say)
-    eq({ settings.curfew.sizes, settings.curfew.usual, settings.curfew.most, settings.chase.seconds, #list >= 4 }, { { 30 }, 1, 15, 10, true })
+    eq({ settings.curfew.sizes, settings.curfew.usual, settings.curfew.most, settings.chase.seconds, #list }, { { 30 }, 1, 15, 10, 5 })
 end)
 
 test("places: a center that knows no w is read, and one that is wrong is said", function()

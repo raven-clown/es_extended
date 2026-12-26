@@ -7,6 +7,7 @@ Config.Curfew = {
     height = 80.0,          --@ meters above and below the middle that still belong to it
     most = 15,              --@ how many there can be at once in the whole city
     minutes = 30,           --@ it ends by itself after this
+    pause = 10,             --@ seconds before the same officer can open another one
 
     warn = 15,              --@ seconds somebody has to leave before they read that they are in a curfew, 0 says it at once
     --@ Jobs nobody tells to leave

@@ -24,6 +24,8 @@ RegisterNetEvent(Config.EventRoute.playerLogout, function()
     Me.set(nil)
     PoliceCuffsClient.set(false)
     PoliceJailClient.set(nil)
+    PoliceCurfewClient.leave()
+    PoliceCount.stop("chase")
     PoliceCard.hide()
 end)
 

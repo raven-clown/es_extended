@@ -15,7 +15,7 @@
   });
 </script>
 
-<div class="hud count {count.what}" class:off={!shown} in:rise={{ far: -12 }} out:dissolve={{ duration: 150 }}>
+<div class="hud count {count.what}" class:off={!shown} in:rise|global={{ far: -12 }} out:dissolve|global={{ duration: 150 }}>
   <div class="text">
     <b>{config.locale[`${count.what}_title`]}</b>
     <p>{config.locale[`${count.what}_text`]}</p>

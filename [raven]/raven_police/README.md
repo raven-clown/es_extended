@@ -37,7 +37,7 @@ What officers do on raven_core: handcuffs, identity cards, walking somebody alon
 - The time in jail is counted and saved by the server. Whoever gets out of the area is put back
 - Nobody lets themselves out or changes their own warrant, and nothing in the records can be deleted in the game. Everything has the name of who did it
 - A curfew is where the officer stands and as wide as one of the sizes in the config. The game of a player only says that they walked in, and the server looks whether they did
-- Whoever is near no curfew has nothing running, and the further away the next one is, the less often it is looked for
+- Without a curfew nothing runs for anybody. With one, whoever is far away looks once in five seconds how far it is, and only from close by more often
 - Handcuffs, jail, charges, warrants and closed cases are kept while the database is away, locked or read only, and written when it is back
 - Open cases and curfews are only in memory. A restart of the resource or the server ends them, a case without a result, and nobody gets it counted
 
@@ -159,7 +159,7 @@ On the client:
 | `openMenu()`, `openBoard()` | |
 | `isCuffed()` | Whether the own player is in handcuffs |
 | `isJailed()`, `getJailTime()` | The own player. The time is in seconds |
-| `inCurfew()` | The name of the curfew the own player is in, or `false` |
+| `inCurfew()` | The name of the curfew the own player is in, or `false`. It only goes by the place: the game knows neither routing buckets nor who may stay, ask the server for that |
 
 ### Events
 

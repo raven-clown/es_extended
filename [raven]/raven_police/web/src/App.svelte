@@ -23,7 +23,10 @@
   let cards = 0;
 
   // What runs down stands in one column at the top, always in this order
-  const tops = $derived([jail && { key: "jail", jail }, counts.curfew, counts.chase].filter(Boolean));
+  const tops = $derived([jail && { key: "jail", jail }, counts.curfew, counts.chase].filter((top) => top && !top.away));
+  // Something else counts down at the same place, so the column begins below it
+  // The ring of raven_notify with its two lines ends 175 below the edge
+  const lower = $derived(Object.values(counts).some((count) => count?.away) ? 168 : 0);
 
   const change = (id, more) => (alerts = alerts.map((entry) => (entry.id === id ? { ...entry, ...more } : entry)));
 
@@ -39,7 +42,7 @@
     else if (action === "hidden") hidden = value;
     else if (action === "near") desk.near = { ids: value };
     else if (action === "jail") jail = value ? { ...value, ends: performance.now() + value.left * 1000 } : null;
-    else if (action === "count") counts = { ...counts, [value.what]: { what: value.what, key: value.what, ends: performance.now() + value.seconds * 1000 } };
+    else if (action === "count") counts = { ...counts, [value.what]: { what: value.what, key: value.what, away: value.away, ends: performance.now() + value.seconds * 1000 } };
     else if (action === "countOver") counts = { ...counts, [value]: undefined };
     else if (action === "behind") paused = value;
     else if (action === "card") card = value ? { ...value, groups: Array.isArray(value.groups) ? value.groups : [], key: (cards += 1) } : null;
@@ -65,7 +68,7 @@
 {#if config}
   <Alerts {config} list={alerts} {holding} shown={!hidden && !desk.open} />
   {#each tops as top, i (top.key)}
-    <div class="top" style="transform:translateY(calc({i * 88} * var(--u)))">
+    <div class="top" style="transform:translateY(calc({i * 88 + lower} * var(--u)))">
       {#if top.key === "jail"}<Jail {config} jail={top.jail} shown={!paused} />{:else}<Count {config} count={top} shown={!paused} />{/if}
     </div>
   {/each}

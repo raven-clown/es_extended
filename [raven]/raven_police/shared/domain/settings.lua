@@ -345,10 +345,14 @@ local function curfew(say, config)
     if #sizes == 0 then
         sizes = { 60 }
     end
-    local usual = 1
+    local usual = nil
     for i, meters in ipairs(sizes) do
         usual = meters == raw.usual and i or usual
     end
+    if not usual and raw.usual ~= nil then
+        say("Config.Curfew.usual: %s is not one of the sizes, %s is used", tostring(raw.usual), tostring(sizes[1]))
+    end
+    usual = usual or 1
     local look, edge = tableOf(say, "Config.Curfew.map", raw.map), tableOf(say, "Config.Curfew.edge", raw.edge)
     local color, given = { 10, 175, 251, 70 }, tableOf(say, "Config.Curfew.edge.color", edge.color)
     for i = 1, 4 do
@@ -357,6 +361,7 @@ local function curfew(say, config)
     return {
         sizes = sizes, usual = usual, height = number(say, "Config.Curfew.height", raw.height, 80, 1, 5000), most = whole(say, "Config.Curfew.most", raw.most, 15, 1, 50),
         minutes = whole(say, "Config.Curfew.minutes", raw.minutes, 30, 1, 1440), warn = whole(say, "Config.Curfew.warn", raw.warn, 15, 0, 600),
+        pause = whole(say, "Config.Curfew.pause", raw.pause, 10, 0, 3600),
         exempt = set(words(say, "Config.Curfew.exempt", raw.exempt, { "police" })), align = text(tableOf(say, "Config.Menu", config.Menu).align, "top-left"),
         map = {
             color = whole(say, "Config.Curfew.map.color", look.color, 17, 0, 85), alpha = whole(say, "Config.Curfew.map.alpha", look.alpha, 90, 0, 255),

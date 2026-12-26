@@ -41,7 +41,7 @@ Config.Hooks.StopProgress = function()
 end
 
 --@ Seconds that run down. what is "chase" or "curfew", options = { title, text, seconds }. Return true when something of yours shows it,
---@ false shows the card of raven_police
+--@ false shows the card of raven_police. Yours belongs to the top in the middle, the cards of raven_police stand below it for that time
 Config.Hooks.Countdown = function(what, options)
     if what == "chase" and GetResourceState("raven_notify") == "started" then
         return exports.raven_notify:countdown({ id = "police_" .. what, title = options.title, text = options.text, seconds = options.seconds, kind = "warning", icon = "car" }) ~= nil
@@ -49,7 +49,7 @@ Config.Hooks.Countdown = function(what, options)
     return false
 end
 
---@ It is over or was stopped. Only for what Countdown showed itself
+--@ It was stopped before its time was over. Only for what Countdown showed itself
 Config.Hooks.StopCountdown = function(what)
     if GetResourceState("raven_notify") == "started" then
         exports.raven_notify:stopCountdown("police_" .. what)

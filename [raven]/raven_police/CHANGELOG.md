@@ -6,10 +6,11 @@ All notable changes to raven_police. Versions follow [semantic versioning](https
 
 In a config you already changed:
 - Add the rights `curfew` and `chase` to `Config.Jobs` in `config/config.jobs.lua`, nobody has them by themselves
+- Take the new `config/functions/config.framework.client.lua`, or copy `Config.FrameworkInput` and `Config.FrameworkInputClose` into yours. The countdown in raven_notify needs `Countdown` and `StopCountdown` of `config/functions/config.functions.client.lua`
 - Copy the new texts of `config/config.locale.lua`
 
 ### Added
-- Curfews, opened from the menu around the officer in the sizes of `config/config.curfew.lua`, with a name or called like the street. 15 at once at most, and each ends by itself after 30 minutes
+- Curfews, opened from the menu around the officer in the sizes of `config/config.curfew.lua`, with a name or called like the street. 15 at once at most, ten seconds between two of the same officer, and each ends by itself after 30 minutes
 - The circle of a curfew on the map, its edge in the world for who is close to it, and 15 seconds to leave for who walks in
 - The countdown to stop a vehicle: the key of the handcuffs in a vehicle, and everybody within 20 meters counts down together. It shows in raven_notify, or in a card without it
 - The entry `curfew` for `getActions` and `act`

@@ -5,8 +5,18 @@ PoliceCount = {}
 local Count, Screen = PoliceCount, PoliceScreen
 local L <const> = Config.Locale
 
---@ { [what] = { own = true when the page shows it } }
+--@ { [what] = { own = the page shows it, away = something else does, sent = the page knows } }
 local running = {}
+
+local function clear(what, mine)
+    running[what] = nil
+    if mine.sent then
+        Screen.send("countOver", what)
+    end
+    if mine.own then
+        Screen.behind(what, false)
+    end
+end
 
 ---@param what string "chase" or "curfew"
 function Count.stop(what)
@@ -14,11 +24,8 @@ function Count.stop(what)
     if not mine then
         return
     end
-    running[what] = nil
-    if mine.own then
-        Screen.send("countOver", what)
-        Screen.behind(what, false)
-    else
+    clear(what, mine)
+    if mine.away then
         RavenHooks.run("StopCountdown", what)
     end
 end
@@ -30,19 +37,24 @@ function Count.start(what, seconds, done)
     local mine = {}
     running[what] = mine
     if seconds > 0 then
-        mine.own = not RavenHooks.ask("Countdown", false, what, { title = L.ui[what .. "_title"], text = L.ui[what .. "_text"], seconds = seconds })
+        mine.away = RavenHooks.ask("Countdown", false, what, { title = L.ui[what .. "_title"], text = L.ui[what .. "_text"], seconds = seconds }) and true or false
         --@ The hook may have waited
         if running[what] ~= mine then
+            if mine.away and not running[what] then
+                RavenHooks.run("StopCountdown", what)
+            end
             return
         end
+        mine.own, mine.sent = not mine.away, true
+        --@ The page leaves room at the top for what somebody else shows there
+        Screen.send("count", { what = what, seconds = seconds, away = mine.away or nil })
         if mine.own then
-            Screen.send("count", { what = what, seconds = seconds })
             Screen.behind(what, true)
         end
     end
     SetTimeout(math.floor(seconds * 1000), function()
         if running[what] == mine then
-            Count.stop(what)
+            clear(what, mine)
             if done then
                 done()
             end

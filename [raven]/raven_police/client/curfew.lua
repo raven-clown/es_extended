@@ -10,15 +10,18 @@ local on <const> = features.curfew or {}
 --@ Nobody is faster than this many meters in a second, so somebody far away is not looked at until they could be there
 local SPEED <const> = 100
 local LEAST_MS <const>, MOST_MS <const> = 500, 5000
+--@ The server says nothing to somebody who does not have to leave, and that can change while they are inside
+local AGAIN_MS <const> = 10000
 local MAIN <const>, ONE <const>, NAME <const> = "police_curfew", "police_curfew_one", "police_curfew_name"
 
---@ { [id] = { id, x, y, z, radius, name, ends, blips, inside } }
+--@ { [id] = { id, x, y, z, radius, name, ends, blips, inside, asked = GetGameTimer of the last time, told = they have to leave } }
 local rings, count = {}, 0
 --@ The ones whose edge can be seen right now
 local near = {}
-local watching, drawing = false, false
---@ The ring they were told to leave
-local leaving = nil
+--@ The number of the loop that counts, an older one ends by itself
+local turn, drawing = 0, false
+--@ The time to leave runs down
+local counting = false
 
 local function map(ring)
     if not on.map then
@@ -67,35 +70,57 @@ local function draw()
     end)
 end
 
+--@ The time to leave stops when no curfew is left that they have to leave
+local function calm()
+    for _, ring in pairs(rings) do
+        if ring.told then
+            return
+        end
+    end
+    if counting then
+        counting = false
+        Count.stop("curfew")
+    end
+end
+
 local function step(ring, inside)
     if inside == ring.inside then
         return
     end
     ring.inside = inside
-    if inside and on.warn then
-        TriggerServerEvent("raven_police:ring", Wire.CURFEWS.inside, ring.id)
-    elseif not inside and leaving == ring then
-        leaving = nil
-        Count.stop("curfew")
+    if not inside then
+        ring.asked, ring.told = nil, nil
+        calm()
     end
     local name = Curfew.inside() or false
     TriggerEvent("raven_police:inCurfew", name)
     RavenHooks.run("OnCurfew", name)
 end
 
---@ Only runs while there is a curfew, and the further away the closest one is, the longer it sleeps
-local function watch()
-    if watching or count == 0 then
+--@ Whether the own player has to leave this one, the answer is raven_police:leave or nothing
+local function knock(ring)
+    local job, ms = Me.job(), GetGameTimer()
+    if not on.warn or not ring.inside or ring.told or not job or rule.exempt[job] or ring.asked and ms - ring.asked < AGAIN_MS then
         return
     end
-    watching = true
+    ring.asked = ms
+    TriggerServerEvent("raven_police:ring", Wire.CURFEWS.inside, ring.id)
+end
+
+--@ Only runs while there is a curfew, and the further away the closest one is, the longer it sleeps. Starting it again looks at once
+local function watch()
+    if count == 0 then
+        return
+    end
+    turn = turn + 1
+    local mine = turn
     CreateThread(function()
-        while count > 0 do
+        while mine == turn and count > 0 do
             local at, close, changed, rest = GetEntityCoords(PlayerPedId()), {}, {}, MOST_MS
             for _, ring in pairs(rings) do
                 local gap = Ring.gap(ring, at, rule.height)
-                if (gap <= 0) ~= ring.inside then
-                    changed[#changed + 1] = ring
+                if gap <= 0 or ring.inside then
+                    changed[#changed + 1] = { ring = ring, inside = gap <= 0 }
                 end
                 if on.edge and math.abs(gap) <= rule.edge.near then
                     close[#close + 1] = ring
@@ -106,15 +131,15 @@ local function watch()
             if #near > 0 then
                 draw()
             end
-            --@ A hook may wait, and a curfew may start or end meanwhile
-            for _, ring in ipairs(changed) do
-                if rings[ring.id] == ring then
-                    step(ring, not ring.inside)
+            --@ Another script may wait in the event, and a curfew may start or end meanwhile
+            for _, entry in ipairs(changed) do
+                if mine == turn and rings[entry.ring.id] == entry.ring then
+                    step(entry.ring, entry.inside)
+                    knock(entry.ring)
                 end
             end
             Wait(rest)
         end
-        near, watching = {}, false
     end)
 end
 
@@ -141,14 +166,20 @@ local function remove(ringId)
             table.remove(near, i)
         end
     end
-    if ring.inside then
-        if on.warn then
-            Me.tell("curfew_over", "info")
-        end
+    if ring.told then
+        Me.tell("curfew_over", "info")
+    end
+    step(ring, false)
+end
+
+--@ The character is gone, the curfews stay
+function Curfew.leave()
+    for _, ring in pairs(rings) do
         step(ring, false)
     end
 end
 
+--@ By the place alone: the game does not know its own routing bucket
 ---@return string|nil name of the curfew the own player is in
 function Curfew.inside()
     for _, ring in pairs(rings) do
@@ -170,7 +201,7 @@ end
 --@ size is a place in the sizes of the config
 local function begin(size)
     local asked = Config.FrameworkInput(NAME, L.curfew_name, function(text)
-        ask("start", size, type(text) == "string" and text:sub(1, 160) or nil)
+        ask("start", size, type(text) == "string" and PoliceBook.line(text, 40) or nil)
     end)
     if not asked then
         ask("start", size)
@@ -248,9 +279,13 @@ if features.curfew then
         if not ring or not ring.inside then
             return
         end
-        leaving = ring
+        ring.told = true
+        if counting then
+            return
+        end
+        counting = true
         Count.start("curfew", rule.warn, function()
-            leaving = nil
+            counting = false
             Me.tell("curfew_inside")
         end)
     end)
@@ -258,6 +293,12 @@ if features.curfew then
     Me.onChange(function()
         if not Me.may("curfew") then
             close()
+        end
+        if rule.exempt[Me.job() or ""] then
+            for _, ring in pairs(rings) do
+                ring.asked, ring.told = nil, nil
+            end
+            calm()
         end
     end)
 

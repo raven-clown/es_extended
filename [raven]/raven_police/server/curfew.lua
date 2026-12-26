@@ -130,25 +130,47 @@ end
 
 local RUN = {}
 
+--@ { [identifier] = GetGameTimer from which on this officer may open another one }
+local rests = {}
+
+---@return boolean
+local function resting(identifier)
+    local ms = GetGameTimer()
+    for key, till in pairs(rests) do
+        if till <= ms then
+            rests[key] = nil
+        end
+    end
+    return rests[identifier] ~= nil
+end
+
 --@ size is a place in Config.Curfew.sizes, the middle is where the officer stands
 function RUN.start(playerId, size, name)
     local radius = rule.sizes[math.tointeger(size) or 0]
     local officer, why, me = officerOf(playerId)
     if not officer or not radius then
         return false, why or "not_now"
+    elseif resting(officer.identifier) then
+        return false, "curfew_early"
     end
     name = PoliceBook.line(name, 40)
-    local ok, no = RavenHooks.allow("WillCurfew", playerId, { coords = me.at, radius = radius, name = name ~= "" and name or nil })
+    local at, bucket = me.at, me.bucket
+    local ok, no = RavenHooks.allow("WillCurfew", playerId, { coords = at, radius = radius, name = name ~= "" and name or nil })
     if not ok then
         return false, no or "not_now"
     end
-    --@ The hook may have waited
+    --@ The hook may have waited, and it agreed to this place
     officer, why, me = officerOf(playerId)
     if not officer then
         return false, why
+    elseif resting(officer.identifier) then
+        return false, "curfew_early"
+    elseif me.bucket ~= bucket or #(me.at - at) > SLACK then
+        return false, "curfew_moved"
     end
-    ok, no = Curfew.start(me.at, radius, { name = name, minutes = rule.minutes, bucket = me.bucket, officer = officer })
+    ok, no = Curfew.start(at, radius, { name = name, minutes = rule.minutes, bucket = bucket, officer = officer })
     if ok then
+        rests[officer.identifier] = GetGameTimer() + rule.pause * 1000
         Config.FrameworkNotify(playerId, "curfew_on", "success", math.floor(radius), rule.minutes)
     end
     return ok ~= false, no
@@ -165,11 +187,11 @@ function RUN.stop(playerId, ringId)
     return true
 end
 
---@ Their game says that they walked in. The game does not know who does not have to leave, and in which bucket the curfew is
+--@ Their game says that they are inside. It does not know in which bucket the curfew is, and asks again later when nothing comes back
 function RUN.inside(playerId, ringId)
-    local ring, player, ped = rings[math.tointeger(ringId) or 0], Config.FrameworkPlayer(playerId), People.ped(playerId)
-    if ring and player and ped and features.curfew.warn and not rule.exempt[player.job.name] and GetPlayerRoutingBucket(playerId) == ring.bucket
-        and Ring.gap(ring, GetEntityCoords(ped), rule.height) <= SLACK then
+    local ring, player = rings[math.tointeger(ringId) or 0], Config.FrameworkPlayer(playerId)
+    local me = ring and player and features.curfew.warn and not rule.exempt[player.job.name] and not PoliceJail.is(playerId) and People.look(playerId)
+    if me and not me.dead and not me.cuffed and me.bucket == ring.bucket and Ring.gap(ring, me.at, rule.height) <= SLACK then
         TriggerClientEvent("raven_police:leave", playerId, ring.id)
     end
     return true

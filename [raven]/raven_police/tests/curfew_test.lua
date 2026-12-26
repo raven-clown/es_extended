@@ -145,9 +145,28 @@ test("who walks in is told to leave, but only when they are really there and hav
     ask(2, "inside", 5)
     ask(2, "inside", "x")
     eq({ W.count("leave", 3), W.count("leave", 1), W.count("leave", 2), #W.flags }, { 0, 0, 1, 0 })
-    W.players[2].bucket = 4
+    local two = W.players[2]
+    local function heard(change, back)
+        change()
+        ask(2, "inside", 1)
+        back()
+        return W.count("leave", 2) - 1
+    end
+    eq(heard(function() two.bucket = 4 end, function() two.bucket = 0 end), 0)
+    eq(heard(function() two.down = true end, function() two.down = false end), 0)
+    eq(heard(function() W.go(2, 31) end, function() W.go(2, 5) end), 0)
+    eq(heard(function() two.coords = vector3(5.0, 0.0, 95.0) end, function() W.go(2, 5) end), 0)
+    eq(heard(function() W.go(2, 28) end, function() end), 1)
+    W.cuff(2)
     ask(2, "inside", 1)
-    eq(W.count("leave", 2), 1)
+    eq(W.count("leave", 2), 2)
+    clean()
+    scene(function(config)
+        config.Features.curfew = { warn = false }
+    end)
+    ask(1, "start", 1)
+    ask(2, "inside", 1)
+    eq({ open(), W.count("leave", 2) }, { 1, 0 })
     clean()
 end)
 
@@ -158,10 +177,71 @@ test("who joins later gets the ones there are, and nothing when there are none",
     W.run(100)
     eq(W.count("curfews", 4), 0)
     ask(1, "start", 1, "One")
+    W.minutes(10)
     ask(1, "start", 2, "Two")
     W.events["raven_police:hello"](4)
     W.run(100)
-    eq(#W.last("curfews", 4)[1], 2)
+    local left = {}
+    for _, row in ipairs(W.last("curfews", 4)[1]) do
+        row = PoliceWire.curfew.unpack(row)
+        left[row.name] = row.left
+    end
+    eq({ left.One, left.Two }, { 1200, 1800 })
+    clean()
+end)
+
+test("one that ended makes room for another, also after many", function()
+    scene(function(config)
+        config.Curfew.most, config.Curfew.pause = 2, 0
+    end)
+    for _ = 1, 5 do
+        ask(1, "start", 1)
+        ask(1, "stop", W.out.getCurfews()[1].id)
+    end
+    ask(1, "start", 1)
+    ask(1, "start", 1)
+    eq({ open(), W.count("curfew", -1) }, { 2, 7 })
+    clean()
+end)
+
+test("a pause for the officer, also when two are asked for behind a hook that waits", function()
+    scene()
+    Config.Hooks.WillCurfew = function()
+        Wait(300)
+        return true
+    end
+    W.events["raven_police:ring"](1, PoliceWire.CURFEWS.start, 1)
+    W.events["raven_police:ring"](1, PoliceWire.CURFEWS.start, 1)
+    W.run(1000)
+    eq({ open(), W.told(1) }, { 1, "curfew_early" })
+    ask(1, "stop", 1)
+    ask(1, "start", 1)
+    eq({ open(), W.told(1) }, { 0, "curfew_early" })
+    W.seconds(10)
+    ask(1, "start", 1)
+    W.run(1000)
+    eq(open(), 1)
+    clean()
+end)
+
+test("it opens where the hook agreed to it, or not at all", function()
+    scene()
+    Config.Hooks.WillCurfew = function()
+        Wait(500)
+        return true
+    end
+    ask(1, "start", 1)
+    W.go(1, 900)
+    W.run(1000)
+    eq({ open(), W.told(1) }, { 0, "curfew_moved" })
+    ask(1, "start", 1)
+    W.players[1].bucket = 7
+    W.run(1000)
+    eq(open(), 0)
+    ask(1, "start", 1)
+    W.go(1, 904)
+    W.run(1000)
+    eq({ open(), W.out.getCurfews()[1].coords.x, W.out.getCurfews()[1].bucket }, { 1, 900.0, 7 })
     clean()
 end)
 
@@ -181,6 +261,8 @@ end)
 test("the countdown: everybody close by, one at a time for a vehicle and for an officer", function()
     scene()
     W.officer(5, "mate", { at = 2.0 })
+    W.join(6, "near", { at = 19.0 })
+    W.join(7, "off", { at = 22.0 })
     W.act(1, "chase", nil, nil, 100)
     eq({ W.told(1), W.count("chase", 1) }, { "no_seat", 0 })
     W.car(5000, { at = 0.0 })
@@ -189,7 +271,7 @@ test("the countdown: everybody close by, one at a time for a vehicle and for an 
     W.sit(5, 5000, 0)
     W.players[2].bucket = 3
     W.act(1, "chase", nil, nil, 100)
-    eq({ W.count("chase", 1), W.count("chase", 2), W.count("chase", 3), W.count("chase", 5) }, { 1, 0, 0, 1 })
+    eq({ W.count("chase", 1), W.count("chase", 2), W.count("chase", 3), W.count("chase", 5), W.count("chase", 6), W.count("chase", 7) }, { 1, 0, 0, 1, 1, 0 })
     W.act(5, "chase", nil, nil, 100)
     eq({ W.count("chase", 5), W.told(5) }, { 1, "chase_early" })
     W.sit(1, 5001, -1)
