@@ -34,7 +34,7 @@ local function begin(shift, now)
     shift.id, shift.from = last, now
     shift.shift = shift.shift or last
     if write then
-        local line = { id = shift.id, shift = shift.shift, agency = shift.agency, identifier = shift.identifier, from = now }
+        local line = { id = shift.id, shift = shift.shift, agency = shift.agency, identifier = shift.identifier, grade = shift.grade, from = now }
         Writer.push(function()
             Config.DatabaseShiftOpen(line)
         end)
@@ -64,11 +64,21 @@ function Shifts.start(person)
         Shifts.stop(person.identifier, "left")
         shift = nil
     end
+    local now = os.time()
     if shift then
+        --@ An hour is paid by the rank it was worked with, so another one begins a new line
+        local cut = shift.grade ~= person.grade and shift.from ~= nil
+        if cut then
+            finish(shift, now)
+            tell("paused", shift, now)
+        end
         shift.playerId, shift.name, shift.grade = person.playerId, person.name, person.grade
+        if cut then
+            begin(shift, now)
+            tell("resumed", shift)
+        end
         return
     end
-    local now = os.time()
     shift = { agency = person.agency, identifier = person.identifier, playerId = person.playerId, name = person.name, grade = person.grade, since = now, counted = 0 }
     open[person.identifier] = shift
     begin(shift, now)
@@ -123,7 +133,7 @@ end
 ---@param spans table[] { { from, to }, ... }
 ---@return table<string, integer[]>|nil hours nil when nobody knows, then it is asked again
 function Shifts.hours(filter, spans)
-    local sums, runs, now = Shifts.closed(filter, spans)
+    local sums, runs, now = Shifts.closed(filter, spans, true)
     if not sums then
         return nil
     end
@@ -137,11 +147,13 @@ function Shifts.hours(filter, spans)
     return sums
 end
 
---@ The same without what runs right now, for a window that lets the time go on by itself
----@return table<string, integer[]>|nil hours
----@return table<string, integer> runs since when it counts for whoever is on duty
+--@ Reads what is in the table while everything that runs stays the same, and says what runs
+---@param read fun(skip: integer[]): any gets the lines that still run
+---@param exact boolean|nil true answers nothing rather than leaving out a shift that ended at the wrong moment
+---@return any what read answered, nil when nobody knows
+---@return table<string, table> runs { [identifier] = { from, grade } } since when it counts for whoever is on duty
 ---@return integer now the moment both of them were true
-function Shifts.closed(filter, spans)
+local function steady(filter, read, exact)
     for try = 1, TRIES do
         if not write or not last or not Writer.settled(SETTLE) then
             break
@@ -150,20 +162,52 @@ function Shifts.closed(filter, spans)
         for identifier, shift in pairs(open) do
             if shift.from and (not filter.agency or filter.agency == shift.agency) and (not filter.identifier or filter.identifier == identifier) then
                 skip[#skip + 1] = shift.id
-                runs[identifier], ids[identifier] = shift.from, shift.id
+                runs[identifier], ids[identifier] = { from = shift.from, grade = shift.grade }, shift.id
             end
         end
-        local ok, sums = pcall(Config.DatabaseHours, filter, spans, skip)
+        local ok, sums = pcall(read, skip)
         --@ What ended while it was read is in neither of the two, so it is read again
         local whole = true
         for identifier, id in pairs(ids) do
             whole = whole and open[identifier] ~= nil and open[identifier].id == id
         end
         if not ok or whole or try == TRIES then
-            return ok and sums or nil, runs, now
+            return ok and (whole or not exact) and sums or nil, runs, now
         end
     end
     return nil, {}, os.time()
+end
+
+--@ The same as Shifts.hours without what runs right now, for a window that lets the time go on by itself
+---@return table<string, integer[]>|nil hours
+---@return table<string, integer> runs since when it counts for whoever is on duty
+---@return integer now the moment both of them were true
+function Shifts.closed(filter, spans, exact)
+    local sums, runs, now = steady(filter, function(skip)
+        return Config.DatabaseHours(filter, spans, skip)
+    end, exact)
+    for identifier, run in pairs(runs) do
+        runs[identifier] = run.from
+    end
+    return sums, runs, now
+end
+
+--@ What everybody worked between two moments, each grade on its own. Waits for the database
+---@return table[]|nil { { member, grade, seconds }, ... } nil when nobody knows
+function Shifts.worked(agency, from, to)
+    if not write then
+        return {}
+    end
+    local rows, runs, now = steady({ agency = agency }, function(skip)
+        return Config.DatabaseWorked(agency, from, to, skip)
+    end, true)
+    for identifier, run in pairs(rows and runs or {}) do
+        local seconds = Span.within(run.from, now, from, to)
+        if seconds > 0 then
+            rows[#rows + 1] = { member = identifier, grade = run.grade, seconds = seconds }
+        end
+    end
+    return rows
 end
 
 --@ Everything that runs is written down as it is now
