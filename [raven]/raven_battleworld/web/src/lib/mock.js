@@ -293,7 +293,7 @@ export function play(take, skip) {
     if (name === "do" && body[0] === 26 && !has("silent")) setTimeout(plans, value("wait", 60));
     if (name === "do" && body[0] === 27) (rows = rows.filter((row) => row.id !== body[1]), setTimeout(plans, 60));
     if (name === "do" && body[0] >= 30) setTimeout(() => take({ action: "challenges", value: desk.duels.filter((one) => one.id !== body[1]) }), 60);
-    if (name === "create" && body.challenge) setTimeout(() => (take({ action: "challenged", value: true }), take({ action: "challenges", value: [{ ...duels()[1], b: desk.draft.b, size: body.size }] })), 60);
+    if (name === "create" && body.challenge) setTimeout(() => (take({ action: "challenged", value: true }), take({ action: "challenges", value: [{ ...duels()[1], own: true, b: desk.draft.b, size: body.size }] })), 60);
     if (name === "create" && body.day) {
       rows = [...rows, { id: 99, left: 90000, arena: body.arena, size: body.size, mode: body.mode, a: desk.draft.a, b: desk.draft.b, day: body.day, minute: body.minute, note: body.note }].sort((a, b) => a.day - b.day || a.minute - b.minute);
       setTimeout(() => (take({ action: "planned", value: true }), plans()), 60);

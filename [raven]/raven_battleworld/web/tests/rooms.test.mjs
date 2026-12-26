@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOBBY, MODE, NO_LIMIT, draftOf, duelOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn, watchable } from "../src/lib/rooms.js";
+import { LOBBY, MODE, NO_LIMIT, capped, draftOf, duelOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn, watchable } from "../src/lib/rooms.js";
 
 const room = (more) => ({ code: "AAAAA", mode: MODE.gangs, state: LOBBY, size: 5, a: { id: 1 }, b: { id: 2 }, countA: 0, countB: 0, ...more });
 const me = (more) => ({ gangs: [], citizen: false, inside: null, ...more });
@@ -33,6 +33,13 @@ test("a challenge has the own gang on one side and never on the other", () => {
   assert.deepEqual(duelOf({ a: gangs[0], b: gangs[1] }, leader, gangs), { a: gangs[2], b: null });
   assert.deepEqual(duelOf({ a: gangs[2], b: gangs[0] }, leader, null), { a: gangs[2], b: gangs[0] });
   assert.deepEqual(duelOf({ a: null, b: null }, leader, null), { a: null, b: null });
+});
+
+test("a challenge keeps the limits of the config or tighter ones", () => {
+  const list = [{ most: 3 }, { most: NO_LIMIT }, { most: 0 }];
+  assert.deepEqual(capped([NO_LIMIT, NO_LIMIT, 5], list), [3, NO_LIMIT, 0]);
+  assert.deepEqual(capped([0, 2, 0], list), [0, 2, 0]);
+  assert.deepEqual(capped([9, 0, NO_LIMIT], list), [3, 0, 0]);
 });
 
 test("the page starts with the own room, then with one for the own gang", () => {

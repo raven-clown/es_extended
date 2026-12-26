@@ -99,7 +99,7 @@
         <div class="versus"><Badge side={(duel ?? room).a} size={48} tone={shade[0].main} /><b>{(duel ?? room).a.name}</b><small>{L.vs}</small><b class="other">{(duel ?? room).b.name}</b><Badge side={(duel ?? room).b} size={48} tone={shade[1].main} /></div>
         {#if duel}
         <span>{arena(duel)}, {fill(L.size_of, duel.size, duel.size)}<br />{weapons(duel)}</span>
-        <span>{fill(L.first_to, duel.need)}</span>
+        <span>{fill(L.first_to, duel.need)}{#if duel.own}<br />{L.challenge_own}{/if}</span>
         <span class="fight">{fill(duel.mine ? L.challenge_waits : L.challenge_left, wait(duel))}</span>
         <span class="end">
           {#if duel.mine}<button type="button" class="act" onclick={() => ask("withdraw", duel.id)}>{L.challenge_withdraw}</button>{:else}<button type="button" class="act" onclick={() => ask("decline", duel.id)}>{L.challenge_decline}</button><button type="button" class="act go" onclick={() => ask("accept", duel.id)}>{L.challenge_accept}</button>{/if}

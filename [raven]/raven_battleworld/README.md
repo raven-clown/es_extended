@@ -100,11 +100,11 @@ The council plans a match on the page with the schedule, two weeks ahead at most
 
 ### Watching
 
-A match that runs has a button for everybody who is not in one of the two gangs and never was in the match. They stay where they are, and the match is built again on their screen with copies of the people in it, 30 seconds later than it happens. Arrow keys change the player, the mouse turns the camera. Whoever watched a match can not come into it. The one who creates a room can turn this off, and `Config.Spectate.most` limits how many watch at once.
+A match that runs has a button for everybody who is not in one of the two gangs and never was in the match. They stay where they are, and the match is built again on their screen with copies of the people in it, 30 seconds later than it happens. A left or right click goes to the next or the last player, the mouse turns the camera and its wheel brings it closer. Whoever watched a match can not come into it. The one who creates a room can turn this off, and `Config.Spectate.most` limits how many watch at once.
 
 ### Challenges
 
-With the feature `challenge` the leader of a gang picks another gang and the rules. A leader of that gang has ten minutes to accept in the window, then the room opens and both sides are called. A gang has one open challenge or room at a time. These matches give no rank points and count for no story unless `config.challenge.lua` says so.
+With the feature `challenge` the leader of a gang picks another gang and the rules. A leader of that gang has ten minutes to accept in the window, then the room opens and both sides are called. A gang has one open challenge or room at a time. Leaders can make the weapon limits of the config tighter, not looser, and the other gang sees when more of the rules was changed. These matches give no rank points and count for no story unless `config.challenge.lua` says so.
 
 ### Prizes
 

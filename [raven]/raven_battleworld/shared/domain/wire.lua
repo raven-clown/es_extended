@@ -24,8 +24,9 @@ Wire.room = RavenRow.new({
 --@ A match for later. left are seconds, win is nil without rank points, every is 1 each day and 2 on some days, code is its room
 Wire.plan = RavenRow.new({ "id", "day", "minute", "left", "mode", "arena", "size", "a", "b", "story", "win", "every", "note", "code" })
 
---@ One gang challenges another. left are ms until it is over, mine is true for whoever leads the gang that sent it
-Wire.challenge = RavenRow.new({ "id", "a", "b", "arena", "size", "need", "weapons", "kit", "left", "mine" })
+--@ One gang challenges another. left are ms until it is over, mine is true for whoever leads the gang that sent it, own when
+--@ other rules were changed as well
+Wire.challenge = RavenRow.new({ "id", "a", "b", "arena", "size", "need", "weapons", "kit", "left", "mine", "own" })
 
 --@ color and logo are nil without one, id is 0 for people without a gang
 Wire.side = RavenRow.new({ "id", "name", "tag", "color", "logo" })

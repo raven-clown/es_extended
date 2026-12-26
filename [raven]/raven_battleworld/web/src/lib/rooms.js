@@ -95,6 +95,9 @@ export function problem(draft) {
 // Weapons that can have a limit. Skins follow their weapon, and a room without guns needs none for them
 export const locks = (list, weapons) => list.map((weapon, i) => ({ weapon, code: i + 1 })).filter(({ weapon, code }) => !weapon.hidden && weapon.main === code && (weapons === 2 || weapon.kind === 1));
 
+// A leader makes the limits of the config tighter, never looser
+export const capped = (limits, list) => limits.map((limit, i) => (list[i].most !== NO_LIMIT && (limit === NO_LIMIT || limit > list[i].most) ? list[i].most : limit));
+
 // One press of a limit: none, not allowed, 1, 2, ...
 export function turn(limit, by, most) {
   if (limit === NO_LIMIT) return by < 0 ? most : NO_LIMIT;

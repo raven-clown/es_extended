@@ -12,7 +12,9 @@
 
   let { L } = $props();
 
-  const MOST = 30;
+  // A leader who challenges stays within the limits of the config
+  const most = (weapon) => (desk.challenge && weapon.most !== NO_LIMIT ? weapon.most : 30);
+  const top = (weapon) => (desk.challenge ? weapon.most : NO_LIMIT);
   const draft = $derived(desk.draft);
   const sets = $derived(app.config.features.lock?.sets);
   const rows = $derived(locks(app.config.weapons, draft.weapons));
@@ -26,7 +28,7 @@
 
   function allow(code, on) {
     if (!on) before[code] = draft.limits[code - 1];
-    change(code, on ? before[code] || NO_LIMIT : 0);
+    change(code, on ? before[code] || top(app.config.weapons[code - 1]) : 0);
   }
 
   function save() {
@@ -46,8 +48,8 @@
       <div class="row" class:off={limit === 0}>
         <Arm {code} width={84} height={34} />
         <b>{weapon.label}</b>
-        {#if limit === 0}<em>{L.banned}</em>{:else}<Stepper width={92} text={limit === NO_LIMIT ? L.no_limit : String(limit)} label={weapon.label} less={limit !== 1} more={limit !== NO_LIMIT} onless={() => change(code, turn(limit, -1, MOST))} onmore={() => change(code, turn(limit, 1, MOST))} />{/if}
-        <Switch on={limit !== 0} label={weapon.label} onchange={(on) => allow(code, on)} />
+        {#if limit === 0}<em>{L.banned}</em>{:else}<Stepper width={92} text={limit === NO_LIMIT ? L.no_limit : String(limit)} label={weapon.label} less={limit !== 1} more={limit !== top(weapon)} onless={() => change(code, turn(limit, -1, most(weapon)))} onmore={() => change(code, turn(limit, 1, most(weapon)))} />{/if}
+        <Switch on={limit !== 0} disabled={top(weapon) === 0} label={weapon.label} onchange={(on) => allow(code, on)} />
       </div>
     {/each}
   </div>

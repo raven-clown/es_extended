@@ -221,6 +221,45 @@ test("points and stories count only when the config says so, and never with othe
     calm()
 end)
 
+test("a leader makes limits tighter and never looser, and the others see that rules were changed", function()
+    fresh()
+    local function seen()
+        return BattleWire.challenge.unpack(W.last("challenges", 101)[1][1]).own
+    end
+    W.client(101, "open")
+    local list = BattleBook.settings.weapons.list
+    local limits, want, main = {}, {}, BattleBook.settings.weapons.main
+    for i in ipairs(list) do
+        limits[i] = -1
+    end
+    eq(send(1, 2, { limits = limits }), true)
+    for i in ipairs(list) do
+        want[i] = list[main(i)].most or -1
+    end
+    eq(seen(), nil, "the limits of the config")
+    W.act(101, "accept", 1)
+    W.run(200)
+    eq(rooms()[1].terms.limits, want)
+    calm()
+
+    fresh()
+    W.client(101, "open")
+    for i, weapon in ipairs(list) do
+        limits[i] = weapon.most and 0 or 1
+        want[i] = list[main(i)].most and 0 or 1
+    end
+    eq(send(1, 2, { limits = limits }), true)
+    eq(seen(), true)
+    W.act(101, "accept", 1)
+    W.run(200)
+    eq(rooms()[1].terms.limits, want)
+    calm()
+    fresh()
+    W.client(101, "open")
+    eq(send(1, 2, { friendly = not BattleBook.settings.room.friendly }), true)
+    eq(seen(), true)
+end)
+
 test("hooks refuse, exports do what the window does", function()
     fresh(nil, function(hooks)
         hooks.WillChallenge = function(playerId, challenge)

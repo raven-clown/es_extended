@@ -2,7 +2,7 @@ import * as books from "./books.svelte.js";
 import { app } from "./store.svelte.js";
 import { fetchNui } from "./nui.js";
 import { over, soon } from "./plans.js";
-import { MODE, draftOf, duelOf, keepOf, termsOf } from "./rooms.js";
+import { MODE, capped, draftOf, duelOf, keepOf, termsOf } from "./rooms.js";
 
 // The window. rooms is { [code]: room }, view is the page in front
 export const desk = $state({
@@ -77,7 +77,7 @@ export function to(view, later) {
 export function toChallenge() {
   to("create", false);
   desk.challenge = true;
-  Object.assign(desk.draft, { mode: MODE.gangs, ...app.config.points.modes[0], ...duelOf(desk.draft, desk.me, desk.gangs) });
+  Object.assign(desk.draft, { mode: MODE.gangs, ...app.config.points.modes[0], ...duelOf(desk.draft, desk.me, desk.gangs), limits: capped(desk.draft.limits, app.config.weapons) });
 }
 
 export function toPerson(who) {

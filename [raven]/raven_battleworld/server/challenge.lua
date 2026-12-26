@@ -37,6 +37,39 @@ local function drop(one)
     return i ~= nil
 end
 
+--@ Leaders make limits tighter, never looser than the config has them. Only the council does that
+local function capped(limits)
+    if type(limits) ~= "table" then
+        return nil
+    end
+    local out = {}
+    for i, weapon in ipairs(settings.weapons.list) do
+        local value = limits[i]
+        local number = math.tointeger(tonumber(value))
+        if weapon.most and number and (number < 0 or number > weapon.most) then
+            value = weapon.most
+        end
+        out[i] = value
+    end
+    return out
+end
+
+--@ Whether something besides the arena, the size, the rounds and the weapons is not what a room starts with
+local function own(terms)
+    local usual = Rules.read({ mode = terms.mode, a = terms.a, b = terms.b, arena = terms.arena, size = terms.size, need = terms.need, weapons = terms.weapons, kit = terms.kit }, settings, features)
+    for _, key in ipairs({ "time", "revives", "field", "base", "final", "locker", "friendly", "spectate" }) do
+        if terms[key] ~= usual[key] then
+            return true
+        end
+    end
+    for i, limit in ipairs(terms.limits) do
+        if limit ~= usual.limits[i] then
+            return true
+        end
+    end
+    return false
+end
+
 ---@return integer[] leaders of a gang who are here
 local function leaders(gang)
     local out = {}
@@ -126,7 +159,7 @@ function Challenge.send(playerId, raw)
     end
     mine.mode, mine.password, mine.win, mine.draw, mine.lose = Rules.MODE.gangs, nil, nil, nil, nil
     --@ Nobody of the council is there to start it
-    mine.auto = true
+    mine.auto, mine.limits = true, capped(raw.limits)
     mine.rank, mine.story = rules.rank and raw.rank ~= false, rules.story and raw.story ~= false
     if not who.leads[math.tointeger(tonumber(mine.a))] then
         return nil, "not_leader"
@@ -153,7 +186,7 @@ function Challenge.send(playerId, raw)
     elseif #leaders(b) == 0 then
         return nil, "no_leader"
     end
-    local one = { id = 0, a = a, b = b, sides = sides, terms = terms, raw = mine, by = { identifier = player.identifier, name = player.name() }, till = GetGameTimer() + rules.answer }
+    local one = { id = 0, a = a, b = b, sides = sides, terms = terms, own = own(terms), raw = mine, by = { identifier = player.identifier, name = player.name() }, till = GetGameTimer() + rules.answer }
     local allowed
     allowed, why = RavenHooks.allow("WillChallenge", playerId, brief(one))
     if not allowed then
@@ -273,7 +306,7 @@ function Challenge.rows(leads)
         if leads[one.a] or leads[one.b] then
             rows[#rows + 1] = Wire.challenge.pack({
                 id = one.id, a = Wire.side.pack(one.sides[1]), b = Wire.side.pack(one.sides[2]), arena = one.terms.arena, size = one.terms.size, need = one.terms.need, weapons = one.terms.weapons, kit = one.terms.kit,
-                left = math.max(0, one.till - now), mine = leads[one.a] or nil,
+                left = math.max(0, one.till - now), mine = leads[one.a] or nil, own = one.own or nil,
             })
         end
     end

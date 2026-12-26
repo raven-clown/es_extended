@@ -136,6 +136,7 @@ Config.Locale = {
         challenge_decline = "Decline",
         challenge_withdraw = "Take it back",
         challenge_left = "%s left to answer",
+        challenge_own = "own rules",
         challenge_waits = "No answer yet, %s",
 
         add_plan = "Plan a match",
