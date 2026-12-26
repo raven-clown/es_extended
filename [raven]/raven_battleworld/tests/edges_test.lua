@@ -136,6 +136,81 @@ test("a substitute is looked at again when it is their turn", function()
     calm()
 end)
 
+test("nobody gets away from an officer into a match", function()
+    fresh()
+    W.state.raven_police = "started"
+    local code = W.room(2, { auto = false })
+    for id = 1, 4 do
+        W.enter(id)
+    end
+    W.enter(101)
+    W.cuffed[1], W.jailed[2] = true, true
+    for id = 1, 2 do
+        W.act(id, "join", code, 1)
+        W.run(200)
+    end
+    eq({ W.said(1), W.said(2), #BattleState.rooms[code].people }, { "is_cuffed", "is_jailed", 0 })
+    W.cuffed[1] = nil
+    W.act(1, "join", code, 1)
+    W.act(3, "join", code, 1)
+    W.act(101, "join", code, 2)
+    W.run(500)
+    eq(#BattleState.rooms[code].people, 3)
+    --@ Caught while the room waits
+    W.cuffed[1] = true
+    eq(BattleRooms.count(BattleState.rooms[code], true), true)
+    W.till(code, BattleFlow.PHASE.base)
+    eq({ W.said(1), BattleState.of(1), W.players[1].bucket, #BattleState.rooms[code].people }, { "is_cuffed", nil, 0, 2 })
+    calm()
+end)
+
+test("a substitute in jail does not come in when it is their turn", function()
+    fresh()
+    W.state.raven_police = "started"
+    local room, code = W.fight(3)
+    W.quit(1)
+    W.enter(4)
+    W.act(4, "join", code, 1)
+    W.run(200)
+    W.jailed[4] = true
+    W.kill(101, 2)
+    W.kill(101, 3)
+    W.till(code, BattleFlow.PHASE.fight)
+    eq({ room.byWho.char4.here == true, W.players[4].bucket, W.said(4) }, { false, 0, "is_jailed" })
+    calm()
+end)
+
+test("without raven_police, with an old one or with the switch off nobody is kept out", function()
+    local function joins()
+        local code = W.room(2)
+        W.enter(1)
+        W.cuffed[1], W.jailed[1] = true, true
+        W.act(1, "join", code, 1)
+        W.run(300)
+        return BattleState.of(1) ~= nil
+    end
+    fresh()
+    eq(joins(), true)
+    fresh(function(config)
+        config.Features.custody = false
+    end)
+    W.state.raven_police = "started"
+    eq(joins(), true)
+    --@ 1.0.0 knows handcuffs but no jail
+    local police = exports.raven_police
+    local jailed = police.isJailed
+    fresh()
+    W.state.raven_police, police.isJailed = "started", nil
+    local free, code = nil, W.room(2)
+    W.enter(1)
+    W.act(1, "join", code, 1)
+    W.run(300)
+    free = BattleState.of(1) ~= nil
+    police.isJailed = jailed
+    eq(free, true)
+    calm()
+end)
+
 test("a substitute who changed gang does not fight for the old one", function()
     fresh()
     W.gang(1, "North")

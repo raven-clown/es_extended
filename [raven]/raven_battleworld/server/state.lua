@@ -3,7 +3,7 @@ BattleState = {}
 --@ Every room there is, and which one a player is in
 --@
 --@ room = { code, terms, state, sides = { side, side }, people = { [place] = person }, byWho = { [identifier] = person }, creator, made, till, counting, stopped,
---@   id, world, flow, tally, limits, story, finale, viewers = { [player id] = viewer } of council mode, invited = { [identifier or side] = true or count } }
+--@   id, world, flow, tally, limits, story, finale, viewers = { [player id] = viewer } of council mode, tape = one viewer more, see server/stands.lua, invited = { [identifier or side] = true or count } }
 --@ person = { place, id, who, name, side, here, waiting, gone, quit, alive, health, armour, hand, version, ready, votes, saved, ... }, id is nil while they are not on
 --@   the server, here is true while the match has their body
 
@@ -123,10 +123,23 @@ function State.tell(room, side, event, ...)
     end
 end
 
---@ Only to whoever is in council mode there
+--@ Only to whoever is in council mode there, and onto the tape for the people outside
 function State.show(room, event, ...)
     for playerId in pairs(room.viewers or {}) do
         TriggerClientEvent(event, playerId, ...)
+    end
+    if room.tape then
+        room.tape.note(event, ...)
+    end
+end
+
+--@ To one person or viewer. The tape of server/stands.lua is one as well
+---@param viewer table { id } or { note }
+function State.send(viewer, event, ...)
+    if viewer.note then
+        viewer.note(event, ...)
+    else
+        TriggerClientEvent(event, viewer.id, ...)
     end
 end
 

@@ -4,6 +4,7 @@
   import Call from "./components/hud/Call.svelte";
   import Chat from "./components/hud/Chat.svelte";
   import Hud from "./components/hud/Hud.svelte";
+  import Stands from "./components/watch/Stands.svelte";
   import Watch from "./components/watch/Watch.svelte";
   import Window from "./components/window/Window.svelte";
   import { load } from "./lib/arms.svelte.js";
@@ -39,7 +40,7 @@
   {#if here.match}
     <Hud match={here.match} covered={big !== ""} />
     <Big match={here.match} name={big} />
-    {#if here.watch}<Watch match={here.match} L={app.config.locale} />{:else if app.config.features.chat || app.config.features.reports}<Chat match={here.match} covered={big !== ""} L={app.config.locale} />{/if}
+    {#if here.watch}<Watch match={here.match} L={app.config.locale} />{:else if here.stands}<Stands match={here.match} covered={big !== ""} L={app.config.locale} />{:else if app.config.features.chat || app.config.features.reports}<Chat match={here.match} covered={big !== ""} L={app.config.locale} />{/if}
   {/if}
   {#if here.ask && !desk.open}<Call ask={here.ask} L={app.config.locale} />{/if}
   {#if built}<Window />{/if}

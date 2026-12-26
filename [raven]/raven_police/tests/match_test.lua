@@ -322,6 +322,39 @@ test("raven_police starts again during a match: it asks who is in one", function
     clean()
 end)
 
+test("raven_battleworld refuses handcuffs and jail with its own code, and the pause does not get in its way", function()
+    scene()
+    W.names = { thief = "thief" }
+    BattleBook, BattleRules, BattleState = { features = { custody = true } }, {}, { brief = function()
+        return {}
+    end }
+    load_module("raven_battleworld/server/sides.lua")
+    W.state.raven_police = "started"
+    exports.raven_police = setmetatable({}, { __index = function(_, name)
+        return function(_, ...)
+            return W.out[name](...)
+        end
+    end })
+    local function allowed()
+        return { W.call(BattleSides.allowed, {}, 2, 1) }
+    end
+    eq(allowed(), { true })
+    W.cuff(2)
+    eq(allowed(), { false, "is_cuffed" })
+    --@ They were put on after the match asked. It takes them in, and does not throw them out for handcuffs that rest
+    W.match(2, true)
+    eq(allowed(), { true })
+    W.match(2, false)
+    eq(allowed(), { false, "is_cuffed" })
+    W.out.setCuffed(2, false)
+    eq(allowed(), { true })
+    assert(W.call(W.out.jail, 2, 10))
+    eq(allowed(), { false, "is_jailed" })
+    exports.raven_police, W.state.raven_police = nil, nil
+    BattleBook, BattleRules, BattleState, BattleSides = nil, nil, nil, nil
+    clean()
+end)
+
 test("the end of raven_battleworld and leaving the server clear it", function()
     scene()
     W.cuff(2)

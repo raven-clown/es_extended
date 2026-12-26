@@ -12,10 +12,11 @@ local OPTIONS <const> = {
     points = {}, story = {}, mvp = {}, awards = {},
     watch = {}, correct = {}, chat = {}, reports = {}, unstuck = {}, agree = {},
     history = {}, ranking = { "gangs", "players", "weapons" }, stats = {}, results = {}, play = {}, announce = {}, extra = {},
+    kits = {}, schedule = {}, spectate = {}, prizes = {}, challenge = {}, custody = {},
 }
 
 --@ Off until somebody turns them on
-local OFF <const> = { shrink = true }
+local OFF <const> = { shrink = true, prizes = true, challenge = true }
 
 local function has(list, value)
     for _, entry in ipairs(list) do
@@ -71,6 +72,10 @@ function Features.read(raw, say)
     if out.reports and not out.watch then
         say("Config.Features.reports needs watch, reports are turned off")
         out.reports = false
+    end
+    if out.challenge and not out.gangs then
+        say("Config.Features.challenge needs gangs, challenges are turned off")
+        out.challenge = false
     end
     if out.results and not out.history then
         say("Config.Features.results needs history, results are turned off")

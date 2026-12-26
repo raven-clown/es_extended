@@ -8,34 +8,50 @@ Here.PHASE = { base = 1, intro = 2, fight = 3, result = 4, field = 5, final = 6,
 local PHASE <const> = Here.PHASE
 
 --@ { code, place, side, arena = place in the config, size, need, time, locker, revives, people = { [place] = person }, phase, round, till, paused, scoreA,
---@   scoreB, based, last = who won the last round, watched = true in council mode }, nil outside of a match
+--@   scoreB, based, last = who won the last round, kind = OWN, COUNCIL or STANDS }, nil outside of a match
 local match = nil
-local listeners, lookers = {}, {}
+--@ A match the player fights in, one they are in with council mode, and one they watch from outside
+local OWN <const>, COUNCIL <const>, STANDS <const> = 1, 2, 3
+local listeners = { {}, {}, {} }
+--@ What the server says about a match, by the name of the event
+local hear = {}
+--@ ms after which a kill is only written down
+local OLD <const> = 3000
 
 ---@param run fun(what: string, match: table, value: any) what is "enter", "phase", "person" or "leave"
 function Here.listen(run)
-    listeners[#listeners + 1] = run
+    table.insert(listeners[OWN], run)
 end
 
 --@ The same for a match that is only watched in council mode
 function Here.look(run)
-    lookers[#lookers + 1] = run
+    table.insert(listeners[COUNCIL], run)
+end
+
+--@ And for one that is watched from outside. what can be "hands" as well
+function Here.sit(run)
+    table.insert(listeners[STANDS], run)
 end
 
 local function tell(what, value)
-    for _, run in ipairs(match.watched and lookers or listeners) do
+    for _, run in ipairs(listeners[match.kind]) do
         run(what, match, value)
     end
 end
 
 ---@return table|nil the match the player fights in
 function Here.match()
-    return match and not match.watched and match or nil
+    return match and match.kind == OWN and match or nil
 end
 
 ---@return table|nil the match the player watches in council mode
 function Here.seen()
-    return match and match.watched and match or nil
+    return match and match.kind == COUNCIL and match or nil
+end
+
+---@return table|nil the match the player watches from outside
+function Here.stands()
+    return match and match.kind == STANDS and match or nil
 end
 
 ---@return table arena of the settings
@@ -45,7 +61,7 @@ end
 
 ---@return boolean
 function Here.fighting()
-    return match ~= nil and not match.watched and match.phase == PHASE.fight and not match.paused
+    return match ~= nil and match.kind == OWN and match.phase == PHASE.fight and not match.paused
 end
 
 ---@return table the own person
@@ -55,7 +71,7 @@ end
 
 ---@return boolean
 function Here.standing()
-    return match ~= nil and not match.watched and not Here.me().out
+    return match ~= nil and match.kind == OWN and not Here.me().out
 end
 
 --@ Seconds the phase still has
@@ -89,28 +105,28 @@ local function people(rows)
     return list
 end
 
----@param watched boolean council mode
-local function begin(data, watched)
+local function begin(data, kind)
     match = {
-        watched = watched,
+        kind = kind,
         code = data.code, place = data.place, side = data.side, arena = data.arena, size = data.size, need = data.need, time = data.time, locker = data.locker, revives = data.revives,
         limits = data.limits, people = {}, phase = 0,
     }
     data.people = people(data.people)
     match.a, match.b = Wire.side.unpack(data.a), Wire.side.unpack(data.b)
-    data.a, data.b, data.phase, data.watched = match.a, match.b, readPhase(data.phase), watched
+    data.a, data.b, data.phase, data.watched = match.a, match.b, readPhase(data.phase), kind == COUNCIL
+    data.stands = kind == STANDS
     Screen.send("enter", data)
     tell("enter")
     tell("phase")
 end
 
 RegisterNetEvent("raven_battleworld:enter", function(data)
-    begin(data, false)
+    begin(data, OWN)
     RavenHooks.run("Entered", { code = match.code, side = match.side, arena = Here.arena().name, size = match.size, need = match.need })
 end)
 
 RegisterNetEvent("raven_battleworld:watch", function(data)
-    begin(data, true)
+    begin(data, COUNCIL)
 end)
 
 RegisterNetEvent("raven_battleworld:unwatch", function()
@@ -119,100 +135,77 @@ RegisterNetEvent("raven_battleworld:unwatch", function()
     end
 end)
 
-RegisterNetEvent("raven_battleworld:phase", function(row)
-    if not match then
-        return
-    end
+function hear.phase(row)
     local before = match.phase
     local phase = readPhase(row)
     Screen.send("phase", phase)
     tell("phase")
-    if phase.phase == PHASE.result and before ~= PHASE.result and not match.watched then
+    if phase.phase == PHASE.result and before ~= PHASE.result and match.kind == OWN then
         RavenHooks.run("RoundOver", phase.round, phase.last, match.side)
     end
-end)
+end
 
-RegisterNetEvent("raven_battleworld:people", function(rows)
-    if match then
-        Screen.send("people", people(rows))
-        tell("person")
-    end
-end)
+function hear.people(rows)
+    Screen.send("people", people(rows))
+    tell("person")
+end
 
-RegisterNetEvent("raven_battleworld:kill", function(row)
-    if not match then
-        return
-    end
+---@param old boolean|nil it happened a while ago, the list of kills does not need it
+function hear.kill(row, old)
     local victim = match.people[row[2]]
     if victim then
         victim.out = true
     end
-    Screen.send("kill", { killer = row[1], victim = row[2], weapon = row[3], ring = row[4] == true, head = row[5] == true, assists = row[6] or {} })
+    Screen.send("kill", { killer = row[1], victim = row[2], weapon = row[3], ring = row[4] == true, head = row[5] == true, assists = row[6] or {}, old = old })
     tell("person", victim)
-end)
+end
 
-RegisterNetEvent("raven_battleworld:upright", function(place, by)
-    local person = match and match.people[place]
+function hear.upright(place, by)
+    local person = match.people[place]
     if person then
         person.out = nil
         Screen.send("upright", { place = place, by = by })
         tell("person", person)
     end
-end)
+end
 
-RegisterNetEvent("raven_battleworld:live", function(values)
-    if not match then
-        return
-    end
+function hear.live(values)
     local out = {}
     for i, value in ipairs(values) do
         local place, health, armour = Wire.readVitals(value)
         out[i] = { place, health, armour }
     end
     Screen.send("live", out)
-end)
+end
 
-RegisterNetEvent("raven_battleworld:stats", function(rows)
-    if match then
-        Screen.send("stats", Wire.stats.unpackAll(rows))
-    end
-end)
+function hear.stats(rows)
+    Screen.send("stats", Wire.stats.unpackAll(rows))
+end
 
---@ What is in the hands, only council mode gets it
-RegisterNetEvent("raven_battleworld:hands", function(values)
-    if not match then
-        return
-    end
+--@ What is in the hands, only whoever watches gets it
+function hear.hands(values)
     local out = {}
     for i, value in ipairs(values) do
         out[i] = { Wire.readHand(value) }
     end
     Screen.send("hands", out)
-end)
+    tell("hands", out)
+end
 
-RegisterNetEvent("raven_battleworld:limits", function(limits)
-    if match then
-        match.limits = limits
-        Screen.send("limits", limits)
-    end
-end)
+function hear.limits(limits)
+    match.limits = limits
+    Screen.send("limits", limits)
+end
 
-RegisterNetEvent("raven_battleworld:ready", function(a, allA, b, allB)
-    if match then
-        Screen.send("ready", { a, allA, b, allB })
-    end
-end)
+function hear.ready(a, allA, b, allB)
+    Screen.send("ready", { a, allA, b, allB })
+end
 
-RegisterNetEvent("raven_battleworld:buff", function(place, buff, seconds)
-    if match then
-        Screen.send("buff", { place = place, buff = buff, seconds = seconds })
-    end
-end)
+function hear.buff(place, buff, seconds)
+    Screen.send("buff", { place = place, buff = buff, seconds = seconds })
+end
 
-RegisterNetEvent("raven_battleworld:final", function(data)
-    if not match then
-        return
-    end
+function hear.final(data)
     data.people = Wire.last.unpackAll(data.people)
     match.final = data
     if data.story then
@@ -220,18 +213,55 @@ RegisterNetEvent("raven_battleworld:final", function(data)
     end
     Screen.send("final", data)
     tell("final", data)
-end)
+end
+
+for name, run in pairs(hear) do
+    RegisterNetEvent("raven_battleworld:" .. name, function(...)
+        if match and match.kind ~= STANDS then
+            run(...)
+        end
+    end)
+end
+
+--@ The clocks of a phase that began earlier
+local function late(row, age)
+    if row[6] == 0 then
+        row[2] = math.max(0, row[2] - age)
+    elseif row[6] == 2 then
+        row[12] = math.max(0, row[12] - age)
+    end
+end
+
+--@ Something of a match that is watched from outside
+---@param name string of Wire.TAPE
+---@param age integer ms since it happened there
+function Here.take(name, age, ...)
+    local a, b, c = ...
+    if name == "watch" then
+        late(a.phase, age)
+        begin(a, STANDS)
+    elseif Here.stands() and hear[name] then
+        if name == "phase" then
+            late(a, age)
+        elseif name == "buff" then
+            c = math.max(0, c - age / 1000)
+        elseif name == "kill" then
+            b = age > OLD
+        end
+        hear[name](a, b, c, select(4, ...))
+    end
+end
 
 --@ Everything of the match is gone
 function Here.leave()
     if not match then
         return
     end
-    local watched = match.watched
+    local own = match.kind == OWN
     tell("leave")
     match = nil
     Screen.send("leave")
-    if not watched then
+    if own then
         RavenHooks.run("Left")
     end
 end

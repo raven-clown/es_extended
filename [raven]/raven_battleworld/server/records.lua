@@ -96,13 +96,29 @@ function Records.weaponLog()
     return out
 end
 
+local finishing = false
+
+--@ One result after the other. Many matches can end in the same moment, and their rows would lock each other
+---@return boolean done
+local function finish(match, ...)
+    while finishing do
+        Wait(10)
+    end
+    finishing = true
+    local ok = try(("the match %s could not be written"):format(match.code), Config.DatabaseFinish, match, ...)
+    finishing = false
+    return ok
+end
+
 --@ A match that is over. It is tried until the database takes it
 ---@param match table, people table[], arms table[], kills table[] see Config.DatabaseFinish
+---@param before fun() what still has to be found out for it, and can take a moment
 ---@param done fun() once it is written
-function Records.finish(match, people, arms, kills, done)
+function Records.finish(match, people, arms, kills, before, done)
     CreateThread(function()
+        try("the match could not be prepared", before)
         for i = 1, TRIES do
-            if try(("the match %s could not be written"):format(match.code), Config.DatabaseFinish, match, people, arms, kills) then
+            if finish(match, people, arms, kills) then
                 return done()
             end
             Wait(AGAIN)

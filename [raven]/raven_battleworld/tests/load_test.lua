@@ -73,3 +73,76 @@ test("60 people fight while 2,000 are on the server", function()
     eq(busy < 200, true, "ms of one second")
     W.act(900, "cancel", code)
 end)
+
+--@ Bytes of a message on its way, about
+local function weigh(value)
+    local kind = type(value)
+    if math.type(value) == "integer" then
+        local size = math.abs(value)
+        return size < 128 and 1 or size < 32768 and 3 or 5
+    elseif kind == "number" then
+        return 9
+    elseif kind == "string" then
+        return #value + 1
+    elseif kind == "table" then
+        local sum = 3
+        for key, entry in pairs(value) do
+            sum = sum + weigh(entry) + (math.type(key) == "integer" and 0 or weigh(key))
+        end
+        return sum
+    end
+    return 1
+end
+
+test("50 people watch 60 others from outside while 2,000 are on the server", function()
+    W.fresh()
+    W.boot()
+    W.keep = false
+    for id = 1000, 2939 do
+        W.enter(id)
+    end
+    W.run(500)
+    W.keep = nil
+    local room, code = W.fight(30, { need = 5 })
+    for i = 1, 30 do
+        W.act(i, "table", true)
+        W.arm(i, "WEAPON_KNIFE")
+        W.arm(100 + i, "WEAPON_KNIFE")
+    end
+    W.seconds(31)
+    for id = 1000, 1049 do
+        W.act(id, "sit", code)
+    end
+    eq(#W.call(W.out.getSpectators, code), 50)
+    local turn = 0
+    local function fight(times)
+        for _ = 1, times do
+            turn = turn + 1
+            for i = 1, 30 do
+                local other = 101 + (i + turn) % 30
+                W.hit(turn % 2 == 0 and i or other, turn % 2 == 0 and other or i, 1, "WEAPON_KNIFE")
+            end
+            W.run(500)
+        end
+    end
+    --@ They see it half a minute later
+    fight(62)
+    W.sent = {}
+    local before = os.clock()
+    fight(40)
+    local ms, sum, count, changes = (os.clock() - before) * 1000 / 20, 0, 0, 0
+    for _, message in ipairs(W.sent) do
+        if message.to == 1000 then
+            eq(message.name, "raven_battleworld:tape")
+            sum, count = sum + weigh(message.args), count + 1
+            for _, row in ipairs(message.args[1]) do
+                changes = changes + (row[2] == BattleWire.TAPE.live and 1 or 0)
+            end
+        end
+    end
+    print(("     %.2f ms a second, one viewer gets %.1f KB in %.1f messages a second, the tape holds %d entries"):format(ms, sum / 20 / 1024, count / 20, BattleStands.of(1000).tape.size()))
+    eq({ room.flow.fighting(), W.errors }, { true, {} })
+    --@ Everybody loses 20 percent in this time, in steps of five
+    eq(changes >= 4, true, "health and armour on the tape")
+    eq({ sum / 20 < 6 * 1024, count / 20 <= 4.1, BattleStands.of(1000).tape.size() < 3000, ms < 200 }, { true, true, true, true })
+end)

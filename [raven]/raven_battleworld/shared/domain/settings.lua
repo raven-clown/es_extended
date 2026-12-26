@@ -4,7 +4,7 @@ BattleSettings = {}
 
 local Settings, Read, Arena, Weapons, Boards = BattleSettings, BattleRead, BattleArena, BattleWeapons, BattleBoards
 
-Settings.WEAPONS = { "melee", "all" }
+Settings.WEAPONS = { "melee", "all", "kit" }
 Settings.LOCKERS = { "none", "personal", "gang", "both" }
 Settings.LOOKS = { "theme", "slant" }
 Settings.OPEN = { "all", "own" }
@@ -162,6 +162,43 @@ local function memory(say, config, features)
     }
 end
 
+--@ Matches for later
+local function plans(say, raw)
+    raw = Read.table(say, "Config.Schedule", raw)
+    local ahead = Read.number(say, "Config.Schedule.ahead", raw.ahead, 10, 0, 720) * 60
+    return {
+        ahead = ahead, wait = Read.number(say, "Config.Schedule.wait", raw.wait, 10, 0, 240) * 60,
+        remind = raw.remind ~= false and math.min(ahead, Read.number(say, "Config.Schedule.remind", raw.remind, 1, 0, 720) * 60) or false,
+        days = Read.whole(say, "Config.Schedule.days", raw.days, 14, 1, 366), most = Read.whole(say, "Config.Schedule.most", raw.most, 30, 1, 200),
+        note = Read.whole(say, "Config.Schedule.note", raw.note, 40, 0, 60), every = BattleCalendar.read(say, raw.every),
+    }
+end
+
+--@ Watching from outside
+local function spectate(say, raw)
+    raw = Read.table(say, "Config.Spectate", raw)
+    local camera = Read.table(say, "Config.Spectate.camera", raw.camera)
+    local near = Read.number(say, "Config.Spectate.camera.near", camera.near, 1.6, 0.5, 20)
+    local far = Read.number(say, "Config.Spectate.camera.far", camera.far, math.max(12, near), near, 60)
+    return {
+        delay = math.floor(Read.number(say, "Config.Spectate.delay", raw.delay, 30, 5, 600) * 1000), usual = raw.usual ~= false, most = Read.whole(say, "Config.Spectate.most", raw.most, 50, 1, 500),
+        steps = Read.whole(say, "Config.Spectate.steps", raw.steps, 4, 2, 10), names = Read.number(say, "Config.Spectate.names", raw.names, 60, 0, 400),
+        on = raw.on ~= false and math.floor(Read.number(say, "Config.Spectate.on", raw.on, 2.5, 0, 60) * 1000) or false,
+        camera = {
+            near = near, far = far, usual = Read.number(say, "Config.Spectate.camera.usual", camera.usual, math.max(near, math.min(far, 4)), near, far),
+            up = Read.number(say, "Config.Spectate.camera.up", camera.up, 0.6, -2, 5),
+        },
+    }
+end
+
+local function challenge(say, raw)
+    raw = Read.table(say, "Config.Challenge", raw)
+    return {
+        answer = math.floor(Read.number(say, "Config.Challenge.answer", raw.answer, 10, 1, 120) * 60000), every = math.floor(Read.number(say, "Config.Challenge.every", raw.every, 5, 0, 1440) * 60000),
+        rank = raw.rank == true, story = raw.story == true,
+    }
+end
+
 ---@param config table
 ---@param features table from BattleFeatures.read
 ---@param hashOf fun(name: string): integer
@@ -220,9 +257,18 @@ function Settings.read(config, features, hashOf, say)
     for _, name in ipairs({ "kill", "assist", "revive", "closer", "death" }) do
         out.mvp[name] = Read.number(say, "Config.MVP." .. name, mvp[name], ({ kill = 3, assist = 1, revive = 2, closer = 2, death = -1 })[name], -1000, 1000)
     end
+    out.kits = features.kits and BattleKits.read(config.Kits, out.weapons, hashOf, say) or {}
+    if out.room.weapons == 3 and #out.kits == 0 then
+        say("Config.Room.weapons is kit, but there is none, melee is used")
+        out.room.weapons = 1
+    end
     out.buffs, out.buffOf = buffs(say, config.Buffs)
     out.reports, out.watch, out.correct = council(say, config)
     out.memory = memory(say, config, features)
+    out.schedule = plans(say, config.Schedule)
+    out.spectate = spectate(say, config.Spectate)
+    out.challenge = challenge(say, config.Challenge)
+    out.prizes = BattlePrizes.read(say, config.Prizes, features)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")
     end
