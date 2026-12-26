@@ -11,6 +11,12 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 ### Changed
 - Two players who give each other something are saved at the same time
 
+### Fixed
+- Questions to a client that left before it answered no longer stay in memory
+
+### Removed
+- The event `esx:ReturnVehicleType`, which nothing used
+
 ## [3.16.0] - 2026-12-26
 
 ### Added

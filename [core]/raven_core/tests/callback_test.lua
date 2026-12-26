@@ -1,13 +1,13 @@
-local net, told, sent
+local net, told, sent, on
 
 local function boot()
-    net, told, sent = {}, {}, {}
+    net, told, sent, on = {}, {}, {}, {}
     ESX = {}
     GetInvokingResource = function() return "shop" end
     GetCurrentResourceName = function() return "raven_core" end
     TriggerClientEvent = function(...) sent[#sent + 1] = { ... } end
     RegisterNetEvent = function(name, fn) net[name] = fn end
-    AddEventHandler = function() end
+    AddEventHandler = function(name, fn) on[name] = fn end
     Console.error = function(part, text, ...) told[#told + 1] = part .. ": " .. text:format(...) end
     load_module("raven_core/server/modules/callback.lua")
 end
@@ -41,4 +41,22 @@ test("a_failing_answer_of_a_client_names_its_callback", function()
     source = 7
     net["esx:clientCallback"](0, "shop")
     eq(told, { "callbacks: callback ped:model failed: odd" })
+end)
+
+test("what_a_player_did_not_answer_goes_when_they_leave", function()
+    boot()
+    ESX.TriggerClientCallback(7, "ped:model", function() end)
+    ESX.TriggerClientCallback(8, "ped:model", function() end)
+    source = 7
+    on.playerDropped()
+    eq({ Callbacks.requests[0] == nil, Callbacks.requests[1] ~= nil }, { true, true })
+end)
+
+test("a_question_somebody_waits_for_stays_until_its_time_is_over", function()
+    boot()
+    promise = { new = function() return {} end }
+    Callbacks:Trigger(7, "ped:model", false, "shop")
+    source = 7
+    on.playerDropped()
+    eq(Callbacks.requests[0] ~= nil, true)
 end)

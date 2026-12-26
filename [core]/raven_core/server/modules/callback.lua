@@ -151,6 +151,16 @@ RegisterNetEvent("esx:triggerServerCallback", function(eventName, requestId, inv
     Callbacks:ServerRecieve(source, eventName, requestId, invoker, ...)
 end)
 
+--@ Whoever waits for an answer is told after a while, see AwaitClientCallback
+AddEventHandler("playerDropped", function()
+    local player = tonumber(source)
+    for id, request in pairs(Callbacks.requests) do
+        if request.player == player and not request.await then
+            Callbacks.requests[id] = nil
+        end
+    end
+end)
+
 AddEventHandler("onResourceStop", function(resource)
     for k, v in pairs(Callbacks.storage) do
         if v.resource == resource then

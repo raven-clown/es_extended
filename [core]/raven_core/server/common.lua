@@ -14,7 +14,6 @@ Core.RegisteredCommands = {}
 Core.CommandSuggestions = {}
 Core.PlayerFunctionOverrides = {}
 Core.UsableItemsCallbacks = {}
-Core.ClientCallbacks = {}
 Core.JobsPlayerCount = {}
 Core.JobsLoaded = false
 Core.DatabaseConnected = false
@@ -136,13 +135,6 @@ RegisterNetEvent("esx:onPlayerSpawn", function()
 
     if xPlayer then
         xPlayer.spawned = true
-    end
-end)
-
-RegisterNetEvent("esx:ReturnVehicleType", function(Type, Request)
-    if Core.ClientCallbacks[Request] then
-        Core.ClientCallbacks[Request](Type)
-        Core.ClientCallbacks[Request] = nil
     end
 end)
 
