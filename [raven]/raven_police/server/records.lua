@@ -69,6 +69,35 @@ function Records.people(ask)
     return { rows = rows, counts = counts, more = #list > rule.found }
 end
 
+--@ { [playerId] = the newest search }, and { [playerId] = true } while one of theirs runs
+local newest, searching = {}, {}
+
+--@ A search by name reads every character, so an officer has one at a time. What was typed meanwhile waits, and only the last of it is looked up
+---@return table|nil answer nil for one that a newer one replaced
+function Records.search(playerId, ask)
+    if PoliceBook.line(ask.text, 40) == "" then
+        return Records.people(ask)
+    end
+    local mine = {}
+    newest[playerId] = mine
+    while searching[playerId] do
+        Wait(50)
+        if newest[playerId] ~= mine then
+            return nil
+        end
+    end
+    searching[playerId] = true
+    local ok, answer = pcall(Records.people, ask)
+    searching[playerId] = nil
+    if newest[playerId] == mine then
+        newest[playerId] = nil
+    end
+    if not ok then
+        error(answer, 0)
+    end
+    return answer
+end
+
 local function recordRow(row)
     return Wire.record.pack({
         id = row.id, kind = row.kind, at = row.at, charges = Charges.wire(settings.chargeOf, row.charges), fine = row.fine > 0 and row.fine or nil, minutes = row.minutes > 0 and row.minutes or nil,

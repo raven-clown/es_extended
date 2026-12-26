@@ -20,6 +20,8 @@
   let rows = $state.raw([]);
   let state = $state("new");
   let counts = $state.raw([]);
+  // The server found more than it sends
+  let rest = $state(false);
   let kind = $state(0);
   let text = $state("");
   let who = $state(null);
@@ -37,6 +39,7 @@
     if (answer) {
       rows = answer.rows;
       counts = listOf(answer.counts);
+      rest = answer.more === true;
     }
     state = answer ? "here" : rows.length ? state : "failed";
     if (who === null && rows.length) pick(rows[0].who);
@@ -97,6 +100,7 @@
             {#if state === "failed"}<b>{L.failed}</b><button type="button" class="act" onclick={load}>{L.again}</button>{:else}<b>{L.no_people}</b>{/if}
           </div>
         {/each}
+        {#if rest && rows.length}<p class="rest" in:dissolve>{L.more_people}</p>{/if}
       {/if}
     </div>
   </section>
@@ -150,6 +154,12 @@
   }
   .tile > button {
     height: calc(74 * var(--u));
+  }
+  .rest {
+    margin: calc(12 * var(--u)) 0 0;
+    text-align: center;
+    font-size: calc(14 * var(--u));
+    color: var(--muted);
   }
   .face {
     flex: none;

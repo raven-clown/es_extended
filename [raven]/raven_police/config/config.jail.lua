@@ -7,6 +7,9 @@ Config.Jail = {
     offline = "stop",
     save = 60,          --@ seconds between two times it is written down, a server that crashes loses no more than this
 
+    --@ The routing bucket prisoners are kept in. Whoever is let out comes back to 0, the one of everybody
+    bucket = 0,
+
     --@ Seconds after which somebody who dies in jail gets up again inside, needs raven_ambulance. false leaves it to the medics
     revive = 15,
     --@ Letters a reason for letting somebody out or for a shorter time needs

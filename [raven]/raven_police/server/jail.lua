@@ -76,8 +76,18 @@ local function show(playerId)
     }) or false)
 end
 
+--@ In the area of their place, and with the others
+---@return boolean
+local function there(playerId, ped, row)
+    return GetPlayerRoutingBucket(playerId) == rule.bucket and Term.inside(placeOf(row), GetEntityCoords(ped))
+end
+
 ---@param at table { x, y, z, w }
-local function move(playerId, at)
+---@param bucket integer
+local function move(playerId, at, bucket)
+    if GetPlayerRoutingBucket(playerId) ~= bucket then
+        SetPlayerRoutingBucket(playerId, bucket)
+    end
     Config.FrameworkMove(playerId, at)
     TriggerClientEvent("raven_police:moved", playerId, at.x, at.y, at.z, at.w)
 end
@@ -104,7 +114,9 @@ local function dress(playerId, row)
     row.dressed = ok and done == true
 end
 
-local function release(row, how, officer)
+--@ Writes it down as well, before anybody hears of it: a script may put them into jail again right away
+---@param record table|nil a line for the records that belongs to it
+local function release(row, how, officer, record)
     local now = os.time()
     Term.mark(row, now, rule.offline)
     row.left = 0
@@ -113,14 +125,19 @@ local function release(row, how, officer)
         rows[row.identifier], inside[playerId] = nil, nil
         show(playerId)
         undress(playerId)
-        local place, ms = placeOf(row), GetGameTimer()
-        leaving[playerId] = { place = place, till = ms + SETTLE_MS, moved = ms }
+        local place, ms, ped = placeOf(row), GetGameTimer(), People.ped(playerId)
+        leaving[playerId] = { place = place, till = ms + SETTLE_MS, moved = 0 }
         CreateThread(function()
             Config.Escorting.forbid(playerId, false)
         end)
-        move(playerId, place.out)
+        --@ Somebody who comes back may never have been in there
+        if row.here or ped and Term.inside(place, GetEntityCoords(ped)) then
+            leaving[playerId].moved = ms
+            move(playerId, place.out, 0)
+        end
         Config.FrameworkNotify(playerId, "jail_over", "success")
     end
+    save({ sentence(row, not playerId) }, record)
     tell()
     --@ Who was let out while they were away only has to be brought outside now
     if not row.told then
@@ -133,7 +150,6 @@ end
 local function examine(playerId, row, ms)
     if Term.left(row, os.time(), rule.offline) <= 0 then
         release(row, "time")
-        save({ sentence(row, false) })
         return
     end
     local ped = People.ped(playerId)
@@ -152,9 +168,9 @@ local function examine(playerId, row, ms)
         return
     end
     row.dead = nil
-    if ms - (row.moved or 0) >= MOVED_MS and not Term.inside(placeOf(row), GetEntityCoords(ped)) then
+    if ms - (row.moved or 0) >= MOVED_MS and not there(playerId, ped, row) then
         row.moved = ms
-        move(playerId, placeOf(row).inside)
+        move(playerId, placeOf(row).inside, rule.bucket)
     end
 end
 
@@ -166,7 +182,7 @@ local function out(playerId, entry, ms)
     local ped = People.ped(playerId)
     if ped and ms - entry.moved >= MOVED_MS and Term.inside(entry.place, GetEntityCoords(ped)) then
         entry.moved = ms
-        move(playerId, entry.place.out)
+        move(playerId, entry.place.out, 0)
     end
 end
 
@@ -223,8 +239,8 @@ local function enter(playerId, row, back)
     end)
     dress(playerId, row)
     local ped = back and People.ped(playerId)
-    if not ped or not Term.inside(placeOf(row), GetEntityCoords(ped)) then
-        move(playerId, placeOf(row).inside)
+    if not ped or not there(playerId, ped, row) then
+        move(playerId, placeOf(row).inside, rule.bucket)
     end
     show(playerId)
     watch()
@@ -234,8 +250,9 @@ end
 ---@param id string|nil
 ---@return table|nil
 function Jail.placeFor(identifier, minutes, id)
-    local row = Jail.left(identifier) > 0 and rows[identifier] or nil
-    local total = math.min(rule.most, minutes + (row and math.ceil(row.left / 60) or 0))
+    local left = Jail.left(identifier)
+    local row = left > 0 and rows[identifier] or nil
+    local total = math.min(rule.most, minutes + math.ceil(left / 60))
     return id and Term.place(places, id, total) or row and Term.place(places, row.place, total) or Term.place(places, nil, total)
 end
 
@@ -294,12 +311,13 @@ function Jail.cut(identifier, seconds, record, how, officer)
         record.kind = over and Wire.RECORD.free or Wire.RECORD.shorter
     end
     if over then
-        release(row, how, officer)
+        release(row, how, officer, record)
+        return true
     elseif row.id then
         show(row.id)
         Config.FrameworkNotify(row.id, "jail_less", "success", record and record.minutes or math.ceil(taken / 60))
     end
-    save({ sentence(row, not over or not row.id) }, record)
+    save({ sentence(row) }, record)
     tell()
     return true
 end
@@ -331,7 +349,6 @@ function Jail.join(playerId, player)
     end
     row.id = playerId
     release(row, "time")
-    save({ sentence(row, false) })
     watch()
 end
 
@@ -342,6 +359,12 @@ function Jail.leave(playerId)
         return
     end
     inside[playerId] = nil
+    --@ The next character on the same connection is free
+    CreateThread(function()
+        if not inside[playerId] then
+            Config.Escorting.forbid(playerId, false)
+        end
+    end)
     Term.mark(row, os.time(), rule.offline)
     row.here, row.id = false, nil
     save({ sentence(row) })

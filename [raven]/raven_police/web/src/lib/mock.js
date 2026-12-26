@@ -123,7 +123,7 @@ export function play(take) {
     },
     people({ text = "", kind }) {
       const list = people.filter((row) => (!kind || row.kind === kind) && row.name.toLowerCase().includes(text.toLowerCase()));
-      return { rows: list.slice(0, 30).map((row) => ({ ...row })), counts: [1, 2].map((one) => people.filter((row) => row.kind === one).length) };
+      return { rows: list.slice(0, 30).map((row) => ({ ...row })), counts: [1, 2].map((one) => people.filter((row) => row.kind === one).length), more: list.length > 30 || has("many") };
     },
     person({ who, before }) {
       const all = papers(who);

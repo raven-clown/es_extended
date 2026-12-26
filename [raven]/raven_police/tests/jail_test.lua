@@ -48,6 +48,97 @@ local function who(name)
     end
 end
 
+test("release: only without minutes somebody gets out, a number that takes nothing does nothing", function()
+    for _, case in ipairs({ { 0, false, 3600 }, { -3, false, 3600 }, { "x", false, 3600 }, { 0.4, false, 3600 }, { 7.6, true, 3120 }, { 60, true, 0 } }) do
+        scene()
+        jail(60)
+        eq(W.call(W.out.release, 2, { minutes = case[1] }), case[2], tostring(case[1]))
+        near(left(), case[3])
+        clean()
+    end
+    scene()
+    jail(60)
+    eq({ W.call(W.out.release, 2, { minutes = false }), W.out.isJailed(2) }, { true, false })
+end)
+
+test("whoever is jailed again by a script that hears of the release stays there, also after a crash", function()
+    for _, here in ipairs({ true, false }) do
+        scene()
+        if not here then
+            W.leave(2)
+        end
+        W.call(W.out.jail, "thief", 60)
+        W.run(50)
+        local once = false
+        AddEventHandler("raven_police:released", function(identifier)
+            if not once then
+                once = true
+                W.out.jail(identifier, 30)
+            end
+        end)
+        W.call(W.out.release, "thief")
+        W.run(500)
+        W.crash()
+        W.seconds(2)
+        eq(W.out.isJailed("thief"), true, tostring(here))
+        near(W.out.getJailTime("thief"), 1800, 5)
+        clean()
+    end
+end)
+
+test("prisoners are in the dimension of the jail, and in the one of everybody afterwards", function()
+    scene()
+    W.players[2].bucket = 7
+    jail(10)
+    eq(W.players[2].bucket, 0)
+    W.players[2].bucket = 9
+    W.seconds(5)
+    eq({ W.players[2].bucket, inside() }, { 0, true })
+    scene(function(config)
+        config.Jail.bucket = 40
+    end)
+    jail(10)
+    eq(W.players[2].bucket, 40)
+    W.call(W.out.release, 2)
+    W.run(50)
+    eq({ W.players[2].bucket, inside() }, { 0, false })
+    clean()
+end)
+
+test("another character of the same player can be carried", function()
+    scene()
+    jail(60)
+    eq(W.forbidden[2], true)
+    W.leave(2)
+    W.join(2, "brother", { at = 5.0 })
+    W.seconds(2)
+    eq({ W.out.isJailed(2), W.forbidden[2] }, { false, nil })
+    clean()
+end)
+
+test("whoever was let out before they ever came in stays where they are", function()
+    scene()
+    W.call(W.out.jail, "away", 30)
+    W.run(100)
+    W.call(W.out.release, "away")
+    W.run(100)
+    W.moves = {}
+    W.join(5, "away", { at = 900.0 })
+    W.seconds(5)
+    eq({ #W.moves, W.players[5].coords.x, W.rows.jail.away.inside }, { 0, 900.0, false })
+    clean()
+end)
+
+test("more time counts from what is left right now", function()
+    scene(function(config)
+        config.Jail.save = 600
+    end)
+    jail(18, { place = "station" })
+    W.minutes(9)
+    eq({ jail(10, { place = "station" }), W.rows.jail.thief.place }, { 10, "station" })
+    clean()
+end)
+
 test("into jail: moved, dressed, out of the handcuffs, and out again when the time is over", function()
     scene()
     W.cuff(2)
@@ -327,6 +418,41 @@ test("a warrant: with a reason, on the card and with the owner, and jail ends it
     for _, row in pairs(W.rows.wanted) do
         eq({ row.byName, row.endedName, row.ended ~= nil }, { "Kit Arden", "Kit Arden", true })
     end
+    clean()
+end)
+
+test("a warrant needs the records too, as a feature and as a right", function()
+    local function ask(change)
+        scene(change)
+        local ok = W.page(1, { who = PoliceNumbers.of("thief"), kind = 1, reason = "Robbed a bank", days = 3 }, PAGE.warrant)
+        return ok and true or false, W.out.isWanted(2)
+    end
+    eq({ ask() }, { true, "warrant" })
+    eq({ ask(function(config)
+        config.Features.records = false
+    end) }, { false, false })
+    eq({ ask(function(config)
+        config.Jobs = { police = { [0] = { "wanted", "board" } } }
+    end) }, { false, false })
+end)
+
+test("one search at a time for each officer, and the last one gets its answer", function()
+    scene()
+    local real, running, most, asked = Config.DatabaseSearch, 0, 0, {}
+    Config.DatabaseSearch = function(text, limit)
+        running, asked[#asked + 1] = running + 1, text
+        most = math.max(most, running)
+        Wait(400)
+        running = running - 1
+        return real(text, limit)
+    end
+    for i, text in ipairs({ "No", "Nor", "Nora", "Nora V" }) do
+        W.events["raven_police:page"](1, i, PoliceWire.PAGE.people, { text = text })
+        W.run(60)
+    end
+    W.seconds(3)
+    local last = W.last("paged", 1)
+    eq({ most, asked, last[1], #last[2].rows }, { 1, { "No", "Nora V" }, 4, 1 })
     clean()
 end)
 

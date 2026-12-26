@@ -169,12 +169,11 @@ end)
 test("raven_billing does not answer: the fine waits, and there is one bill in the end", function()
     for _, state in ipairs({ "throw", "database", "stopped" }) do
         scene()
+        W.billFails = state ~= "stopped" and state or "throw"
+        charge(1, {})
         if state == "stopped" then
             W.state.raven_billing = "stopped"
-        else
-            W.billFails = state
         end
-        charge(1, {})
         W.minutes(3)
         eq({ #W.bills, records()[1].step, W.players[2].cash }, { 0, 1, 6000 })
         W.billFails, W.state.raven_billing = nil, "started"
@@ -182,6 +181,62 @@ test("raven_billing does not answer: the fine waits, and there is one bill in th
         eq({ #W.bills, records()[1].step, records()[1].bill }, { 1, 0, 1 })
         clean()
     end
+end)
+
+test("a raven_billing that is there but never started: cash is taken, like without it", function()
+    scene(function()
+        W.state.raven_billing = "stopped"
+    end)
+    charge(1, {})
+    W.minutes(2)
+    eq({ #W.bills, records()[1].step, records()[1].paid, W.players[2].cash }, { 0, 0, 6000, 0 })
+    clean()
+end)
+
+test("a bill that nobody could write for a week is given up, and the console says so", function()
+    scene()
+    W.billFails = "throw"
+    charge(1, {})
+    W.minutes(8 * 1440)
+    eq({ #W.bills, records()[1].step, records()[1].owed, #W.console > 0 }, { 0, 0, 0, true })
+    clean()
+end)
+
+test("cash for a bank that never starts does not wait for ever, one that only restarts gets it", function()
+    local function stopped()
+        W.state.raven_billing, W.state.raven_banking = nil, "stopped"
+    end
+    scene(stopped)
+    charge(1, {})
+    W.minutes(60)
+    eq({ records()[1].step, W.players[2].cash }, { 4, 0 })
+    W.state.raven_banking = "started"
+    W.minutes(2)
+    eq(records()[1].step, 0)
+    scene(stopped)
+    charge(1, {})
+    W.minutes(1500)
+    eq({ records()[1].step, records()[1].paid, #W.players[2].marks, #W.console > 0 }, { 0, 6000, 0, true })
+    clean()
+end)
+
+test("two payments close to each other: the newer one stays, also when the older one is written late", function()
+    scene()
+    charge(1, {})
+    W.seconds(1)
+    local real, count = Config.DatabaseBilled, 0
+    Config.DatabaseBilled = function(...)
+        count = count + 1
+        if count == 1 then
+            error("lock", 0)
+        end
+        return real(...)
+    end
+    W.pay(1, 4000)
+    W.pay(1, 6000)
+    W.minutes(2)
+    eq({ W.bills[1].paid, records()[1].paid, records()[1].owed }, { 10000, 10000, 0 })
+    clean()
 end)
 
 test("a crash at every step of a bill: there is always one record with one bill", function()

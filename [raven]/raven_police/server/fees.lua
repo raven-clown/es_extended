@@ -18,6 +18,8 @@ local rule <const> = book.settings.charge
 local EVERY <const> = 60
 --@ Seconds after which a fine that never worked is given up
 local GIVE_UP <const> = 7 * 86400
+--@ Seconds after which cash does not wait any longer for a bank that does not run
+local NO_BANK <const> = 86400
 --@ Seconds in which the row of somebody who left can still be saved
 local PATIENCE <const> = 120
 
@@ -33,7 +35,7 @@ function Fees.first(fine)
     if fine <= 0 then
         return Fees.DONE
     end
-    return Config.Bills.here() and Fees.BILL or Fees.CASH
+    return Config.Bills.runs() and Fees.BILL or Fees.CASH
 end
 
 --@ An answer that got lost leaves the row in doubt: before anything else happens it is read again
@@ -130,10 +132,10 @@ end
 local function store(row)
     if rule.account then
         local ok = Config.Bank.add(rule.account, row.paid, "charge:" .. row.id, reasonOf(row))
-        if ok == nil then
+        if ok == nil and (Config.Bank.runs() or os.time() - row.at < NO_BANK) then
             return
-        elseif ok == false then
-            Console.warning("fines", "%d of record %d could not be put into %s, there is no such account", row.paid, row.id, rule.account)
+        elseif not ok then
+            Console.warning("fines", "%d of record %d did not go into %s, there is no such account or no bank", row.paid, row.id, rule.account)
         end
     end
     if step(row, Fees.DONE) then
@@ -160,7 +162,10 @@ local function run(row)
         return
     end
     if (row.step == Fees.BILL or row.step == Fees.CASH) and os.time() - row.at > GIVE_UP then
-        step(row, Fees.DONE, { paid = 0, owed = 0 })
+        local was = row.step
+        if step(row, Fees.DONE, { paid = 0, owed = 0 }) and was == Fees.BILL then
+            Console.warning("fines", "the fine of record %d over %d is given up, raven_billing never wrote its bill", row.id, row.fine)
+        end
         return
     end
     if row.step == Fees.BILL then
@@ -224,6 +229,29 @@ function Fees.join(identifier)
     end
 end
 
+--@ { [bill] = { paid, owed } } what still has to be written down, only the newest of each bill
+local news, writing = {}, {}
+
+local function writeNews(number)
+    local tries = 0
+    while news[number] do
+        local entry = news[number]
+        local ok, err = pcall(Config.DatabaseBilled, number, entry.paid, entry.owed, os.time())
+        if ok and news[number] == entry then
+            news[number] = nil
+        elseif not ok then
+            tries = tries + 1
+            if tries >= 5 then
+                news[number] = nil
+                Console.warning("fines", "what was paid of bill %d could not be written down: %s", number, tostring(err))
+            else
+                Wait(5000)
+            end
+        end
+    end
+    writing[number] = nil
+end
+
 --@ What was paid of a bill and what is still owed. It moves no money
 ---@param bill table { id, amount, paid }
 ---@param stands boolean false when it was cancelled
@@ -236,17 +264,13 @@ function Fees.billed(bill, stands)
     if stands then
         amount, paid = math.max(0, math.floor(tonumber(bill.amount) or 0)), math.max(0, math.floor(tonumber(bill.paid) or 0))
     end
-    CreateThread(function()
-        for try = 1, 5 do
-            local ok, err = pcall(Config.DatabaseBilled, number, paid, math.max(0, amount - paid), os.time())
-            if ok then
-                return
-            elseif try == 5 then
-                Console.warning("fines", "what was paid of bill %d could not be written down: %s", number, tostring(err))
-            end
-            Wait(5000)
-        end
-    end)
+    news[number] = { paid = paid, owed = math.max(0, amount - paid) }
+    if not writing[number] then
+        writing[number] = true
+        CreateThread(function()
+            writeNews(number)
+        end)
+    end
 end
 
 --@ Every bill that was open when this resource went down, a few at a time

@@ -32,6 +32,18 @@ test("the config it comes with has no mistake", function()
     eq(list, {})
 end)
 
+test("places: a center that knows no w is read, and one that is wrong is said", function()
+    local config, list, say = defaults(), heard()
+    config.Prisons.prison.center = setmetatable({ x = 1680.0, y = 2600.0, z = 45.0 }, { __index = function(_, key)
+        error("no field " .. key)
+    end })
+    local settings = PoliceSettings.read(config, say)
+    eq({ settings.places[1].center.y, #list }, { 2600.0, 0 })
+    config.Prisons.prison.center = "there"
+    settings = PoliceSettings.read(config, say)
+    eq({ settings.places[1].center.y, #list >= 1 }, { 2565.6, true })
+end)
+
 test("features: missing ones are on, false and true and a table work, mistakes are said", function()
     local list, say = heard()
     local on = PoliceFeatures.read({ card = { logo = false }, escort = false, seach = true, cuff = "yes", board = { cards = "no", foo = true } }, say)

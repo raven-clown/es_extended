@@ -236,19 +236,24 @@ local function charge(say, raw)
     }
 end
 
----@return table|nil { x, y, z, w }
-local function spot(value)
-    local ok, out = pcall(function()
-        return { x = tonumber(value.x), y = tonumber(value.y), z = tonumber(value.z), w = tonumber(value.w) or 0.0 }
-    end)
-    return ok and out.x and out.y and out.z and out or nil
-end
-
-local function placeOfW(value)
+--@ A vector may refuse to be asked for a heading it does not have
+local function heading(value)
     local ok, w = pcall(function()
         return value.w
     end)
     return ok and tonumber(w) or 0.0
+end
+
+---@return table|nil { x, y, z, w }
+local function spot(value)
+    local ok, out = pcall(function()
+        return { x = tonumber(value.x), y = tonumber(value.y), z = tonumber(value.z) }
+    end)
+    if not ok or not out.x or not out.y or not out.z then
+        return nil
+    end
+    out.w = heading(value)
+    return out
 end
 
 --@ Where prisoners go, in their order
@@ -261,8 +266,10 @@ local function places(say, raw)
         if type(id) ~= "string" or #id > 40 or not inside or not exit then
             say("%s needs a name of 40 letters at most, inside and out. It is left out", at)
         else
-            inside.w, exit.w = placeOfW(entry.inside), placeOfW(entry.out)
             center = entry.center and spot(entry.center) or inside
+            if entry.center and center == inside then
+                say("%s.center can not be read, inside is the center now", at)
+            end
             local place = {
                 id = id, label = text(entry.label, id), order = tonumber(entry.order) or 100, enable = entry.enable ~= false, inside = inside, out = exit, center = center,
                 radius = number(say, at .. ".radius", entry.radius, 50, 5, 2000), most = whole(say, at .. ".most", entry.most, 0, 0, 100000),
@@ -296,7 +303,7 @@ local function jail(say, raw)
     return {
         least = least, most = whole(say, "Config.Jail.most", raw.most, math.max(least, 120), least, 100000), offline = one(say, "Config.Jail.offline", raw.offline, "stop", { "stop", "run" }),
         save = whole(say, "Config.Jail.save", raw.save, 60, 10, 600), revive = raw.revive ~= false and whole(say, "Config.Jail.revive", raw.revive, 15, 0, 600) or nil,
-        reason = whole(say, "Config.Jail.reason", raw.reason, 3, 0, 50),
+        reason = whole(say, "Config.Jail.reason", raw.reason, 3, 0, 50), bucket = whole(say, "Config.Jail.bucket", raw.bucket, 0, 0, 2147483647),
         clothes = { m = type(clothes.male) == "table" and clothes.male or nil, f = type(clothes.female) == "table" and clothes.female or nil },
     }
 end

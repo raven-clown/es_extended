@@ -82,7 +82,13 @@ end
 
 Config.Bills = {}
 
---@ Whether fines go out as bills. Without it cash is taken
+--@ Whether a new fine goes out as a bill. Otherwise cash is taken
+---@return boolean
+function Config.Bills.runs()
+    return GetResourceState("raven_billing") == "started"
+end
+
+--@ Whether a fine that was meant to be a bill still waits for one
 ---@return boolean
 function Config.Bills.here()
     return installed("raven_billing")
@@ -123,6 +129,11 @@ function Config.Bills.look(number)
 end
 
 Config.Bank = {}
+
+---@return boolean
+function Config.Bank.runs()
+    return GetResourceState("raven_banking") == "started"
+end
 
 --@ Puts money into an account. The same ref again has to do nothing and answer like the first time
 ---@return boolean|nil ok false when it will never work, nil when nobody knows, then it is asked again

@@ -331,6 +331,9 @@ end
 function GetPlayerRoutingBucket(id)
     return W.players[tonumber(id)].bucket
 end
+function SetPlayerRoutingBucket(id, bucket)
+    W.players[tonumber(id)].bucket = bucket
+end
 function GetEntityRoutingBucket(entity)
     return W.cars[entity].bucket
 end

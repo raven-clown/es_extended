@@ -86,7 +86,7 @@ These are used when they run, without one its part is gone:
 | `config.events.lua` | Event names of your framework, and the events for other scripts |
 | `functions/` | Hooks, notifications, and how the framework and the other resources are asked |
 
-What is wrong in the config is left out and named in the console at the start. Exports still work while the feature for players is off, except that `setCuffed` puts no handcuffs on without `cuff`. `html/custom.css` is loaded last, for your own colors and sizes.
+What is wrong in the config is left out and named in the console at the start. Exports still work while the feature for players is off, with three exceptions: `setCuffed` puts no handcuffs on without `cuff`, `jail` answers `false` without `jail`, and `isWanted` always does without `wanted`. Warrants are written in the records, so they need `records` as well. `html/custom.css` is loaded last, for your own colors and sizes.
 
 ### Rights
 
@@ -105,7 +105,7 @@ What is wrong in the config is left out and named in the console at the start. E
 | `charge` | Charging somebody, with a fine and jail |
 | `change` | Setting other numbers while charging, as far as `Config.Charge.change` goes |
 | `records` | Looking people up |
-| `wanted` | Warrants and watches |
+| `wanted` | Warrants and watches, together with `records` |
 | `release` | Letting prisoners out, or giving them less time |
 
 A grade also has every right of the ones below it. F6 opens this menu for the jobs in `Config.Menu.jobs`. A job with a menu of its own can use `getActions` and `act`.
@@ -125,7 +125,7 @@ On the server:
 | `getCases()` | The open cases |
 | `getHistory(filter)` | Waits for the database. Old cases, the newest first. `filter`: `kind`, `officer`, `by`, `result`, `from`, `to`, `limit` |
 | `jail(player, minutes, options)` | Puts somebody into jail or gives them more time there. `options`: `charges` with codes of `Config.Charges`, `place` with a name of `Config.Prisons`, `by` the player id of an officer, `note`. The minutes that were added, or `false` and why |
-| `release(player, options)` | Lets somebody out. `options`: `minutes` for only so many less, `reason`, `by`. `false` when they are not in jail |
+| `release(player, options)` | Lets somebody out. `options`: `minutes` for only so many less, `reason`, `by`. `false` when they are not in jail, and for less than one minute |
 | `isJailed(player)`, `getJailTime(player)` | The time is in seconds |
 | `isWanted(player)` | `"warrant"`, `"watch"` or `false` |
 | `getRecord(player)` | Waits for the database. `{ identifier, name, times, jailed, fines, owed, left, wanted, records }` |
@@ -137,7 +137,7 @@ On the server:
 local id, why = exports.raven_police:addCase("other", GetEntityCoords(ped), { title = "Alarm in the jewelry store", blur = 15 })
 ```
 
-`getWork` answers a list of `{ id, at, paid, about, crew = { { member, name, counts, seconds } } }`. `paid` is always 0 for a case. A fine that was paid is an entry of its own with `counts` false: the officers of the case it belongs to, or the one who charged.
+`getWork` answers a list of `{ id, at, paid, about, crew = { { member, name, counts, seconds } } }`. `paid` is always 0 for a case. A charge is an entry of its own with `counts` false for the officers of the case it belongs to, or for the one who charged. It comes when it was written and again whenever its fine was paid, in parts or as a whole. `paid` is everything that was paid of it up to now, 0 when nothing was or when it was paid back, so the same `id` takes the place of the one before and is not added to it.
 
 On the client:
 

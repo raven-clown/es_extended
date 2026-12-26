@@ -123,14 +123,22 @@ end)
 
 --@ Lets somebody out, or takes some minutes off
 ---@param player integer|string player id or identifier
----@param options table|nil { minutes = only so many less, reason, by = player id of an officer }
----@return boolean done false when they are not in jail
+---@param options table|nil { minutes = only so many less, in whole ones, reason, by = player id of an officer }
+---@return boolean done false when they are not in jail, or for minutes that are less than one
 exports("release", function(player, options)
     options = type(options) == "table" and options or {}
-    local identifier, minutes = identifierOf(player), math.tointeger(tonumber(options.minutes))
+    local identifier, minutes = identifierOf(player), nil
+    if options.minutes then
+        minutes = tonumber(options.minutes)
+        --@ Not a number is not at least one either
+        if not minutes or not (minutes >= 0.5 and minutes <= 1000000) then
+            return false
+        end
+        minutes = math.floor(minutes + 0.5)
+    end
     for _, row in ipairs(identifier and Jail.list() or {}) do
         if row.identifier == identifier then
-            return Records.cut(identifier, row.name, minutes and minutes > 0 and minutes * 60 or nil, PoliceBook.line(options.reason, 100), officerOf(options.by))
+            return Records.cut(identifier, row.name, minutes and minutes * 60 or nil, PoliceBook.line(options.reason, 100), officerOf(options.by))
         end
     end
     return false

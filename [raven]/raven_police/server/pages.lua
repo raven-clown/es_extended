@@ -20,14 +20,12 @@ local PAGES <const> = {
     free = { feature = "jail", rights = { "release" }, run = function(playerId, ask)
         return Records.shorten(playerId, ask, true)
     end },
-    people = { feature = "records", rights = { "records" }, run = function(_, ask)
-        return Records.people(ask)
-    end },
+    people = { feature = "records", rights = { "records" }, run = Records.search },
     person = { feature = "records", rights = { "records" }, run = function(_, ask)
         return Records.person(ask)
     end },
-    warrant = { feature = "wanted", rights = { "wanted" }, run = Records.warrant },
-    lift = { feature = "wanted", rights = { "wanted" }, run = Records.lift },
+    warrant = { feature = "wanted", records = true, rights = { "wanted" }, run = Records.warrant },
+    lift = { feature = "wanted", records = true, rights = { "wanted" }, run = Records.lift },
 }
 
 ---@param rights string[] one of them is enough
@@ -73,12 +71,14 @@ function Pages.run(playerId, code, ask)
     if not page or type(ask) ~= "table" then
         Config.FrameworkFlag(playerId, "asked for a page of the window that does not exist")
         return nil, "not_now"
-    elseif not features[page.feature] or page.board and not features.board or not Cases.ready() then
+    elseif not features[page.feature] or page.board and not features.board or page.records and not features.records or not Cases.ready() then
         return nil, "not_now"
     elseif not may(playerId, page.rights, Officers.may) then
         if not may(playerId, page.rights, Officers.could) then
             Config.FrameworkFlag(playerId, ("asked for %s without a job that can"):format(name))
         end
+        return nil, "no_right"
+    elseif page.records and not Officers.may(playerId, "records") then
         return nil, "no_right"
     elseif RavenHooks.blocks("IsDead", playerId) then
         return nil, "you_dead"

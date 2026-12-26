@@ -244,6 +244,7 @@ Config.Locale = {
         hours_left = "{n} hours left",
         hour_left = "1 hour left",
         no_people = "Nobody found",
+        more_people = "There are more, search for a name",
         no_person = "Choose somebody on the left",
         by_on = "{name}, {time}",
         give_warrant = "Issue a warrant",
