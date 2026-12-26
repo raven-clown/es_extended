@@ -3,7 +3,7 @@ BattleMatch = {}
 --@ A match from the first base to the way home. server/fight.lua has what happens during a round
 
 local Match, Book, Records, Points, State, Bodies, Live, Buffs = BattleMatch, BattleBook, BattleRecords, BattlePoints, BattleState, BattleBodies, BattleLive, BattleBuffs
-local Flow, Rules, Wire, Arena, Sides = BattleFlow, BattleRules, BattleWire, BattleArena, BattleSides
+local Flow, Rules, Wire, Arena, Sides, Replay = BattleFlow, BattleRules, BattleWire, BattleArena, BattleSides, BattleReplay
 
 local features <const>, settings <const> = Book.features, Book.settings
 local PHASE <const> = Flow.PHASE
@@ -15,6 +15,8 @@ local LATE <const> = 4000
 local MOVING <const> = 4000
 --@ ms until the gangs are asked again when they did not answer
 local ASK <const> = 5000
+--@ Seconds of the best moment besides the moment itself, and all of it when it is only a pose
+local AROUND <const>, POSE <const> = 1.6, 6
 
 --@ Matches that run, and the worlds they have
 local running, worlds, looping = {}, {}, false
@@ -81,6 +83,13 @@ local function modes(room)
     end
 end
 
+Match.modes = modes
+
+--@ The list of rooms shows it
+function Match.touch(room)
+    changed(room)
+end
+
 --@ Everybody whose body is not in their base yet is brought there
 local function home(room)
     local arena, index = settings.arenas[room.terms.arena], { 0, 0 }
@@ -113,6 +122,14 @@ local function raise(room, atBase)
             Live.up(room, person)
         end
     end
+end
+
+--@ Gets one person up where they are
+function Match.stand(room, person)
+    person.alive, person.gave, person.outside, person.zero, person.died, person.rising = true, false, nil, 0, nil, GetGameTimer()
+    room.tally.revive(person.who)
+    Config.Medic.revive(person.id, 100, nil)
+    Live.up(room, person)
 end
 
 local function turnAway(person, why)
@@ -163,6 +180,7 @@ local function arrive(room, now)
         if person.here then
             person.alive, person.health, person.armour, person.sent, person.gave, person.ready = true, 100, 0, nil, false, false
             person.saves, person.buffs = 0, {}
+            person.leads = features.agree and Sides.leads(person.id, room, person.side) or false
         end
     end
     local fresh = {}
@@ -186,6 +204,7 @@ local function arrive(room, now)
             Live.person(room, person)
         end
     end
+    BattleChat.heads(room, true)
     changed(room)
 end
 
@@ -233,15 +252,24 @@ local function conclude(room)
     for i, round in ipairs(flow.rounds) do
         rounds[i] = { round.winner, round.how, round.seconds }
     end
-    finale.seconds = (flow.walkover and 0 or settings.finale.winner + settings.finale.victory)
+    finale.play = not flow.walkover and Replay.best(room) or nil
+    if finale.play then
+        finale.play.seconds = finale.play.again and finale.play.length / 1000 + AROUND or POSE
+    end
+    finale.seconds = flow.walkover and 0 or settings.finale.winner + settings.finale.victory + (finale.play and finale.play.seconds or 0)
     room.finale = finale
 
     local owes = worth.ranked and worth.a + worth.b > 0 or worth.storyA + worth.storyB > 0
     local match = {
-        id = room.id, code = room.code, day = Book.day(room.started), mode = terms.mode, arena = Book.arena(terms.arena), ended = now, scoreA = flow.score[1], scoreB = flow.score[2],
+        id = room.id, code = room.code, days = BattleBoards.written(Book.day(room.started)), mode = terms.mode, a = terms.a or 0, b = terms.b or 0, nameA = room.sides[1].name,
+        nameB = room.sides[2].name, worth = ("%d,%d,%d"):format(terms.win or 0, terms.draw or 0, terms.lose or 0), arena = Book.arena(terms.arena), ended = now, scoreA = flow.score[1], scoreB = flow.score[2],
         winner = flow.winner, walkover = flow.walkover, rounds = json.encode(rounds), pointsA = worth.a, pointsB = worth.b, ranked = worth.ranked, story = worth.story, storyA = worth.storyA,
         storyB = worth.storyB, step = owes and 1 or 0,
     }
+    if finale.play then
+        Live.play(room, finale.play)
+    end
+    BattleNews.tell(room, finale.mvp and room.byWho[finale.mvp].name or nil)
     Records.finish(match, rows, arms, kills, function()
         for _, who in ipairs(people) do
             Records.forget(who)
@@ -279,6 +307,7 @@ function Match.finish(room, side, how, now)
             size = size + (person.side == side and person.played == flow.round and 1 or 0)
         end
         room.tally.finish(side, whos, size, how == Flow.HOW.out)
+        Replay.finish(room, side, how == Flow.HOW.out, standing, size, now)
     end
     Match.entered(room, now)
     tell("roundOver", room, flow.round, side)
@@ -302,6 +331,9 @@ function Match.entered(room, now)
     for _, person in ipairs(room.people) do
         person.ready, person.based = false, false
     end
+    if phase == PHASE.base or phase == PHASE.result then
+        BattleFight.count(room)
+    end
     if phase == PHASE.base then
         raise(room, true)
         arrive(room, now)
@@ -321,6 +353,10 @@ function Match.entered(room, now)
             end
             walk(room, a > 0 and 1 or 2, now)
             return
+        end
+        if room.nextLimits then
+            room.terms.limits, room.nextLimits = room.nextLimits, nil
+            State.tell(room, nil, "raven_battleworld:limits", room.terms.limits)
         end
         BattleFight.prepare(room, now)
         home(room)
@@ -359,6 +395,10 @@ function Match.close(room)
         return
     end
     running[room.code], worlds[room.world] = nil, nil
+    BattleChat.close(room.code)
+    BattleCouncil.close(room)
+    --@ Nobody comes in any more
+    room.viewers = nil
     for _, person in ipairs(room.people) do
         local playerId, here = person.id, person.here
         if playerId then
@@ -379,7 +419,8 @@ end
 
 --@ It ends now and does not count
 ---@param by table|nil { identifier, name }
-function Match.cancel(room, by)
+---@param reason string|nil
+function Match.cancel(room, by, reason)
     if running[room.code] ~= room or room.decided then
         return false, "too_late"
     end
@@ -389,8 +430,8 @@ function Match.cancel(room, by)
     for _, person in ipairs(State.present(room)) do
         Config.FrameworkNotify(person.id, "match_cancelled", "info")
     end
-    Records.log({ code = room.code, round = room.flow.round, kind = Wire.LOG.cancel, identifier = by and by.identifier or "", name = by and by.name or "" })
-    Config.FrameworkLog("Match cancelled", ("%s, %s : %s"):format(room.code, room.sides[1].name, room.sides[2].name), by and by.identifier or nil)
+    Records.log({ code = room.code, round = room.flow.round, kind = Wire.LOG.cancel, identifier = by and by.identifier or "", name = by and by.name or "", what = reason })
+    Config.FrameworkLog("Match cancelled", ("%s, %s : %s"):format(room.code, room.sides[1].name, room.sides[2].name), by and by.identifier or nil, { { name = "Reason", value = reason or "" } })
     tell("cancelled", room)
     RavenHooks.run("Cancelled", State.brief(room))
     Match.close(room)
@@ -423,8 +464,53 @@ function Match.leave(room, person, quit)
         RavenHooks.run("Left", playerId, State.brief(room))
         TriggerEvent("raven_battleworld:left", playerId, room.code)
     end
+    BattleChat.heads(room)
     changed(room)
     Match.quorum(room)
+end
+
+--@ Runs something that must not meet the next look at the match, and waits for its turn
+---@param run fun(): boolean, string|nil
+---@return boolean ok, string|nil why, any ...
+function Match.alone(room, run)
+    local till = GetGameTimer() + 3000
+    while room.busy and GetGameTimer() < till do
+        Wait(50)
+    end
+    if room.busy or running[room.code] ~= room then
+        return false, "not_now"
+    end
+    room.busy = true
+    local answer = table.pack(pcall(run))
+    room.busy = false
+    if not answer[1] then
+        Console.error("match", "%s: %s", room.code, tostring(answer[2]))
+        return false, "not_now"
+    end
+    return table.unpack(answer, 2, answer.n)
+end
+
+--@ The round never happened and is played again. Only inside of Match.alone
+---@return boolean ok, string|nil why
+function Match.replay(room)
+    if room.decided then
+        return false, "too_late"
+    end
+    local now = GetGameTimer()
+    local number = room.flow.replay(now)
+    if not number then
+        return false, "not_now"
+    end
+    BattleFight.calm(room)
+    room.tally.takeBack(number)
+    Replay.takeBack(room, number)
+    room.given, room.wish = nil, nil
+    for _, person in ipairs(room.people) do
+        person.version = person.version + 1
+    end
+    Match.entered(room, now)
+    TriggerEvent("raven_battleworld:replay", room.code, number)
+    return true
 end
 
 --@ All who are here are ready
@@ -487,6 +573,8 @@ function Match.locker(room, person, which)
     end
     local vaults = type(Config.Locker) == "table" and type(Config.Locker.vaults) == "table" and Config.Locker.vaults or {}
     person.vault = true
+    --@ What they lost can lie in there, so the council gives nothing back from here on
+    person.lost = nil
     Config.Vault.open(person.id, which == 1 and (vaults.personal or "personal") or (vaults.gang or "gang"))
     return true
 end
@@ -504,6 +592,8 @@ function Match.pause(room, on, by)
     if on and not room.flow.pause(now) or not on and not room.flow.resume(now) then
         return false, "not_now"
     end
+    --@ A pause both heads agreed on ends by itself, any other one does not
+    room.truce = nil
     if on then
         BattleFight.calm(room)
     end
@@ -602,6 +692,12 @@ local function step(room, now)
     if now - (room.lookedAt or 0) >= 500 then
         room.lookedAt = now
         Live.stats(room)
+        for _, person in ipairs(room.people) do
+            --@ What came back from anywhere is not lost any more, also when it is gone again
+            if person.here and person.lost then
+                person.lost = BattleFight.lost(person)
+            end
+        end
     end
     if #State.present(room) == 0 then
         if room.decided then
@@ -673,7 +769,8 @@ function Match.begin(room)
     room.limits = BattleLimits.new(terms, settings.weapons, function(code)
         return Rules.allowed(terms, settings.weapons, code)
     end)
-    room.saves = {}
+    room.saves, room.viewers = {}, {}
+    Replay.begin(room)
     running[room.code] = room
     for _, person in ipairs(room.people) do
         person.waiting = person.id ~= nil

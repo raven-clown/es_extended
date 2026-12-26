@@ -7,6 +7,8 @@ local Points, Book, Records = BattlePoints, BattleBook, BattleRecords
 
 local settings <const> = Book.settings
 local AGAIN <const> = 30000
+--@ ms something can still be written after nobody waits for the answer any more
+local LATE <const> = 300000
 
 --@ Matches that wait, and whether somebody is at it
 local owed, paying = {}, false
@@ -103,7 +105,80 @@ function Points.of(match)
     return out
 end
 
+--@ What a corrected result gives or takes. A board has no numbers below 0, so taking can stop early. What somebody kept that way is
+--@ remembered and counts when the result is corrected again
+---@param fix table from Config.DatabaseFixes
+---@return boolean done
+local function settle(fix)
+    local ref, group = ("battle:%s:fix:%d"):format(fix.code, fix.id), settings.points.group
+    local reason = ("Battleworld %s, corrected"):format(fix.code)
+    local over = Config.DatabaseOver(fix.match)
+    local function change(run, who, key, amount)
+        local wanted = amount - (over[key] or 0)
+        if amount == 0 or wanted == 0 then
+            over[key] = amount == 0 and over[key] or nil
+            return true
+        end
+        local done, _, by = run(who, wanted, group, reason, ref)
+        if done then
+            over[key] = by ~= wanted and by - wanted or nil
+        end
+        return done
+    end
+    for gang, amount in pairs({ [fix.a] = fix.moreA, [fix.b] = fix.moreB }) do
+        if gang > 0 and not change(Config.Gang.points, gang, "gang:" .. gang, amount) then
+            return false
+        end
+    end
+    if fix.mode == BattleRules.MODE.citizens and fix.moreB ~= 0 then
+        for _, identifier in ipairs(Config.DatabaseSide(fix.match, 2)) do
+            if not change(Config.Gang.citizenPoints, identifier, identifier, fix.moreB) then
+                return false
+            end
+        end
+    end
+    if fix.story > 0 and (fix.storyMoreA ~= 0 or fix.storyMoreB ~= 0) then
+        local done, why = Config.Gang.rescore(fix.story, { [fix.a] = fix.storyMoreA, [fix.b] = fix.storyMoreB }, ref, "Battleworld")
+        if not done then
+            return false
+        elseif why then
+            Console.warning("points", "match %s was corrected, but story %d keeps its points: %s", fix.code, fix.story, why)
+        end
+    end
+    Config.DatabaseFixed(fix.id, over)
+    return true
+end
+
+local mending, again, watch = false, false, 0
+
+--@ Looks what corrected results still owe, and pays it. Nothing of it is kept in memory
+---@param late boolean|nil nobody knows whether the last one was written, so it looks for a while
+function Points.mend(late)
+    again = true
+    watch = late and GetGameTimer() + LATE or watch
+    if mending then
+        return
+    end
+    mending = true
+    CreateThread(function()
+        while again do
+            again = false
+            local ok, list = Records.try("corrected results could not be read", Config.DatabaseFixes)
+            for _, fix in ipairs(ok and list or {}) do
+                local fine, done = Records.try("a corrected result could not be paid", settle, fix)
+                again = again or not fine or not done
+            end
+            again = again or not ok or #list == 100 or GetGameTimer() < watch
+            if again then
+                Wait(AGAIN)
+            end
+        end
+        mending = false
+    end)
+end
+
 function Points.start()
+    Points.mend()
     local ok, list = Records.try("owed points could not be read", Config.DatabaseOwed)
     for _, match in ipairs(ok and list or {}) do
         owed[#owed + 1] = match

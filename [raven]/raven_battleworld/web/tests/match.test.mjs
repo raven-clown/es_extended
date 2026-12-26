@@ -20,12 +20,11 @@ test("the clock runs from what is left and stands still during a pause", () => {
   assert.equal(match.resumes, 94000);
 });
 
-test("a round tells how long it took, also with a pause in it", () => {
+test("a round tells how long it took, whatever the council did to its time", () => {
   const match = enter({ time: 60 });
-  setPhase(match, phase("fight", { left: 40000, paused: 1 }), 21000);
-  setPhase(match, phase("fight", { left: 40000 }), 80000);
-  setPhase(match, phase("result", { left: 3000, last: 1, how: HOW.out }), 90000);
-  assert.equal(match.took, 30);
+  setPhase(match, phase("fight", { left: 100000, took: 0 }), 21000);
+  setPhase(match, phase("result", { left: 3000, last: 1, how: HOW.out, took: 40 }), 61000);
+  assert.equal(match.took, 40);
 });
 
 test("the own side is always on the left with the own person in front", () => {

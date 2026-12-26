@@ -1,18 +1,23 @@
 import * as rules from "./match.js";
+import * as talk from "./talk.js";
 import { pair } from "./shade.js";
 import { fetchNui } from "./nui.js";
+import { fill, length } from "./text.js";
 
 const { PHASE } = rules;
 
 // config is what the client sent once. The rest is only there while the player is in a match
 export const app = $state({ config: null, look: "theme" });
-export const here = $state({ match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, ask: null, line: null, step: -1, closed: false });
+export const here = $state({ match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, ask: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null });
 export const time = $state({ now: 0 });
 
 const FAST = 100;
 const HAND = 4500;
+// How long the best moment can take to begin before it is left out
+const PATIENCE = 2600;
 let ticker = 0;
 let lines = 0;
+let written = 0;
 let turned = 0;
 const waits = {};
 
@@ -38,7 +43,7 @@ function clocks() {
 
 function leave() {
   for (const name of Object.keys(waits)) if (name !== "ask") clearTimeout(waits[name]);
-  Object.assign(here, { match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, line: null, step: -1, closed: false });
+  Object.assign(here, { match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null });
 }
 
 export const shades = (match) => {
@@ -52,7 +57,7 @@ export const flow = () => (here.match?.final ? rules.steps(here.match.final, app
 // Which big screen is up, "" for none
 export function screen() {
   const match = here.match;
-  if (!match) return "";
+  if (!match || here.watch) return "";
   const features = app.config.features;
   if (match.phase === PHASE.intro) return features.round && !match.paused ? "round" : "";
   if (match.phase === PHASE.result) return features.result && !match.walkover ? "result" : "";
@@ -63,7 +68,9 @@ export function screen() {
 function show(step) {
   const next = flow()[step];
   here.step = step;
-  if (next?.[1] > 0) later("step", next[1] * 1000, () => show(step + 1));
+  here.playing = 0;
+  if (next?.[0] === "play") later("step", PATIENCE, () => show(step + 1));
+  else if (next?.[1] > 0) later("step", next[1] * 1000, () => show(step + 1));
   else clearTimeout(waits.step);
 }
 
@@ -76,10 +83,17 @@ export function skip() {
   show(here.step + 1);
 }
 
+// A new line stays for a while, also when nobody opens the chat
+function shown() {
+  here.chat.shown = true;
+  later("chat", app.config.reports.shown * 1000, () => (here.chat.shown = false));
+}
+
 const TAKE = {
   enter(value, now) {
     leave();
     here.match = rules.fresh(value, now);
+    if (value.watched) here.watch = talk.nobody();
   },
   leave,
   phase(value, now) {
@@ -140,7 +154,66 @@ const TAKE = {
     show(0);
   },
   line: (value) => (here.line = value),
+  play: (value) => here.match && (here.match.play = value),
+  playing(_, now) {
+    if (screen() !== "play" || !here.match.play || here.playing) return;
+    here.playing = now;
+    later("step", here.match.final.play * 1000, () => show(here.step + 1));
+  },
   skip,
+  chat(on) {
+    if (!here.match || here.watch) return;
+    here.chat.open = on;
+    if (on) here.chat.shown = true;
+    else shown();
+  },
+  said(value) {
+    if (!here.match) return;
+    written += 1;
+    talk.said(here.chat, here.match, value, app.config.to, written);
+    shown();
+  },
+  asked(value) {
+    here.chat.reached = value;
+    here.chat.by = null;
+  },
+  taken(value) {
+    here.chat.by = value || null;
+    if (!value) here.chat.reached = null;
+    shown();
+  },
+  unstuck: () => (here.chat.stuck = true),
+  heads: (value) => (here.chat.heads = value),
+  wish(value) {
+    if (!here.match || here.watch || !value.what) return;
+    const L = app.config.locale;
+    written += 1;
+    talk.note(here.chat, fill(L[`wish_${value.what}`], here.match.sides[value.side - 1].name, length(app.config.reports.pause, L)), written, Boolean(app.config.features.reports));
+    shown();
+  },
+  limits: (value) => here.match && (here.match.limits = value),
+  hands(rows) {
+    if (here.watch) here.watch.hands = { ...here.watch.hands, ...Object.fromEntries(rows) };
+  },
+  names: (value) => here.watch && (here.watch.names = talk.names(value)),
+  follow(value) {
+    if (!here.watch) return;
+    here.watch.follow = value;
+    if (value) here.watch.picked = value;
+  },
+  report(value, now) {
+    if (!here.watch) return;
+    here.watch.reports = talk.report(here.watch.reports, value, now);
+    if (!value.code && here.watch.talk?.id === value.id) here.watch.talk = null;
+  },
+  reports(value, now) {
+    if (here.watch) here.watch.reports = value.rows.reduce((list, row) => talk.report(list, row, now), []);
+  },
+  lines: (value) => here.watch && (here.watch.talk = value),
+  answer(value) {
+    const open = here.watch?.talk;
+    if (open?.id === value.id) here.watch.talk = { ...open, rows: [...open.rows, value.line] };
+  },
   look: (value) => (app.look = value),
 };
 
@@ -151,6 +224,12 @@ export function take({ action, value }) {
   TAKE[action](value, now);
   clocks();
   return true;
+}
+
+// Somebody of the match in council mode. The one who is followed already is let go
+export function pick(place) {
+  here.watch.picked = place;
+  fetchNui("follow", { place: here.watch.follow === place ? 0 : place });
 }
 
 export function setLook(name) {

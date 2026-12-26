@@ -2,10 +2,10 @@
   import { app } from "../lib/store.svelte.js";
   import { FIST, pictures, shapeOf } from "../lib/arms.svelte.js";
 
-  // code is the place of the weapon, 0 are fists. width and height are the room it has
+  // code is the place of the weapon, 0 are fists, or the name of one that is not in the config any more. width and height are the room it has
   let { code, width = 62, height = 24 } = $props();
 
-  const weapon = $derived(code > 0 ? app.config.weapons[code - 1] : null);
+  const weapon = $derived(typeof code === "string" ? { name: code, label: "" } : code > 0 ? app.config.weapons[code - 1] : null);
   const picture = $derived(weapon && pictures[weapon.name]);
 </script>
 

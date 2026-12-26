@@ -6,7 +6,7 @@
   import { ask, desk } from "../../lib/desk.svelte.js";
   import { app } from "../../lib/store.svelte.js";
   import { fetchNui } from "../../lib/nui.js";
-  import { NO_LIMIT, turn } from "../../lib/rooms.js";
+  import { NO_LIMIT, locks, turn } from "../../lib/rooms.js";
   import { more } from "../../lib/scroll.js";
   import { fill } from "../../lib/text.js";
 
@@ -15,8 +15,7 @@
   const MOST = 30;
   const draft = $derived(desk.draft);
   const sets = $derived(app.config.features.lock?.sets);
-  // Skins follow their weapon, and a room without guns needs no limits for them
-  const rows = $derived(app.config.weapons.map((weapon, i) => ({ weapon, code: i + 1 })).filter(({ weapon, code }) => !weapon.hidden && weapon.main === code && (draft.weapons === 2 || weapon.kind === 1)));
+  const rows = $derived(locks(app.config.weapons, draft.weapons));
   let name = $state("");
   // What a weapon had before it was turned off
   const before = {};

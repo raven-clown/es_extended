@@ -5,11 +5,11 @@
   import { glideOut, reduced } from "../../lib/motion.js";
   import { fill } from "../../lib/text.js";
 
-  // Their side is called to a room, one key is enough
+  // Their side is called to a room, or somebody needs the council. One key is enough
   let { ask, L } = $props();
 
   const arena = $derived(app.config.arenas[ask.arena - 1]);
-  const shades = $derived(pair(ask.a.color, ask.b.color, app.config.colors));
+  const shades = $derived(ask.report ? null : pair(ask.a.color, ask.b.color, app.config.colors));
   const rest = $derived(Math.max(0, Math.ceil((ask.till - time.now) / 1000)));
 
   function come() {
@@ -19,13 +19,18 @@
 </script>
 
 <div class="call" in:come out:go>
-  <header><b>{L.ask_title}</b><span>{fill(L.seconds, rest)}</span></header>
+  <header><b>{ask.report ? L.report_title : L.ask_title}</b><span>{fill(L.seconds, rest)}</span></header>
+  {#if ask.report}
+  <div class="report"><b>{ask.name}</b><span>{ask.text}</span></div>
+  <footer><span>{ask.code}, {fill(L.round, ask.round)}</span><span class="join"><kbd>{ask.key}</kbd>{L.report_go}</span></footer>
+  {:else}
   <div class="versus">
     <Badge side={ask.a} size={44} tone={shades[0].main} />
     <p><b>{ask.a.name}</b><small>{L.vs}</small><b>{ask.b.name}</b></p>
     <Badge side={ask.b} size={44} tone={shades[1].main} />
   </div>
   <footer><span>{arena?.name}, {fill(L.size_of, ask.size, ask.size)}</span><span class="join"><kbd>{ask.key}</kbd>{L.ask_join}</span></footer>
+  {/if}
   <u><s class="clock" style="animation-duration:{ask.seconds}s"></s></u>
 </div>
 
@@ -52,6 +57,24 @@
   header b {
     font: 600 calc(16.5 * var(--u)) / 1.5 var(--font-head);
     color: var(--text);
+  }
+  .report {
+    margin: calc(10 * var(--u)) 0 calc(12 * var(--u));
+    font: 400 calc(15.5 * var(--u)) / 1.5 var(--font-body);
+    overflow-wrap: anywhere;
+  }
+  .report b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 calc(17 * var(--u)) / 1.5 var(--font-head);
+  }
+  .report span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
   }
   .versus {
     display: flex;

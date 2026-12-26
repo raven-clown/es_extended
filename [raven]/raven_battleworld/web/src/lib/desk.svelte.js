@@ -1,10 +1,11 @@
+import * as books from "./books.svelte.js";
 import { app } from "./store.svelte.js";
 import { fetchNui } from "./nui.js";
 import { draftOf, keepOf, termsOf } from "./rooms.js";
 
 // The window. rooms is { [code]: room }, view is the page in front
 export const desk = $state({
-  open: false, council: false, gangsHere: true, me: { gangs: [], citizen: false, inside: null }, rooms: {}, view: "rooms", seen: null, crew: {}, gangs: null, stories: {}, sets: [], log: null, draft: null, busy: false, now: 0,
+  open: false, council: false, deaf: false, gangsHere: true, me: { gangs: [], citizen: false, inside: null }, rooms: {}, view: "rooms", from: "ranking", seen: null, crew: {}, gangs: null, stories: {}, sets: [], log: null, draft: null, busy: false, now: 0,
 });
 
 const KEPT = "raven_battleworld_room";
@@ -31,11 +32,30 @@ export function look(code) {
   if (code) ask("look", code);
 }
 
+const COUNCIL = ["create", "limits"];
+
 export function to(view) {
   if (view === "create" && !desk.draft) desk.draft = draftOf(app.config, kept(), desk.gangsHere);
   if (view === "create" && !desk.gangs && desk.gangsHere) ask("gangs");
   if (view === "limits") ask("lock");
+  if (view === "ranking") books.rank();
+  if (view === "history") {
+    if (books.book.code) books.keep(books.book.code);
+    books.past();
+  }
+  if (view === "person") books.person(books.book.who);
+  if (view === "ranking" || view === "history") desk.from = view;
   desk.view = view;
+}
+
+export function toPerson(who) {
+  books.book.who = who;
+  to("person");
+}
+
+export function toMatch(code) {
+  books.book.code = code;
+  to("history");
 }
 
 export function join(code, side, password) {
@@ -66,16 +86,21 @@ export function close() {
 const TAKE = {
   window(value, now) {
     desk.council = value.council;
+    desk.deaf = value.deaf === true;
     if (desk.gangsHere !== (value.gang !== false)) desk.draft = null;
     desk.gangsHere = value.gang !== false;
     desk.me = { gangs: value.gangs ?? [], citizen: value.citizen, inside: value.inside ?? null };
     desk.rooms = Object.fromEntries((value.rooms ?? []).map((room) => [room.code, stamp(room, now)]));
     desk.gangs = null;
     desk.busy = false;
-    if (desk.me.inside) {
+    books.opened(value);
+    if (value.view) {
+      if (value.view === "person") books.book.who = { number: 0 };
+      to(value.view);
+    } else if (desk.me.inside) {
       desk.seen = desk.me.inside;
       desk.view = "lobby";
-    } else if (desk.view === "lobby" || !desk.council) desk.view = "rooms";
+    } else if (desk.view === "lobby" || (!desk.council && COUNCIL.includes(desk.view))) desk.view = "rooms";
     else if (desk.view !== "rooms") to(desk.view);
     desk.open = true;
     clearInterval(ticker);
@@ -95,6 +120,7 @@ const TAKE = {
     }
     desk.rooms = rooms;
   },
+  deaf: (value) => (desk.deaf = value),
   crew: (value) => (desk.crew = { ...desk.crew, [value.code]: { people: value.people, meetings: value.meetings } }),
   gangs(value) {
     desk.gangs = value;
@@ -106,6 +132,8 @@ const TAKE = {
     desk.sets = value.sets;
     desk.log = value.log;
   },
+  found: books.found,
+  amended: books.amended,
   joined(code) {
     desk.busy = false;
     if (!code) return;

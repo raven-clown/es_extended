@@ -3,6 +3,7 @@
   import Icon from "../Icon.svelte";
   import { ask, desk, leaveRoom } from "../../lib/desk.svelte.js";
   import { app } from "../../lib/store.svelte.js";
+  import { fetchNui } from "../../lib/nui.js";
   import { pair } from "../../lib/shade.js";
   import { LOBBY } from "../../lib/rooms.js";
   import { more } from "../../lib/scroll.js";
@@ -11,6 +12,7 @@
   let { room, L } = $props();
 
   let sure = $state(false);
+  let reason = $state("");
   let copied = $state(false);
   const shades = $derived(pair(room.a.color, room.b.color, app.config.colors));
   const inside = $derived(desk.me.inside === room.code);
@@ -18,6 +20,8 @@
   const crew = $derived(desk.crew[room.code]);
   const people = $derived([1, 2].map((side) => (crew?.people ?? []).filter((person) => person.side === side)));
   const lobby = $derived(room.state === LOBBY);
+  // A match that runs is only cancelled with a reason
+  const why = $derived(!lobby && Boolean(app.config.features.correct));
   const rest = $derived(Math.ceil(Math.max(0, room.till - desk.now) / 1000));
   // One column of tall rows, or more of them for big sides
   const many = $derived(room.size > 6);
@@ -35,6 +39,14 @@
       room.rank && fill(L.rule_rank, room.win),
     ].filter(Boolean),
   );
+
+  function cancel() {
+    if (why && !reason.trim()) return;
+    if (why) fetchNui("fix", { code: room.code, kind: app.config.logs.cancel, reason: reason.trim() });
+    else ask("cancel", room.code);
+    sure = false;
+    reason = "";
+  }
 
   // The clipboard of the game only takes what was selected on the page
   function copy() {
@@ -81,16 +93,17 @@
     {#if inside && lobby}<span>{L.may_close}</span>{/if}
     <i class="grow"></i>
     {#if council && sure}
-      <span>{L.cancel_sure}</span>
+      {#if why}<input class="field" bind:value={reason} maxlength="80" placeholder={L.reason} onkeydown={(e) => e.key === "Enter" && cancel()} />{:else}<span>{L.cancel_sure}</span>{/if}
       <button type="button" class="act" onclick={() => (sure = false)}>{L.cancel_no}</button>
-      <button type="button" class="act bad" onclick={() => ((sure = false), ask("cancel", room.code))}>{L.cancel_yes}</button>
+      <button type="button" class="act bad" disabled={why && !reason.trim()} onclick={cancel}>{lobby ? L.cancel_yes : L.cancel_match}</button>
     {:else if council}
       {#if lobby}
         {#if room.counting === true}<button type="button" class="act" onclick={() => ask("stop", room.code)}>{L.stop_count}</button>{:else}<button type="button" class="act" disabled={room.countA === 0 || room.countB === 0} onclick={() => ask("go", room.code)}>{L.start_now}</button>{/if}
       {:else}
+        {#if app.config.features.watch && !inside}<button type="button" class="act" onclick={() => ask("watch", room.code)}>{L.watch}</button>{/if}
         <button type="button" class="act" onclick={() => ask(room.paused ? "resume" : "pause", room.code)}>{room.paused ? L.resume_match : L.pause_match}</button>
       {/if}
-      <button type="button" class="act" onclick={() => (sure = true)}>{L.cancel_room}</button>
+      <button type="button" class="act" onclick={() => (sure = true)}>{lobby ? L.cancel_room : L.cancel_match}</button>
     {/if}
   </footer>
 </div>
@@ -246,6 +259,9 @@
   }
   footer .act b {
     letter-spacing: 0.06em;
+  }
+  footer .field {
+    width: calc(360 * var(--u));
   }
   .grow {
     flex: 1;

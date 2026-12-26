@@ -1,5 +1,6 @@
 <script>
   import { untrack } from "svelte";
+  import Play from "./Play.svelte";
   import Result from "./Result.svelte";
   import Round from "./Round.svelte";
   import Summary from "./Summary.svelte";
@@ -28,6 +29,7 @@
   {#if name === "result"}<Result {match} {tones} {L} />{/if}
   {#if name === "winner"}<Winner {match} {tones} {L} />{/if}
   {#if name === "victory"}<Victory {match} {tones} {people} {L} />{/if}
+  {#if name === "play"}<Play {match} {tones} {L} />{/if}
   {#if name === "summary"}<Summary {match} {tones} {L} />{/if}
 </div>
 

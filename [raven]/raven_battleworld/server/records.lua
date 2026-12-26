@@ -8,6 +8,10 @@ local Records, Book, Wire = BattleRecords, BattleBook, BattleWire
 local AGAIN <const>, TRIES <const> = 5000, 60
 --@ Lines of the log the page shows
 local SHOWN <const> = 30
+--@ Letters of a text in the log
+local LONG <const> = 100
+--@ Letters of a reason, so the line in the log has room for what was done
+local REASON <const> = 80
 
 --@ Lines that still have to be written, and the last ones about weapons
 local waiting, writing, shown = {}, false, {}
@@ -48,9 +52,33 @@ local function flush()
     end)
 end
 
----@param row table { code, round, kind, identifier, name, what, count }
+--@ As long as the column is, never through the middle of a letter
+local function cut(text)
+    text = tostring(text or "")
+    local stop = utf8.len(text) and utf8.offset(text, LONG + 1)
+    return stop and text:sub(1, stop - 1) or text
+end
+
+Records.cut = cut
+
+--@ What somebody wrote as a reason
+---@param raw any
+---@return string|nil
+function Records.reason(raw)
+    if type(raw) ~= "string" or not utf8.len(raw) then
+        return nil
+    end
+    local text = raw:gsub("%c", " "):match("^%s*(.-)%s*$")
+    if text == "" then
+        return nil
+    end
+    local stop = utf8.offset(text, REASON + 1)
+    return stop and text:sub(1, stop - 1) or text
+end
+
+---@param row table { code, round, kind, identifier, name, what, count, whom = name of who it was done to }
 function Records.log(row)
-    row.at, row.round, row.what, row.count = os.time(), row.round or 0, row.what or "", row.count or 0
+    row.at, row.round, row.what, row.count, row.whom = os.time(), row.round or 0, cut(row.what), row.count or 0, cut(row.whom)
     waiting[#waiting + 1] = row
     if row.kind == Wire.LOG.weapon then
         table.insert(shown, 1, row)
