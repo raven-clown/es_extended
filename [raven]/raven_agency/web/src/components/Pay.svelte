@@ -8,7 +8,7 @@
   import { below, may, rankName } from "../lib/board.js";
   import { date, fill, hours, num, when } from "../lib/format.js";
   import { dissolve, glide } from "../lib/motion.js";
-  import { byPay, other, sums } from "../lib/pay.js";
+  import { byPay, other, stays, sums } from "../lib/pay.js";
   import { more } from "../lib/scroll.js";
 
   let { config, shown, onsure } = $props();
@@ -118,10 +118,10 @@
     const money = (label, value) => ({ key: label, label, value, format: num, money: true });
     const time = { key: L.card_hours, label: L.card_hours, value: sum.seconds, format: hours };
     if (!page.all) return [money(last && page.bank ? L.card_mine_last : L.card_mine, mine?.pay ?? 0), time, ...(work ? [{ key: L.card_cases, label: L.card_cases, value: sum.cases, format: num }] : []), money(L.card_fund, sum.cut)];
-    const stays = (page.income ?? 0) - sum.pay;
+    const left = stays(page.income, all);
     const pay = money(last && page.bank ? L.card_paid : L.card_pay, sum.pay);
     return work
-      ? [money(L.card_income, page.income ?? 0), pay, money(stays < 0 ? L.card_taken : L.card_stays, Math.abs(stays)), { key: L.card_cases, label: L.card_cases, value: page.cases ?? 0, format: num }]
+      ? [money(L.card_income, page.income ?? 0), pay, money(left < 0 ? L.card_taken : L.card_stays, Math.abs(left)), { key: L.card_cases, label: L.card_cases, value: page.cases ?? 0, format: num }]
       : [time, pay, money(L.card_fund, sum.cut), { key: L.card_people, label: L.card_people, value: all.length, format: num }];
   });
 

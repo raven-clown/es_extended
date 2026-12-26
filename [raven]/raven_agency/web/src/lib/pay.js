@@ -12,6 +12,12 @@ export function sums(rows) {
   return all;
 }
 
+// What a run leaves of the bills in the account, below 0 when it takes more than they brought. An account that could not pay all of it has nothing left
+export function stays(income, rows) {
+  const left = (income ?? 0) - sums(rows).pay;
+  return rows.some((row) => row.pay < Math.max(0, row.total)) ? Math.min(0, left) : left;
+}
+
 export const other = (row) => (row.extra ?? 0) + (row.carried ?? 0);
 
 export const byPay = (rows) => [...list(rows)].sort((a, b) => b.pay - a.pay || b.total - a.total || a.name.localeCompare(b.name) || a.n - b.n);

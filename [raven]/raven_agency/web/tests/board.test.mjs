@@ -190,3 +190,15 @@ test("only the rules that are other ones are sent, and none that is too high", (
 test("when it is paid", () => {
   assert.deepEqual([paid, { ...paid, day: 1 }, { ...paid, every: "day" }, { ...paid, every: "month", day: 31 }, { ...paid, every: false }].map((page) => every(page, P)), ["Sun 23:59", "Mon 23:59", "Daily 23:59", "Day 31 23:59", "By hand"]);
 });
+
+test("what stays of a run is nothing when the account could not pay all of it", async () => {
+  const { stays } = await import("../src/lib/pay.js");
+  const row = (total, pay) => ({ total, pay });
+  assert.equal(stays(1000, [row(300, 300), row(200, 200)]), 500);
+  assert.equal(stays(100, [row(300, 300), row(200, 200)]), -400);
+  assert.equal(stays(1000, [row(300, 186), row(200, 124)]), 0);
+  assert.equal(stays(100, [row(300, 186), row(200, 124)]), -210);
+  // Who owes gets nothing, that is not an account without money
+  assert.equal(stays(1000, [row(300, 300), row(-50, 0)]), 700);
+  assert.equal(stays(undefined, []), 0);
+});

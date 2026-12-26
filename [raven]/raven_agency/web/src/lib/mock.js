@@ -79,6 +79,7 @@ function board() {
 
 // The pay
 const CASES = [21, 34, 18, 47, 29, 0, 12, 6, 0, 0];
+const BILL = 4000;
 const extras = new Map(has("extras") ? [[4, [{ at: now - 5000, amount: 2500, reason: pick("Three nights in a row", "เข้าเวรดึกสามคืนติด"), by: "Mara Holt" }, { at: now - 9000, amount: -800, reason: pick("Lost a car", "ทำรถหาย"), by: "Joel Reyes" }]]] : []);
 const wages = { share: 60, perCase: 200, bonus: 150, fund: 10, salary: grades.map(({ grade }) => ({ grade, value: 1000 + Math.min(grade, 5) * 250 })) };
 let coming = has("coming") ? { ...wages, share: 50, salary: wages.salary.map((entry, i) => (i > 5 ? { ...entry, value: 3000 } : entry)) } : undefined;
@@ -88,9 +89,10 @@ function pays(back) {
   const all = [...crowd.values()].filter((row) => row.week > 0 || has("many")).map((row, i) => {
     const cases = has("nowork") ? 0 : (CASES[i] ?? i % 30) + (back ? 3 : 0);
     const salary = Math.floor((row.week / HOUR) * (1000 + Math.min(row.grade, 5) * 250));
-    const share = cases * 660;
-    const bonus = cases * 290;
-    const cut = Math.floor((share + bonus + salary) / 10);
+    const share = (cases * BILL * wages.share) / 100;
+    // Every second one was reached in time
+    const bonus = cases * wages.perCase + Math.floor(cases / 2) * wages.bonus;
+    const cut = Math.floor(((share + bonus + salary) * wages.fund) / 100);
     const extra = back ? 0 : (extras.get(row.n) ?? []).reduce((sum, entry) => sum + entry.amount, 0);
     const total = share + bonus + salary - cut + extra;
     return { n: row.n, name: row.name, cases, share, bonus, seconds: row.week, salary, extra, carried: 0, cut, total, pay: has("poor") ? Math.floor(total * 0.62) : total, state: has("paying") && i > 2 ? 1 : 2 };
@@ -146,7 +148,7 @@ const ASKS = {
     if (last && has("norun")) return out;
     if (last) Object.assign(out, { from: from - week, till: from, over: has("paying") ? 0 : from + 4, by: closed ? "Mara Holt" : undefined });
     else Object.assign(out, { from, till: now, part: has("poor") ? 62 : undefined });
-    if (!has("low")) Object.assign(out, { income: cases * (has("nowork") ? 0 : 2600), cases });
+    if (!has("low")) Object.assign(out, { income: cases * BILL, cases });
     return out;
   },
   slip: ({ n, last }) => ({ rows: last ? [] : (extras.get(n) ?? []) }),
