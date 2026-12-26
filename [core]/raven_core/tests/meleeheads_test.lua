@@ -1,5 +1,6 @@
 local BAT <const>, FIST <const>, GUN <const> = 1001, 1002, 1003
-local HASHES <const> = { WEAPON_BAT = BAT, WEAPON_UNARMED = FIST }
+local OWN_BAT <const> = 1004
+local HASHES <const> = { WEAPON_BAT = BAT, WEAPON_UNARMED = FIST, WEAPON_BAT_LV1 = OWN_BAT }
 local HEAD <const>, SHOULDER <const> = 20, 10
 local handlers, reports, warnings, replies, commands, exported, now, world
 
@@ -35,6 +36,8 @@ local function boot(heads, melee, anticheat)
     GetEntityAttachedTo = function(ped) return world.attached[ped] or 0 end
     GetEntityHeading = function(ped) return world.heading[ped] or 0.0 end
     GetEntityCoords = function(ped) return { x = 0.0, y = world.at[ped] or 0.0, z = 0.0 } end
+    Config.Weapons = { { name = "WEAPON_BAT_LV1" } }
+    load_module("raven_core/server/modules/meleeweapons.lua")
     load_module("raven_core/server/modules/meleeheads.lua")
 end
 
@@ -136,19 +139,19 @@ test("hits_without_damage_or_from_another_place_do_not_count", function()
 end)
 
 test("somebody_who_goes_on_for_hours_is_still_reported", function()
-    boot(ON)
+    boot({ Enabled = true, Often = false })
     crowd(600)
     for i = 1, 3000 do hit(1, 60 + i % 5, HEAD, 110.0) end
     eq(#reports, 100)
 end)
 
 test("one_player_can_not_move_what_is_normal", function()
-    boot(ON)
+    boot({ Enabled = true, Often = false })
     for i = 1, 900 do hit(50 + i % 7, 60 + i % 9, HEAD, i % 10 < 3 and 110.0 or 0.0) end
     for i = 1, 6000 do hit(2, 60 + i % 5, HEAD) end
     for i = 1, 30 do hit(1, 60 + i % 5, HEAD, i % 10 < 4 and 110.0 or 0.0) end
     eq(reports, {})
-    boot(ON)
+    boot({ Enabled = true, Often = false })
     crowd(400)
     for i = 1, 6000 do hit(2, 60 + i % 5, HEAD) end
     for i = 1, 200 do hit(3 + i % 5, 7, i % 5 == 0 and HEAD or SHOULDER) end
@@ -250,6 +253,87 @@ test("somebody_who_does_it_most_of_the_time_can_not_hide_in_the_average", functi
     eq(reports[1][1], 1)
 end)
 
+--@ share is how many of ten hits land on the head
+local function fighter(id, count, share, victims, change)
+    for i = 1, count do hit(id, 60 + i % (victims or 5), i % 10 < share and HEAD or SHOULDER, 0.0, 1.0, change) end
+end
+
+test("who_hits_nearly_only_the_head_is_reported", function()
+    boot(ON)
+    crowd(800)
+    fighter(1, 99, 9)
+    eq(reports, {})
+    fighter(1, 1, 9)
+    eq(#reports, 1)
+    eq({ reports[1][1], reports[1][2] }, { 1, "headOften" })
+    eq(reports[1][3], "90 of 100 melee hits on 5 players on the head, 25 expected, ping 40")
+end)
+
+test("somebody_who_is_good_at_it_is_fine", function()
+    boot(ON)
+    crowd(800)
+    fighter(1, 3000, 6)
+    eq(reports, {})
+end)
+
+test("hitting_the_same_few_players_is_not_judged", function()
+    boot(ON)
+    crowd(800)
+    fighter(1, 3000, 10, 3)
+    eq(reports, {})
+    for _ = 1, 24 do hit(1, 80, HEAD) end
+    eq(reports, {})
+    hit(1, 80, HEAD)
+    eq(#reports, 1)
+end)
+
+test("a_victim_who_comes_back_is_not_a_new_one", function()
+    boot(ON)
+    crowd(800)
+    for victim = 30, 40 do
+        world.license[victim] = "license:same"
+        for _ = 1, 30 do hit(1, victim, HEAD) end
+        source = victim
+        handlers.playerDropped()
+    end
+    eq(reports, {})
+end)
+
+test("where_everybody_hits_the_head_nobody_is_reported", function()
+    boot(ON)
+    for i = 1, 900 do hit(50 + i % 7, 60 + i % 9, i % 20 == 0 and SHOULDER or HEAD) end
+    fighter(1, 500, 10)
+    eq(reports, {})
+end)
+
+test("half_of_all_hits_on_the_head_is_still_told_from_all_of_them", function()
+    boot(ON)
+    for i = 1, 900 do hit(50 + i % 7, 60 + i % 9, i % 2 == 0 and HEAD or SHOULDER) end
+    fighter(1, 100, 10)
+    eq(#reports, 1)
+end)
+
+test("one_player_can_not_get_another_attacker_reported", function()
+    boot(ON)
+    for i = 1, 800 do hit(50 + i % 7, 60 + i % 9, i % 10 < 6 and HEAD or SHOULDER) end
+    for i = 1, 6000 do hit(2, 60 + i % 9, SHOULDER) end
+    fighter(1, 1000, 7)
+    eq(reports, {})
+end)
+
+test("own_variants_are_compared_with_the_weapon_they_are_named_after", function()
+    boot(ON)
+    crowd(800)
+    fighter(1, 100, 9, 5, { weaponType = OWN_BAT })
+    eq(#reports, 1)
+    eq(exported.getMeleeStats().hits, 900)
+end)
+
+test("more_victims_than_hits_can_not_be_asked_for", function()
+    boot({ Enabled = true, Often = { Hits = 30, Victims = 40 } })
+    eq(warnings, { "Melee.Heads.Often.Victims can not be over Hits, 30 is used" })
+end)
+
 test("some_hits_do_not_count", function()
     boot(ON)
     crowd(600)
@@ -319,8 +403,8 @@ test("a_dropped_player_starts_fresh", function()
     eq(reports, {})
 end)
 
-test("both_checks_have_their_own_switch", function()
-    boot({ Enabled = true, Never = false, Wide = { Enabled = false } })
+test("every_check_has_its_own_switch", function()
+    boot({ Enabled = true, Never = false, Wide = { Enabled = false }, Often = false })
     crowd(600)
     for i = 1, 200 do hit(1 + i % 3, 7, SHOULDER) end
     for i = 1, 60 do hit(1, 60 + i % 5, HEAD, 110.0) end
@@ -380,10 +464,10 @@ test("values_that_do_not_fit_are_named_and_replaced", function()
     eq(exported.getMeleeStats().heads, 0, "no part that fits is left")
 end)
 
-test("both_reasons_are_guesses", function()
+test("all_reasons_are_guesses", function()
     Config, Core, Console = { AntiCheat = { Enabled = false } }, {}, { warning = function() end }
     load_module("raven_core/server/modules/guesses.lua")
-    eq({ Core.GuessReasons.headNever, Core.GuessReasons.headWide }, { true, true })
+    eq({ Core.GuessReasons.headNever, Core.GuessReasons.headWide, Core.GuessReasons.headOften }, { true, true, true })
 end)
 
 test("the_shipped_config_is_off_and_fits", function()

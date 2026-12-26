@@ -2,6 +2,15 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.16.0] - 2026-12-26
+
+### Added
+- `Melee.Heads.Often` reports players who hit nearly only the head, reason `headOften`. A guess like the other two: always a log and no points. Off with `Melee.Heads`. See [the manual](docs/anticheat.md#where-melee-hits-land)
+- `Melee.Variants`: weapons in `config/weapons.lua` named after one in `Melee.Weapons`, such as `WEAPON_BAT_LV1`, count as that weapon
+
+### Changed
+- `Melee.Variants` is on, so `fastMelee` and `meleeReach` look at these weapons from now on. `false` keeps it as it was
+
 ## [3.15.0] - 2026-12-26
 
 ### Added

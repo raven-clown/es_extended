@@ -112,16 +112,7 @@ end
 Core.HitEntity = hitEntity
 
 if melee.Enabled ~= false and (rate.Enabled ~= false or reach.Enabled ~= false) then
-    local weapons = {}
-
-    for _, name in ipairs(melee.Weapons or { "WEAPON_UNARMED" }) do
-        local hash = unsignedHash(type(name) == "string" and GetHashKey(name) or name)
-
-        if hash then
-            weapons[hash] = true
-        end
-    end
-
+    local weapons <const> = Core.MeleeWeapons
     local swings = {}
     local farHits = {}
 

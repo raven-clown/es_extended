@@ -36,6 +36,7 @@ end
 
 local never <const> = { switch(heads.Never, true), "Never" }
 local wide <const> = { switch(heads.Wide, true), "Wide" }
+local often <const> = { switch(heads.Often, true), "Often" }
 
 local EXPECTED <const> = number(never, "Expected", 12, 5)
 local SHARE <const> = number(never, "Share", 0.1, 0)
@@ -52,6 +53,17 @@ if LEAST > BATCH then
     LEAST = BATCH
 end
 
+local HITS <const> = number(often, "Hits", 100, 30)
+local VICTIMS = number(often, "Victims", 4, 2)
+local FEWER <const> = number(often, "Factor", 4, 1)
+
+if VICTIMS > HITS then
+    Console.warning("anticheat", "Melee.Heads.Often.Victims can not be over Hits, %s is used", HITS)
+    VICTIMS = HITS
+end
+
+--@ With fewer expected than this it is luck where others hit nearly only the head too
+local BODY <const> = 10
 --@ One swing can be sent more than once
 local SWING <const> = 200
 --@ Further than any melee hit, meleeReach is there for those
@@ -60,21 +72,13 @@ local FURTHEST <const> = 10.0
 local PART <const> = 5
 local DEAD <const> = (settings.Movement or {}).DeadHealth or 0
 
-local parts <const>, weapons <const> = {}, {}
+local parts <const>, weapons <const> = {}, Core.MeleeWeapons
 
 for _, part in ipairs(type(heads.Parts) == "table" and heads.Parts or { heads.Parts == nil and 20 or heads.Parts }) do
     if math.type(part) == "integer" and part >= 0 and part <= 255 then
         parts[part] = true
     else
         Console.warning("anticheat", "Melee.Heads.Parts takes numbers from 0 to 255, %s does not fit", tostring(part))
-    end
-end
-
-for _, name in ipairs(melee.Weapons or { "WEAPON_UNARMED" }) do
-    local hash = type(name) == "string" and joaat(name) or math.tointeger(name)
-
-    if hash then
-        weapons[hash & 0xFFFFFFFF] = true
     end
 end
 
@@ -90,10 +94,11 @@ end
 
 --@ Every bucket is { hits, hits on the head }. 30 degrees each for angle and side, half a meter each for distance
 local stats <const> = { hits = 0, heads = 0, parts = {}, angle = buckets(6), side = buckets(6), distance = buckets(8) }
---@ What is normal, by weapon: head hits among all hits, and wide ones among the head hits
+--@ What is normal, by weapon: head hits among all hits taken, wide ones among the head hits, and head hits among all hits made
 local onHead <const> = { withoutTop = true, least = number(never, "Baseline", 300, 50), weapons = {} }
 local fromWide <const> = { least = number(wide, "Baseline", 100, 20), weapons = {} }
-local attackers <const>, victims <const>, lastSwing <const>, licenses <const> = {}, {}, {}, {}
+local made <const> = { least = number(often, "Baseline", 300, 50), weapons = {} }
+local attackers <const>, aimers <const>, victims <const>, lastSwing <const>, licenses <const> = {}, {}, {}, {}, {}
 
 --@ Coming back must not make somebody a new player
 local function licenseOf(playerId)
@@ -200,6 +205,41 @@ local function noteAttacker(playerId, weapon, far)
     end
 end
 
+local function noteAim(playerId, victim, weapon, head)
+    local share <const> = shareOfOthers(made, weapon, licenseOf(playerId))
+
+    if not share then
+        return
+    end
+
+    local entry = aimers[playerId]
+
+    if not entry then
+        entry = { hits = 0, body = 0, expected = 0.0, victims = 0, on = {} }
+        aimers[playerId] = entry
+    end
+
+    local on <const> = entry.on[victim] or 0
+
+    --@ Somebody who stands still for a friend is not a fight
+    if on + 1 > HITS / VICTIMS then
+        return
+    end
+
+    entry.on[victim], entry.victims = on + 1, entry.victims + (on == 0 and 1 or 0)
+    entry.hits, entry.body, entry.expected = entry.hits + 1, entry.body + (head and 0 or 1), entry.expected + 1 - share
+
+    if entry.hits < HITS then
+        return
+    end
+
+    aimers[playerId] = nil
+
+    if entry.expected >= BODY and entry.body * FEWER <= entry.expected then
+        report(playerId, "headOften", ("%d of %d melee hits on %d players on the head, %.0f expected"):format(entry.hits - entry.body, entry.hits, entry.victims, entry.hits - entry.expected))
+    end
+end
+
 local function noteVictim(playerId, attacker, weapon, head)
     local share <const> = shareOfOthers(onHead, weapon, licenseOf(playerId))
 
@@ -265,9 +305,9 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     local weapon = type(data.weaponType) == "number" and math.tointeger(data.weaponType)
     local part <const> = type(data.hitComponent) == "number" and math.tointeger(data.hitComponent)
 
-    weapon = weapon and weapon & 0xFFFFFFFF
+    weapon = weapon and weapons[weapon & 0xFFFFFFFF]
 
-    if not weapon or not weapons[weapon] or not part or part < 0 or part > 255 then
+    if not weapon or not part or part < 0 or part > 255 then
         return
     end
 
@@ -316,6 +356,11 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
         noteAttacker(sender, weapon, far)
     end
 
+    if often[1] then
+        learn(made, weapon, attacker, attacker, head)
+        noteAim(sender, licenseOf(victim), weapon, head)
+    end
+
     if never[1] then
         learn(onHead, weapon, attacker, licenseOf(victim), head)
         noteVictim(victim, attacker, weapon, head)
@@ -323,7 +368,7 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
 end)
 
 AddEventHandler("playerDropped", function()
-    attackers[source], victims[source], lastSwing[source], licenses[source] = nil, nil, nil, nil
+    attackers[source], aimers[source], victims[source], lastSwing[source], licenses[source] = nil, nil, nil, nil, nil
 end)
 
 exports("getMeleeStats", function()

@@ -24,6 +24,7 @@ Core = {
 }
 GetGameTimer = function() return now end
 GetHashKey = function(name) return HASHES[name] end
+joaat = GetHashKey
 AddEventHandler = function(name, fn)
     handlers[name] = handlers[name] or {}
     table.insert(handlers[name], fn)
@@ -43,6 +44,7 @@ GetEntityAttachedTo = function(entity) return entities[entity].attached or 0 end
 local function boot(settings)
     handlers = {}
     Config = { AntiCheat = settings or { Melee = { Weapons = { "WEAPON_UNARMED", "WEAPON_BAT" } } } }
+    load_module("raven_core/server/modules/meleeweapons.lua")
     load_module("raven_core/server/modules/combat.lua")
 end
 

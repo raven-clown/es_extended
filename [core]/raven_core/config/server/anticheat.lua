@@ -21,7 +21,7 @@ Config.AntiCheat = {
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs billing gangsystem phone (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
-    --@ vehicleSpeed, godmodeHit, cameraFar, headNever and headWide (Movement.Vehicles, GodMode.OnHit, Camera and Melee.Heads) are guesses and can only be 'log' or false
+    --@ vehicleSpeed, godmodeHit, cameraFar, headNever, headWide and headOften (Movement.Vehicles, GodMode.OnHit, Camera and Melee.Heads) are guesses and can only be 'log' or false
     --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
@@ -329,6 +329,9 @@ Config.AntiCheat = {
             'WEAPON_HATCHET', 'WEAPON_STONE_HATCHET', 'WEAPON_BATTLEAXE', 'WEAPON_BAT', 'WEAPON_GOLFCLUB', 'WEAPON_CROWBAR',
             'WEAPON_HAMMER', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_BOTTLE', 'WEAPON_POOLCUE', 'WEAPON_WRENCH',
         },
+        --@ Your own versions of these weapons count too: every weapon in config/weapons.lua named after one of them, such as WEAPON_BAT_LV1 for WEAPON_BAT
+        --@ A weapon of yours with a name of its own goes into Weapons above. false = only what is written there. Default | true @boolean
+        Variants = true,
         --@ fastMelee: more than MaxHits melee hits within Window ms (a real fast combo lands about 4 in 2 seconds)
         Rate = {
             Enabled = true,
@@ -348,7 +351,7 @@ Config.AntiCheat = {
             Block = false, --@ Cancel hits over the distance
         },
         --@ Where melee hits between players land and from where. Collects numbers and compares every player with all the others on the same weapon
-        --@ Two guesses: always a log, whatever Actions says, and no points for Score. The command meleestats in the server console shows the numbers
+        --@ Three guesses: always a log, whatever Actions says, and no points for Score. The command meleestats in the server console shows the numbers
         --@ Leave it on for some days and read the numbers before you change anything here
         Heads = {
             Enabled = false,
@@ -370,6 +373,14 @@ Config.AntiCheat = {
                 Least = 10, --@ Reported with at least this many of them from wide or far
                 Factor = 3, --@ and this many times as many as others have
                 Baseline = 100, --@ Head hits of others with the same weapon before anybody is judged, 20 or more. One player gives a fifth of it at most
+            },
+            --@ headOften: a player who hits nearly only the head, from right in front as well. false turns it off
+            Often = {
+                Enabled = true,
+                Hits = 100, --@ Judged every so many hits, 30 or more
+                Victims = 4, --@ on at least this many different players, 2 or more
+                Factor = 4, --@ Reported when only a fourth of what others land on the rest of the body is left, or less. Others 25% on the head: from 82%
+                Baseline = 300, --@ Hits of others with the same weapon before anybody is judged, 50 or more. One player gives a fifth of it at most
             },
         },
     },
