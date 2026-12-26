@@ -60,15 +60,17 @@
   </Stack>
 </div>
 
-{#if hint}
-  <div class="glass hint" in:toast out:toast={{ out: true }}>
-    <kbd class="key">{app.key}</kbd>
-    <span>{t.hint}</span>
-    <span class="t-acc-x" data-open={richOpen}>
-      <span class="t-acc-panel-inner"><span class="rich"><Icon name="star" size={12} />{t.hint_rich}</span></span>
-    </span>
-  </div>
-{/if}
+<div class="hint-dock">
+  {#if hint}
+    <div class="glass hint" in:toast out:toast={{ out: true }}>
+      <kbd class="key">{app.key}</kbd>
+      <span>{t.hint}</span>
+      <span class="t-acc-x" data-open={richOpen}>
+        <span class="t-acc-panel-inner"><span class="rich"><Icon name="star" size={12} />{t.hint_rich}</span></span>
+      </span>
+    </div>
+  {/if}
+</div>
 
 <div class="dock" bind:this={dock}>
   <div class="gains">
@@ -539,11 +541,16 @@
   .tval {
     white-space: nowrap;
   }
-  .hint {
+  .hint-dock {
     position: fixed;
-    left: 50%;
+    left: 0;
+    right: 0;
     bottom: calc(150 * var(--u));
-    translate: -50% 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .hint {
     display: flex;
     align-items: center;
     gap: calc(9 * var(--u));
@@ -586,18 +593,18 @@
   }
   .lu-dock {
     position: fixed;
-    left: 50%;
+    left: calc(50% - 230 * var(--u));
     top: calc(90 * var(--u));
-    translate: -50% 0;
     width: calc(460 * var(--u));
     pointer-events: none;
   }
   .lu-dock :global(.t-stack .t-stack-banner) {
     top: 0;
     bottom: auto;
-    left: 50%;
-    right: auto;
-    translate: -50% 0;
+    left: 0;
+    right: 0;
+    width: fit-content;
+    margin: 0 auto;
   }
   .gains :global(.t-stack .t-stack-banner) {
     max-width: 100%;

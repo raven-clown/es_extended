@@ -2,6 +2,11 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.3] - 2026-12-26
+
+### Fixed
+- The key hint and the level up banner are in the middle of the screen in the browser of the game
+
 ## [2.1.2] - 2026-12-24
 
 ### Changed
