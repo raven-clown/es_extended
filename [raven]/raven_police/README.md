@@ -114,7 +114,7 @@ A grade also has every right of the ones below it. F6 opens this menu for the jo
 
 ### Matches and events
 
-While somebody is in a match of raven_battleworld, no officer handcuffs, walks along, seats, searches or charges them, and an officer in a match does none of it to others. A bar that runs ends, and an officer who walks them along lets go. `Config.Features.match = false` turns that off. Another script says the same with the export `forbidPolice`, which works either way. It is over when the match or the event ends, when the resource that said it stops, and when the player leaves the server.
+While somebody is in a match of raven_battleworld, no officer handcuffs, walks along, seats, searches or charges them, and an officer in a match does none of it to others. A bar that runs ends, an officer who walks them along lets go, and a search that is open closes. `Config.Features.match = false` turns that off. Another script says the same with the export `forbidPolice`, which works either way. It is for what officers do with raven_police: a script that also wants nobody robbed, searched with `/search` or carried calls `forbidRob` of raven_inventory and `forbid` of raven_hold too, as raven_battleworld does. It is over when the match or the event ends, when the resource that said it stops, and when the player leaves the server.
 
 Whoever goes into a match in handcuffs has them off for that time and `isCuffed` answers `false`. They are back on when it is over, also after leaving the server in the match or a crash, as long as `Config.Cuffs.rejoin` allows. Minutes of `setCuffed` and `Config.Cuffs.free` go on in the match. `setCuffed(playerId, true)` answers `false` and `"target_in_event"`, `setCuffed(playerId, false)` takes them off for good. Looking at an identity card and the export `jail` work as always.
 
@@ -134,7 +134,7 @@ On the server:
 | `hasRight(playerId, right)` | Whether a player may do something now, one of the rights above |
 | `isCuffed(playerId)` | |
 | `setCuffed(playerId, on, options)` | Handcuffs on or off at once. `options`: `by` the player id of an officer, `minutes` until they come off by themselves. `true`, or `false` and why |
-| `forbidPolice(playerId, on)` | Keeps officers away from a player, and the player from acting as one, until the same resource says `false`. `false` when there is no such player |
+| `forbidPolice(playerId, on)` | Nobody does anything to this player with raven_police, and they do it to nobody, until the same resource says `false`. See [Matches and events](#matches-and-events). `false` when there is no such player |
 | `addCase(kind, coords, options)` | Reports something. The id of the case, or `false` and why. When it was reported already it is the id of that case |
 | `closeCase(id, result)` | `result` is `"caught"`, `"fined"`, `"nobody"`, `"false"` or `"script"` |
 | `getCases()` | The open cases |

@@ -148,7 +148,7 @@ function W.fresh()
     }
     W.carried, W.garage, W.gangs, W.refuse = {}, {}, {}, nil
     --@ Who is in a match of raven_battleworld, and which resource calls an export
-    W.matches, W.caller = {}, nil
+    W.matches, W.caller, W.open, W.searchWaits = {}, nil, nil, nil
     W.impounded, W.searched, W.kicked, W.garageFails, W.names = nil, nil, nil, nil, nil
     threads, nowMs = {}, 0
 end
@@ -255,6 +255,9 @@ function W.save(id)
 end
 
 function W.leave(id)
+    source = id
+    W.fire("playerDropped", "left")
+    source = nil
     W.fire("esx:playerDropped", id, "left")
     W.save(id)
     W.players[id], W.bags[id] = nil, nil
@@ -468,8 +471,23 @@ function Garage:impound(plate, reason)
     W.impounded = { plate, reason }
     return true
 end
+--@ W.searchWaits are the ms a hook of raven_inventory takes, W.open is the page that is open: { searcher, target, robbing }
 function Bag:searchPlayer(officer, target)
-    W.searched = { officer, target }
+    if W.searchWaits then
+        Wait(W.searchWaits)
+    end
+    W.searched, W.open = { officer, target }, { officer, target }
+end
+function Bag:isSearched(target)
+    return W.open ~= nil and W.open[2] == target
+end
+function Bag:isRobbing(searcher)
+    return W.open ~= nil and W.open[1] == searcher and W.open[3] == true
+end
+function Bag:endSearch(searcher)
+    if W.open and W.open[1] == searcher then
+        W.open = nil
+    end
 end
 function Bag:isHandsUp(id)
     return W.players[id].hands

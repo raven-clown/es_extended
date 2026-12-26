@@ -50,11 +50,14 @@ test("an officer in a match does nothing to anybody", function()
     W.act(1, "cuff", 2)
     eq({ W.told(1), W.out.isCuffed(2) }, { "you_in_event", false })
     W.cuff(2)
+    W.pose = nil
     for _, what in ipairs({ "uncuff", "escort", "enter", "search" }) do
         W.said = {}
         W.act(1, what, 2, 5000)
         eq({ what, W.told(1) }, { what, "you_in_event" })
     end
+    --@ raven_hold was never asked, not even for a moment
+    eq(W.pose, nil)
     W.sit(2, 5000)
     W.act(1, "exit", 2)
     eq({ W.told(1), GetVehiclePedIsIn(1002) }, { "you_in_event", 5000 })
@@ -168,6 +171,42 @@ test("an event that starts while raven_hold waits", function()
     clean()
 end)
 
+test("a search that is open ends, for both sides", function()
+    for _, who in ipairs({ 1, 2 }) do
+        scene()
+        W.act(1, "search", 2)
+        eq(W.open, { 1, 2 })
+        forbid("race", 3, true)
+        eq(W.open, { 1, 2 })
+        forbid("race", who, true)
+        eq({ who, W.open }, { who, nil })
+        clean()
+    end
+end)
+
+test("an event that starts while raven_inventory waits closes the search again", function()
+    scene()
+    W.searchWaits = 500
+    W.act(1, "search", 2, nil, 200)
+    forbid("race", 1, true)
+    W.run(1000)
+    eq({ W.open, W.told(1), #W.logs }, { nil, "you_in_event", 0 })
+    clean()
+end)
+
+test("only a search of an officer ends, a robbery is not our business", function()
+    scene()
+    W.act(1, "search", 2)
+    W.open = { 1, 2, true }
+    forbid("race", 1, true)
+    eq(W.open, { 1, 2, true })
+    W.open = { 3, 2 }
+    forbid("race", 1, false)
+    forbid("race", 1, true)
+    eq(W.open, { 3, 2 })
+    clean()
+end)
+
 test("handcuffs rest during a match, and are back on when it is over", function()
     scene()
     W.cuff(2)
@@ -198,16 +237,61 @@ test("handcuffs with a time do not come back when it ran out in the match", func
     clean()
 end)
 
-test("who leaves the server in a match comes back in handcuffs", function()
+test("who leaves the server in a match comes back in handcuffs, whoever hears of it first", function()
+    for _, first in ipairs({ true, false }) do
+        scene()
+        W.cuff(2)
+        W.match(2, true)
+        if first then
+            W.match(2, false)
+        end
+        W.leave(2)
+        W.fire("raven_battleworld:left", 2, "ABCD")
+        W.run(50)
+        W.matches = {}
+        W.join(2, "thief", { at = 1.0 })
+        eq(W.out.isCuffed(2), true)
+        clean()
+    end
+end)
+
+test("somebody who is down when the match ends is brought home and keeps the handcuffs, also without raven_ambulance", function()
+    for step = 0, 900, 100 do
+        scene()
+        W.state.raven_ambulance = nil
+        W.cuff(3)
+        W.cuff(2)
+        W.match(2, true)
+        W.go(2, 3000)
+        W.players[2].down = true
+        W.bag(2, "isDead", true)
+        W.run(step)
+        W.match(2, false)
+        W.run(600)
+        W.players[2].down = false
+        W.bag(2, "isDead", false)
+        W.go(2, 1.0)
+        W.seconds(3)
+        eq({ step, W.out.isCuffed(2) }, { step, true })
+        --@ The next time they die it counts again
+        W.bag(2, "isDead", true)
+        W.seconds(2)
+        W.bag(2, "isDead", false)
+        W.go(2, 3000)
+        W.seconds(2)
+        eq({ step, W.out.isCuffed(2) }, { step, false })
+        clean()
+    end
+end)
+
+test("another character of the same player is still in the event", function()
     scene()
-    W.cuff(2)
-    W.match(2, true)
-    W.leave(2)
-    W.fire("raven_battleworld:left", 2, "ABCD")
+    forbid("race", 2, true)
+    W.fire("esx:playerDropped", 2, "logout")
     W.run(50)
-    W.matches = {}
-    W.join(2, "thief", { at = 1.0 })
-    eq(W.out.isCuffed(2), true)
+    W.join(2, "other", { at = 1.0 })
+    W.act(1, "cuff", 2)
+    eq(W.told(1), "target_in_event")
     clean()
 end)
 

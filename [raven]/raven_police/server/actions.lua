@@ -12,6 +12,8 @@ local SEAT_MS <const> = 5000
 
 --@ { [playerId] = work } of officers and of whom they are busy with, { [entity] = work } of vehicles
 local busy, cars = {}, {}
+--@ { [officerId] = playerId } whom each officer searched last
+local searching = {}
 
 --@ Which right of Config.Jobs each of them needs
 local RIGHT <const> = {
@@ -344,6 +346,13 @@ function RUN.search(officerId, targetId)
     elseif not Config.Bag.search(officerId, targetId) then
         return false, "not_now"
     end
+    searching[officerId] = targetId
+    --@ raven_inventory may have waited for a hook of its own
+    no = Bans.why(officerId, targetId)
+    if no then
+        Actions.endSearch(officerId)
+        return false, no
+    end
     told(officerId, "search", targetId, "Search", ("%s searched %s"):format(name(officerId), name(targetId)))
     return true
 end
@@ -481,8 +490,23 @@ function Actions.stop(playerId)
     end
 end
 
+--@ Closes the search this player is part of, as the officer or as the other one
+function Actions.endSearch(playerId)
+    local ended = {}
+    for officerId, targetId in pairs(searching) do
+        if officerId == playerId or targetId == playerId then
+            ended[officerId] = targetId
+        end
+    end
+    for officerId, targetId in pairs(ended) do
+        searching[officerId] = nil
+        Config.Bag.close(officerId, targetId)
+    end
+end
+
 --@ Somebody leaves, or something went wrong: nothing they were part of goes on
 function Actions.leave(playerId)
+    searching[playerId] = nil
     local work = busy[playerId]
     if not work then
         return

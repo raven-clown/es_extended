@@ -7,6 +7,7 @@ local Guard, Bans, Cuffs = PoliceGuard, PoliceBans, PoliceCuffs
 --@ Only what an officer does ends, carrying a friend is not our business
 local function letGo(playerId, cuffed)
     CreateThread(function()
+        PoliceActions.endSearch(playerId)
         if cuffed and Config.Escorting.led(playerId) then
             Config.Escorting.stop(playerId)
         end

@@ -43,9 +43,13 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     Actions.leave(playerId)
     Jail.leave(playerId)
     Cuffs.leave(playerId)
-    PoliceBans.leave(playerId)
     Officers.leave(playerId)
     Board.close(playerId)
+end)
+
+--@ The one of the game: the framework also says it for somebody who only changes the character, and they are still in the event
+AddEventHandler("playerDropped", function()
+    PoliceBans.leave(tonumber(source))
 end)
 
 AddEventHandler(Config.EventRoute.revived, function(playerId, how)

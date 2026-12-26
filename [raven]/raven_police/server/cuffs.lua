@@ -12,7 +12,7 @@ local LOOK_MS <const>, WHEEL_MS <const> = 1000, 5000
 --@ Meters somebody without raven_ambulance can get up from where they died and still have them on
 local NEAR <const> = 60.0
 
---@ { [playerId] = { identifier, since, till, away, by, wheel, dead } }
+--@ { [playerId] = { identifier, since, till, away, by, wheel, dead, home = on the way out of a match until they are seen alive } }
 local worn = {}
 --@ { [playerId] = the same } off until a match or an event is over. The table still has them
 local resting = {}
@@ -103,10 +103,10 @@ local function examine(playerId, row, now, ms)
     if GetResourceState("raven_ambulance") ~= "started" then
         local at = GetEntityCoords(ped)
         if RavenHooks.blocks("IsDead", playerId) then
-            row.dead = at
-        elseif row.dead then
-            local far = #(at - row.dead) > NEAR
-            row.dead = nil
+            row.dead = not row.home and at or nil
+        else
+            local far = row.dead and #(at - row.dead) > NEAR
+            row.dead, row.home = nil, nil
             if far then
                 off(playerId, nil, "hospital")
             end
@@ -209,6 +209,8 @@ function Cuffs.wake(playerId)
     if not Rules.still(row, os.time(), rule.rejoin) then
         return forget(row.identifier)
     end
+    --@ Who was down in the match gets up far away from there, and that is no hospital
+    row.home = true
     on(playerId, row)
     Config.FrameworkNotify(playerId, "you_cuffed", "info")
     CreateThread(function()
@@ -280,7 +282,7 @@ function Cuffs.leave(playerId)
     end
     worn[playerId], resting[playerId] = nil, nil
     if features.cuff and features.cuff.rejoin and rule.rejoin > 0 then
-        row.away, row.wheel, row.dead = os.time(), nil, nil
+        row.away, row.wheel, row.dead, row.home = os.time(), nil, nil, nil
         gone[row.identifier] = row
         save(row)
     else
