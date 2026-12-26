@@ -108,6 +108,9 @@ Config.Notify = {
     default = { duration = 5000 },
 }
 
+--@ The money history of raven_logs says which account the money of a player went into or came out of. false leaves that out
+Config.Trace = true
+
 --@ Category for raven_logs or the Discord logs of the core, "" turns logs off
 Config.LogCategory = "banking"
 --@ Each kind of log on its own: false leaves it out, a color name is used by the logs of the core

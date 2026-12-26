@@ -2,6 +2,28 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.20.0] - 2026-12-26
+
+In a config you already changed:
+- The logs of raven_gangsystem and raven_phone now have a category of their own. They are kept for 180 and 60 days and not sent to Discord, before they followed `default`
+- Copy the lines `gang` and `phone` of `Config.Categories` and the new `Config.About` from `config/config.general.lua`
+- Copy the line `accounts` of `Config.EconomyPlaces` and the new `Config.DatabaseEconomyHeld` from `config/config.database.lua` when you use raven_banking
+
+### Added
+- Logs of the bank, bills, police, council, agencies, medics, gangs and item sets show up on the page of the player they happened to, not only of who did it. For transfers and changes of members that needs raven_banking 1.7.2, for gangs raven_gangsystem 1.9.1
+- Bank accounts, bills, cases, charges, matches, gangs and orders have a page of their own with everything around them, when the resource sends their number with its log. Paid bills need raven_billing 1.2.3. `Config.About` says what is linked and can be changed for each category
+- Categories `gang` and `phone`. Their logs went to `default` before
+- Economy: money in shared, savings, job and gang accounts of raven_banking counts as money in the city. With raven_banking 1.7.2 money that goes into an account is put away and not used up, and fees of the bank count as gone
+- A balance that does not add up in raven_banking is a hint on the page of the player
+
+### Changed
+- The list of players opens faster with many players, with an index that is added at the start
+
+### Fixed
+- The search button no longer hangs over the edge of the filters when the date fields are wide
+- Addresses that tried a wrong key are forgotten once their time is over
+- A vault with much money in it is no longer a hint that the money came from one other player, and it opens its own page
+
 ## [1.19.0] - 2026-12-26
 
 In a config you already changed:

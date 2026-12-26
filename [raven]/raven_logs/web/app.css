@@ -88,7 +88,7 @@ select.field { padding-right: 28px; }
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(200px, 2fr) minmax(130px, 1fr) minmax(190px, 1.6fr) minmax(110px, 1fr) minmax(120px, 1fr) auto auto auto;
+  grid-template-columns: minmax(150px, 2fr) minmax(110px, 1fr) minmax(140px, 1.6fr) minmax(90px, 1fr) minmax(100px, 1fr) auto auto auto;
   gap: 8px;
   padding: 10px;
   border-radius: var(--radius);

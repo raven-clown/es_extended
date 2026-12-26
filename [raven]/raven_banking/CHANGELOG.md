@@ -2,6 +2,15 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.2] - 2026-12-26
+
+In a config you already changed:
+- Copy `Config.FrameworkTrace` from `config/functions/config.framework.server.lua`
+
+### Added
+- The money history of raven_logs shows which account the money of a player went into or came out of. `Config.Trace = false` leaves it out. Fees are told on their own, and so is what a script puts into an account that is not a main account
+- The log of a transfer names the account and the owner on the other side, and a change of members the player it was about
+
 ## [1.7.1] - 2026-12-26
 
 In a config you already changed:

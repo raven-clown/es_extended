@@ -39,3 +39,21 @@ test("behind_the_own_proxy_each_visitor_has_their_own_address", function()
     eq(ask("127.0.0.1:1", TOKEN, "7.7.7.7, 3.3.3.3"), 429)
     eq(ask("127.0.0.1:1", TOKEN, "3.3.3.3, 6.6.6.6") ~= 429, true)
 end)
+
+test("addresses_with_old_wrong_keys_are_forgotten", function()
+    local real, now = os.time, 1000
+    os.time = function() return now end
+    boot()
+    collectgarbage()
+    local before = collectgarbage("count")
+    for i = 1, 20000 do
+        ask(("2001:db8::%x"):format(i), "x")
+    end
+    now = now + 61
+    ask("1.1.1.1:1", "x")
+    collectgarbage()
+    local grown = collectgarbage("count") - before
+    os.time = real
+    eq(grown < 400, true)
+    eq(ask("1.1.1.1:1", "x"), 401)
+end)

@@ -61,12 +61,13 @@ local function changing(playerId, session, member, account, right, run)
     end)
 end
 
+---@param about table|nil the person it happened to
 local function logged(what, playerId, member, account, about, rights)
     Config.FrameworkLog("Members", ("%s, %s: %s"):format(member.person.name, member.person.identifier, what), playerId, {
         { name = "Account", value = Number.show(account.number, Config.NumberFormat) },
-        { name = "Player", value = about or "-" },
+        { name = "Player", value = about and about.name or "-" },
         { name = "Rights", value = rights and table.concat(Rights.names(rights), ", ") or "-" },
-    }, { account = account.number })
+    }, { account = account.number, player = about and about.identifier })
 end
 
 --@ What an account is called for somebody it is new to
@@ -248,7 +249,7 @@ function does.invite(playerId, session, member, player, number, target, rights, 
             bound = works, giver = member.person.uid, since = os.time(),
         })
         Members.log(account, direct and "added" or "invited", member.person.uid, person.uid, grant.rights)
-        logged(direct and "added a member" or "invited", playerId, member, account, person.name, grant.rights)
+        logged(direct and "added a member" or "invited", playerId, member, account, person, grant.rights)
         tell(person.identifier, direct and "added_to" or "invited_to", "info", Members.named(member.person.name) or "", called(account))
         Desk.refresh(person.identifier)
         Desk.touched(account.id, playerId)
@@ -358,7 +359,7 @@ function does.member(playerId, session, member, player, number, uid, rights, onc
         Config.DatabaseSetMember(account.id, row)
         local person = People.of(uid)
         Members.log(account, "changed", member.person.uid, uid, grant.rights)
-        logged("changed the rights", playerId, member, account, person and person.name, grant.rights)
+        logged("changed the rights", playerId, member, account, person, grant.rights)
         if person then
             Desk.refresh(person.identifier)
         end
@@ -386,7 +387,7 @@ function does.remove(playerId, session, member, player, number, uid)
         Config.DatabaseRemoveMember(account.id, uid)
         local person = People.of(uid)
         Members.log(account, "removed", member.person.uid, uid)
-        logged("removed", playerId, member, account, person and person.name)
+        logged("removed", playerId, member, account, person)
         if person then
             if row.state == Rights.MEMBER then
                 tell(person.identifier, "removed_from", "info", called(account))
@@ -452,7 +453,7 @@ function does.owner(playerId, session, member, player, number, uid)
                 return false, "database"
             end
             Members.log(account, "owner", member.person.uid, uid)
-            logged("gave the account away", playerId, member, account, person.name)
+            logged("gave the account away", playerId, member, account, person)
             tell(person.identifier, "owner_now", "success", called(account))
             Desk.touched(account.id, playerId)
             return true, account.number

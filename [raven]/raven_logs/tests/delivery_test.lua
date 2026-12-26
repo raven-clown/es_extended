@@ -170,6 +170,7 @@ local function setup(opts)
     load_module("raven_logs/server/lib/id.lua")
     load_module("raven_logs/shared/domain/text.lua")
     load_module("raven_logs/shared/domain/links.lua")
+    load_module("raven_logs/shared/domain/about.lua")
     load_module("raven_logs/server/lib/embed.lua")
     load_module("raven_logs/shared/domain/fold.lua")
     load_module("raven_logs/server/lib/sql.lua")
@@ -670,4 +671,20 @@ test("logs_that_waited_are_sent_even_with_resend_off", function()
     world.exports.route("nc_police", { url = "https://d/private" })
     world.later()
     eq(from, LogId.floor(world.now))
+end)
+
+test("a log names the player it happened to and what it is about", function()
+    setup()
+    Config.About = { police = { target = { "target" }, refs = { record = "charge" } } }
+    local entries, real = {}, Store.add
+    Store.add = function(entry) entries[#entries + 1] = entry real(entry) end
+    People.resolve = function(v) return type(v) == "string" and { identifier = v } or v and { src = v, identifier = "char1:cop" } or nil end
+    local id = Logs.write({ category = "police", event = "charge", actor = 1, data = { target = "char1:thief", record = 5 }, refs = { "job:police" } })
+    Logs.write({ category = "police", event = "charge", actor = 1, data = { target = "char1:cop" } })
+    Logs.write({ category = "police", event = "charge", actor = 1, target = "char1:other", data = { target = "char1:thief" } })
+    Logs.write({ category = "chat", event = "x", actor = 1, data = { target = "char1:thief" } })
+    drain()
+    eq({ entries[1].target.identifier, entries[2].target, entries[3].target.identifier, entries[4].target }, { "char1:thief", nil, "char1:other", nil })
+    table.sort(world.links)
+    eq(world.links, { "charge:5 " .. id, "job:police " .. id })
 end)

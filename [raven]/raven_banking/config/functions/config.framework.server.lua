@@ -240,6 +240,18 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_banking:notify", playerId, notice.pack(key, kind, ...))
 end
 
+--@ Money that went into an account or came out of one, for the history of raven_logs. The core puts it together with the change of the
+--@ player it belongs to, which is the one right before. Must not wait
+---@param number integer The number of the account
+---@param amount integer Below 0 when it left the account
+function Config.FrameworkTrace(number, cash, amount, reason)
+    pcall(function()
+        exports.raven_core:ledgerHolder({
+            holder = ("account:%d"):format(number), kind = "account", name = cash and Config.Money.cash or Config.Money.main, delta = amount, reason = reason,
+        })
+    end)
+end
+
 --@ raven_logs when it runs, the Discord logs of the core otherwise
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }

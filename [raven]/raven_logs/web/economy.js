@@ -31,6 +31,7 @@
   function epoch(hour) { return hour * 3600 - M.offset; }
   function zone() { var h = M.offset / 3600; return "UTC" + (h < 0 ? "-" : "+") + Math.floor(Math.abs(h)) + (h % 1 ? ":" + pad(Math.round(Math.abs(h) % 1 * 60)) : ""); }
 
+  function stores() { return S.kind === "money" ? "vaults, trunks and bank accounts" : "vaults and trunks"; }
   function nameOf(name) { return S.kind === "money" ? ACCOUNTS[name] || name.replace(/_/g, " ") : name; }
 
   function read(at) {
@@ -153,7 +154,7 @@
   function flowLines(v) {
     var out = [["+" + full(v[0]), "came in", "c-in"], ["-" + full(v[1]), "went out", "c-out"], [(v[0] > v[1] ? "+" : "") + full(v[0] - v[1]), "difference"]];
     if (v[2] || v[3]) out.push(v[2] === v[3] || !S.player ? [full(v[2]), "between players"] : [signed(v[2] - v[3]), "with other players"]);
-    if (v[5]) out.push([full(v[5]), "put into vaults and trunks"]);
+    if (v[5]) out.push([full(v[5]), "put into " + stores()]);
     if (v[4]) out.push([full(v[4]), "taken out of them"]);
     return out;
   }
@@ -286,7 +287,7 @@
     var ways = [
       ["From scripts", t.made, "c-in"], ["To scripts", t.used, "c-out"],
       [S.player ? "From other players" : "Between players", t.got, "c-in"], S.player ? ["To other players", t.gave, "c-out"] : null,
-      ["Out of vaults and trunks", t.took, "c-in"], ["Into vaults and trunks", t.put, "c-out"],
+      ["Out of " + stores(), t.took, "c-in"], ["Into " + stores(), t.put, "c-out"],
     ].filter(function (x) { return x && x[1] > 0; });
     if (!ways.length) { empty(c.body, "Nothing in this time."); return c.box; }
     ["c-in", "c-out"].forEach(function (cls) {
@@ -327,7 +328,7 @@
     var top = list(d.now.top);
     if (!top.length) { empty(c.body, "Nobody has any."); return c.box; }
     C.bars(c.body, top.map(function (h) {
-      var player = h.place === "players", opens = player || app.history(), key = h.key.replace(/^raven_/, "");
+      var player = h.place === "players", opens = player || app.history(), key = /^account:/.test(h.key) ? app.refText(h.key) : h.key.replace(/^raven_/, "");
       return {
         name: !h.char ? key : player ? h.char : h.char + ", " + h.place.replace(/s$/, ""), value: h.amount,
         note: (h.amount / d.now.amount * 100).toFixed(1) + "%", lines: [[full(h.amount), "now"]].concat(player ? [] : [["", key]]),
@@ -384,7 +385,7 @@
     });
     var latest = had.reduce(function (m, v) { return v === null ? m : v; }, null);
     if (S.player) tile("Had at the end", null, latest, latest === null ? "pick one " + WORDS[S.kind].one : dayShort(d.to), "What the last record says they had", had, "flat");
-    else if (d.now) tile("In the city now", null, d.now.amount, list(d.now.places).map(function (p) { return short(p.holders) + " " + p.place; }).join(", "), "Everything players, vaults and trunks have, counted " + clock(d.now.time), had, "flat");
+    else if (d.now) tile("In the city now", null, d.now.amount, list(d.now.places).map(function (p) { return short(p.holders) + " " + p.place; }).join(", "), "Everything players, " + stores() + " have, counted " + clock(d.now.time), had, "flat");
     else tile("Records", null, t.n, versus(t.n, b.n), "How often something moved", []);
     var scripted = S.resource ? "this script" : "scripts";
     tile("Came in", "c-in", t.made, versus(t.made, b.made), "Given out by " + scripted, of(function (v) { return v[0]; }));
@@ -392,7 +393,7 @@
     tile("Difference", null, signed(t.made - t.used), d.before ? "before " + signed(b.made - b.used) : "came in less went out", "What came in less what went out: " + full(t.made - t.used), of(function (v) { return v[0] - v[1]; }));
     if (S.player) tile("From players", null, t.got, "gave " + short(t.gave), "Handed over by other players, and what they gave away", of(function (v) { return v[2]; }));
     else tile("Between players", null, t.got, versus(t.got, b.got), "Handed from one player to another, it stays in the city", of(function (v) { return v[2]; }));
-    tile("Into vaults", null, t.put, "took out " + short(t.took), "Put into vaults and trunks, and taken out of them", of(function (v) { return v[5]; }));
+    tile(S.kind === "money" ? "Put away" : "Into vaults", null, t.put, "took out " + short(t.took), "Put into " + stores() + ", and taken out of them", of(function (v) { return v[5]; }));
     return box;
   }
 
@@ -424,7 +425,7 @@
     }
   }
 
-  var COLUMNS = [["made", "Came in"], ["used", "Went out"], ["net", "Difference"], ["got", "Got from players"], ["gave", "Gave to players"], ["took", "Out of vaults"], ["put", "Into vaults"], ["n", "Records"]];
+  var COLUMNS = [["made", "Came in"], ["used", "Went out"], ["net", "Difference"], ["got", "Got from players"], ["gave", "Gave to players"], ["took", "Taken out"], ["put", "Put away"], ["n", "Records"]];
 
   function tableCard(d, slots) {
     var c = card("All numbers", "Everything the charts show, sorted by any column", "full");
@@ -525,7 +526,7 @@
     first.appendChild(time.box);
     var had;
     if (held.length) {
-      had = card(S.player ? "What they had" : S.kind === "money" && !S.name ? "Money in the city" : "In the city", S.player ? "From the records of the player" : "Players, vaults and trunks together");
+      had = card(S.player ? "What they had" : S.kind === "money" && !S.name ? "Money in the city" : "In the city", S.player ? "From the records of the player" : "Players, " + stores() + " together");
       first.appendChild(had.box);
     }
 

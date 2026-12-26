@@ -47,7 +47,8 @@ local SCHEMA <const> = {
             KEY `identifier` (`identifier`),
             KEY `steam` (`steam`),
             KEY `discord` (`discord`),
-            KEY `fivem` (`fivem`)
+            KEY `fivem` (`fivem`),
+            KEY `last_seen` (`last_seen`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
     [[
@@ -226,6 +227,7 @@ local INDEXES <const> = {
     { "raven_logs_vehicle_moves", "owner", "`owner`, `id`" },
     { "raven_logs_vehicle_moves", "other", "`other`, `id`" },
     { "raven_logs_items", "place_time", "`place`, `id`" },
+    { "raven_logs_people", "last_seen", "`last_seen`" },
 }
 
 local UPSERT <const> = [[
@@ -374,10 +376,15 @@ end
 --@ name     what the page calls it. The one called players has a character in every row, key is the identifier
 --@ key      the column every row has its own value in
 --@ items, accounts, weapons    leave one out when the table has none
+--@ money    a column with plain money instead, counted as the account named in as
+--@ ref      { kind, column } of the link when the key is not what the history calls it
+--@ where    only these rows
 Config.EconomyPlaces = {
     { name = "players", table = "users", key = "identifier", items = "inventory", accounts = "accounts", weapons = "loadout" },
     { name = "vaults", table = "raven_vault", key = "id", items = "items", accounts = "accounts", weapons = "weapons" },
     { name = "trunks", table = "raven_trunk", key = "plate", items = "items", accounts = "accounts", weapons = "weapons" },
+    --@ Everything but the main accounts, those are the bank money of the players above
+    { name = "accounts", table = "raven_banking_accounts", key = "id", money = "balance", as = "bank", ref = { "account", "number" }, where = "`kind` <> 'main'" },
 }
 
 --@ The next rows after the key given, nil when the table is not there
@@ -385,8 +392,9 @@ function Config.DatabaseEconomyHeld(place, after, limit)
     local function column(name)
         return place[name] and ("`%s`"):format(place[name]) or "NULL"
     end
-    local sql = ("SELECT `%s` AS `key`, %s AS `items`, %s AS `accounts`, %s AS `weapons` FROM `%s` WHERE `%s` > ? ORDER BY `%s` LIMIT ?")
-        :format(place.key, column("items"), column("accounts"), column("weapons"), place.table, place.key, place.key)
+    local sql = ("SELECT `%s` AS `key`, %s AS `items`, %s AS `accounts`, %s AS `weapons`, %s AS `money`, %s AS `ref` FROM `%s` WHERE `%s` > ?%s ORDER BY `%s` LIMIT ?")
+        :format(place.key, column("items"), column("accounts"), column("weapons"), column("money"), place.ref and ("`%s`"):format(place.ref[2]) or "NULL", place.table, place.key,
+            place.where and " AND " .. place.where or "", place.key)
     local ok, rows = pcall(MySQL.query.await, sql, { after, limit })
     if not ok then
         if tostring(rows):find("doesn't exist", 1, true) then

@@ -2,6 +2,11 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.1] - 2026-12-26
+
+### Added
+- The logs name the player who joined, left, got another rank or became the leader, so raven_logs shows them on the page of that player
+
 ## [1.9.0] - 2026-12-25
 
 **This changes who may rename a gang.** Until now a member with the right `edit` changed the name, the tag, the colour and the badge. From here on the name, the tag and the colour belong to the council, and members change the badge and the logo. For the way it was before write `name = "gang"`, `tag = "gang"` and `color = "gang"` into `config/config.fields.lua`.

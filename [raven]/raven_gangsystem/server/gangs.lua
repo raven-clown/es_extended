@@ -237,7 +237,7 @@ function Gangs.create(actor, given, leader, pay)
         if not actor.council and not actor.script then
             Wishes.founded(gang)
         end
-        State.write("created", gang, actor, { target = leader.name, after = gang.tier, title = "Gang created", log = "created" })
+        State.write("created", gang, actor, { target = leader.name, player = leader.identifier, after = gang.tier, title = "Gang created", log = "created" })
         Views.head(gang)
         brief(member)
         Cards.settle(leader.identifier)
@@ -308,7 +308,7 @@ function Gangs.join(actor, gang, who)
         end
         member.rankName, member.source = nil, (State.personOf(who.identifier) or {}).source
         book:addMember(member)
-        State.write(actor.council and "added" or "joined", gang, actor, { target = who.name, title = "Joined a gang", log = "joined" })
+        State.write(actor.council and "added" or "joined", gang, actor, { target = who.name, player = who.identifier, title = "Joined a gang", log = "joined" })
         Views.head(gang)
         Views.member(gang, member)
         brief(member)
@@ -344,7 +344,7 @@ function Gangs.take(actor, member, why, reason, days)
         book:dropMember(member)
         Cars.left(gang, member.identifier)
         State.setWait(member.identifier, { till = till, gang = gang.id, at = now, why = Deeds.why(why), name = member.name })
-        State.write(why, gang, actor, { target = member.name, after = reason, reason = reason, title = why == "left" and "Left a gang" or "Taken out of a gang", log = "left" })
+        State.write(why, gang, actor, { target = member.name, player = member.identifier, after = reason, reason = reason, title = why == "left" and "Left a gang" or "Taken out of a gang", log = "left" })
         Views.head(gang)
         Views.member(gang, member)
         brief(member)
@@ -388,7 +388,7 @@ function Gangs.label(gang, rank)
 end
 
 function Gangs.moved(actor, gang, member, what, before, after)
-    State.write(what, gang, actor, { target = member.name, before = before, after = after, title = "Rank changed", log = "rank" })
+    State.write(what, gang, actor, { target = member.name, player = member.identifier, before = before, after = after, title = "Rank changed", log = "rank" })
     Views.member(gang, member)
     brief(member)
     if Config.Tell.rank and member.source and member.source ~= actor.source then
@@ -465,7 +465,7 @@ function Gangs.lead(actor, member)
             book:setReserve(member, false)
         end
         book:setRank(member, 1)
-        State.write("leader", gang, actor, { target = member.name, before = old and old.name, after = member.name, title = "New leader", log = "leader" })
+        State.write("leader", gang, actor, { target = member.name, player = member.identifier, before = old and old.name, after = member.name, title = "New leader", log = "leader" })
         Views.head(gang)
         for _, one in ipairs({ member, old }) do
             Views.member(gang, one)
