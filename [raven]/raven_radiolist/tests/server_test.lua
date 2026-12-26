@@ -256,6 +256,19 @@ test("radiolist server: the lists go away when the voice resource stops", functi
     eq(world.exported.getChannel(1), 0)
 end)
 
+test("radiolist server: a voice resource that does not run is not asked for its channels", function()
+    boot()
+    world.runs, world.asked = false, 0
+    for i = 2, #world.threads do
+        for _ = 1, 4 do
+            if coroutine.status(world.threads[i]) == "suspended" then
+                assert(coroutine.resume(world.threads[i]))
+            end
+        end
+    end
+    eq(world.asked, 0)
+end)
+
 test("radiolist server: a hook that waits does not bring back an old channel", function()
     boot()
     ready(1)

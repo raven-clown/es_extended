@@ -2,6 +2,11 @@
 
 All notable changes to raven_radiolist. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-26
+
+### Fixed
+- The voice resource is not asked for every channel at the start while it is not running
+
 ## [1.1.0] - 2026-12-25
 
 ### Changed

@@ -480,8 +480,11 @@ end
 --@ Finds players on these channels whose state does not say so
 local function search(list)
     for i, channel in ipairs(list) do
+        if not Config.VoiceRuns() then
+            return
+        end
         local ok, answer = pcall(Config.VoiceMembers, channel)
-        for playerId in pairs(Config.VoiceRuns() and ok and type(answer) == "table" and answer or {}) do
+        for playerId in pairs(ok and type(answer) == "table" and answer or {}) do
             if channels.channel(playerId) ~= channel then
                 heard[playerId] = channel
                 mark(playerId)
