@@ -10,6 +10,7 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 
 ### Changed
 - `Melee.Variants` is on, so `fastMelee` and `meleeReach` look at these weapons from now on. `false` keeps it as it was
+- What `Melee.Heads` counted about a player stays for at least 6 hours, also when they leave and come back
 
 ## [3.15.0] - 2026-12-26
 

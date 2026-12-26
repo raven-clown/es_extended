@@ -330,7 +330,7 @@ Config.AntiCheat = {
             'WEAPON_HAMMER', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_BOTTLE', 'WEAPON_POOLCUE', 'WEAPON_WRENCH',
         },
         --@ Your own versions of these weapons count too: every weapon in config/weapons.lua named after one of them, such as WEAPON_BAT_LV1 for WEAPON_BAT
-        --@ A weapon of yours with a name of its own goes into Weapons above. false = only what is written there. Default | true @boolean
+        --@ It takes the name in Weapons, not its hash. A weapon of yours with a name of its own goes into Weapons above. false = only what is written there. Default | true @boolean
         Variants = true,
         --@ fastMelee: more than MaxHits melee hits within Window ms (a real fast combo lands about 4 in 2 seconds)
         Rate = {
@@ -377,7 +377,7 @@ Config.AntiCheat = {
             --@ headOften: a player who hits nearly only the head, from right in front as well. false turns it off
             Often = {
                 Enabled = true,
-                Hits = 100, --@ Judged every so many hits, 30 or more
+                Hits = 100, --@ Judged every so many hits, 30 or more. Fewer says less: nobody is reported where others would have under 10 on the rest of the body
                 Victims = 4, --@ on at least this many different players, 2 or more
                 Factor = 4, --@ Reported when only a fourth of what others land on the rest of the body is left, or less. Others 25% on the head: from 82%
                 Baseline = 300, --@ Hits of others with the same weapon before anybody is judged, 50 or more. One player gives a fifth of it at most

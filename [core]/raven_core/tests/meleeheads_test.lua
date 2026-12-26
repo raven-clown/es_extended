@@ -160,7 +160,7 @@ end)
 
 test("one_player_can_not_make_head_hits_look_normal_where_they_are_rare", function()
     for _, sessions in ipairs({ 1, 6 }) do
-        boot(ON)
+        boot({ Enabled = true, Often = false })
         for i = 1, 400 do hit(50 + i % 7, 60 + i % 9, i % 50 == 0 and HEAD or SHOULDER) end
         for session = 1, sessions do
             world.license[20 + session] = "license:same"
@@ -313,12 +313,82 @@ test("half_of_all_hits_on_the_head_is_still_told_from_all_of_them", function()
     eq(#reports, 1)
 end)
 
+local function reportsOf(id)
+    local count = 0
+    for _, entry in ipairs(reports) do count = count + (entry[1] == id and 1 or 0) end
+    return count
+end
+
 test("one_player_can_not_get_another_attacker_reported", function()
-    boot(ON)
-    for i = 1, 800 do hit(50 + i % 7, 60 + i % 9, i % 10 < 6 and HEAD or SHOULDER) end
+    boot({ Enabled = true, Never = false })
+    for i = 1, 240 do hit(50 + i % 4, 60 + i % 9, i % 20 < 3 and SHOULDER or HEAD) end
     for i = 1, 6000 do hit(2, 60 + i % 9, SHOULDER) end
-    fighter(1, 1000, 7)
+    for i = 1, 1000 do hit(1, 60 + i % 5, i % 20 == 0 and SHOULDER or HEAD) end
     eq(reports, {})
+end)
+
+test("one_player_can_not_make_hitting_the_head_normal", function()
+    boot(ON)
+    crowd(800)
+    for i = 1, 6000 do hit(2, 60 + i % 9, HEAD) end
+    fighter(1, 100, 10)
+    eq(reportsOf(1), 1)
+end)
+
+test("the_judged_player_is_never_left_out_twice", function()
+    boot({ Enabled = true, Never = false })
+    for i = 1, 60 do hit(1, 60 + i % 5, SHOULDER) end
+    crowd(800)
+    fighter(1, 400, 10)
+    eq(reports[1][3], "100 of 100 melee hits on 5 players on the head, 25 expected, ping 40")
+end)
+
+test("who_comes_back_is_judged_all_the_same", function()
+    boot(ON)
+    crowd(800)
+    for session = 1, 4 do
+        world.license[session] = "license:same"
+        fighter(session, 25, 10)
+        source = session
+        handlers.playerDropped()
+    end
+    eq(#reports, 1)
+    eq({ reports[1][1], reports[1][2] }, { 4, "headOften" })
+end)
+
+test("what_somebody_did_long_ago_is_forgotten", function()
+    boot(ON)
+    crowd(800)
+    fighter(1, 60, 10)
+    for _ = 1, 2 do
+        now = now + 7 * 3600000
+        hit(3, 60, SHOULDER)
+    end
+    fighter(1, 99, 10)
+    eq(reports, {})
+    fighter(1, 1, 10)
+    eq(#reports, 1)
+end)
+
+test("it_takes_exactly_as_many_players_as_the_config_says", function()
+    for _, case in ipairs({ { 100, 3 }, { 100, 6 }, { 100, 30 }, { 100, 60 }, { 30, 20 } }) do
+        for less = 1, 0, -1 do
+            boot({ Enabled = true, Never = false, Often = { Hits = case[1], Victims = case[2] } })
+            for i = 1, 800 do hit(50 + i % 7, 300 + i % 9, i % 4 == 0 and HEAD or SHOULDER) end
+            fighter(1, 1000, 10, case[2] - less)
+            eq(#reports > 0, less == 0, ("%d hits, %d players, %d less"):format(case[1], case[2], less))
+        end
+    end
+end)
+
+test("admins_and_exempt_players_can_hit_the_head", function()
+    for _, change in ipairs({ "exempt", "admin" }) do
+        boot(ON)
+        crowd(800)
+        world[change][1] = change == "exempt" and "melee" or true
+        fighter(1, 300, 10)
+        eq(reports, {})
+    end
 end)
 
 test("own_variants_are_compared_with_the_weapon_they_are_named_after", function()
@@ -393,12 +463,30 @@ test("an_exempt_victim_is_left_out_whoever_hits", function()
     eq(#reports, 1)
 end)
 
-test("a_dropped_player_starts_fresh", function()
+test("coming_back_does_not_start_the_other_two_over", function()
+    boot({ Enabled = true, Often = false })
+    crowd(600)
+    for i = 1, 29 do hit(1, 60 + i % 5, HEAD, 110.0) end
+    source = 1
+    handlers.playerDropped()
+    hit(1, 60, HEAD, 110.0)
+    eq(#reports, 1)
+    eq(reports[1][2], "headWide")
+    for i = 1, 30 do hit(2 + i % 3, 7, SHOULDER) end
+    source = 7
+    handlers.playerDropped()
+    for i = 1, 21 do hit(2 + i % 3, 7, SHOULDER) end
+    eq(#reports, 2)
+    eq({ reports[2][1], reports[2][2] }, { 7, "headNever" })
+end)
+
+test("the_next_player_with_the_same_id_starts_fresh", function()
     boot(ON)
     crowd(600)
     for i = 1, 29 do hit(1, 60 + i % 5, HEAD, 110.0) end
     source = 1
     handlers.playerDropped()
+    world.license[1] = "license:other"
     hit(1, 60, HEAD, 110.0)
     eq(reports, {})
 end)
