@@ -1,0 +1,53 @@
+Config.Hooks = Config.Hooks or {}
+
+--@ Will and Can hooks run before something happens. Return false to stop it, and a text or a key of config.locale.lua to say why:
+--@ return false, "not_now". The other hooks run after it happened. match = { code, mode, arena, size, need, a, b, scoreA, scoreB, round },
+--@ a and b are { id, name, tag }
+
+--@ Before the window opens
+Config.Hooks.CanOpen = function(playerId)
+    return true
+end
+
+--@ Whether somebody belongs to the council. usual is what Config.Council says
+Config.Hooks.IsCouncil = function(playerId, usual)
+    return usual
+end
+
+--@ Before a room is created
+Config.Hooks.WillCreate = function(playerId, match)
+    return true
+end
+
+Config.Hooks.Created = function(playerId, match)
+end
+
+--@ Before somebody joins a room, and again before the match takes them. The place to keep somebody out who is in jail
+Config.Hooks.CanJoin = function(playerId, match, side)
+    return true
+end
+
+--@ The match took somebody in, or let them go. They are back where they were
+Config.Hooks.Entered = function(playerId, match, side)
+end
+
+Config.Hooks.Left = function(playerId, match)
+end
+
+Config.Hooks.Started = function(match)
+end
+
+--@ winner is 1, 2 or 0
+Config.Hooks.RoundOver = function(match, round, winner)
+end
+
+--@ kill = { round, killer, victim, weapon, head, far }, killer and victim are identifiers. killer is nil when nobody did it
+Config.Hooks.Died = function(match, kill)
+end
+
+--@ winner is 1, 2 or 0. people = { { identifier, name, side, kills, deaths, assists, revives, damage, mvp, points }, ... }
+Config.Hooks.Over = function(match, winner, people)
+end
+
+Config.Hooks.Cancelled = function(match)
+end

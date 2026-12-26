@@ -115,6 +115,7 @@ Client:
 | `registerClientUse(name, fn)` | Handle an item's use on the client. Return true from `fn` to stop the core's use |
 | `close()`, `isOpen()` | Close the UI, check if it is open |
 | `block(state)` | Stop the inventory and hotbar from opening (true) or allow them again (false) |
+| `rowKey(state)` | `false` turns off only the key that shows and changes the shortcut row, until the same resource says `true` or stops |
 | `setImage(itemName, src)` | Change one item's picture at runtime |
 
 Server:
@@ -124,6 +125,7 @@ Server:
 | `searchPlayer(searcherId, targetId, asAdmin)` | Start a search from your own script (handcuff menus, interaction menus) |
 | `endSearch(searcherId)` | End a search |
 | `isSearched(targetId)` | Is someone searching this player right now |
+| `forbidRob(playerId, on)` | Nobody can rob this player until the same resource says `false`, for example during an event |
 | `isLocked(playerId)` | True while the player has their hands up or is being searched by police or robbed, a pending robbery included. An admin inspecting the player does not lock them. Reads the server's own tables, never state bags. A second value carries the notice text. Vaults and trunks refuse every move from a locked player; if the call itself fails they let the move through |
 
 ### Containers
