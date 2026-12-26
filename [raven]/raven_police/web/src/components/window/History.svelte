@@ -95,23 +95,8 @@
     inset: 0;
     gap: calc(14 * var(--u));
   }
-  .ghosts {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    /* Only for a wait that is long enough to see */
-    animation: ghosts 180ms var(--ease) 180ms backwards;
-  }
-  @keyframes ghosts {
-    from {
-      opacity: 0;
-    }
-  }
   .ghosts i {
-    display: block;
     height: calc(30 * var(--u));
     margin: calc(8 * var(--u)) 0 calc(16 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.05);
   }
 </style>

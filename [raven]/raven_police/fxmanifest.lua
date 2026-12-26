@@ -3,7 +3,7 @@ game "gta5"
 lua54 "yes"
 
 name "raven_police"
-description "The work of the police: a menu with rights for every job and grade, handcuffs the server keeps, an identity card, and a board of cases that is taken, closed and written down"
+description "The work of the police: a menu with rights for every job and grade, handcuffs the server keeps, an identity card, a board of cases that is taken, closed and written down, charges with fines and jail, records and warrants"
 author "raven-clown"
 version "1.1.0"
 

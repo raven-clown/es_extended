@@ -93,6 +93,128 @@ button:focus-visible {
   text-align: right;
 }
 
+/* Something in a list that can be chosen */
+.tile {
+  position: relative;
+  border-radius: calc(8 * var(--u));
+  background: rgba(255, 255, 255, 0.042);
+}
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #273046, #1d2434);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+  opacity: 0;
+  transition: opacity 250ms var(--ease);
+}
+.tile.chosen::before {
+  opacity: 1;
+}
+.tile > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  width: 100%;
+  padding: 0 calc(16 * var(--u));
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.tile > button:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.check {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  border-radius: calc(6 * var(--u));
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.24);
+  color: #061420;
+}
+.check::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.check::before,
+.check svg {
+  position: relative;
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.check::before {
+  position: absolute;
+}
+.check.on::before,
+.check.on svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.chip {
+  flex: none;
+  padding: 0 calc(8 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: rgba(240, 177, 63, 0.2);
+  color: var(--warn);
+  font: 600 calc(13 * var(--u)) / calc(21 * var(--u)) var(--font-head);
+  white-space: nowrap;
+}
+.chip.bad {
+  background: rgba(var(--red-rgb), 0.2);
+  color: #ff8585;
+}
+
+.field {
+  border-radius: calc(8 * var(--u));
+  background: rgba(4, 6, 11, 0.6);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+.field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Only for a wait that is long enough to see */
+  animation: ghosts 180ms var(--ease) 180ms backwards;
+}
+@keyframes ghosts {
+  from {
+    opacity: 0;
+  }
+}
+.ghosts i {
+  display: block;
+  border-radius: calc(8 * var(--u));
+  background: rgba(255, 255, 255, 0.05);
+}
+
 .t-dropdown {
   transform-origin: top left;
   transform: scale(0.97);
@@ -139,8 +261,29 @@ button:focus-visible {
   cursor: pointer;
   transition: color 250ms var(--ease);
 }
-.t-tab:hover,
+.t-tab:hover:not(:disabled),
 .t-tab[aria-selected="true"] {
+  color: var(--text);
+}
+.t-tab:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.t-tabs.plain {
+  padding: 0;
+  gap: calc(6 * var(--u));
+  background: none;
+}
+.plain .t-tab,
+.plain .t-tabs-pill {
+  top: 0;
+  height: calc(40 * var(--u));
+}
+.plain .t-tab {
+  font-size: calc(16 * var(--u));
+  color: var(--text-2);
+}
+.plain .t-tab[aria-selected="true"] {
   color: var(--text);
 }
 .t-tabs-pill {

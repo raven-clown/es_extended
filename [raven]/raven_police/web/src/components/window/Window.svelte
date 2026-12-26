@@ -1,13 +1,16 @@
 <script>
   import { tick } from "svelte";
   import Cases from "./Cases.svelte";
+  import Charge from "./Charge.svelte";
   import History from "./History.svelte";
   import Map from "./Map.svelte";
   import Pick from "./Pick.svelte";
+  import Prisoners from "./Prisoners.svelte";
   import Quiet from "./Quiet.svelte";
+  import Records from "./Records.svelte";
   import Segmented from "./Segmented.svelte";
   import Sign from "./Sign.svelte";
-  import { cases } from "../../lib/desk.js";
+  import { VIEWS, cases } from "../../lib/desk.js";
   import { close, desk, read } from "../../lib/desk.svelte.js";
   import { painted } from "../../lib/motion.js";
 
@@ -49,6 +52,10 @@
   }
 
   const tabs = $derived([{ name: "now", label: list.length ? `${L.now} ${list.length}` : L.now }, ...(config.history && board.me.history ? [{ name: "history", label: L.history }] : [])]);
+  const NAMES = $derived({ board: L.tab_cases, charge: L.tab_charge, prisoners: L.tab_prisoners, records: L.tab_records });
+  const views = $derived(VIEWS.filter((name) => board.me[name]));
+  // Pages before the open one wait on the left, the others on the right
+  const side = (name) => Math.sign(VIEWS.indexOf(name) - VIEWS.indexOf(desk.view));
   const key = (e) => e.key === "Escape" && close();
 </script>
 
@@ -60,10 +67,15 @@
       <header>
         <span class="mark"><Sign name="shield" size={23} /></span>
         <h1>{L.title}</h1>
+        <nav>{#if views.length > 1}<Segmented plain items={views.map((name) => ({ name, label: NAMES[name] }))} value={desk.view} onchange={(name) => (desk.view = name)} />{/if}</nav>
         <span class="grow"></span>
         <button type="button" class="act square" onclick={close} aria-label={L.close}><Sign name="x" size={20} /></button>
       </header>
       <div class="body">
+        {#if board.me.charge}<div class="view" class:on={desk.view === "charge"} class:before={side("charge") < 0} inert={desk.view !== "charge"}><Charge shown={desk.open && desk.view === "charge"} {config} me={board.me} mine={list.find((entry) => entry.state === "mine" && entry.crew[0] === board.me.id)} /></div>{/if}
+        {#if board.me.prisoners}<div class="view" class:on={desk.view === "prisoners"} class:before={side("prisoners") < 0} inert={desk.view !== "prisoners"}><Prisoners shown={desk.open && desk.view === "prisoners"} {config} me={board.me} /></div>{/if}
+        {#if board.me.records}<div class="view" class:on={desk.view === "records"} class:before={side("records") < 0} inert={desk.view !== "records"}><Records shown={desk.open && desk.view === "records"} {config} me={board.me} /></div>{/if}
+        {#if board.me.board}<div class="view" class:on={desk.view === "board"} class:before={side("board") < 0} inert={desk.view !== "board"}>
         <Map bind:this={map} {list} {board} {config} chosen={desk.selected} onpick={pick} />
         <section>
           <div class="bar">
@@ -87,6 +99,7 @@
             {/if}
           </div>
         </section>
+        </div>{/if}
       </div>
     </main>
   </div>
@@ -167,6 +180,26 @@
     position: relative;
     flex: 1;
     min-height: 0;
+  }
+  nav {
+    margin-left: calc(12 * var(--u));
+  }
+  .view {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(calc(18 * var(--u)));
+    transition: opacity 150ms var(--ease), transform 250ms var(--ease), visibility 0s 150ms;
+  }
+  .view.before {
+    transform: translateX(calc(-18 * var(--u)));
+  }
+  .view.on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 250ms var(--ease), transform 250ms var(--ease);
   }
   section {
     position: absolute;
