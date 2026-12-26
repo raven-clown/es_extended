@@ -48,6 +48,11 @@ RegisterNetEvent("raven_battleworld:hand", function(code, reason, tell)
     end
 end)
 
+--@ Before weapons of a kit come or go
+RegisterNetEvent("raven_battleworld:empty", function()
+    SetCurrentPedWeapon(PlayerPedId(), UNARMED, true)
+end)
+
 --@ Who lies next to the player, and who is being got up
 local target, saving, looking, pressed = nil, nil, false, false
 

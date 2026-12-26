@@ -4,7 +4,7 @@ BattleSettings = {}
 
 local Settings, Read, Arena, Weapons, Boards = BattleSettings, BattleRead, BattleArena, BattleWeapons, BattleBoards
 
-Settings.WEAPONS = { "melee", "all" }
+Settings.WEAPONS = { "melee", "all", "kit" }
 Settings.LOCKERS = { "none", "personal", "gang", "both" }
 Settings.LOOKS = { "theme", "slant" }
 Settings.OPEN = { "all", "own" }
@@ -219,6 +219,11 @@ function Settings.read(config, features, hashOf, say)
     end
     for _, name in ipairs({ "kill", "assist", "revive", "closer", "death" }) do
         out.mvp[name] = Read.number(say, "Config.MVP." .. name, mvp[name], ({ kill = 3, assist = 1, revive = 2, closer = 2, death = -1 })[name], -1000, 1000)
+    end
+    out.kits = features.kits and BattleKits.read(config.Kits, out.weapons, hashOf, say) or {}
+    if out.room.weapons == 3 and #out.kits == 0 then
+        say("Config.Room.weapons is kit, but there is none, melee is used")
+        out.room.weapons = 1
     end
     out.buffs, out.buffOf = buffs(say, config.Buffs)
     out.reports, out.watch, out.correct = council(say, config)

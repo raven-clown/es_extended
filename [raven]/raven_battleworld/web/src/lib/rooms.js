@@ -3,6 +3,8 @@
 export const LOBBY = 1;
 export const MODE = { gangs: 1, citizens: 2, open: 3 };
 export const NO_LIMIT = -1;
+// A room that hands out the weapons
+export const KIT = 3;
 
 const belongs = (me, id) => id > 0 && me.gangs.includes(id);
 
@@ -51,14 +53,14 @@ export function draftOf(config, kept, gangs = true) {
     size: within(kept?.size, room.size) ?? room.size.usual, need: within(kept?.need, room.need) ?? room.need.usual, time: within(kept?.time, room.time) ?? room.time.usual,
     revives: within(kept?.revives, room.revives) ?? room.revives.usual,
     field: within(kept?.field, breaks.limits) ?? breaks.field, base: within(kept?.base, breaks.limits) ?? breaks.base, final: within(kept?.final, breaks.limits) ?? breaks.final,
-    weapons: kept?.weapons === 1 || kept?.weapons === 2 ? kept.weapons : room.weapons, locker: within(kept?.locker, { least: 1, most: 4 }) ?? room.locker,
+    weapons: within(kept?.weapons, { least: 1, most: config.kits?.length > 0 ? 3 : 2 }) ?? room.weapons, kit: within(kept?.kit, { least: 1, most: config.kits?.length ?? 0 }) ?? 1, locker: within(kept?.locker, { least: 1, most: 4 }) ?? room.locker,
     auto: flag("auto", room.auto), call: flag("call", room.call), friendly: flag("friendly", room.friendly), story: flag("story", story), rank: flag("rank", points.on),
     win: worth.win, draw: worth.draw, lose: worth.lose, tell: flag("tell", config.lock.tell), free: flag("free", config.lock.free), password: "",
     limits: config.weapons.map((weapon, i) => within(kept?.limits?.[i], { least: NO_LIMIT, most: 30 }) ?? weapon.most),
   };
 }
 
-const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "locker", "auto", "call", "friendly", "story", "rank", "tell", "free", "limits"];
+const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "kit", "locker", "auto", "call", "friendly", "story", "rank", "tell", "free", "limits"];
 export const keepOf = (draft) => Object.fromEntries(KEEP.map((name) => [name, draft[name]]));
 
 export function termsOf(draft) {
@@ -67,6 +69,7 @@ export function termsOf(draft) {
   if (draft.mode !== MODE.open) terms.a = a?.id ?? 0;
   if (draft.mode === MODE.gangs) terms.b = b?.id ?? 0;
   if (draft.mode === MODE.open && password) terms.password = password;
+  if (draft.weapons !== KIT) delete terms.kit;
   return terms;
 }
 

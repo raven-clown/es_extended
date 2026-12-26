@@ -197,6 +197,106 @@ function Config.FrameworkArmsGive(playerId, weapon)
     return true
 end
 
+--@ What somebody had before a kit is kept under this name in their own row, next to their weapons
+local KIT <const> = "raven_battleworld_kit"
+
+---@return table|nil
+function Config.FrameworkKitNote(playerId)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    return xPlayer and xPlayer.getMeta()[KIT] or nil
+end
+
+--@ Whether the framework can give this weapon to a player
+---@return boolean
+function Config.FrameworkKnows(name)
+    local ok, index = pcall(ESX.GetWeapon, name)
+    return ok and index ~= nil
+end
+
+--@ Whether a weapon is gone from the bag once it is used up, like something to throw
+---@return boolean
+function Config.FrameworkUsedUp(name)
+    local ok, _, weapon = pcall(ESX.GetWeapon, name)
+    return ok and type(weapon) == "table" and weapon.throwable == true
+end
+
+--@ Changes weapons in one go and without waiting. The note goes into the same row, so both are saved together or not at all
+---@param change table { take = names, give = names, set = { { name, ammo, tint, components } } }
+---@param note table|false|nil false takes the note away, nil leaves it alone
+function Config.FrameworkArmsChange(playerId, change, note)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer then
+        return
+    end
+    if note then
+        xPlayer.setMeta(KIT, note)
+    end
+    for _, name in ipairs(change.take or {}) do
+        xPlayer.removeWeapon(name)
+    end
+    for _, name in ipairs(change.give or {}) do
+        xPlayer.addWeapon(name, 1)
+    end
+    for _, weapon in ipairs(change.set or {}) do
+        local wanted, has, tint = {}, {}, 0
+        for _, component in ipairs(weapon.components) do
+            wanted[component] = true
+        end
+        for _, own in ipairs(Config.FrameworkArms(playerId)) do
+            tint = own.name == weapon.name and own.tint or tint
+            for _, component in ipairs(own.name == weapon.name and own.components or {}) do
+                has[component] = true
+                if not wanted[component] then
+                    xPlayer.removeWeaponComponent(weapon.name, component)
+                end
+            end
+        end
+        for _, component in ipairs(weapon.components) do
+            if not has[component] then
+                xPlayer.addWeaponComponent(weapon.name, component)
+            end
+        end
+        if tint ~= weapon.tint then
+            xPlayer.setWeaponTint(weapon.name, weapon.tint)
+        end
+        xPlayer.updateWeaponAmmo(weapon.name, weapon.ammo)
+    end
+    --@ Weapons can share their bullets, the first one says how many there are
+    local ped, arms = GetPlayerPed(playerId), Config.FrameworkArms(playerId)
+    for _, list in ipairs(ped ~= 0 and { arms, change.set or {} } or {}) do
+        for i = #list, 1, -1 do
+            SetPedAmmo(ped, joaat(list[i].name), list[i].ammo or 0)
+        end
+    end
+    if note == false and xPlayer.getMeta()[KIT] ~= nil then
+        xPlayer.clearMeta(KIT)
+    end
+end
+
+--@ Bullets for one weapon, below zero takes them
+function Config.FrameworkBullets(playerId, name, count)
+    for _, weapon in ipairs(Config.FrameworkArms(playerId)) do
+        if weapon.name == name then
+            Config.FrameworkArmsChange(playerId, { set = { { name = name, ammo = math.max(0, (weapon.ammo or 0) + count), tint = weapon.tint or 0, components = weapon.components } } })
+        end
+    end
+end
+
+--@ Somebody gave a weapon or bullets away, or threw a weapon away
+---@param run fun(playerId: integer, target: integer|nil, name: string, ammo: boolean, count: integer)
+function Config.FrameworkMoved(run)
+    AddEventHandler("esx:onGiveInventoryItem", function(playerId, target, kind, name, count)
+        if kind == "item_weapon" or kind == "item_ammo" then
+            run(tonumber(playerId), tonumber(target), name, kind == "item_ammo", tonumber(count) or 0)
+        end
+    end)
+    AddEventHandler("esx:onDiscardInventoryItem", function(playerId, kind, name)
+        if kind == "item_weapon" then
+            run(tonumber(playerId), nil, name, false, 0)
+        end
+    end)
+end
+
 ---@return table|nil { x, y, z, h }
 function Config.FrameworkPlace(playerId)
     local ped = GetPlayerPed(playerId)

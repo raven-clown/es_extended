@@ -437,7 +437,7 @@ function Rooms.row(room, now)
         left = lobby and math.max(0, (room.counting or room.till) - now) or nil, counting = lobby and (room.counting ~= nil or room.stopped and 2) or nil, time = terms.time, field = terms.field,
         base = terms.base, final = terms.final, weapons = terms.weapons, locker = terms.locker, revives = terms.revives, friendly = terms.friendly,
         story = room.story and { room.story.name, room.story.scoreA, room.story.scoreB } or nil, win = terms.win, draw = terms.draw, lose = terms.lose, rank = terms.rank,
-        enough = Rules.enough(terms, room_.enough), paused = flow and flow.paused or nil,
+        enough = Rules.enough(terms, room_.enough), paused = flow and flow.paused or nil, kit = terms.kit,
     })
 end
 

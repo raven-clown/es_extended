@@ -264,7 +264,7 @@ end
 
 --@ Everybody is ready to start a round
 function Fight.prepare(room, now)
-    local whos = {}
+    local whos, kit = {}, BattleGear.of(room)
     room.limits.clear()
     room.saves, room.given = {}, nil
     for _, person in ipairs(State.present(room)) do
@@ -277,9 +277,11 @@ function Fight.prepare(room, now)
             --@ With the locker shut nothing leaves the bag but by losing it
             person.lost, person.arms = Fight.lost(person), Config.FrameworkArms(person.id)
         end
-        if settings.round.health then
+        BattleGear.give(room, person)
+        local armour = kit and kit.armour or settings.round.armour
+        if settings.round.health or kit and kit.armour then
             Config.FrameworkExempt(person.id, 5000, "vitals")
-            TriggerClientEvent("raven_battleworld:fit", person.id, settings.round.health, settings.round.armour)
+            TriggerClientEvent("raven_battleworld:fit", person.id, settings.round.health or Config.FrameworkVitals(person.id), armour)
         end
     end
     room.tally.start(room.flow.round, whos)

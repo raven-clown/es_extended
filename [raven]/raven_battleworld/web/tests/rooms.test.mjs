@@ -47,6 +47,7 @@ test("a new room starts from the last one, but never from values that are not al
   assert.deepEqual([again.size, again.mode, again.win, again.limits, again.friendly], [20, MODE.citizens, 2, [0, 9], true]);
   const broken = draftOf(config, { size: 400, need: "3", arena: 9, mode: 8, locker: 0, limits: "x", auto: 1, weapons: 7 });
   assert.deepEqual([broken.size, broken.need, broken.arena, broken.mode, broken.locker, broken.auto, broken.weapons], [5, 3, 1, MODE.gangs, 4, true, 1]);
+  assert.deepEqual([draftOf(config, { weapons: 3, kit: 2 }).weapons, draftOf({ ...config, kits: [{}] }, { weapons: 3, kit: 2 }).weapons, draftOf({ ...config, kits: [{}] }, { weapons: 3, kit: 2 }).kit], [1, 3, 1]);
   assert.deepEqual(draftOf(config, { mode: MODE.gangs }, false).modes, [MODE.open]);
   assert.equal(draftOf(config, { mode: MODE.gangs }, false).mode, MODE.open);
 });
@@ -57,6 +58,7 @@ test("only what belongs to the kind of match goes to the server", () => {
   assert.deepEqual([gangs.a, gangs.b, gangs.password, gangs.modes], [1, 2, undefined, undefined]);
   const open = termsOf({ ...draft, mode: MODE.open });
   assert.deepEqual([open.a, open.b, open.password], [undefined, undefined, "x"]);
+  assert.deepEqual([gangs.kit, termsOf({ ...draft, weapons: 3 }).kit], [undefined, 1]);
   assert.equal(problem({ mode: MODE.gangs, a: {}, b: null }), "pick_gang");
   assert.equal(problem({ mode: MODE.citizens, a: {}, b: null }), null);
   assert.equal(problem({ mode: MODE.open, a: null, b: null }), null);

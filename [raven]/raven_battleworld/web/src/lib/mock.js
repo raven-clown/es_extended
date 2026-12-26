@@ -59,9 +59,10 @@ const weapons = [
 const arena = (name, x, y, radius, base, a, b) => ({ name, x, y, radius, base, bases: [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }] });
 const worth = { win: 3, draw: 1, lose: 0 };
 const names = pairs(section("arenas = {").split("\n    },")[0]);
+const kitNames = pairs(section("kits = {").split("\n    },")[0]);
 const buffNames = pairs(section("buffs = {").split("\n    },")[0]);
 
-const on = Object.fromEntries(["gangs", "citizens", "open", "password", "call", "rates", "council", "locker", "revive", "friendly", "surrender", "ring", "back", "substitutes", "ready", "table", "feed", "buffs", "round", "result", "winner", "victory", "summary", "points", "story", "mvp", "awards", "watch", "correct", "chat", "reports", "unstuck", "agree", "lock", "history", "results", "ranking", "stats", "play"].map((name) => [name, true]));
+const on = Object.fromEntries(["gangs", "citizens", "open", "password", "call", "rates", "council", "locker", "revive", "friendly", "surrender", "ring", "back", "substitutes", "ready", "table", "feed", "buffs", "round", "result", "winner", "victory", "summary", "points", "story", "mvp", "awards", "watch", "correct", "chat", "reports", "unstuck", "agree", "lock", "history", "results", "ranking", "stats", "play", "kits"].map((name) => [name, true]));
 for (const name of (query.get("off") ?? "").split(",")) if (name) on[name] = false;
 
 export const config = {
@@ -71,7 +72,7 @@ export const config = {
     arena(names.airport, -1336, -3044, 45, 7, [-1378, -3044], [-1294, -3044]), arena(names.airplane, 2400, 3085, 38, 6, [2400, 3120], [2400, 3050]), arena(names.soldier, -2138, 3248, 45, 7, [-2168, 3277], [-2108, 3219]),
     arena(names.prison, 1690, 2530, 36, 6, [1666, 2553], [1714, 2507]), arena(names.braddock, 2310, 4885, 45, 7, [2280, 4857], [2340, 4913]),
   ],
-  buffs: ["health", "power", "shield", "speed"].map((name) => ({ name: buffNames[name], icon: name })), awards: ["medic", "damage", "opener", "survivor"], pictures: "", extension: "png", fists: "Fists",
+  buffs: ["health", "power", "shield", "speed"].map((name) => ({ name: buffNames[name], icon: name })), kits: has("nokits") ? [] : [{ name: kitNames.street, weapons: [3, 12], armour: false }, { name: kitNames.blades, weapons: [14, 9], armour: false }, { name: kitNames.pistols, weapons: [15, 6], armour: 50 }, ...(has("manykits") ? Array.from({ length: 5 }, (_, i) => ({ name: `${kitNames.street} ${i + 2}`, weapons: [3, 4, 9, 12], armour: 100 })) : [])].map((kit) => ({ ...kit, weapons: kit.weapons.filter((code) => weapons[code - 1]) })), awards: ["medic", "damage", "opener", "survivor"], pictures: "", extension: "png", fists: "Fists",
   room: { size: range(5, 1, 30), need: range(3, 1, 10), time: range(300, 60, 900, 30), revives: range(1, 0, 5), sizes: [5, 10, 15, 20, 25, 30], weapons: 1, locker: 4, auto: true, call: true, friendly: false },
   breaks: { field: 60, base: 60, final: 60, limits: range(60, 0, 300, 15) }, points: { on: true, change: true, most: 20, modes: [worth, worth, worth] }, lock: { tell: true, free: true }, story: "match",
   finale: { winner: 5.2, victory: 7, most: 5 }, resume: 3, intro: 4, result: 3, revive: 5, colors: ["#0aaffb", "#f0924a"], bar: { top: 16, scale: 1, hurry: 10 }, feed: { side: "right", top: 112, edge: 30, scale: 1, rows: 4, seconds: has("feed") ? 9999 : 6 }, buffBar: { bottom: 44, scale: 1 },

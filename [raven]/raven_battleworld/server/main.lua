@@ -182,6 +182,11 @@ end)
 
 Config.FrameworkHits(Fight.hit)
 
+if Book.features.kits then
+    Config.FrameworkMoved(BattleGear.moved)
+    BattleGear.check()
+end
+
 AddEventHandler(Config.EventRoute.downed, function(playerId)
     Fight.down(tonumber(playerId))
 end)
@@ -244,6 +249,7 @@ local function join(playerId, fresh)
         landed()
         local still = Config.FrameworkPlayer(playerId)
         if still and still.identifier == player.identifier then
+            BattleGear.back(playerId)
             Rooms.back(playerId, player.identifier)
         end
     end)
@@ -270,6 +276,7 @@ local function leave(playerId)
         Rooms.leave(playerId, false)
     end
     landing[playerId] = nil
+    BattleGear.leave(playerId)
     Bodies.lose(playerId)
     Live.leave(playerId)
     Buffs.leave(playerId)

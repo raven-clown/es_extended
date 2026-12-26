@@ -99,12 +99,19 @@ function Rules.read(raw, settings, features)
         end
     end
     terms.revives = features.revive and terms.revives or 0
-    terms.weapons = raw.weapons == nil and room.weapons or within(raw.weapons, { least = 1, most = 2 })
+    terms.weapons = raw.weapons == nil and room.weapons or within(raw.weapons, { least = 1, most = #settings.kits > 0 and 3 or 2 })
+    if terms.weapons == 3 then
+        terms.kit = raw.kit == nil and 1 or within(raw.kit, { least = 1, most = #settings.kits })
+        if not terms.kit then
+            return nil, "bad_room"
+        end
+    end
     terms.locker = raw.locker == nil and room.locker or within(raw.locker, { least = 1, most = 4 })
     if not terms.weapons or not terms.locker then
         return nil, "bad_room"
     end
-    if not features.locker then
+    if not features.locker or terms.kit then
+        --@ Nothing of a kit goes into a vault
         terms.locker = 1
     elseif mode == Rules.MODE.open and terms.locker > 2 then
         --@ Nobody there stands for a gang
@@ -132,7 +139,7 @@ function Rules.read(raw, settings, features)
     if not terms.limits then
         return nil, "bad_room"
     end
-    if not features.lock then
+    if not features.lock or terms.kit then
         for i in ipairs(terms.limits) do
             terms.limits[i] = Rules.FREE
         end
@@ -155,12 +162,15 @@ function Rules.priced(terms, settings)
 end
 
 --@ Whether a weapon is allowed at all
-function Rules.allowed(terms, weapons, code)
+function Rules.allowed(terms, settings, code)
+    if terms.kit then
+        return settings.kits[terms.kit].codes[code] == true
+    end
     local limit = terms.limits[code]
     if limit == 0 then
         return false
     end
-    return terms.weapons == 2 or weapons.kind(code) == BattleWeapons.KIND.melee
+    return terms.weapons == 2 or settings.weapons.kind(code) == BattleWeapons.KIND.melee
 end
 
 --@ The side somebody belongs to

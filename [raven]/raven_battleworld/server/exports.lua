@@ -44,7 +44,8 @@ exports("getRooms", function()
 end)
 
 --@ The same options as the page: { mode, a, b, arena, size, need, time, field, base, final, weapons, locker, revives, auto, call, friendly, limits, password }.
---@ mode is "gangs", "citizens" or "open", arena a name of Config.Arenas, limits { [weapon name] = most }
+--@ mode is "gangs", "citizens" or "open", arena a name of Config.Arenas, limits { [weapon name] = most }, weapons "melee", "all" or "kit"
+--@ with kit as a name of Config.Kits
 ---@param name string|nil who does it, for the history
 ---@return string|false code, string|nil why
 exports("createRoom", function(options, name)
@@ -60,6 +61,12 @@ exports("createRoom", function(options, name)
     end
     for i, arena in ipairs(BattleBook.settings.arenas) do
         raw.arena = raw.arena == arena.name and i or raw.arena
+    end
+    for i, kind in ipairs(BattleSettings.WEAPONS) do
+        raw.weapons = raw.weapons == kind and i or raw.weapons
+    end
+    for i, kit in ipairs(BattleBook.settings.kits) do
+        raw.kit = raw.kit == kit.name and i or raw.kit
     end
     if type(raw.limits) == "table" then
         local limits = {}

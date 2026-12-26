@@ -52,6 +52,7 @@ Config.Locale = {
     unstuck_used = "You used that already in this match",
     unstuck_fight = "Not right after a fight",
     not_head = "Only the head of your side can ask for that",
+    kit_stays = "What the room handed out stays with you",
 
     --@ What happened
     room_closed = "The room was closed",
@@ -160,6 +161,7 @@ Config.Locale = {
         rule_time = "%s a round",
         rule_melee = "Melee weapons only",
         rule_all = "Every weapon",
+        rule_kit = "Everybody gets the kit %s",
         rule_story = "Counts for %s, now %d : %d",
         rule_rank = "%d points for the winner",
 
@@ -182,6 +184,8 @@ Config.Locale = {
         weapons = "Weapons",
         weapons_melee = "Melee only",
         weapons_all = "Everything, guns too",
+        weapons_kit = "Handed out by the room",
+        kit_armour = "armour %d",
         weapon_lock = "Weapon limits",
         rules = "Rules",
         need = "Rounds to win",
@@ -508,6 +512,13 @@ Config.Locale = {
         soldier = "Soldier",
         prison = "Prison",
         braddock = "Braddock",
+    },
+
+    --@ Names of the kits, by their name in Config.Kits
+    kits = {
+        street = "Street",
+        blades = "Blades",
+        pistols = "Pistols",
     },
 
     --@ Names of the buffs, by their name in Config.Buffs

@@ -12,7 +12,7 @@ Config.Room = {
     --@ How often one player gets somebody of the own side up in one round, 0 is never
     revives = { usual = 1, least = 0, most = 5, step = 1 },
 
-    --@ "melee" or "all"
+    --@ "melee", "all" or "kit" for the first one of Config.Kits
     weapons = "melee",
     --@ Which vaults of raven_vault the locker opens: "none", "personal", "gang" or "both"
     locker = "both",

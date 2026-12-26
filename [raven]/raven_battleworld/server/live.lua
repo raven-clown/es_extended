@@ -50,7 +50,7 @@ local function whole(room, now, place, side)
     end
     return {
         code = room.code, place = place, side = side, arena = terms.arena, size = terms.size, need = terms.need, time = terms.time, locker = terms.locker, revives = terms.revives,
-        weapons = terms.weapons, limits = terms.limits, friendly = terms.friendly, a = Wire.side.pack(room.sides[1]), b = Wire.side.pack(room.sides[2]), people = rows,
+        weapons = terms.weapons, kit = terms.kit, limits = terms.limits, friendly = terms.friendly, a = Wire.side.pack(room.sides[1]), b = Wire.side.pack(room.sides[2]), people = rows,
         phase = phaseOf(room, now),
     }
 end

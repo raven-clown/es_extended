@@ -187,6 +187,7 @@ local function arrive(room, now)
     for _, person in ipairs(people) do
         if person.here and running[room.code] == room then
             fresh[person.place] = true
+            BattleGear.give(room, person)
             Live.enter(room, person, now)
             Buffs.whole(room, person)
             RavenHooks.run("Entered", person.id, State.brief(room), person.side)
@@ -405,6 +406,7 @@ function Match.close(room)
             if here then
                 Match.shut(person)
                 Bodies.free(person)
+                BattleGear.back(playerId)
             end
             State.drop(person)
             Live.leave(playerId)
@@ -451,6 +453,7 @@ function Match.leave(room, person, quit)
     end
     if quit and here then
         Bodies.free(person)
+        BattleGear.back(playerId)
     elseif here then
         Bodies.lose(playerId)
     end
@@ -767,7 +770,7 @@ function Match.begin(room)
         return person and person.side or nil
     end)
     room.limits = BattleLimits.new(terms, settings.weapons, function(code)
-        return Rules.allowed(terms, settings.weapons, code)
+        return Rules.allowed(terms, settings, code)
     end)
     room.saves, room.viewers = {}, {}
     Replay.begin(room)
@@ -815,6 +818,7 @@ function Match.running()
 end
 
 function Match.stop()
+    BattleGear.stop()
     Bodies.stop()
 end
 

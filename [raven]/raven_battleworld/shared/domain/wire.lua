@@ -17,7 +17,7 @@ Wire.STATE = { lobby = 1, running = 2 }
 --@ A room in the list. a and b are Wire.side, left is ms until it starts or closes, counting says which of both
 Wire.room = RavenRow.new({
     "code", "state", "mode", "arena", "size", "need", "a", "b", "countA", "countB", "scoreA", "scoreB", "round", "password", "left", "counting",
-    "time", "field", "base", "final", "weapons", "locker", "revives", "friendly", "story", "win", "draw", "lose", "rank", "enough", "paused",
+    "time", "field", "base", "final", "weapons", "locker", "revives", "friendly", "story", "win", "draw", "lose", "rank", "enough", "paused", "kit",
 })
 
 --@ color and logo are nil without one, id is 0 for people without a gang

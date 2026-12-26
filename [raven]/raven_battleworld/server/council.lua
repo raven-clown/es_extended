@@ -209,18 +209,23 @@ local FIX <const> = {
         Bodies.toBase(room, person, State.index(room, person))
         return true
     end },
-    arm = { person = true, run = function(_, person)
+    arm = { person = true, run = function(room, person)
         if not person.here then
             return false, "not_now"
         end
-        local lost = BattleFight.lost(person)
-        if #lost == 0 then
+        local lost, kit = BattleFight.lost(person), BattleGear.wants(room, person)
+        if #lost == 0 and not kit then
             return false, "nothing_lost"
         end
         --@ Once for each time they were written down
         person.arms, person.lost = nil, nil
         for _, weapon in ipairs(lost) do
-            Config.FrameworkArmsGive(person.id, weapon)
+            if not kit or not BattleGear.has(room, weapon.name) then
+                Config.FrameworkArmsGive(person.id, weapon)
+            end
+        end
+        if kit then
+            BattleGear.give(room, person, true)
         end
         return true, nil, names(lost)
     end },

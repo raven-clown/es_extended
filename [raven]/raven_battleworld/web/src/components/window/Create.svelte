@@ -6,7 +6,7 @@
   import { ask, create, desk, to } from "../../lib/desk.svelte.js";
   import { app } from "../../lib/store.svelte.js";
   import { pair } from "../../lib/shade.js";
-  import { MODE, plan, problem } from "../../lib/rooms.js";
+  import { KIT, MODE, plan, problem } from "../../lib/rooms.js";
   import { more } from "../../lib/scroll.js";
   import { fill, length } from "../../lib/text.js";
 
@@ -49,6 +49,9 @@
   $effect(() => {
     if (draft.locker > lockers) draft.locker = lockers;
   });
+
+  const kits = $derived(config.kits);
+  const inside = (kit) => [...kit.weapons.map((code) => config.weapons[code - 1].label), kit.armour && fill(L.kit_armour, kit.armour)].filter(Boolean).join(", ");
 
   const resize = (value) => {
     const n = Math.trunc(Number(value));
@@ -103,10 +106,15 @@
       {/each}
     </div>
 
-    <h3 class="split">{L.weapons}{#if features.lock}<button type="button" class="act" onclick={() => to("limits")}>{L.weapon_lock}</button>{/if}</h3>
+    <h3 class="split">{L.weapons}{#if features.lock}<button type="button" class="act" class:away={draft.weapons === KIT} disabled={draft.weapons === KIT} onclick={() => to("limits")}>{L.weapon_lock}</button>{/if}</h3>
     <div class="weapons">
-      {#each [L.weapons_melee, L.weapons_all] as text, i (i)}<button type="button" class="pickable" class:on={draft.weapons === i + 1} onclick={() => (draft.weapons = i + 1)}>{text}</button>{/each}
+      {#each [L.weapons_melee, L.weapons_all, ...(kits.length > 0 ? [L.weapons_kit] : [])] as text, i (i)}<button type="button" class="pickable" class:on={draft.weapons === i + 1} onclick={() => (draft.weapons = i + 1)}>{text}</button>{/each}
     </div>
+    {#if kits.length > 0}
+      <div class="kits" class:away={draft.weapons !== KIT} inert={draft.weapons !== KIT}>
+        {#each kits as kit, i (i)}<button type="button" class="pickable" class:on={draft.kit === i + 1} onclick={() => (draft.kit = i + 1)}><b>{kit.name}</b><small>{inside(kit)}</small></button>{/each}
+      </div>
+    {/if}
   </div>
 
   <div class="rules">
@@ -116,7 +124,7 @@
         <div class="option"><span>{step.label}</span><Stepper text={step.text} label={step.label} less={draft[step.name] > step.range.least} more={draft[step.name] < step.range.most} onless={() => move(step, -1)} onmore={() => move(step, 1)} /></div>
       {/each}
       {#if features.locker}
-        <div class="option"><span>{L.locker}</span><Stepper text={L[`locker_${draft.locker}`]} label={L.locker} less={draft.locker > 1} more={draft.locker < lockers} onless={() => (draft.locker -= 1)} onmore={() => (draft.locker += 1)} /></div>
+        <div class="option"><span>{L.locker}</span><Stepper text={L[`locker_${draft.weapons === KIT ? 1 : draft.locker}`]} label={L.locker} less={draft.weapons !== KIT && draft.locker > 1} more={draft.weapons !== KIT && draft.locker < lockers} onless={() => (draft.locker -= 1)} onmore={() => (draft.locker += 1)} /></div>
       {/if}
       <div class="option"><span>{L.auto}</span><Switch on={draft.auto} label={L.auto} onchange={(on) => (draft.auto = on)} /></div>
       {#if features.call && draft.mode !== MODE.open}<div class="option"><span>{L.call}</span><Switch on={draft.call} label={L.call} onchange={(on) => (draft.call = on)} /></div>{/if}
@@ -266,6 +274,40 @@
   .sizes > *,
   .weapons > * {
     height: calc(46 * var(--u));
+  }
+  .split .act,
+  .kits {
+    transition: opacity 250ms var(--ease);
+  }
+  .split .away,
+  .kits.away {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .kits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: calc(10 * var(--u));
+    margin-top: calc(10 * var(--u));
+  }
+  .kits button {
+    height: calc(62 * var(--u));
+    padding: 0 calc(14 * var(--u));
+    text-align: left;
+  }
+  .kits b,
+  .kits small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kits b {
+    font: 600 calc(16 * var(--u)) / 1.45 var(--font-head);
+    color: var(--text);
+  }
+  .kits small {
+    font: 400 calc(14 * var(--u)) / 1.45 var(--font-body);
   }
   label {
     display: flex;

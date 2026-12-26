@@ -5,7 +5,7 @@
   import { app } from "../../lib/store.svelte.js";
   import { fetchNui } from "../../lib/nui.js";
   import { pair } from "../../lib/shade.js";
-  import { LOBBY } from "../../lib/rooms.js";
+  import { KIT, LOBBY } from "../../lib/rooms.js";
   import { more } from "../../lib/scroll.js";
   import { clock, fill, length } from "../../lib/text.js";
 
@@ -34,7 +34,7 @@
       fill(L.rounds_need, room.need),
       fill(L.rule_time, length(room.time, L)),
       room.field + room.base > 0 ? fill(L.rule_break, length(room.field, L), length(room.base, L)) : L.rule_no_break,
-      room.weapons === 1 ? L.rule_melee : L.rule_all,
+      room.weapons === KIT ? fill(L.rule_kit, app.config.kits[room.kit - 1]?.name ?? "") : room.weapons === 1 ? L.rule_melee : L.rule_all,
       room.story && fill(L.rule_story, room.story[0], room.story[1], room.story[2]),
       room.rank && fill(L.rule_rank, room.win),
     ].filter(Boolean),

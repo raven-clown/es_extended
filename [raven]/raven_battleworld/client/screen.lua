@@ -70,6 +70,14 @@ local function buffs()
     return out
 end
 
+local function kits()
+    local out = {}
+    for i, kit in ipairs(settings.kits) do
+        out[i] = { name = Config.Locale.kits[kit.name] or kit.name, weapons = kit.list, armour = kit.armour }
+    end
+    return out
+end
+
 local function awards()
     local out = {}
     for i, award in ipairs(settings.awards) do
@@ -91,7 +99,7 @@ end
 function Screen.config()
     return {
         locale = Config.Locale.ui, scale = tonumber(Config.Scale) or 1, look = Screen.look(), choice = Config.LookChoice ~= false, features = features,
-        weapons = weapons(), arenas = arenas(), buffs = buffs(), awards = awards(), pictures = Config.Bag.pictures(), extension = Config.Bag.extension, fists = Config.FrameworkWeaponLabel("WEAPON_UNARMED"),
+        weapons = weapons(), arenas = arenas(), buffs = buffs(), kits = kits(), awards = awards(), pictures = Config.Bag.pictures(), extension = Config.Bag.extension, fists = Config.FrameworkWeaponLabel("WEAPON_UNARMED"),
         room = settings.room, breaks = settings.breaks, points = { on = settings.points.on and features.points ~= false, change = settings.points.change, most = settings.points.most, modes = settings.points.modes },
         lock = settings.lock, story = features.story ~= false and settings.story ~= false, finale = { winner = settings.finale.winner, victory = settings.finale.victory, most = part(Config.Victory, { most = 5 }).most }, resume = settings.round.resume, intro = settings.round.intro,
         result = settings.round.result, revive = settings.revive.seconds, colors = part(Config.Colors, { "#0aaffb", "#f0924a" }),

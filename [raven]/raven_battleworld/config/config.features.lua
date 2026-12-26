@@ -20,6 +20,7 @@
 --@ surrender   more than half of a side gives a round up. Needs raven_ambulance
 --@ ring        whoever leaves the arena loses health after a while
 --@ shrink      the arena gets smaller near the end of a round
+--@ kits        a room hands out the same weapons to everybody, see config.kits.lua
 --@ back        whoever lost the connection comes back into their side
 --@ substitutes free places are filled during a break
 --@ ready       both sides skip a break when everybody is ready
@@ -75,6 +76,7 @@ Config.Features = {
     surrender = true,
     ring = true,
     shrink = false,
+    kits = true,
     back = true,
     substitutes = true,
     ready = true,

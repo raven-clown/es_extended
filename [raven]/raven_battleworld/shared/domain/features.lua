@@ -12,6 +12,7 @@ local OPTIONS <const> = {
     points = {}, story = {}, mvp = {}, awards = {},
     watch = {}, correct = {}, chat = {}, reports = {}, unstuck = {}, agree = {},
     history = {}, ranking = { "gangs", "players", "weapons" }, stats = {}, results = {}, play = {}, announce = {}, extra = {},
+    kits = {},
 }
 
 --@ Off until somebody turns them on

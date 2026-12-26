@@ -140,7 +140,7 @@ end }
 function W.fresh()
     W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log, W.reports = {}, {}, {}, {}, {}, {}, {}, {}
     W.errors, W.players, W.gangs, W.stories, W.points, W.refs, W.scores = {}, {}, {}, {}, {}, {}, {}
-    W.fixes, W.extra, W.asked = {}, {}, 0
+    W.fixes, W.extra, W.asked, W.rows = {}, {}, 0, {}
     W.state = { raven_gangsystem = "started", raven_ambulance = "started", raven_vault = "started", raven_hold = "started", raven_inventory = "started" }
     W.dead, W.change, W.hooks, W.refuse, W.lag, W.apart, W.loading, W.slow = nil, nil, nil, nil, nil, nil, nil, nil
     threads = {}
@@ -212,8 +212,13 @@ function W.enter(id, identifier, options)
     W.players[id] = {
         source = id, identifier = identifier or "char" .. id, coords = vector3(at[1], at[2], at[3]), heading = 90.0, health = options.health or 200, armour = options.armour or 0, bucket = 0,
         hand = joaat("WEAPON_UNARMED"), job = options.job or "none", grade = options.grade or 0, group = options.group or "user", admin = options.admin, gang = options.gang, down = false,
-        mode = nil, held = {}, locks = {}, arms = options.arms or {}, leader = options.leader,
+        mode = nil, held = {}, locks = {}, arms = options.arms or {}, leader = options.leader, meta = {}, shots = {},
     }
+    --@ What was saved of them counts, not what a test starts them with
+    local row = W.rows[W.players[id].identifier]
+    if row then
+        W.players[id].arms, W.players[id].meta = copy(row.arms), copy(row.meta)
+    end
     W.fire("esx:playerLoaded", id, {}, false)
     local live = W.players[id]
     if options.login then
@@ -229,9 +234,15 @@ function W.enter(id, identifier, options)
     return live
 end
 
+--@ The core saves weapons and metadata of somebody in one row
+function W.save(id)
+    W.rows[W.players[id].identifier] = copy({ arms = W.players[id].arms, meta = W.players[id].meta })
+end
+
 function W.quit(id)
     W.players[id].dropping = true
     W.fire("esx:playerDropped", id)
+    W.save(id)
     W.players[id] = nil
     W.run(20)
 end
@@ -335,6 +346,8 @@ local function obey(id, name, ...)
         live.health, live.armour = 100 + args[1], args[2] or live.armour
     elseif name == "raven_battleworld:drop" and not live.down then
         W.fall(live)
+    elseif name == "raven_battleworld:empty" then
+        live.hand = joaat("WEAPON_UNARMED")
     elseif name == "raven_battleworld:hand" then
         live.emptied, live.hand = joaat(BattleBook.weaponName(args[1])), joaat("WEAPON_UNARMED")
     end
@@ -390,6 +403,9 @@ function GetEntityHeading(ped)
 end
 function GetPedArmour(ped)
     return W.players[ped - 1000].armour
+end
+function SetPedAmmo(ped, hash, ammo)
+    W.players[ped - 1000].shots[hash] = ammo
 end
 function GetSelectedPedWeapon(ped)
     return W.players[ped - 1000].hand
@@ -450,15 +466,46 @@ function Core:getSharedObject()
                     return false
                 end,
                 addWeapon = function(name, ammo)
-                    live.arms[#live.arms + 1] = { name = name, ammo = ammo, components = {} }
+                    assert(not W.weapon(id, name), "they have it already")
+                    live.arms[#live.arms + 1] = { name = name, ammo = ammo, tintIndex = 0, components = {} }
                 end,
-                setWeaponTint = function(_, tint)
-                    live.arms[#live.arms].tintIndex = tint
+                removeWeapon = function(name)
+                    for i, weapon in ipairs(live.arms) do
+                        if weapon.name == name then
+                            return table.remove(live.arms, i)
+                        end
+                    end
                 end,
-                addWeaponComponent = function(_, component)
-                    table.insert(live.arms[#live.arms].components, component)
+                updateWeaponAmmo = function(name, ammo)
+                    W.weapon(id, name).ammo = ammo
+                end,
+                setWeaponTint = function(name, tint)
+                    W.weapon(id, name).tintIndex = tint
+                end,
+                addWeaponComponent = function(name, component)
+                    table.insert(W.weapon(id, name).components, component)
+                end,
+                removeWeaponComponent = function(name, component)
+                    local list = W.weapon(id, name).components
+                    for i = #list, 1, -1 do
+                        if list[i] == component then
+                            table.remove(list, i)
+                        end
+                    end
+                end,
+                getMeta = function()
+                    return live.meta
+                end,
+                setMeta = function(key, value)
+                    live.meta[key] = copy(value)
+                end,
+                clearMeta = function(key)
+                    live.meta[key] = nil
                 end,
             }
+        end,
+        GetWeapon = function(name)
+            return 1, { throwable = name == "WEAPON_GRENADE" }
         end,
         GetPlayerFromIdentifier = function(identifier)
             for id, live in pairs(W.players) do
@@ -877,7 +924,7 @@ function W.boot(change)
     for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -893,11 +940,11 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "read", "features", "arena", "weapons", "boards", "play", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
+    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "boards", "play", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
     for _, name in ipairs({
-        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "buffs", "replay", "news", "match", "fight", "council", "chat", "rooms", "ranking", "archive", "window", "pages",
+        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "rooms", "ranking", "archive", "window", "pages",
         "exports", "main",
     }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))
@@ -986,6 +1033,15 @@ function W.till(code, phase, most)
         W.run(100)
     end
     error(("the match never came to phase %d"):format(phase), 2)
+end
+
+---@return table|nil the weapon as the core knows it
+function W.weapon(id, name)
+    for _, weapon in ipairs(W.players[id].arms) do
+        if weapon.name == name then
+            return weapon
+        end
+    end
 end
 
 --@ Kills somebody the usual way
