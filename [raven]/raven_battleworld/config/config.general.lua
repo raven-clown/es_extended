@@ -50,5 +50,9 @@ Config.Logs = {
     ["Match over"] = "green",
     ["Match cancelled"] = "yellow",
     ["Match paused"] = "yellow",
+    ["Match corrected"] = "orange",
+    ["Council mode"] = "blue",
+    ["Report"] = "blue",
+    ["Report waits"] = "orange",
     ["Weapon put away"] = false,
 }

@@ -76,6 +76,7 @@ function joaat(name)
 end
 function IsPauseMenuActive() return world.paused == true end
 function SetNuiFocus(on) world.focus = on end
+function SetNuiFocusKeepInput(on) world.shared = on end
 function GetResourceKvpString(name) return world.kvp[name] end
 function SetResourceKvp(name, value) world.kvp[name] = value end
 
@@ -113,6 +114,11 @@ function DisableControlAction(_, control) world.off[control] = true end
 function DisableAllControlActions() world.off.all = true end
 function EnableControlAction() end
 function IsDisabledControlJustPressed() return world.jump == true end
+function IsDisabledControlPressed(_, control) return world.held[control] == true end
+function SetEntityVisible(ped, on) world.peds[ped].hidden = not on end
+function SetEntityCollision(ped, on) world.peds[ped].loose = not on end
+function SetPedCanBeTargetted(ped, on) world.peds[ped].untouched = not on end
+function GetGameplayCamCoord() return vector3(0, 0, 0) end
 function PlaySoundFrontend(_, name) world.sounds[#world.sounds + 1] = name end
 function SetTimeScale(scale) world.speed = scale end
 function CreateCam()
@@ -142,7 +148,7 @@ function GetPedheadshotTxdString(handle) return "shot" .. handle end
 function DrawMarker(kind, x, y, _, _, _, _, _, _, _, wide) world.drawn = { kind = kind, x = x, y = y, wide = wide, at = now } end
 for _, name in ipairs({
     "RequestCollisionAtCoord", "ClearPedTasksImmediately", "SetEntityHeading", "SetGameplayCamRelativeHeading", "ClearPedBloodDamage", "ResetPedVisibleDamage", "RequestAnimDict", "RemoveAnimDict",
-    "RenderScriptCams", "SetCamCoord", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible",
+    "RenderScriptCams", "SetCamCoord", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible", "NetworkSetEntityInvisibleToNetwork",
 }) do
     _G[name] = function() end
 end
@@ -150,7 +156,7 @@ end
 local function boot(change)
     now, threads = 100000, {}
     world = {
-        handlers = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, kvp = {}, out = {}, notes = {}, points = {}, off = {}, sounds = {}, playing = {}, shots = {}, banner = {}, clones = 0,
+        handlers = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, kvp = {}, out = {}, notes = {}, points = {}, off = {}, sounds = {}, playing = {}, shots = {}, banner = {}, clones = 0, held = {},
         peds = { { at = vector3(0, 0, 10), health = 200, armour = 0 } }, hand = joaat("WEAPON_UNARMED"), bags = 0, spawns = 0,
     }
     exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
@@ -158,7 +164,7 @@ local function boot(change)
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen" }) do
+    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen", "council" }) do
         load_module("raven_battleworld/config/config." .. file .. ".lua")
     end
     if change then
@@ -191,7 +197,7 @@ local function boot(change)
     Config.Gang.hideBanner = function(on) world.banner[#world.banner + 1] = on end
     Config.Bag.rowKey = function(on) world.row = on end
     Config.Bag.close = function() world.bags = world.bags + 1 end
-    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "scene", "main" }) do
+    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "scene", "council", "chat", "main" }) do
         load_module("raven_battleworld/client/" .. file .. ".lua")
     end
     world.nui.ready({}, function(value) world.config = value end)
@@ -669,6 +675,196 @@ test("a client that never was in the match does nothing with what it hears", fun
     world.nui.stage({ name = "winner" }, function() end)
     pass(200)
     eq(#world.page, before)
+end)
+
+--@ The same match for somebody of the council, who stands nowhere in it
+local function watch(more)
+    local whole = enter
+    local rows = {}
+    for i = 1, 6 do
+        rows[i] = BattleWire.person.pack({ place = i, id = 9 + i, side = (i - 1) % 2 + 1, name = "P" .. i })
+    end
+    local data = {
+        code = "K7QF2", place = 0, side = 1, arena = 1, size = 3, need = 3, time = 300, locker = 4, revives = 1, limits = { 3 }, people = rows,
+        a = BattleWire.side.pack({ id = 1, name = "North" }), b = BattleWire.side.pack({ id = 2, name = "South" }), phase = phase("fight", 300000),
+    }
+    for key, value in pairs(more or {}) do
+        data[key] = value
+    end
+    hear("raven_battleworld:watch", data)
+    return whole
+end
+
+local function nui(name, data)
+    world.nui[name](data or {}, function() end)
+    step()
+end
+
+test("in council mode nobody sees or hits the body, and leaving gives it back", function()
+    boot()
+    hear("raven_battleworld:window", { rooms = {} })
+    watch()
+    pass(100)
+    local ped = world.peds[1]
+    eq({ ped.hidden, ped.loose, ped.untouched, world.frozen, world.focus, world.shared }, { true, true, true, true, true, true })
+    eq({ world.out.isInMatch(), world.out.getMatch(), world.out.getCouncil() ~= nil, told("enter").watched }, { false, nil, true, true })
+    --@ Nothing of the match itself runs for them
+    eq({ #world.points, world.banner[1], sent("shut") }, { 0, true, 1 })
+    eq(world.out.open(), false)
+    nui("unwatch")
+    eq(asked("unwatch"), 1)
+    hear("raven_battleworld:unwatch")
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 60, 25)
+    pass(500)
+    eq({ ped.hidden, ped.loose, ped.untouched, world.frozen, world.focus, world.shared, world.out.getCouncil() }, { false, false, false, false, false, false, nil })
+    eq({ ped.at.x, ped.health }, { 5.0, 160 })
+end)
+
+test("council mode flies, follows somebody until the next key, and stands still while somebody writes", function()
+    boot()
+    watch()
+    pass(100)
+    local from = world.peds[1].at
+    world.held[32] = true
+    pass(1000)
+    local slow = world.peds[1].at.y - from.y
+    eq(slow > 8 and slow < 16, true)
+    world.held[21] = true
+    pass(1000)
+    eq(world.peds[1].at.y - from.y - slow > 30, true)
+    world.held = {}
+    world.peds[3] = { at = vector3(70, 80, 10), health = 200 }
+    nui("follow", { place = 3 })
+    eq(told("follow"), 3)
+    pass(100)
+    eq({ world.peds[1].at.x, world.peds[1].at.y }, { 70, 80 })
+    nui("typing", { on = true })
+    eq(world.shared, false)
+    world.held[32] = true
+    pass(500)
+    eq({ world.peds[1].at.y, told("follow") }, { 80, 3 })
+    nui("typing", { on = false })
+    pass(100)
+    eq({ world.shared, told("follow"), world.peds[1].at.y > 80 }, { true, 0, true })
+    nui("follow", { place = 99 })
+    eq(told("follow"), 0)
+end)
+
+test("names are only sent for people who are near, and not while they are off", function()
+    boot()
+    watch()
+    world.peds[3], world.peds[4] = { at = vector3(20, 0, 0), health = 200 }, { at = vector3(900, 0, 0), health = 200 }
+    pass(100)
+    local list = told("names")
+    local places = {}
+    for i = 1, #list, 4 do
+        places[list[i]] = { list[i + 1], list[i + 2] }
+    end
+    eq({ places[3], places[4] }, { { 500, 500 }, nil })
+    nui("names", { on = false })
+    pass(100)
+    eq(#told("names"), 0)
+    local before = count("names")
+    pass(1000)
+    eq(count("names"), before)
+end)
+
+test("what is put right goes to the server as a number, and only what is known", function()
+    boot()
+    watch()
+    nui("fix", { code = "K7QF2", kind = BattleWire.LOG.score, value = "2:1", reason = "Wrong" })
+    nui("fix", { code = "K7QF2", kind = 99 })
+    nui("fix", { kind = BattleWire.LOG.score })
+    eq(sent("fix"), 1)
+    eq({ world.sent[#world.sent][2], world.sent[#world.sent][3], world.sent[#world.sent][5], world.sent[#world.sent][6] }, { "K7QF2", BattleWire.LOG.score, "2:1", "Wrong" })
+end)
+
+test("the chat takes the keyboard while it is open, and gives it back whatever happens", function()
+    boot()
+    key("chat")
+    eq({ world.focus, told("chat") }, { nil, nil })
+    enter()
+    key("chat")
+    eq({ world.focus, told("chat") }, { true, true })
+    nui("say", { to = 1, text = "Left" })
+    eq({ world.focus, told("chat"), sent("say"), world.sent[#world.sent][3] }, { false, false, 1, "Left" })
+    key("chat")
+    nui("say", { shut = true })
+    eq({ world.focus, sent("say") }, { false, 1 })
+    key("chat")
+    nui("help", { what = "pause" })
+    eq({ world.focus, asked("agree"), world.sent[#world.sent][3] }, { false, 1, 1 })
+    nui("help", { what = "money" })
+    eq(asked("agree") + asked("stuck"), 1)
+    key("chat")
+    hear("raven_battleworld:final", { people = {} })
+    eq({ world.focus, told("chat") }, { false, false })
+    key("chat")
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 60, 25)
+    pass(500)
+    eq(world.focus, false)
+end)
+
+test("answering a report does not take the mouse away from council mode", function()
+    boot()
+    watch()
+    nui("say", { to = -4, text = "On my way" })
+    eq({ world.focus, world.sent[#world.sent][2] }, { true, -4 })
+    key("chat")
+    eq(told("chat"), nil)
+end)
+
+test("a report comes as a card with a key, until somebody took it", function()
+    boot()
+    local row = BattleWire.report.pack({ id = 4, code = "K7QF2", place = 2, side = 2, name = "P2", round = 1, text = "Help", age = 0 })
+    hear("raven_battleworld:report", row, true)
+    eq({ told("ask").report, told("ask").text, told("ask").key }, { 4, "Help", "K" })
+    key("join")
+    eq({ asked("claim"), world.sent[#world.sent][3], told("ask") }, { 1, 4, false })
+    hear("raven_battleworld:report", row, true)
+    hear("raven_battleworld:report", { 4 }, false)
+    eq(told("ask"), false)
+    key("join")
+    eq(asked("claim"), 1)
+end)
+
+test("a second line of the same report leaves its card where it is", function()
+    boot()
+    local report = { id = 4, code = "K7QF2", place = 2, side = 2, name = "P2", round = 1, text = "Help", age = 0 }
+    hear("raven_battleworld:report", BattleWire.report.pack(report), true)
+    hear("raven_battleworld:report", BattleWire.report.pack(report), false)
+    eq(told("ask").report, 4)
+    report.by = "Rosa"
+    hear("raven_battleworld:report", BattleWire.report.pack(report), false)
+    eq(told("ask"), false)
+end)
+
+test("a window that comes too late does not take the mouse of council mode", function()
+    boot()
+    eq(world.out.open(), true)
+    watch()
+    pass(100)
+    hear("raven_battleworld:window", { rooms = {}, gangs = {}, council = true })
+    eq({ told("window"), sent("shut") }, { nil, 1 })
+    nui("shut")
+    eq({ world.focus, world.shared }, { true, true })
+end)
+
+test("features that are off leave no key and no way to the server", function()
+    boot(function(config)
+        for _, name in ipairs({ "watch", "correct", "chat", "reports", "unstuck", "agree" }) do
+            config.Features[name] = false
+        end
+    end)
+    eq({ world.mapped["+raven_battle_chat"], world.nui.say, world.nui.fix, world.nui.follow }, { nil, nil, nil, nil })
+end)
+
+test("a restart in council mode gives the body and the mouse back", function()
+    boot()
+    watch()
+    pass(100)
+    hear("onResourceStop", "raven_battleworld")
+    eq({ world.peds[1].hidden, world.peds[1].loose, world.focus, world.frozen }, { false, false, false, false })
 end)
 
 test("a restart during the slow moment gives the usual speed back", function()

@@ -2,6 +2,7 @@
 local MATCHES <const>, PEOPLE <const>, KILLS <const>, ARMS <const> = "raven_battleworld_matches", "raven_battleworld_people", "raven_battleworld_kills", "raven_battleworld_arms"
 local DAYS <const>, WEAPONS <const> = "raven_battleworld_days", "raven_battleworld_weapons"
 local INSIDE <const>, SETS <const>, LOG <const> = "raven_battleworld_inside", "raven_battleworld_sets", "raven_battleworld_log"
+local REPORTS <const> = "raven_battleworld_reports"
 
 --@ How long an answer is waited for, in ms. Without a connection there would never be one
 local PATIENCE <const> = 20000
@@ -53,6 +54,15 @@ end
 
 function Config.DatabaseReady(start)
     MySQL.ready(start)
+end
+
+--@ What tables of an older version do not have yet
+local function upgrade()
+    for _, column in ipairs({ { LOG, "whom", "VARCHAR(100) NOT NULL DEFAULT ''" } }) do
+        if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { column[1], column[2] }) then
+            ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(column[1], column[2], column[3]))
+        end
+    end
 end
 
 --@ Runs once when the resource starts. sql/raven_battleworld.sql has the same statements
@@ -228,11 +238,33 @@ function Config.DatabaseCreate()
             `name` VARCHAR(100) NOT NULL DEFAULT '',
             `what` VARCHAR(100) NOT NULL DEFAULT '',
             `count` INT NOT NULL DEFAULT 0,
+            `whom` VARCHAR(100) NOT NULL DEFAULT '',
             PRIMARY KEY (`id`),
             KEY `code` (`code`, `id`),
             KEY `kind` (`kind`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(LOG))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `code` CHAR(5) NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `side` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `round` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `x` FLOAT NOT NULL DEFAULT 0,
+            `y` FLOAT NOT NULL DEFAULT 0,
+            `z` FLOAT NOT NULL DEFAULT 0,
+            `state` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `by` VARCHAR(100) NOT NULL DEFAULT '',
+            `lines` TEXT NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`id`),
+            KEY `code` (`code`, `id`),
+            KEY `state` (`state`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(REPORTS))
+    upgrade()
 end
 
 --@ state: 1 it runs, 2 over, 3 cancelled, 4 the server stopped in the middle of it. step 1: points still have to be given
@@ -457,16 +489,30 @@ function Config.DatabaseSetDrop(id)
     ask("update", ("DELETE FROM `%s` WHERE `id` = ?"):format(SETS), { id })
 end
 
----@param rows table[] { code, at, round, kind, identifier, name, what, count }
+---@param rows table[] { code, at, round, kind, identifier, name, what, count, whom }
 function Config.DatabaseLog(rows)
     local list = {}
     for i, row in ipairs(rows) do
-        list[i] = { row.code, row.at, row.round, row.kind, row.identifier, row.name, row.what, row.count }
+        list[i] = { row.code, row.at, row.round, row.kind, row.identifier, row.name, row.what, row.count, row.whom }
     end
     if #list > 0 then
-        local marks, values = many(list, 8)
-        ask("query", ("INSERT INTO `%s` (`code`, `at`, `round`, `kind`, `identifier`, `name`, `what`, `count`) VALUES %s"):format(LOG, marks), values)
+        local marks, values = many(list, 9)
+        ask("query", ("INSERT INTO `%s` (`code`, `at`, `round`, `kind`, `identifier`, `name`, `what`, `count`, `whom`) VALUES %s"):format(LOG, marks), values)
     end
+end
+
+--@ What somebody asked the council, with everything that was written after it. state 1 is open, 2 done
+---@param row table { id = nil for a new one, code, identifier, name, side, round, x, y, z, state, by, lines = { { from, name, text }, ... }, at }
+---@return integer id
+function Config.DatabaseReport(row)
+    local lines = json.encode(row.lines)
+    if row.id then
+        ask("update", ("UPDATE `%s` SET `round` = ?, `state` = ?, `by` = ?, `lines` = ? WHERE `id` = ?"):format(REPORTS), { row.round, row.state, row.by, lines, row.id })
+        return row.id
+    end
+    return int(ask("insert", ("INSERT INTO `%s` (`code`, `identifier`, `name`, `side`, `round`, `x`, `y`, `z`, `state`, `by`, `lines`, `at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"):format(REPORTS), {
+        row.code, row.identifier, row.name, row.side, row.round, row.x, row.y, row.z, row.state, row.by, lines, row.at,
+    }))
 end
 
 --@ The last lines of one kind, newest first
@@ -492,7 +538,9 @@ function Config.DatabaseClean(before)
     for _, name in ipairs({ PEOPLE, KILLS, ARMS }) do
         ask("update", ("DELETE FROM `%s` WHERE `match` IN (%s)"):format(name, places(ids)), ids)
     end
-    ask("update", ("DELETE FROM `%s` WHERE `code` IN (%s)"):format(LOG, places(codes)), codes)
+    for _, name in ipairs({ LOG, REPORTS }) do
+        ask("update", ("DELETE FROM `%s` WHERE `code` IN (%s)"):format(name, places(codes)), codes)
+    end
     ask("update", ("DELETE FROM `%s` WHERE `id` IN (%s)"):format(MATCHES, places(ids)), ids)
     return #rows == 50
 end

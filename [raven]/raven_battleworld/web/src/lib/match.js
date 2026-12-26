@@ -7,7 +7,7 @@ const EMPTY = { kills: 0, deaths: 0, assists: 0, revives: 0, damage: 0, arms: []
 
 export function setPhase(match, row, now) {
   const before = match.phase;
-  if (before === PHASE.fight && row.phase === PHASE.result) match.took = Math.max(0, match.time - left(match, now));
+  if (row.phase === PHASE.result) match.took = row.took ?? 0;
   Object.assign(match, { phase: row.phase, round: row.round, a: row.a, b: row.b, deciding: row.deciding, last: row.last, how: row.how, winner: row.winner, walkover: row.walkover });
   match.paused = row.paused !== 0;
   match.rest = row.left;
@@ -32,7 +32,7 @@ export function setPeople(match, rows) {
 
 export function fresh(data, now) {
   const match = {
-    code: data.code, place: data.place, side: data.side, arena: data.arena, size: data.size, need: data.need, time: data.time, locker: data.locker, limits: data.limits ?? [],
+    code: data.code, place: data.place, side: data.side, arena: data.arena, size: data.size, need: data.need, time: data.time, locker: data.locker, weapons: data.weapons, limits: data.limits ?? [],
     sides: [data.a, data.b], people: {}, phase: 0, ready: null, closer: 0, took: 0, final: null,
   };
   setPeople(match, data.people ?? []);
@@ -85,7 +85,7 @@ export function kill(match, row) {
   match.closer = row.killer;
   return {
     killer: killer && { name: killer.name, own: killer.side === match.side }, victim: { name: victim.name, own: victim.side === match.side }, weapon: row.weapon, ring: row.ring, head: row.head,
-    me: row.killer === match.place || row.victim === match.place,
+    me: match.place > 0 && (row.killer === match.place || row.victim === match.place),
   };
 }
 

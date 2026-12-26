@@ -4,7 +4,7 @@ import { draftOf, keepOf, termsOf } from "./rooms.js";
 
 // The window. rooms is { [code]: room }, view is the page in front
 export const desk = $state({
-  open: false, council: false, gangsHere: true, me: { gangs: [], citizen: false, inside: null }, rooms: {}, view: "rooms", seen: null, crew: {}, gangs: null, stories: {}, sets: [], log: null, draft: null, busy: false, now: 0,
+  open: false, council: false, deaf: false, gangsHere: true, me: { gangs: [], citizen: false, inside: null }, rooms: {}, view: "rooms", seen: null, crew: {}, gangs: null, stories: {}, sets: [], log: null, draft: null, busy: false, now: 0,
 });
 
 const KEPT = "raven_battleworld_room";
@@ -66,6 +66,7 @@ export function close() {
 const TAKE = {
   window(value, now) {
     desk.council = value.council;
+    desk.deaf = value.deaf === true;
     if (desk.gangsHere !== (value.gang !== false)) desk.draft = null;
     desk.gangsHere = value.gang !== false;
     desk.me = { gangs: value.gangs ?? [], citizen: value.citizen, inside: value.inside ?? null };
@@ -95,6 +96,7 @@ const TAKE = {
     }
     desk.rooms = rooms;
   },
+  deaf: (value) => (desk.deaf = value),
   crew: (value) => (desk.crew = { ...desk.crew, [value.code]: { people: value.people, meetings: value.meetings } }),
   gangs(value) {
     desk.gangs = value;

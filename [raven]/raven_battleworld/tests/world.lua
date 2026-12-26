@@ -138,7 +138,7 @@ end, decode = function(value)
 end }
 
 function W.fresh()
-    W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log = {}, {}, {}, {}, {}, {}, {}
+    W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log, W.reports = {}, {}, {}, {}, {}, {}, {}, {}
     W.errors, W.players, W.gangs, W.stories, W.points, W.refs, W.scores = {}, {}, {}, {}, {}, {}, {}
     W.state = { raven_gangsystem = "started", raven_ambulance = "started", raven_vault = "started", raven_hold = "started", raven_inventory = "started" }
     W.dead, W.change, W.hooks, W.refuse, W.lag, W.apart, W.loading, W.slow = nil, nil, nil, nil, nil, nil, nil, nil
@@ -211,7 +211,7 @@ function W.enter(id, identifier, options)
     W.players[id] = {
         source = id, identifier = identifier or "char" .. id, coords = vector3(at[1], at[2], at[3]), heading = 90.0, health = options.health or 200, armour = options.armour or 0, bucket = 0,
         hand = joaat("WEAPON_UNARMED"), job = options.job or "none", grade = options.grade or 0, group = options.group or "user", admin = options.admin, gang = options.gang, down = false,
-        mode = nil, held = {}, locks = {},
+        mode = nil, held = {}, locks = {}, arms = options.arms or {}, leader = options.leader,
     }
     W.fire("esx:playerLoaded", id, {}, false)
     local live = W.players[id]
@@ -249,6 +249,12 @@ end
 function W.act(id, action, ...)
     W.client(id, "do", BattleWire.DO[action], ...)
     W.run(30)
+end
+
+--@ The council puts something right. name is one of Wire.LOG
+function W.fix(id, code, name, target, value, reason)
+    W.client(id, "fix", code, BattleWire.LOG[name], target, value, reason)
+    W.run(100)
 end
 
 --@ They hold a weapon now, their game says so and the server sees it a moment later
@@ -427,7 +433,34 @@ function Core:getSharedObject()
                 getGroup = function()
                     return live.group
                 end,
+                getLoadout = function()
+                    return live.arms
+                end,
+                hasWeapon = function(name)
+                    for _, weapon in ipairs(live.arms) do
+                        if weapon.name == name then
+                            return true
+                        end
+                    end
+                    return false
+                end,
+                addWeapon = function(name, ammo)
+                    live.arms[#live.arms + 1] = { name = name, ammo = ammo, components = {} }
+                end,
+                setWeaponTint = function(_, tint)
+                    live.arms[#live.arms].tintIndex = tint
+                end,
+                addWeaponComponent = function(_, component)
+                    table.insert(live.arms[#live.arms].components, component)
+                end,
             }
+        end,
+        GetPlayerFromIdentifier = function(identifier)
+            for id, live in pairs(W.players) do
+                if live.identifier == identifier then
+                    return { source = id, identifier = identifier, dropping = live.dropping }
+                end
+            end
         end,
         DiscordLog = function(_, title)
             W.logs[#W.logs + 1] = title
@@ -492,7 +525,12 @@ end
 
 function Gangs:getGang(id, kind)
     local gang = not W.loading and W.players[id] and W.gangs[W.players[id].gang]
-    return gang and gang.type == kind and gang or nil
+    if not gang or gang.type ~= kind then
+        return nil
+    end
+    local out = copy(gang)
+    out.isLeader = W.players[id].leader == true
+    return out
 end
 function Gangs:isReady()
     return not W.loading
@@ -746,6 +784,15 @@ local function database()
             end
         end)
     end
+    function Config.DatabaseReport(row)
+        return step(function()
+            local id = row.id or #W.reports + 1
+            local kept = copy(W.reports[id] or row)
+            kept.id, kept.round, kept.state, kept.by, kept.lines = id, row.round, row.state, row.by, copy(row.lines)
+            W.reports[id] = kept
+            return id
+        end)
+    end
     function Config.DatabaseLogs()
         return step(function()
             return {}
@@ -771,7 +818,7 @@ function W.boot(change)
     for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "weapons", "arenas", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -787,10 +834,10 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "read", "features", "arena", "weapons", "settings", "rules", "wire", "code", "flow", "limits", "tally" }) do
+    for _, name in ipairs({ "read", "features", "arena", "weapons", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
-    for _, name in ipairs({ "book", "records", "points", "state", "sides", "bodies", "live", "buffs", "match", "fight", "rooms", "window", "exports", "main" }) do
+    for _, name in ipairs({ "book", "records", "points", "state", "sides", "bodies", "live", "buffs", "match", "fight", "council", "chat", "rooms", "window", "exports", "main" }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))
     end
     W.run(200)

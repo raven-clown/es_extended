@@ -1,6 +1,6 @@
 --@ What other scripts on the server can use, see README
 
-local State, Rooms, Match, Buffs = BattleState, BattleRooms, BattleMatch, BattleBuffs
+local State, Rooms, Match, Buffs, Council, Chat = BattleState, BattleRooms, BattleMatch, BattleBuffs, BattleCouncil, BattleChat
 
 local function id(playerId)
     return math.tointeger(tonumber(playerId))
@@ -100,6 +100,55 @@ exports("pauseMatch", function(code, on)
         return false, "no_room"
     end
     return Match.pause(room, on ~= false, { identifier = "", name = GetInvokingResource() or "" })
+end)
+
+--@ Council mode for somebody. They need the same rights as in the page
+---@return boolean ok, string|nil why
+exports("enterCouncil", function(playerId, code)
+    return Council.enter(id(playerId), BattleCode.read(code))
+end)
+
+---@return boolean ok, string|nil why
+exports("leaveCouncil", function(playerId)
+    return Council.exit(id(playerId))
+end)
+
+---@return string|nil code of the match somebody watches in council mode
+exports("getCouncil", function(playerId)
+    local room = Council.of(id(playerId))
+    return room and room.code or nil
+end)
+
+--@ What the council can put right in a match that runs. raise, spawn, arm, remove, swap and bring are about a person,
+--@ time takes seconds, score "2:1", limits { [weapon name] = most }. remove, score, replay and cancel need a reason
+---@param who number|string|nil a player id, or the identifier of somebody who was in the match
+---@return boolean ok, string|nil why
+exports("correct", function(code, name, who, value, reason)
+    local room = State.rooms[BattleCode.read(code) or ""]
+    if not room then
+        return false, "no_room"
+    end
+    local place = nil
+    for _, person in ipairs(room.people) do
+        if who ~= nil and (person.who == who or person.id and person.id == id(who)) then
+            place = person.place
+        end
+    end
+    if name == "limits" and type(value) == "table" then
+        local limits, now = {}, room.nextLimits or room.terms.limits
+        for i, weapon in ipairs(BattleBook.settings.weapons.list) do
+            limits[i] = value[weapon.name] or now[i]
+        end
+        value = limits
+    end
+    return Council.correct(room, name, place, value, reason, { identifier = "", name = GetInvokingResource() or GetCurrentResourceName() })
+end)
+
+--@ What players asked the council and nobody finished yet
+---@param code string|nil only of this match
+---@return table[] { id, code, name, side, round, text, by }
+exports("getReports", function(code)
+    return Chat.open(code and (BattleCode.read(code) or "") or nil)
 end)
 
 ---@param name string from Config.Buffs

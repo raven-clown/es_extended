@@ -160,7 +160,8 @@ test("a decided match can not be cancelled while the database is asked", functio
     W.kill(1, 102)
     W.slow = 1500
     W.kill(1, 103)
-    W.act(900, "cancel", code)
+    W.fix(900, code, "cancel", nil, nil, "Too slow")
+    W.seconds(3)
     eq(W.said(900), "too_late")
     W.slow = nil
     W.seconds(20)
@@ -344,9 +345,9 @@ test("leaving the match does not make somebody of the council neutral", function
     W.act(1, "pause", code)
     eq(room.flow.paused, false)
     eq(W.said(1), "own_match")
-    W.act(1, "cancel", code)
+    W.fix(1, code, "cancel", nil, nil, "We lose")
     eq(BattleState.rooms[code], room)
-    W.act(900, "cancel", code)
+    W.fix(900, code, "cancel", nil, nil, "They cheat")
     eq(BattleState.rooms[code], nil)
     calm()
 end)
