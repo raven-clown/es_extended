@@ -255,7 +255,7 @@ local function settle(name)
                 trouble("pay " .. name, "%s: the bank does not pay right now, it is tried again: %s", name, why or "no answer")
                 return false
             elseif how == "gone" then
-                --@ Whoever was not in the game since the bank is there is only paid later
+                --@ The bank makes an account for every character it finds. A character it does not find may only be on its way
                 local read, row = pcall(Config.DatabaseMember, line.member)
                 how = (not read or row) and "short" or "gone"
                 Console.warning("pay", "%s: %s (%s) can not be paid %s, the bank does not know them", name, line.name, line.member, how == "short" and "before the next run" or "any more")
