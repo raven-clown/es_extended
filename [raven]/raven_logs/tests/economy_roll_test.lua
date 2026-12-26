@@ -150,6 +150,29 @@ test("money in a plain column counts as the account it is called, under the name
     eq({ row[3], row[4], row[5], row[6] }, { "account", "bank", 300, 2 })
 end)
 
+test("a full page is counted in parts and every row once", function()
+    boot({ Held = { Enabled = true, Top = 5, PageRows = 120 } })
+    local steps, inStep, most, saved = 0, 0, 0, nil
+    json = { decode = function() inStep = inStep + 1 most = math.max(most, inStep) return { bank = 1 } end }
+    Wait = function() steps, inStep = steps + 1, 0 end
+    Config.EconomyPlaces = { { name = "players", table = "users", key = "identifier" } }
+    Config.DatabaseEconomyHeld = function(_, after)
+        local rows, from = {}, tonumber(after) or 0
+        for i = from + 1, math.min(from + 120, 170) do
+            rows[#rows + 1] = { key = i, accounts = "x" }
+        end
+        return rows
+    end
+    Config.DatabaseTransaction = function(queries) saved = queries return true end
+    Economy.count()
+    eq(most <= 50, true)
+    for _, q in ipairs(saved) do
+        if q.query:find("INSERT", 1, true) then
+            eq({ q.values[4], q.values[5], q.values[6] }, { "bank", 170, 170 })
+        end
+    end
+end)
+
 test("the query of a place names its columns and only the rows it wants", function()
     Config = {}
     local sql, params
