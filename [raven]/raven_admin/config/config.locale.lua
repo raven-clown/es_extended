@@ -10,6 +10,9 @@ Locale.Warned = "Staff warning: %s"
 --@ Notification a player gets when staff give them items or money
 Locale.Received = "Staff sent you something. Check your inventory."
 
+--@ Stands in the police record or on the bill when staff let somebody out of jail or cancel a bill. Who it was is in the audit list
+Locale.CityReason = "Staff decision"
+
 --@ /report messages. %s is the report number, then the staff name, the answer or the seconds left
 Locale.ReportSent = "Report #%s sent. Staff will look at it soon."
 Locale.ReportShort = "Write what happened after /report, at least a few words."

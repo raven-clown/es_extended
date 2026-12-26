@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_admin"
 author "raven-clown"
 description "Staff panel: roles by rank, bans with hardware IDs, player search, profiles, giving, self tools, weather and time"
-version "1.11.0"
+version "1.12.0"
 
 dependencies {
     "raven_core",
@@ -32,6 +32,7 @@ server_scripts {
     "config/functions/config.framework.server.lua",
     "config/functions/config.resources.server.lua",
     "config/functions/config.functions.server.lua",
+    "config/functions/config.city.server.lua",
     "server/lib/ids.lua",
     "server/lib/sql.lua",
     "server/lib/input.lua",
@@ -67,6 +68,7 @@ server_scripts {
     "server/actions/assets.lua",
     "server/actions/chars.lua",
     "server/actions/garage.lua",
+    "server/actions/city.lua",
     "server/main.lua",
 }
 

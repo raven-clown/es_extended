@@ -2,6 +2,13 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.0] - 2026-12-26
+
+### Added
+- City tab on the profile: phone number, gang, hours on duty, shop points, bank accounts, open bills, police record, and what holds the character right now. Parts are turned off in `Config.City`, other scripts are put into `functions/config.city.server.lua`
+- Take off handcuffs, let out of jail, end community service, take out of a match, end carrying (`city.free`), and cancel or clear bills (`city.bills`)
+- Permissions `city`, `city.free` and `city.bills`. In a config you already changed, add them to the roles that should have them: without `city` the tab is not shown
+
 ## [1.11.0] - 2026-12-25
 
 ### Added

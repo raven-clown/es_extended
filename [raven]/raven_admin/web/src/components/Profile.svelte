@@ -7,6 +7,7 @@
   import Storage from "./Storage.svelte";
   import CharEdit from "./CharEdit.svelte";
   import History from "./History.svelte";
+  import City from "./City.svelte";
   import Photos from "./Photos.svelte";
   import { call, copyText } from "../lib/nui.js";
   import { t, ago, date, duration, errorText } from "../lib/i18n.js";
@@ -29,6 +30,7 @@
     { value: "inventory", label: t("inventory") },
     ...(ctx.can("storage") && (ctx.boxes?.vault || ctx.boxes?.trunk) ? [{ value: "storage", label: t("storage") }] : []),
     { value: "vehicles", label: t("vehicles") },
+    ...(ctx.can("city") && ctx.boxes?.city ? [{ value: "city", label: t("city") }] : []),
     { value: "record", label: t("record") },
     ...(ctx.can("players.history") ? [{ value: "history", label: t("history") }] : []),
   ]);
@@ -245,7 +247,7 @@
 {/if}
 
 <div class="ptabs">
-  <div style="width: calc({tabs.length * 104} * var(--u))"><Seg options={tabs} bind:value={tab} onchange={showTab} /></div>
+  <div style="width: calc({tabs.length * (tabs.length > 6 ? 88 : 104)} * var(--u))"><Seg options={tabs} bind:value={tab} onchange={showTab} /></div>
   {#if data.chars.length > 1}
     <div class="chars">
       {#each data.chars as ch (ch.identifier)}
@@ -395,6 +397,14 @@
                 </div>
               {/if}
             </div>
+          {/if}
+        {:else if tb.value === "city"}
+          {#if c}
+            {#key c.identifier}
+              <City {ctx} license={p.license} identifier={c.identifier} canAct={selfOk} {say} />
+            {/key}
+          {:else}
+            <p class="hint">{t("noChar")}</p>
           {/if}
         {:else if tb.value === "history"}
           {#key p.license}

@@ -46,6 +46,10 @@ Config.FrozenControls = { 1, 2, 245, 249 }
 --@   vehicle.impound  send a player's vehicles to the impound (needs raven_garage). Returning them uses vehicle.store
 --@   vehicle.sweep    clear empty vehicles around you: owned ones go back to their garage, the rest are deleted
 --@   players.history  see a player's past names and the other accounts that share an identifier or hardware ID
+--@   city             the City tab of a player: phone number, gang, time on duty, bank accounts, bills, police record, and whether they
+--@                    are down, in handcuffs, in jail, doing community service or in a match right now
+--@   city.free        take off handcuffs, let out of jail, end community service, take out of a match, end carrying
+--@   city.bills       cancel a bill, or all open ones
 --@   reports          see, claim and close reports players send with /report
 --@   anticheat        see the live anticheat feed and act on it
 --@   audit            search everything staff did in the panel
@@ -64,7 +68,7 @@ Config.Roles = {
             "panel", "players.offline", "items.give", "weapons.give", "items.remove", "money.edit", "everyone", "purge",
             "kick", "warn", "note", "ban", "ban.permanent", "unban", "teleport", "heal", "freeze", "kill", "spectate",
             "job.set", "bucket", "storage", "storage.edit", "self.tools", "vehicle", "vehicle.give", "vehicle.store", "vehicle.remove",
-            "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "reports", "anticheat", "audit", "restart",
+            "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "city", "city.free", "city.bills", "reports", "anticheat", "audit", "restart",
             "world", "announce", "staff.manage", "screenshot",
         },
     },
@@ -74,7 +78,7 @@ Config.Roles = {
             "panel", "players.offline", "items.give", "weapons.give", "items.remove", "money.edit",
             "kick", "warn", "note", "ban", "unban", "teleport", "heal", "freeze", "spectate",
             "job.set", "bucket", "storage", "storage.edit", "self.tools", "vehicle", "vehicle.give", "vehicle.store", "vehicle.remove",
-            "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "reports", "anticheat", "audit",
+            "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "city", "city.free", "city.bills", "reports", "anticheat", "audit",
             "world", "announce", "screenshot",
         },
     },
@@ -82,13 +86,29 @@ Config.Roles = {
         label = "Moderator", rank = 40,
         perms = {
             "panel", "players.offline", "kick", "warn", "note", "ban", "teleport", "heal", "freeze", "spectate", "bucket", "storage",
-            "vehicle.store", "vehicle.impound", "vehicle.sweep", "players.history", "reports", "anticheat", "self.tools", "announce", "screenshot",
+            "vehicle.store", "vehicle.impound", "vehicle.sweep", "players.history", "city", "city.free", "reports", "anticheat", "self.tools", "announce", "screenshot",
         },
     },
     helper = {
         label = "Helper", rank = 20,
         perms = { "panel", "warn", "note", "teleport", "heal", "spectate", "reports", "self.tools" },
     },
+}
+
+--@ Parts of the City tab on the page of a player, false leaves one out. A part whose script does not run is left out by itself.
+--@ Config.City = false removes the tab. Which script each part talks to is in functions/config.city.server.lua
+Config.City = {
+    phone = true, --@ number (raven_phone)
+    gang = true, --@ gang and rank (raven_gangsystem)
+    duty = true, --@ hours on duty (raven_agency)
+    shop = true, --@ points (raven_gameshop)
+    bank = true, --@ accounts and balances (raven_banking)
+    bills = true, --@ open bills (raven_billing)
+    police = true, --@ record, jail, handcuffs, wanted (raven_police)
+    service = true, --@ community service (raven_council)
+    medic = true, --@ whether they are down (raven_ambulance)
+    match = true, --@ battle room (raven_battleworld)
+    hold = true, --@ carrying and being carried (raven_hold)
 }
 
 --@ Role given to anyone with this ACE, without a database row. Use it to add the first owner. In server.cfg
