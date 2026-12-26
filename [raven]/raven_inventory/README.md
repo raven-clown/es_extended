@@ -126,7 +126,7 @@ Server:
 | `searchPlayer(searcherId, targetId, asAdmin)` | Start a search from your own script (handcuff menus, interaction menus) |
 | `endSearch(searcherId)` | End a search |
 | `isSearched(targetId)` | Is someone searching this player right now |
-| `forbidRob(playerId, on)` | Nobody can rob this player until the same resource says `false`, for example during an event |
+| `forbidRob(playerId, on)` | Nobody can rob this player and no job can search them until the same resource says `false`, for example during an event. Staff still can |
 | `isLocked(playerId)` | True while the player has their hands up, is in handcuffs or is being searched by police or robbed, a pending robbery included. An admin inspecting the player does not lock them. Reads the server's own tables, never state bags. A second value carries the notice text. Vaults and trunks refuse every move from a locked player; if the call itself fails they let the move through |
 
 ### Containers
