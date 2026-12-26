@@ -22,6 +22,126 @@ function Config.FrameworkPlayer(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
+local MARKS <const> = "raven_battleworld"
+local SAVE_MOST <const> = 15000
+
+--@ Money and bag of somebody, for prizes. hand, unhand and mark change the player in memory, and Config.FrameworkSave writes all of it
+--@ in one command. That is how a prize survives a crash. A thing is { kind, name, count }, see shared/domain/prizes.lua
+---@param identifier string
+---@return table|nil
+function Config.FrameworkPlayerOf(identifier)
+    local xPlayer = ESX.GetPlayerFromId(Config.FrameworkByIdentifier(identifier))
+    if not xPlayer or xPlayer.dropping then
+        return nil
+    end
+    local self, MONEY = { source = xPlayer.source, identifier = identifier }, BattlePrizes.MONEY
+
+    function self.count(thing)
+        if thing.kind == MONEY then
+            local account = xPlayer.getAccount(thing.name)
+            return account and math.floor(tonumber(account.money) or 0) or 0
+        end
+        local held = xPlayer.getInventoryItem(thing.name)
+        return held and tonumber(held.count) or 0
+    end
+
+    --@ Whether all of them fit together
+    ---@return string|nil why
+    function self.fits(things)
+        local weight, most = xPlayer.getWeight(), xPlayer.getMaxWeight()
+        for _, thing in ipairs(things) do
+            if thing.kind == MONEY then
+                if not xPlayer.getAccount(thing.name) then
+                    return "failed"
+                end
+            else
+                local item = xPlayer.getInventoryItem(thing.name)
+                if not item then
+                    return "failed"
+                end
+                local limit = tonumber(item.limit) or -1
+                weight = weight + (tonumber(item.weight) or 0) * thing.count
+                if weight > most or limit >= 0 and (tonumber(item.count) or 0) + thing.count > limit then
+                    return "no_space"
+                end
+            end
+        end
+    end
+
+    function self.hand(thing, count, reason)
+        if thing.kind == MONEY then
+            xPlayer.addAccountMoney(thing.name, count, reason)
+        else
+            xPlayer.addInventoryItem(thing.name, count, reason)
+        end
+    end
+
+    function self.unhand(thing, count, reason)
+        if thing.kind == MONEY then
+            xPlayer.removeAccountMoney(thing.name, count, reason)
+        else
+            xPlayer.removeInventoryItem(thing.name, count, reason)
+        end
+    end
+
+    --@ Numbers of prizes, saved in the same row as the bag, see shared/domain/marks.lua of raven_lib
+    ---@return integer[]
+    function self.marks()
+        return RavenMarks.read(xPlayer.getMeta()[MARKS])
+    end
+
+    ---@param marks integer[]
+    function self.mark(marks)
+        if #marks > 0 then
+            xPlayer.setMeta(MARKS, marks)
+        elseif xPlayer.getMeta()[MARKS] ~= nil then
+            xPlayer.clearMeta(MARKS)
+        end
+    end
+
+    return self
+end
+
+--@ Saves the player now and waits for it. What it answers is no proof, the marks are read from the database afterwards
+function Config.FrameworkSave(playerId)
+    local done, over = promise.new(), false
+    local function finish()
+        if not over then
+            over = true
+            done:resolve(true)
+        end
+    end
+    exports.raven_core:SavePlayer(playerId, finish)
+    SetTimeout(SAVE_MOST, finish)
+    Citizen.Await(done)
+end
+
+--@ Runs once the items of the server are loaded
+function Config.FrameworkOnItems(run)
+    CreateThread(function()
+        while not exports.raven_core:isReady() do
+            Wait(500)
+        end
+        run()
+    end)
+end
+
+--@ Which of these the server does not have
+---@param things table[]
+---@return table<table, boolean>
+function Config.FrameworkUnknown(things)
+    local items, accounts, out = ESX.GetItems() or {}, {}, {}
+    for _, account in ipairs(ESX.GetConfig("Accounts") or {}) do
+        accounts[account.name] = true
+    end
+    for _, thing in ipairs(things) do
+        if not (thing.kind == BattlePrizes.MONEY and accounts or items)[thing.name] then
+            out[thing] = true
+        end
+    end
+    return out
+end
+
 ---@return integer|nil server id of somebody who is here
 function Config.FrameworkByIdentifier(identifier)
     local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
@@ -195,6 +315,147 @@ function Config.FrameworkArmsGive(playerId, weapon)
         xPlayer.addWeaponComponent(weapon.name, component)
     end
     return true
+end
+
+--@ What somebody had before a kit is kept under this name in their own row, next to their weapons
+local KIT <const> = "raven_battleworld_kit"
+
+---@return table|nil
+function Config.FrameworkKitNote(playerId)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    return xPlayer and xPlayer.getMeta()[KIT] or nil
+end
+
+--@ Whether the framework can give this weapon to a player
+---@return boolean
+function Config.FrameworkKnows(name)
+    local ok, index = pcall(ESX.GetWeapon, name)
+    return ok and index ~= nil
+end
+
+--@ Whether a weapon is gone from the bag once it is used up, like something to throw
+---@return boolean
+function Config.FrameworkUsedUp(name)
+    local ok, _, weapon = pcall(ESX.GetWeapon, name)
+    return ok and type(weapon) == "table" and weapon.throwable == true
+end
+
+--@ Changes weapons in one go and without waiting. The note goes into the same row, so both are saved together or not at all
+---@param change table { take = names, give = names, set = { { name, ammo, tint, components } } }
+---@param note table|false|nil false takes the note away, nil leaves it alone
+---@param fresh boolean|nil they come to the server just now and get their bullets with everything else
+function Config.FrameworkArmsChange(playerId, change, note, fresh)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer then
+        return
+    end
+    if note then
+        xPlayer.setMeta(KIT, note)
+    end
+    for _, name in ipairs(change.take or {}) do
+        xPlayer.removeWeapon(name)
+    end
+    for _, name in ipairs(change.give or {}) do
+        xPlayer.addWeapon(name, 1)
+    end
+    for _, weapon in ipairs(change.set or {}) do
+        local wanted, has, tint = {}, {}, 0
+        for _, component in ipairs(weapon.components) do
+            wanted[component] = true
+        end
+        for _, own in ipairs(Config.FrameworkArms(playerId)) do
+            tint = own.name == weapon.name and own.tint or tint
+            for _, component in ipairs(own.name == weapon.name and own.components or {}) do
+                has[component] = true
+                if not wanted[component] then
+                    xPlayer.removeWeaponComponent(weapon.name, component)
+                end
+            end
+        end
+        for _, component in ipairs(weapon.components) do
+            if not has[component] then
+                xPlayer.addWeaponComponent(weapon.name, component)
+            end
+        end
+        if tint ~= weapon.tint then
+            xPlayer.setWeaponTint(weapon.name, weapon.tint)
+        end
+        xPlayer.updateWeaponAmmo(weapon.name, weapon.ammo)
+    end
+    --@ Weapons can share their bullets, the first one says how many there are
+    local ped, arms = GetPlayerPed(playerId), Config.FrameworkArms(playerId)
+    for _, list in ipairs(ped ~= 0 and not fresh and { arms, change.set or {} } or {}) do
+        for i = #list, 1, -1 do
+            SetPedAmmo(ped, joaat(list[i].name), list[i].ammo or 0)
+        end
+    end
+    if note == false and Config.FrameworkKitNote(playerId) then
+        --@ As long as something of the kit is still there the note stays as well
+        for _, name in ipairs(change.take or {}) do
+            for _, weapon in ipairs(arms) do
+                if weapon.name == name then
+                    return
+                end
+            end
+        end
+        xPlayer.clearMeta(KIT)
+    end
+end
+
+--@ Bullets for one weapon, below zero takes them
+function Config.FrameworkBullets(playerId, name, count)
+    for _, weapon in ipairs(Config.FrameworkArms(playerId)) do
+        if weapon.name == name then
+            Config.FrameworkArmsChange(playerId, { set = { { name = name, ammo = math.max(0, (weapon.ammo or 0) + count), tint = weapon.tint or 0, components = weapon.components } } })
+        end
+    end
+end
+
+--@ Somebody gave a weapon or bullets away, or threw a weapon away
+---@param run fun(playerId: integer, target: integer|nil, name: string, ammo: boolean, count: integer)
+function Config.FrameworkMoved(run)
+    AddEventHandler("esx:onGiveInventoryItem", function(playerId, target, kind, name, count)
+        if kind == "item_weapon" or kind == "item_ammo" then
+            run(tonumber(playerId), tonumber(target), name, kind == "item_ammo", tonumber(count) or 0)
+        end
+    end)
+    AddEventHandler("esx:onDiscardInventoryItem", function(playerId, kind, name)
+        if kind == "item_weapon" then
+            run(tonumber(playerId), nil, name, false, 0)
+        end
+    end)
+end
+
+---@return boolean
+function Config.FrameworkSeated(playerId)
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0
+end
+
+local props = nil
+
+--@ How somebody looks, for a copy of them on another screen. What is as usual is left out, it is a lot otherwise
+---@return table|nil
+function Config.FrameworkLook(playerId)
+    if not props then
+        props = {}
+        for _, slot in ipairs(ESX.Skin and ESX.Skin.Slots or {}) do
+            props[slot.drawable] = slot.prop and true or nil
+        end
+    end
+    local ok, skin = pcall(function()
+        return exports.raven_core:getPlayerAppearance(playerId)
+    end)
+    if not ok or type(skin) ~= "table" then
+        return nil
+    end
+    local out = {}
+    for key, value in pairs(skin) do
+        if key == "mom" or key == "dad" or value ~= (props[key] and -1 or 0) then
+            out[key] = value
+        end
+    end
+    return out
 end
 
 ---@return table|nil { x, y, z, h }

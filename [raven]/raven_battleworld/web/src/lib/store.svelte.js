@@ -8,7 +8,7 @@ const { PHASE } = rules;
 
 // config is what the client sent once. The rest is only there while the player is in a match
 export const app = $state({ config: null, look: "theme" });
-export const here = $state({ match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, ask: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null });
+export const here = $state({ match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, ask: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null, stands: null });
 export const time = $state({ now: 0 });
 
 const FAST = 100;
@@ -43,7 +43,7 @@ function clocks() {
 
 function leave() {
   for (const name of Object.keys(waits)) if (name !== "ask") clearTimeout(waits[name]);
-  Object.assign(here, { match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null });
+  Object.assign(here, { match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null, stands: null });
 }
 
 export const shades = (match) => {
@@ -52,7 +52,10 @@ export const shades = (match) => {
   return { [own]: a, [other]: b };
 };
 
-export const flow = () => (here.match?.final ? rules.steps(here.match.final, app.config.features, app.config.finale) : []);
+// Nobody stands in line for whoever watches from outside, the people are not on their screen
+const visible = () => (here.stands ? { ...app.config.features, victory: false, play: false } : app.config.features);
+
+export const flow = () => (here.match?.final ? rules.steps(here.match.final, visible(), app.config.finale) : []);
 
 // Which big screen is up, "" for none
 export function screen() {
@@ -94,6 +97,7 @@ const TAKE = {
     leave();
     here.match = rules.fresh(value, now);
     if (value.watched) here.watch = talk.nobody();
+    if (value.stands) here.stands = { names: [], hands: {}, follow: 0, delay: 0 };
   },
   leave,
   phase(value, now) {
@@ -121,7 +125,7 @@ const TAKE = {
   kill(value) {
     const row = here.match && rules.kill(here.match, value);
     const { rows, seconds } = app.config.feed;
-    if (!row || !app.config.features.feed) return;
+    if (!row || value.old || !app.config.features.feed) return;
     lines += 1;
     const id = lines;
     here.feed = [...here.feed, { ...row, id }].slice(-rows);
@@ -162,7 +166,7 @@ const TAKE = {
   },
   skip,
   chat(on) {
-    if (!here.match || here.watch) return;
+    if (!here.match || here.watch || here.stands) return;
     here.chat.open = on;
     if (on) here.chat.shown = true;
     else shown();
@@ -193,10 +197,16 @@ const TAKE = {
   },
   limits: (value) => here.match && (here.match.limits = value),
   hands(rows) {
-    if (here.watch) here.watch.hands = { ...here.watch.hands, ...Object.fromEntries(rows) };
+    const eyes = here.watch ?? here.stands;
+    if (eyes) eyes.hands = { ...eyes.hands, ...Object.fromEntries(rows) };
   },
-  names: (value) => here.watch && (here.watch.names = talk.names(value)),
+  names(value) {
+    const eyes = here.watch ?? here.stands;
+    if (eyes) eyes.names = talk.names(value);
+  },
+  seat: (value) => here.stands && (here.stands.delay = value.delay),
   follow(value) {
+    if (here.stands) here.stands.follow = value;
     if (!here.watch) return;
     here.watch.follow = value;
     if (value) here.watch.picked = value;

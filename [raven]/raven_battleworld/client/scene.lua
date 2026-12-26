@@ -145,7 +145,7 @@ end
 
 RegisterNUICallback("stage", function(data, done)
     done({ ok = true })
-    to(Here.match() and type(data.name) == "string" and data.name or nil, data.places)
+    to((Here.match() or Here.stands()) and type(data.name) == "string" and data.name or nil, data.places)
 end)
 
 local function count(match, phase)
@@ -186,6 +186,18 @@ Here.listen(function(what, match)
                     SetTimeScale(1.0)
                 end)
             end
+        end
+    end
+end)
+
+Here.sit(function(what, match)
+    if what == "leave" then
+        before = 0
+        to(nil)
+    elseif what == "phase" and match.phase ~= before then
+        before = match.phase
+        if before == PHASE.result then
+            Scene.sound("over")
         end
     end
 end)

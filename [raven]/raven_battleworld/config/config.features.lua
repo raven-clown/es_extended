@@ -8,8 +8,12 @@
 --@ password    open rooms can have a password
 --@ call        members of both sides are asked to join with one key when a room is made
 --@             citizens   people without a gang are asked as well
+--@ schedule    matches for later, see config.schedule.lua
+--@ challenge   leaders challenge another gang without the council, see config.challenge.lua. Off until you want it
 --@ rates       how often somebody won, next to their name in the room, and the last meetings of both sides
 --@ council     pausing and cancelling a match
+--@ spectate    watching a match from outside, later than it happens, see config.spectate.lua
+--@ custody     whoever is in handcuffs or in jail stays out of a match. Needs raven_police
 --@
 --@ Match
 --@ locker      a locker in the middle of each base while nobody fights. Needs raven_vault
@@ -20,6 +24,7 @@
 --@ surrender   more than half of a side gives a round up. Needs raven_ambulance
 --@ ring        whoever leaves the arena loses health after a while
 --@ shrink      the arena gets smaller near the end of a round
+--@ kits        a room hands out the same weapons to everybody, see config.kits.lua
 --@ back        whoever lost the connection comes back into their side
 --@ substitutes free places are filled during a break
 --@ ready       both sides skip a break when everybody is ready
@@ -47,6 +52,7 @@
 --@ points      rank points of raven_gangsystem
 --@ story       points of a story the two gangs have in raven_gangsystem
 --@ mvp         the best player of a match
+--@ prizes      money or items for the winners and the best player, see config.prizes.lua. Off until you want it
 --@ awards      small awards in the summary
 --@ play        the best moment of a match, played again before the summary
 --@ announce    one line about the result for people who were not in it
@@ -65,8 +71,12 @@ Config.Features = {
     open = true,
     password = true,
     call = { citizens = true },
+    schedule = true,
+    challenge = false,
     rates = true,
     council = true,
+    spectate = true,
+    custody = true,
 
     locker = true,
     lock = { sets = true },
@@ -75,6 +85,7 @@ Config.Features = {
     surrender = true,
     ring = true,
     shrink = false,
+    kits = true,
     back = true,
     substitutes = true,
     ready = true,
@@ -101,6 +112,7 @@ Config.Features = {
     points = true,
     story = true,
     mvp = true,
+    prizes = false,
     awards = true,
     play = true,
     announce = true,

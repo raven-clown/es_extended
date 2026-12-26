@@ -4,9 +4,10 @@ local Book, State, Rooms, Match, Fight, Live, Buffs, Bodies = BattleBook, Battle
 local Window, Sides, Points, Records, Wire = BattleWindow, BattleSides, BattlePoints, BattleRecords, BattleWire
 local Council, Chat, Pages = BattleCouncil, BattleChat, BattlePages
 
-local function answer(playerId, ok, why)
+---@param ... any for the text
+local function answer(playerId, ok, why, ...)
     if not ok and why and Config.FrameworkPlayer(playerId) then
-        Config.FrameworkNotify(playerId, why, "error")
+        Config.FrameworkNotify(playerId, why, "error", ...)
     end
 end
 
@@ -109,6 +110,27 @@ local DO <const> = {
     deaf = Chat.deaf,
     stuck = playing(Chat.stuck),
     agree = playing(Chat.agree),
+    sit = BattleStands.enter,
+    rise = function(playerId)
+        return BattleStands.exit(playerId)
+    end,
+    accept = function(playerId, id)
+        local code, why = BattleChallenge.accept(playerId, math.tointeger(id))
+        return code ~= nil, why
+    end,
+    decline = function(playerId, id)
+        return BattleChallenge.decline(playerId, math.tointeger(id))
+    end,
+    withdraw = function(playerId, id)
+        return BattleChallenge.withdraw(playerId, math.tointeger(id))
+    end,
+    plans = Window.plans,
+    unplan = function(playerId, id)
+        if not Sides.council(playerId) then
+            return false, "no_right"
+        end
+        return BattleSchedule.drop(math.tointeger(id), actor(playerId))
+    end,
 }
 
 Config.FrameworkEvent("raven_battleworld:do", function(playerId, code, a, b, c)
@@ -144,14 +166,24 @@ Config.FrameworkEvent("raven_battleworld:shut", function(playerId)
 end)
 
 Config.FrameworkEvent("raven_battleworld:create", function(playerId, raw)
+    if type(raw) == "table" and raw.challenge == true then
+        local sent, reason, minutes = BattleChallenge.send(playerId, raw)
+        TriggerClientEvent("raven_battleworld:challenged", playerId, sent ~= nil)
+        return answer(playerId, sent ~= nil, reason, minutes)
+    end
     if not Sides.council(playerId) then
         Config.FrameworkFlag(playerId, "tried to create a room without the right")
         return answer(playerId, false, "no_right")
     end
+    if type(raw) == "table" and raw.day ~= nil then
+        local id, reason = BattleSchedule.add(raw, BattleCalendar.at(raw.day, raw.minute), raw.note, actor(playerId))
+        TriggerClientEvent("raven_battleworld:planned", playerId, id ~= nil)
+        return answer(playerId, id ~= nil, reason)
+    end
     local code, why = Rooms.create(raw, actor(playerId))
     TriggerClientEvent("raven_battleworld:created", playerId, code or false)
     answer(playerId, code ~= nil, why)
-end, { args = 1, depth = 2, entries = 220 })
+end, { args = 1, depth = 2, entries = 220, string = 240 })
 
 if Book.features.lock and Book.features.lock.sets then
     Config.FrameworkEvent("raven_battleworld:save", function(playerId, name, limits)
@@ -181,6 +213,10 @@ Config.FrameworkEvent("raven_battleworld:hand", function(playerId, hash)
 end)
 
 Config.FrameworkHits(Fight.hit)
+
+--@ Also without the feature: somebody can still have a kit from before
+Config.FrameworkMoved(BattleGear.moved)
+BattleGear.check()
 
 AddEventHandler(Config.EventRoute.downed, function(playerId)
     Fight.down(tonumber(playerId))
@@ -244,12 +280,15 @@ local function join(playerId, fresh)
         landed()
         local still = Config.FrameworkPlayer(playerId)
         if still and still.identifier == player.identifier then
+            BattleGear.back(playerId)
+            BattleRewards.join(player.identifier)
             Rooms.back(playerId, player.identifier)
         end
     end)
 end
 
 AddEventHandler(Config.EventRoute.serverPlayerLoaded, function(playerId)
+    BattleGear.load(tonumber(playerId))
     join(playerId, true)
 end)
 
@@ -265,11 +304,13 @@ local function leave(playerId)
     Window.close(playerId)
     Pages.leave(playerId)
     Council.exit(playerId, true)
+    BattleStands.exit(playerId, true)
     Chat.leave(playerId)
     if State.of(playerId) then
         Rooms.leave(playerId, false)
     end
     landing[playerId] = nil
+    BattleGear.leave(playerId)
     Bodies.lose(playerId)
     Live.leave(playerId)
     Buffs.leave(playerId)
@@ -281,6 +322,7 @@ AddEventHandler(Config.EventRoute.playerDropped, leave)
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         Council.stop()
+        BattleStands.stop()
         Match.stop()
     else
         BattleExtra.gone(name)
@@ -291,9 +333,11 @@ Config.DatabaseReady(function()
     CreateThread(function()
         while not Records.try("the tables could not be read", Records.start, function()
             Points.start()
+            BattleRewards.start()
             Window.start()
             Rooms.start()
             Book.ready = true
+            BattleSchedule.start()
             for _, playerId in ipairs(Config.FrameworkPlayers()) do
                 join(playerId, false)
             end

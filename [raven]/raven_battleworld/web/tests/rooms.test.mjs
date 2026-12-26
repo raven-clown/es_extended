@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOBBY, MODE, NO_LIMIT, draftOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn } from "../src/lib/rooms.js";
+import { LOBBY, MODE, NO_LIMIT, capped, draftOf, duelOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn, watchable } from "../src/lib/rooms.js";
 
 const room = (more) => ({ code: "AAAAA", mode: MODE.gangs, state: LOBBY, size: 5, a: { id: 1 }, b: { id: 2 }, countA: 0, countB: 0, ...more });
 const me = (more) => ({ gangs: [], citizen: false, inside: null, ...more });
@@ -26,6 +26,22 @@ test("who gets into a room, and what the others read", () => {
   assert.deepEqual(entry(room(), me({ gangs: [2], inside: "BBBBB" })), { sides: [], why: null });
 });
 
+test("a challenge has the own gang on one side and never on the other", () => {
+  const gangs = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const leader = me({ gangs: [2, 3], leads: [3] });
+  assert.deepEqual(duelOf({ a: null, b: null }, leader, gangs), { a: gangs[2], b: null });
+  assert.deepEqual(duelOf({ a: gangs[0], b: gangs[1] }, leader, gangs), { a: gangs[2], b: null });
+  assert.deepEqual(duelOf({ a: gangs[2], b: gangs[0] }, leader, null), { a: gangs[2], b: gangs[0] });
+  assert.deepEqual(duelOf({ a: null, b: null }, leader, null), { a: null, b: null });
+});
+
+test("a challenge keeps the limits of the config or tighter ones", () => {
+  const list = [{ most: 3 }, { most: NO_LIMIT }, { most: 0 }];
+  assert.deepEqual(capped([NO_LIMIT, NO_LIMIT, 5], list), [3, NO_LIMIT, 0]);
+  assert.deepEqual(capped([0, 2, 0], list), [0, 2, 0]);
+  assert.deepEqual(capped([9, 0, NO_LIMIT], list), [3, 0, 0]);
+});
+
 test("the page starts with the own room, then with one for the own gang", () => {
   const rooms = [room({ code: "OPEN1", mode: MODE.open }), room({ code: "OURS1", b: { id: 7 } }), room({ code: "THEM1", a: { id: 3 } })];
   assert.equal(heroOf(rooms, me({ gangs: [7], inside: "THEM1" })).code, "THEM1");
@@ -33,6 +49,17 @@ test("the page starts with the own room, then with one for the own gang", () => 
   assert.equal(heroOf(rooms, me()), null);
   // Without a gang there is no room that is theirs
   assert.equal(heroOf([room({ mode: MODE.citizens, b: { id: 0 } })], me({ citizen: true })), null);
+});
+
+test("a match can be watched from outside, but never the one of the own gang", () => {
+  const own = me({ gangs: [1] });
+  const runs = { state: 2, stands: true, a: { id: 2, name: "B" }, b: { id: 3, name: "C" } };
+  assert.equal(watchable(room({ ...runs }), own), true);
+  assert.equal(watchable(room({ ...runs, stands: undefined }), own), false);
+  assert.equal(watchable(room({ ...runs, state: 1 }), own), false);
+  assert.equal(watchable(room({ ...runs, b: { id: 1, name: "A" } }), own), false);
+  assert.equal(watchable(room({ ...runs }), { ...own, inside: "ABCDE" }), false);
+  assert.equal(watchable(room({ ...runs, mode: MODE.open, a: { id: 0 }, b: { id: 0 } }), own), true);
 });
 
 test("waiting rooms come first, then the fuller ones", () => {
@@ -47,6 +74,7 @@ test("a new room starts from the last one, but never from values that are not al
   assert.deepEqual([again.size, again.mode, again.win, again.limits, again.friendly], [20, MODE.citizens, 2, [0, 9], true]);
   const broken = draftOf(config, { size: 400, need: "3", arena: 9, mode: 8, locker: 0, limits: "x", auto: 1, weapons: 7 });
   assert.deepEqual([broken.size, broken.need, broken.arena, broken.mode, broken.locker, broken.auto, broken.weapons], [5, 3, 1, MODE.gangs, 4, true, 1]);
+  assert.deepEqual([draftOf(config, { weapons: 3, kit: 2 }).weapons, draftOf({ ...config, kits: [{}] }, { weapons: 3, kit: 2 }).weapons, draftOf({ ...config, kits: [{}] }, { weapons: 3, kit: 2 }).kit], [1, 3, 1]);
   assert.deepEqual(draftOf(config, { mode: MODE.gangs }, false).modes, [MODE.open]);
   assert.equal(draftOf(config, { mode: MODE.gangs }, false).mode, MODE.open);
 });
@@ -57,6 +85,7 @@ test("only what belongs to the kind of match goes to the server", () => {
   assert.deepEqual([gangs.a, gangs.b, gangs.password, gangs.modes], [1, 2, undefined, undefined]);
   const open = termsOf({ ...draft, mode: MODE.open });
   assert.deepEqual([open.a, open.b, open.password], [undefined, undefined, "x"]);
+  assert.deepEqual([gangs.kit, termsOf({ ...draft, weapons: 3 }).kit], [undefined, 1]);
   assert.equal(problem({ mode: MODE.gangs, a: {}, b: null }), "pick_gang");
   assert.equal(problem({ mode: MODE.citizens, a: {}, b: null }), null);
   assert.equal(problem({ mode: MODE.open, a: null, b: null }), null);

@@ -3,6 +3,8 @@
 export const LOBBY = 1;
 export const MODE = { gangs: 1, citizens: 2, open: 3 };
 export const NO_LIMIT = -1;
+// A room that hands out the weapons
+export const KIT = 3;
 
 const belongs = (me, id) => id > 0 && me.gangs.includes(id);
 
@@ -23,6 +25,12 @@ export function entry(room, me, substitutes = true) {
   if (room.state !== LOBBY && !substitutes) return { sides: [], why: "running_now" };
   const free = mine.filter((side) => countOf(room, side) < room.size);
   return free.length > 0 ? { sides: free, why: null } : { sides: [], why: "full" };
+}
+
+// Whether the match can be watched from outside. Nobody watches the own gang
+export function watchable(room, me) {
+  if (!room.stands || room.state === LOBBY || me.inside) return false;
+  return room.mode === MODE.open || ![room.a, room.b].some((side) => belongs(me, side.id));
 }
 
 // The room the page starts with: the one somebody is in, or the first one that waits for their gang
@@ -51,14 +59,20 @@ export function draftOf(config, kept, gangs = true) {
     size: within(kept?.size, room.size) ?? room.size.usual, need: within(kept?.need, room.need) ?? room.need.usual, time: within(kept?.time, room.time) ?? room.time.usual,
     revives: within(kept?.revives, room.revives) ?? room.revives.usual,
     field: within(kept?.field, breaks.limits) ?? breaks.field, base: within(kept?.base, breaks.limits) ?? breaks.base, final: within(kept?.final, breaks.limits) ?? breaks.final,
-    weapons: kept?.weapons === 1 || kept?.weapons === 2 ? kept.weapons : room.weapons, locker: within(kept?.locker, { least: 1, most: 4 }) ?? room.locker,
-    auto: flag("auto", room.auto), call: flag("call", room.call), friendly: flag("friendly", room.friendly), story: flag("story", story), rank: flag("rank", points.on),
+    weapons: within(kept?.weapons, { least: 1, most: config.kits?.length > 0 ? 3 : 2 }) ?? room.weapons, kit: within(kept?.kit, { least: 1, most: config.kits?.length ?? 0 }) ?? 1, locker: within(kept?.locker, { least: 1, most: 4 }) ?? room.locker,
+    auto: flag("auto", room.auto), call: flag("call", room.call), friendly: flag("friendly", room.friendly), spectate: flag("spectate", room.spectate), story: flag("story", story), rank: flag("rank", points.on),
     win: worth.win, draw: worth.draw, lose: worth.lose, tell: flag("tell", config.lock.tell), free: flag("free", config.lock.free), password: "",
     limits: config.weapons.map((weapon, i) => within(kept?.limits?.[i], { least: NO_LIMIT, most: 30 }) ?? weapon.most),
   };
 }
 
-const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "locker", "auto", "call", "friendly", "story", "rank", "tell", "free", "limits"];
+// Both sides of a challenge: a gang somebody leads against one they are not in
+export function duelOf(draft, me, gangs) {
+  const leads = (gang) => Boolean(gang) && me.leads.includes(gang.id);
+  return { a: leads(draft.a) ? draft.a : ((gangs ?? []).find(leads) ?? null), b: draft.b && !me.gangs.includes(draft.b.id) ? draft.b : null };
+}
+
+const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "kit", "locker", "auto", "call", "friendly", "spectate", "story", "rank", "tell", "free", "limits"];
 export const keepOf = (draft) => Object.fromEntries(KEEP.map((name) => [name, draft[name]]));
 
 export function termsOf(draft) {
@@ -67,6 +81,7 @@ export function termsOf(draft) {
   if (draft.mode !== MODE.open) terms.a = a?.id ?? 0;
   if (draft.mode === MODE.gangs) terms.b = b?.id ?? 0;
   if (draft.mode === MODE.open && password) terms.password = password;
+  if (draft.weapons !== KIT) delete terms.kit;
   return terms;
 }
 
@@ -79,6 +94,9 @@ export function problem(draft) {
 
 // Weapons that can have a limit. Skins follow their weapon, and a room without guns needs none for them
 export const locks = (list, weapons) => list.map((weapon, i) => ({ weapon, code: i + 1 })).filter(({ weapon, code }) => !weapon.hidden && weapon.main === code && (weapons === 2 || weapon.kind === 1));
+
+// A leader makes the limits of the config tighter, never looser
+export const capped = (limits, list) => limits.map((limit, i) => (list[i].most !== NO_LIMIT && (limit === NO_LIMIT || limit > list[i].most) ? list[i].most : limit));
 
 // One press of a limit: none, not allowed, 1, 2, ...
 export function turn(limit, by, most) {

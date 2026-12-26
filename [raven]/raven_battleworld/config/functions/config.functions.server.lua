@@ -22,7 +22,28 @@ end
 Config.Hooks.Created = function(playerId, match)
 end
 
---@ Before somebody joins a room, and again before the match takes them. The place to keep somebody out who is in jail
+--@ Before the council plans a match for later. plan = { at, mode, arena, size, a, b, note }, at is seconds since 1970, a and b are gang ids
+Config.Hooks.WillPlan = function(playerId, plan)
+    return true
+end
+
+Config.Hooks.Planned = function(playerId, plan)
+end
+
+--@ Before the leader of a gang challenges another one. challenge = { a, b, mode, arena, size, need, by, left }, a and b are gang ids
+Config.Hooks.WillChallenge = function(playerId, challenge)
+    return true
+end
+
+Config.Hooks.Challenged = function(playerId, challenge)
+end
+
+--@ A leader answered. code is the room that opened, nil when they declined
+Config.Hooks.ChallengeAnswered = function(playerId, challenge, code)
+end
+
+--@ Before somebody joins a room, and again before the match takes them. Handcuffs and the jail of raven_police
+--@ are asked on their own, see custody in config.features.lua
 Config.Hooks.CanJoin = function(playerId, match, side)
     return true
 end
@@ -49,11 +70,29 @@ end
 Config.Hooks.Over = function(match, winner, people)
 end
 
+--@ Before somebody wins a prize. things = { { kind = 1 for an item and 2 for money, name, count }, ... }
+Config.Hooks.WillPrize = function(identifier, match, things)
+    return true
+end
+
+--@ Somebody got a prize of the match with that code
+Config.Hooks.Prized = function(identifier, code, things)
+end
+
 Config.Hooks.Cancelled = function(match)
 end
 
 --@ Somebody came into council mode, or left it
 Config.Hooks.Watching = function(playerId, match, on)
+end
+
+--@ Before somebody watches a match from outside. match = { code, mode, arena, size, a, b }, a and b are gang ids
+Config.Hooks.CanSpectate = function(playerId, match)
+    return true
+end
+
+--@ Somebody watches, or does not any more
+Config.Hooks.Spectating = function(playerId, match, on)
 end
 
 --@ Somebody asked the council

@@ -21,7 +21,7 @@
   const teams = $derived(facing(match).map((side) => ({ number: side, side: match.sides[side - 1], people: crew(match, side), score: scoreOf(match, side), shade: tones[side] })));
   const clock = $derived(middle(match, time.now, L, bar.hurry));
   const me = $derived(match.people[match.place]);
-  const marked = $derived(here.watch ? here.watch.picked : match.place);
+  const marked = $derived(here.watch ? here.watch.picked : here.stands ? here.stands.follow : match.place);
   const Bar = $derived(app.look === "slant" ? BarSlant : BarTheme);
 </script>
 
@@ -34,8 +34,8 @@
   {/if}
   {#if features.feed}<Feed shades={tones} own={match.side} />{/if}
   {#if features.buffs}<Buffs person={me} />{/if}
-  {#if !here.watch}<Prompts {match} {L} />{/if}
-  {#if !here.ring && !here.watch}<Notice {match} {L} />{/if}
+  {#if !here.watch && !here.stands}<Prompts {match} {L} />{/if}
+  {#if !here.ring && !here.watch && !here.stands}<Notice {match} {L} />{/if}
   {#if here.table && features.table && !covered}<Table {teams} {match} {L} />{/if}
 </div>
 

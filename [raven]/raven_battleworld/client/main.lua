@@ -50,7 +50,10 @@ if Screen.features.table then
             return
         end
         held = on
-        Window.ask("table", on)
+        --@ Whoever watches from outside has the numbers already
+        if Here.match() then
+            Window.ask("table", on)
+        end
         Screen.send("table", on)
         if on then
             CreateThread(function()
@@ -66,13 +69,15 @@ if Screen.features.table then
         end
     end
     Keys.on("table", function(down)
-        hold(down and Here.match() ~= nil)
+        hold(down and (Here.match() or Here.stands()) ~= nil)
     end)
-    Here.listen(function(what)
+    local function let(what)
         if what == "leave" then
             hold(false)
         end
-    end)
+    end
+    Here.listen(let)
+    Here.sit(let)
 end
 
 --@ What other resources have on the same places of the screen and on the same keys
@@ -93,6 +98,7 @@ local function cover(what)
 end
 Here.listen(cover)
 Here.look(cover)
+Here.sit(cover)
 
 RegisterNetEvent(Config.EventRoute.playerLogout, function()
     Window.close()
@@ -104,7 +110,7 @@ AddEventHandler("onResourceStop", function(name)
         if Window.isOpen() then
             SetNuiFocus(false, false)
         end
-        if Here.match() or Here.seen() then
+        if Here.match() or Here.seen() or Here.stands() then
             alone(false)
         end
     end
@@ -129,7 +135,27 @@ exports("getCouncil", function()
     return match and match.code or nil
 end)
 
----@param view string|nil "rooms", "ranking", "history" or "person" for the own page
+---@return string|nil code of the match the player watches from outside
+exports("getSpectated", function()
+    local match = Here.stands()
+    return match and match.code or nil
+end)
+
+--@ Asks the server to let the player watch a match, and to stop
+---@param code string
+exports("spectate", function(code)
+    if type(code) == "string" then
+        Window.ask("sit", code)
+    end
+end)
+
+exports("stopSpectating", function()
+    if Here.stands() then
+        Window.ask("rise")
+    end
+end)
+
+---@param view string|nil "rooms", "challenge" for leaders of a gang, "schedule", "ranking", "history" or "person" for the own page
 ---@return boolean asked the server has the last word
 exports("open", function(view)
     return Window.open(view)
