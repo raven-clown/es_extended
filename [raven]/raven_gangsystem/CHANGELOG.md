@@ -2,6 +2,11 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.2] - 2026-12-26
+
+### Fixed
+- Invitations that were turned down are forgotten after the minute they count for. They stayed in memory until the restart
+
 ## [1.9.1] - 2026-12-26
 
 ### Added
