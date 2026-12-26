@@ -202,9 +202,10 @@ function Sql.players(q, license, limit)
     end
     local pattern = like(q)
     local discord = q:match("^%d+$") and "discord:" .. q or q
+    --@ + 0 keeps the index of the list above out of this, going through it is slower when few players match
     return ("%s WHERE `license` IN (?) OR `steam` = ? OR `discord` = ? OR `fivem` = ? OR `name` LIKE ? OR `char_name` LIKE ? "
         .. "OR `license` IN (SELECT `license` FROM `raven_logs_chars` WHERE `identifier` = ? OR `char_name` LIKE ?) "
-        .. "ORDER BY `last_seen` DESC LIMIT %d"):format(PEOPLE, limit), { { license or q, q, "license:" .. q }, q, discord, q, pattern, pattern, q, pattern }
+        .. "ORDER BY `last_seen` + 0 DESC LIMIT %d"):format(PEOPLE, limit), { { license or q, q, "license:" .. q }, q, discord, q, pattern, pattern, q, pattern }
 end
 
 ---Accounts with another license that share something with this one

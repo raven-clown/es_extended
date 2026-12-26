@@ -8,7 +8,9 @@
 
   var COLORS = {
     anticheat: "var(--danger)", death: "var(--faint)", useractions: "#f48fb1", paycheck: "var(--ok)",
-    connection: "var(--accent)", garage: "var(--accent)", expire: "var(--warn)"
+    connection: "var(--accent)", garage: "var(--accent)", expire: "var(--warn)",
+    banking: "var(--ok)", billing: "var(--ok)", market: "var(--ok)", police: "var(--accent)", council: "var(--accent)", agency: "var(--accent)",
+    ambulance: "var(--accent)", gang: "var(--warn)", battleworld: "var(--warn)"
   };
 
   function el(tag, cls, text) {
@@ -128,7 +130,9 @@
     return b;
   }
 
-  var REF = { raven_vault: "Vault", raven_trunk: "Trunk", plate: "Plate", job: "Job", group: "Group", rank: "Rank", command: "Command", dimension: "Dimension" };
+  var REF = { raven_vault: "Vault", raven_trunk: "Trunk", plate: "Plate", job: "Job", group: "Group", rank: "Rank", command: "Command", dimension: "Dimension",
+    account: "Bank account", bill: "Bill", police_case: "Police case", charge: "Charge", curfew: "Curfew", service: "Community service", payroll: "Payroll",
+    medic_case: "Medic case", match: "Match", gang: "Gang", order: "Order", itemset: "Item set", phone_shop: "Phone shop", post: "Post", story: "Story", chat: "Chat" };
   function refText(ref) {
     var i = ref.indexOf(":");
     var kind = ref.slice(0, i);
@@ -1892,7 +1896,7 @@
 
   // What the Economy view needs of this page
   var eco = {
-    on: false, api: api, go: go, toast: toast, save: saveAs, openLink: openLink, openPlayer: openPlayer,
+    on: false, api: api, go: go, toast: toast, save: saveAs, openLink: openLink, openPlayer: openPlayer, refText: refText,
     history: function () { return hist.on; },
     showTime: function (from, to) { show("money", "", "", from, to); },
     showItems: function (f) {

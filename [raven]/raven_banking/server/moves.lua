@@ -26,6 +26,8 @@ local later = {}
 local untold = {}
 --@ Players who came while the database could not say what waits for them: { [uid] = person }
 local unread = {}
+--@ The numbers of both accounts of a move that runs, for the history of the money: { [id of the move] = { from, to } }
+local ends = {}
 --@ When somebody left: { [uid] = os.time() }. Their row can still be saved for a while after that
 local gone = {}
 
@@ -73,6 +75,15 @@ end
 
 local function reasonOf(move)
     return "bank " .. M.KINDS[move.kind]
+end
+
+--@ The other half of what just changed in the money of a player, so the history knows that it is in an account and not gone.
+--@ side is 1 for the account it came from and 2 for the one it goes to
+local function trace(move, side, cash, amount)
+    local number = ends[move.id] and ends[move.id][side]
+    if number and Config.Trace ~= false and Config.FrameworkTrace then
+        Config.FrameworkTrace(number, cash, side == 2 and amount or -amount, reasonOf(move))
+    end
 end
 
 --@ Saves the player until their row in the database carries the mark
@@ -146,6 +157,7 @@ local function give(move, person)
         later[move.id] = 0
         return nil
     end
+    trace(move, 1, move.payee_cash, move.amount)
     if not move.payee_cash and move.target then
         History.cut(move.target)
     end
@@ -221,6 +233,7 @@ local function pay(move, from, to)
         end
         return false, player and "no_money" or "offline"
     end
+    trace(move, 2, move.payer_cash, whole)
     if move.source then
         History.cut(move.source)
     end
@@ -400,10 +413,10 @@ function Moves.run(from, to, amount, info)
             return false, "offline"
         end
         move.id = History.stamp()
-        if move.payer then
-            return alone(move.id, pay, move, from, to)
-        end
-        return alone(move.id, send, move, to)
+        ends[move.id] = { from and from.account and from.account.number, to and to.account and to.account.number }
+        local result = table.pack(alone(move.id, move.payer and pay or send, move, move.payer and from or to, to))
+        ends[move.id] = nil
+        return table.unpack(result, 1, result.n)
     end
     local ok, id, pending = Locks.run(keys, run)
     if ok == nil then

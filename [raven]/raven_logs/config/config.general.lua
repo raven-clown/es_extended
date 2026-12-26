@@ -44,6 +44,8 @@ Config.Categories = {
     agency = { webhook = "raven_logs_agency", color = "blue", discord = false, keep = 180 },
     police = { webhook = "raven_logs_police", color = "blue", discord = false, keep = 180 },
     council = { webhook = "raven_logs_council", color = "yellow", discord = false, keep = 180 },
+    gang = { webhook = "raven_logs_gang", color = "orange", discord = false, keep = 180 },
+    phone = { webhook = "raven_logs_phone", color = "white", discord = false, keep = 60 },
     alljob = { webhook = "raven_logs_alljob", color = "lightgreen", discord = false, keep = 30 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
     --@ Characters coming in and leaving with what they hold, jobs, duty, groups and ranks (Config.Record)
@@ -56,6 +58,25 @@ Config.Categories = {
     keys = { webhook = "raven_logs_keys", color = "blue", discord = false, keep = 30 },
     fashions = { webhook = "raven_logs_fashions", color = "white", discord = false, keep = 14 },
     announce = { webhook = "raven_logs_announce", color = "pink", keep = 180 },
+}
+
+--@ What a log is about, found in the data other resources send with it. The log then shows up with that player too, and everything
+--@ around the same bill, account, case, match or gang is one click away
+--@ target   names in the data with the identifier of the player it happened to, the first one that is there counts
+--@ refs     name in the data = kind of the link. The same kind and name in two resources is one link
+--@ false for a category turns it off, Config.About = false all of them
+Config.About = {
+    banking = { target = { "owner" }, refs = { account = "account", from = "account", to = "account" } },
+    billing = { target = { "player", "target" }, refs = { bill = "bill", agency = "job" } },
+    police = { target = { "target" }, refs = { case = "police_case", record = "charge", curfew = "curfew" } },
+    council = { target = { "target" }, refs = { service = "service" } },
+    agency = { target = { "member" }, refs = { agency = "job", run = "payroll" } },
+    ambulance = { target = { "patient" }, refs = { case = "medic_case" } },
+    battleworld = { refs = { code = "match" } },
+    gang = { refs = { gang = "gang" } },
+    market = { refs = { gang = "gang", order = "order", plate = "plate" } },
+    gameshop = { target = { "identifier" }, refs = { set = "itemset" } },
+    phone = { refs = { shop = "phone_shop", post = "post", story = "story", chat = "chat", account = "account" } },
 }
 
 Config.Colors = {
@@ -178,7 +199,7 @@ Config.History = {
         --@ Logs of other resources that say something was not right, by the name of their event on the log page
         Events = {
             "alljob:suspicious", "crafting:suspicious", "stealjobs:suspicious", "minigames:refused",
-            "drive_check", "garage_copy", "garage_model_mismatch", "impound_copy", "trunk_copy",
+            "banking:balance_is_wrong", "drive_check", "garage_copy", "garage_model_mismatch", "impound_copy", "trunk_copy",
         },
         MoneyPerHour = 1000000, --@ this much money came in within one hour. Default | 1000000 @number|false
         MoneyFromOne = 1000000, --@ this much money came from one other player. Default | 1000000 @number|false

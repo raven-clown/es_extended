@@ -89,6 +89,15 @@ local function decode(value)
     return ok and type(out) == "table" and out or nil
 end
 
+local function keyOf(place, r)
+    if place.name == "players" then
+        return tostring(r.key)
+    elseif place.ref and r.ref then
+        return ("%s:%s"):format(place.ref[1], tostring(math.tointeger(tonumber(r.ref)) or r.ref))
+    end
+    return ("%s:%s"):format(place.table, r.key)
+end
+
 ---Reads every player and storage in small parts and keeps what there is of everything
 function Economy.count()
     local found = LogEconomy.held(TOP, MONEY)
@@ -102,8 +111,8 @@ function Economy.count()
             for i = 1, #(rows or {}) do
                 local r = rows[i]
                 after = r.key
-                found:add(place.name, place.name == "players" and tostring(r.key) or ("%s:%s"):format(place.table, r.key),
-                    { items = decode(r.items), accounts = decode(r.accounts), weapons = decode(r.weapons) })
+                found:add(place.name, keyOf(place, r),
+                    { items = decode(r.items), accounts = place.as and { [place.as] = tonumber(r.money) } or decode(r.accounts), weapons = decode(r.weapons) })
             end
             if #(rows or {}) < PAGE then
                 break

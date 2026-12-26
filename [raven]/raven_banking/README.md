@@ -389,7 +389,7 @@ It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, nu
 
 ## Logs
 
-Deposits, withdrawals, transfers, opened, closed and frozen accounts, changes of members and what staff looked into go to raven_logs under `banking`, or to the Discord logs of the core. Each kind can be turned off in `Config.Logs`. For Discord, set `raven_logs_banking` in the server.cfg.
+Deposits, withdrawals, transfers, opened, closed and frozen accounts, changes of members and what staff looked into go to raven_logs under `banking`, or to the Discord logs of the core. Each kind can be turned off in `Config.Logs`. The money history of raven_logs also says which account the money of a player went into or came out of, `Config.Trace = false` leaves that out. For Discord, set `raven_logs_banking` in the server.cfg.
 
 The console shows cheats, payments that went on after a crash, and balances that are wrong.
 

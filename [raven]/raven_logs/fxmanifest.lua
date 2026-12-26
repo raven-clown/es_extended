@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_logs"
 description "Central logs: SQL first, rate limited Discord copy, screenshots, video and a search page"
 author "raven-clown"
-version "1.19.0"
+version "1.20.0"
 
 dependencies {
     "oxmysql",
@@ -35,6 +35,7 @@ server_scripts {
     "server/lib/cars_sql.lua",
     "server/lib/history_sql.lua",
     "shared/domain/links.lua",
+    "shared/domain/about.lua",
     "shared/domain/watch.lua",
     "shared/domain/economy.lua",
     "server/lib/economy_sql.lua",
