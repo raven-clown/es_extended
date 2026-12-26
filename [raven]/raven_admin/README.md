@@ -44,6 +44,10 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
   - send picked vehicles to the impound
   - move picked vehicles to another owner, found by server ID or character identifier. The panel shows who will get them before the hold
   - clear abandoned vehicles within a radius around you, in your dimension: owned ones go back to their own garage, the rest are deleted. Vehicles with someone inside, anything attached to a vehicle, and vehicles within 12 metres of an occupied one (a hitched trailer, a car on a flatbed) are left alone. Count first, then hold
+- City on the profile: what the other scripts know about a character. A part whose script does not run is left out, and `Config.City` turns single parts or the whole tab off:
+  - phone number, gang and rank, hours on duty in the last 7 days, shop points, bank accounts with balances, open bills, police record
+  - what holds them right now: down, handcuffs, jail, warrant, community service, a battle room, carrying or being carried
+  - with `city.free`: take off handcuffs, let out of jail, end community service, take out of a match, end carrying. With `city.bills`: cancel one bill (what was paid goes back) or clear all open ones. Each is held to confirm and written to the audit list. Jail, service and bills of their own character need somebody else
 - History on the profile: every name the player has joined with and every character name, with first and last seen, and linked accounts that share an identifier or hardware ID, marked banned or online. IP only counts with the `ip` permission
 - Player reports:
   - players send `/report <text>`, with a cooldown, a minimum length and a cap on open reports per player
@@ -181,6 +185,7 @@ The other files in `config`:
 | `config.events.lua` | Event names of the framework |
 | `functions/config.framework.*.lua` | How the player, items, money, jobs, messages and logs are reached in the framework |
 | `functions/config.resources.server.lua` | How the panel talks to the garage, vault and trunk resources, and gives a vehicle key |
+| `functions/config.city.server.lua` | What the City tab reads from the phone, gang, agency, shop, bank, billing, police, council, medic, battle and carry scripts, and what staff can do there. Put the exports of another script in here to use that one |
 | `functions/config.functions.client.lua` | Hooks: messages, announcements, can the panel open, opened, closed, tools, heal, revive, vehicles |
 | `functions/config.functions.server.lua` | Hooks: before and after every action of the panel, how a revive is done, bans, reports, duty, restarts |
 
@@ -219,6 +224,9 @@ To use another notification script, change `Config.Hooks.Notify` in `config/func
 | `vehicle.owner` | Move a player's vehicles to another owner |
 | `vehicle.sweep` | Clear abandoned vehicles around you |
 | `players.history` | Name history and linked accounts |
+| `city` | The City tab of a player |
+| `city.free` | Take off handcuffs, let out of jail, end community service, take out of a match, end carrying |
+| `city.bills` | Cancel a bill, or clear all open ones |
 | `reports` | Read, claim and close player reports |
 | `anticheat` | The live anticheat feed |
 | `audit` | The audit list of staff actions |
