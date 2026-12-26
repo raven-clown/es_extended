@@ -6,7 +6,7 @@ local function read(xPlayer)
         raw = xPlayer,
         source = xPlayer.source,
         identifier = xPlayer.identifier,
-        job = xPlayer.job and { name = xPlayer.job.name, grade = xPlayer.job.grade } or nil,
+        job = xPlayer.job and { name = xPlayer.job.name, grade = xPlayer.job.grade, onDuty = xPlayer.job.onDuty } or nil,
         --@ True while the player is leaving, money is not paid to a player in that state
         leaving = function()
             return xPlayer.dropping == true

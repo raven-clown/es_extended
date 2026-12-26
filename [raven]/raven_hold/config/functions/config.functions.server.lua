@@ -16,7 +16,7 @@ Config.Hooks.Carried = function(playerId, targetId, what)
 end
 
 --@ what = { pose, dead, reason }. reason is "put_down", "freed" (they got off), "carrier_dead", "woke_up", "died", "apart", "cuffed",
---@ "vehicle", "zone", "forbidden" (by another resource), "taken" (somebody took the body), "left" or "script". One of the two may be gone already
+--@ "uncuffed", "vehicle", "zone", "forbidden" (by another resource), "taken" (somebody took the body), "left" or "script". One of the two may be gone already
 Config.Hooks.Released = function(playerId, targetId, what)
 end
 
@@ -37,10 +37,10 @@ Config.Hooks.IsDead = function(playerId)
     return ped ~= 0 and GetEntityHealth(ped) <= 0
 end
 
---@ True when the player can not use their hands: they carry nobody, and put down who they carry. Who is in cuffs can still be carried
---@ Example: return exports.my_police:isCuffed(playerId)
+--@ True when the player can not use their hands: they carry nobody, and put down who they carry. Who is in cuffs can still be carried,
+--@ and poses with cuffed = true are only for them
 Config.Hooks.IsCuffed = function(playerId)
-    return false
+    return GetResourceState("raven_police") == "started" and exports.raven_police:isCuffed(playerId) == true
 end
 
 --@ The name somebody reads who is asked. person is what Config.FrameworkPerson returned

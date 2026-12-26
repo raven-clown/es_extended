@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_hold"
 description "Carrying other players: bodies and living people who agreed, in poses of the config, with the server alone knowing who carries whom"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",

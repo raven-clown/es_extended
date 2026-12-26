@@ -16,7 +16,7 @@ local world
 function GetGameTimer() return world.time end
 function GetConvar(_, default) return default end
 function GetCurrentResourceName() return "raven_stealjobs" end
-function GetResourceState(name) return (name == "raven_minigames" or name == "raven_core" and world.core) and "started" or "missing" end
+function GetResourceState(name) return (name == "raven_minigames" or name == "raven_police" and world.board or name == "raven_core" and world.core) and "started" or "missing" end
 function RegisterCommand(name, fn, restricted) world.commands[name] = restricted and fn end
 GlobalState = { set = function(_, name, value) world.state[name] = value end }
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
@@ -124,6 +124,12 @@ exports = setmetatable({
         meetsRequirement = function() return false end,
         isReady = function() return true end,
         isItemGuarded = function(_, id) return world.guarded[id] == true end,
+    },
+    raven_police = {
+        addCase = function(_, ...)
+            table.insert(world.board, { ... })
+            return not world.board.refuses and #world.board
+        end,
     },
     raven_minigames = {
         start = function()
@@ -631,6 +637,17 @@ test("officers_hear_about_it_and_a_hook_can_take_over", function()
     steal()
     finish()
     eq(#sent("alert"), 1)
+end)
+
+test("with_raven_police_an_alert_is_a_case_and_a_message_only_when_the_board_refuses", function()
+    for _, refuses in ipairs({ false, true }) do
+        load({ { name = "cable", label = "Cables", cooldown = { player = 1 }, alert = { on = { "success" }, delay = 500 } } })
+        world.players[2].job = { name = "police", grade = 0 }
+        world.board = { refuses = refuses }
+        steal()
+        finish()
+        eq({ world.board[1], #sent("alert") }, { { "steal", vector3(10.0, 10.0, 30.0), { title = "Cables" } }, refuses and 1 or 0 })
+    end
 end)
 
 test("jobs_hooks_and_disabled_jobs", function()

@@ -16,6 +16,9 @@ local blocked <const> = HoldSetup.blocked
 
 --@ How often animation and place are looked at. Only while somebody is carried
 local LOOK <const> = 500
+--@ The same for a pose with an animation for walking, and metres a second from which the carrier walks
+local LOOK_WALK <const> = 150
+local WALKS <const> = 0.3
 local LOAD <const> = 2000
 --@ Metres to the side of a vehicle for a body that comes out of it
 local ASIDE <const> = 2.0
@@ -57,19 +60,19 @@ local function play(ped, act, mine)
 end
 
 --@ Runs look every now and then, and keeps the controls off in between
-local function loop(mine, controls, look)
+local function loop(mine, controls, every, look)
     CreateThread(function()
         local nextLook = 0
         while turn == mine do
             local now = GetGameTimer()
             if now >= nextLook then
-                nextLook = now + LOOK
+                nextLook = now + every
                 look(PlayerPedId())
             end
             for i = 1, #controls do
                 DisableControlAction(0, controls[i], true)
             end
-            Wait(#controls > 0 and 0 or LOOK)
+            Wait(#controls > 0 and 0 or every)
         end
     end)
 end
@@ -91,7 +94,7 @@ function Pose.carry(pose, leave)
     if pose.hands then
         SetCurrentPedWeapon(PlayerPedId(), UNARMED, true)
     end
-    loop(mine, join(pose.hands and blocked.hands, pose.blocked), function(ped)
+    loop(mine, join(pose.hands and blocked.hands, pose.blocked), LOOK, function(ped)
         if not pose.vehicle and (truthy(GetVehiclePedIsTryingToEnter(ped)) or truthy(IsPedInAnyVehicle(ped, false))) then
             leave()
         elseif not truthy(IsPedInAnyVehicle(ped, false)) and not truthy(IsPedRagdoll(ped)) then
@@ -110,7 +113,7 @@ function Pose.carried(pose, carrierId)
     Pose.stop()
     local mine, at, body = turn, nil, false
     SetCurrentPedWeapon(PlayerPedId(), UNARMED, true)
-    loop(mine, blocked.carried, function(ped)
+    loop(mine, blocked.carried, pose.carried.walk and LOOK_WALK or LOOK, function(ped)
         local player = GetPlayerFromServerId(carrierId)
         local carrier = player ~= -1 and GetPlayerPed(player) or 0
         if carrier == 0 or not truthy(DoesEntityExist(carrier)) then
@@ -150,7 +153,8 @@ function Pose.carried(pose, carrierId)
             held.frozen = down
             FreezeEntityPosition(ped, down)
         end
-        play(ped, pose.carried.act, mine)
+        local walk = pose.carried.walk
+        play(ped, walk and GetEntitySpeed(carrier) > WALKS and walk or pose.carried.act, mine)
     end)
 end
 

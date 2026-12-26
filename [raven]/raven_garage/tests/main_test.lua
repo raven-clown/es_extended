@@ -16,8 +16,9 @@ local function vec(x, y, z, w)
     return v
 end
 
-local function load()
+local function load(onDuty)
     world = {
+        onDuty = onDuty,
         time = 100000, handlers = {}, sent = {}, spawned = {}, deleted = {}, saved = {}, seats = {}, inside = {}, money = 10000,
         coords = { [1] = vec(0.0, 0.0, 0.0) }, vehicles = {},
         row = { plate = "AAA 111", type = "car", stored = true, parking = "city", owner = "char:1", locks = 0, props = { model = 7 } },
@@ -51,7 +52,7 @@ local function load()
     Entity = function() return { state = { set = function() end } } end
     json = { encode = function() return "saved" end, decode = function() return { model = 7 } end }
     local xPlayer = {
-        source = 1, identifier = "char:1", job = { name = "police", grade = 5 },
+        source = 1, identifier = "char:1", job = { name = "police", grade = 5, onDuty = world.onDuty },
         getName = function() return "Player1" end,
         getAccount = function() return { money = world.money } end,
         removeAccountMoney = function(_, n) world.money = world.money - n return true end,
@@ -218,6 +219,18 @@ test("an_impound_stops_when_someone_gets_in", function()
     eq({ world.deleted, world.row.pound, said() }, { {}, nil, { "driver_inside" } })
     Config.Hooks.WillImpound = nil
     world.seats[CAR] = nil
+    fire("impound", CAR)
+    eq({ world.deleted, world.row.pound }, { { CAR }, "police" })
+end)
+
+test("off_duty_nobody_impounds_unless_the_config_allows_it", function()
+    load(false)
+    Config.Impound.duty = true
+    world.row.stored = false
+    world.coords[CAR] = vec(1.0, 0.0, 0.0)
+    fire("impound", CAR)
+    eq({ world.deleted, said() }, { {}, { "off_duty" } })
+    Config.Impound.duty = false
     fire("impound", CAR)
     eq({ world.deleted, world.row.pound }, { { CAR }, "police" })
 end)

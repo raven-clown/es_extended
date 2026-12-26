@@ -367,6 +367,7 @@ local function dial(person, value, hidden)
     local targets
     if service then
         targets = workers(service, person)
+        TriggerEvent("raven_phone:serviceCalled", person.source, service.name, { number = person.number, hidden = hidden, rings = #targets })
         if #targets == 0 then
             wentOut(person, number)
             return false, "call_nobody"

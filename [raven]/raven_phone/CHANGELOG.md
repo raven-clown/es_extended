@@ -2,6 +2,11 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-26
+
+### Added
+- Server event `raven_phone:serviceCalled` when somebody calls a service such as 191, also when nobody is there to answer. raven_police makes a case of it
+
 ## [1.7.1] - 2026-12-25
 
 ### Fixed

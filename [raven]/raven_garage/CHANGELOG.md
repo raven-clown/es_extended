@@ -2,6 +2,13 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.5.0] - 2026-12-26
+
+In a config you already changed impounding works as before. To have it only on duty, copy `duty` of `Config.Impound` from `config.general.lua`, the text `off_duty` from `config.locale.lua` and the new `config.framework.server.lua`.
+
+### Added
+- `Config.Impound.duty`: only somebody on duty impounds a vehicle. A job without duty in the core always is
+
 ## [3.4.0] - 2026-12-24
 
 A config folder from before works as it is, without vehicles of gangs. To have them, copy `config/functions/config.groups.server.lua`, `Config.Groups` from `config.general.lua`, the new texts of `config.locale.lua` and the new `config.database.lua`. Only the first one is not enough: vehicles of gangs stay off then and the console says so. Six columns are added to `owned_vehicles`, nothing in it changes.

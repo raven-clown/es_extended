@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_stealjobs"
 description "Stealing from props of the map, from points and from props placed there, with cooldowns, police, minigames and keys to hold"
 author "raven-clown"
-version "1.2.0"
+version "1.3.0"
 
 dependencies {
     "raven_core",

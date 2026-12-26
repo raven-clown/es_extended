@@ -252,7 +252,7 @@ function Desk.letGo(playerId)
         return false
     end
     local free = features.free
-    if RavenHooks.blocks("IsDead", playerId) or not free or hold.forced and not free.forced then
+    if RavenHooks.blocks("IsDead", playerId) or hold.pose.cuffed or not free or hold.forced and not free.forced then
         return false, "cannot_free"
     end
     return Desk.finish(hold, "freed")

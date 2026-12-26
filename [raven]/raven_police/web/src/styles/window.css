@@ -1,0 +1,178 @@
+[data-more] {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 44 * var(--u)), rgba(0, 0, 0, var(--edge, 1)));
+  mask-image: linear-gradient(#000 calc(100% - 44 * var(--u)), rgba(0, 0, 0, var(--edge, 1)));
+}
+[data-more="true"] {
+  --edge: 0;
+}
+
+.act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(9 * var(--u));
+  height: calc(42 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  border: 0;
+  border-radius: calc(8 * var(--u));
+  background: rgba(255, 255, 255, 0.075);
+  color: var(--text);
+  font: 600 calc(15 * var(--u)) / 1.6 var(--font-head);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+.act:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.13);
+}
+.act.go {
+  background: var(--accent);
+  color: #061420;
+}
+.act.go:hover:not(:disabled) {
+  background-color: rgba(var(--accent-rgb), 0.86);
+}
+.act:disabled {
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  cursor: default;
+}
+.act.square {
+  width: calc(42 * var(--u));
+  padding: 0;
+}
+button:focus {
+  outline: none;
+}
+button:focus-visible {
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
+}
+
+.none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(6 * var(--u));
+  text-align: center;
+  font-size: calc(15 * var(--u));
+  line-height: 1.5;
+  color: var(--muted);
+}
+.none b {
+  font: 600 calc(17 * var(--u)) / 1.5 var(--font-head);
+  color: var(--text-2);
+}
+
+/* A closed case, the same below the open ones and in the history */
+.old {
+  display: grid;
+  align-items: baseline;
+  column-gap: calc(16 * var(--u));
+  height: calc(46 * var(--u));
+  box-shadow: inset 0 1px 0 var(--line-strong);
+  font-size: calc(15.5 * var(--u));
+  line-height: calc(46 * var(--u));
+  color: var(--text-2);
+}
+.old > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.old b {
+  font: 600 calc(15.5 * var(--u)) / calc(46 * var(--u)) var(--font-head);
+  color: var(--text);
+}
+.old .time {
+  color: var(--muted);
+}
+.old .good {
+  color: var(--ok);
+}
+.old .end {
+  text-align: right;
+}
+
+.t-dropdown {
+  transform-origin: top left;
+  transform: scale(0.97);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 250ms var(--ease), opacity 250ms var(--ease), visibility 0s 250ms;
+}
+.t-dropdown[data-origin="top-right"] { transform-origin: top right; }
+.t-dropdown[data-origin="bottom-left"] { transform-origin: bottom left; }
+.t-dropdown[data-origin="bottom-right"] { transform-origin: bottom right; }
+.t-dropdown.is-open {
+  transform: scale(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+.t-dropdown.is-closing {
+  transform: scale(0.99);
+  transition: transform 150ms var(--ease), opacity 150ms var(--ease), visibility 0s 150ms;
+}
+
+.t-tabs {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  gap: calc(3 * var(--u));
+  padding: calc(3 * var(--u));
+  border-radius: calc(9 * var(--u));
+  background: rgba(4, 6, 11, 0.55);
+}
+.t-tab {
+  position: relative;
+  z-index: 1;
+  height: calc(36 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  border: 0;
+  border-radius: calc(7 * var(--u));
+  background: transparent;
+  color: var(--muted);
+  font: 600 calc(15 * var(--u)) / 1.6 var(--font-head);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 250ms var(--ease);
+}
+.t-tab:hover,
+.t-tab[aria-selected="true"] {
+  color: var(--text);
+}
+.t-tabs-pill {
+  position: absolute;
+  top: calc(3 * var(--u));
+  left: 0;
+  width: 0;
+  height: calc(36 * var(--u));
+  border-radius: calc(7 * var(--u));
+  background: var(--surface-3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+  transition: transform 250ms var(--ease), width 250ms var(--ease);
+}
+
+.t-acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 250ms var(--ease);
+}
+.t-acc[data-open="true"] .t-acc-panel {
+  grid-template-rows: 1fr;
+}
+.t-acc-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 250ms var(--ease), visibility 0s 250ms;
+}
+.t-acc[data-open="true"] .t-acc-panel-inner {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}

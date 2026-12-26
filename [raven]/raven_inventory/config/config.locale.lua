@@ -6,6 +6,7 @@ Config.Locale = {
         no_player_id = "No player with that ID nearby",
         no_player_near = "No player nearby",
         search_refused = "You cannot search this player",
+        search_duty = "You have to be on duty for this",
         search_busy = "Someone is already searching this player",
         search_too_far = "The search ended, you moved too far away",
         search_full = "Not enough space",

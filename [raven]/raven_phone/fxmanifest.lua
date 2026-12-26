@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_phone"
 description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking, bills of raven_billing and an app store other resources add their apps to"
 author "raven-clown"
-version "1.7.1"
+version "1.8.0"
 
 dependencies {
     "raven_core",
