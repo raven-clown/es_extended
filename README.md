@@ -45,6 +45,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_billing](%5Braven%5D/raven_billing/README.md) | Bills for every agency: fines, invoices to accept, bills of staff and of other scripts, paid in a window or taken by itself without the last money of a player, with refunds, disputes, instalments and windows for the leaders of an agency and for staff |
 | [raven_ambulance](%5Braven%5D/raven_ambulance/README.md) | Being down and getting up again: a death the server confirms, a screen with real choices, buttons and places of event scripts, medics who treat for a bill, a dispatch with a map and a queue, and every case written down |
 | [raven_agency](%5Braven%5D/raven_agency/README.md) | The jobs people work for together: duty with hours the server counts, invitations, ranks and members in one window, also for members who are away, pay out of the account of the agency, and a history of all of it |
+| [raven_council](%5Braven%5D/raven_council/README.md) | The menu of the city council, and community service on a beach that goes on after leaving the game and after a restart, with a history of who ordered it |
 | [raven_optimize](%5Braven%5D/raven_optimize/README.md) | Old rows deleted from the database bit by bit, and props on players without objects of the network |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |

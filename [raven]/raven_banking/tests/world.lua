@@ -383,7 +383,7 @@ function W.framework()
         end)
     end
     function Config.FrameworkGrades(job)
-        if job == "police" or job == "ambulance" or job == "mechanic" then
+        if job == "police" or job == "ambulance" or job == "council" or job == "mechanic" then
             local out = {}
             for grade = 0, 4 do
                 out[#out + 1] = { grade = grade, label = "Grade " .. grade }
@@ -1732,6 +1732,15 @@ function W.database()
     function Config.DatabaseCleanOffice()
         return 0
     end
+end
+
+--@ How many jobs of the config get an account on this server
+function W.agencies()
+    local count = 0
+    for job in pairs(Config.Accounts.agency.jobs) do
+        count = count + (Config.FrameworkGrades(job) and 1 or 0)
+    end
+    return count
 end
 
 --@ All the money there is, on whoever and wherever it is. begun = true counts what is on the way of a player who paid already

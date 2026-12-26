@@ -109,6 +109,13 @@ Config.Accounts = {
                 limits = { [2] = { once = 50000, day = 200000 }, [3] = {} },
                 duty = true,
             },
+            council = {
+                label = "Council",
+                most = 3,
+                grades = { [0] = "deposit", [2] = "spend", [3] = "manager" },
+                limits = { [2] = { once = 50000, day = 200000 }, [3] = {} },
+                duty = true,
+            },
             mechanic = {
                 label = "Mechanic",
                 grades = { [0] = "deposit", [3] = "spend", [4] = "manager" },
