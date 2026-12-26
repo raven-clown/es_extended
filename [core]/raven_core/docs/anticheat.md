@@ -90,7 +90,7 @@ Actions = {
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
 | Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs`, `billing`, `gangsystem`, `phone` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
-| Guesses | `vehicleSpeed`, `godmodeHit`, `cameraFar` | Always a log. Off by default, see [Guesses](#guesses) |
+| Guesses | `vehicleSpeed`, `godmodeHit`, `cameraFar`, `headNever`, `headWide` | Always a log. Off by default, see [Guesses](#guesses) |
 | All together | `score` | Points of the other flags added up. Off by default, see [Many small flags](#many-small-flags) |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
@@ -120,7 +120,7 @@ Respawns: after the server saw a player dead for at least `RespawnMinDead` ms (d
 
 When `MassCount` or more players are teleported to one spot at the same time (a cheater pulling people), they are treated as victims. Nobody is flagged, one combined log is written and `esx:massTeleport` fires with the coordinates and the player list.
 
-`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee and meleeReach, for duel or event scripts), `'camera'` (cameraFar), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
+`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee, meleeReach, headNever and headWide, for duel or event scripts), `'camera'` (cameraFar), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
 
 ## Entities your own scripts spawn
 
@@ -184,13 +184,14 @@ It does nothing with `Config.CustomInventory`, the core does not know who owns w
 
 ## Guesses
 
-Three checks only tell staff where to look. They are off by default, always a log whatever `Action` and `Actions` say, and give no points for `Score`. `Actions` can silence them with `false`.
+These checks only tell staff where to look. They are off by default, always a log whatever `Action` and `Actions` say, and give no points for `Score`. `Actions` can silence them with `false`.
 
 | Check | Switch | What it compares |
 | --- | --- | --- |
 | `vehicleSpeed` | `Movement.Vehicles` | Speed of the driver between scan rounds with `Max` for the type of vehicle, or with `Models` for one model |
 | `godmodeHit` | `GodMode.OnHit` | Health and armour of a player under fire. `Shooters` different players with `Hits` hits each over `Span` ms, and nothing changed |
 | `cameraFar` | `Camera` | Distance between the camera and the character, `Strikes` rounds in a row over `MaxDistance` |
+| `headNever`, `headWide` | `Melee.Heads` | Melee hits of a player with those of everybody else, see [Where melee hits land](#where-melee-hits-land) |
 
 Before you turn them on:
 
@@ -211,6 +212,28 @@ Read from the game's `weaponDamageEvent` on the server. Only the weapons in `Mel
 - `meleeReach`: a hit on a ped further away than a punch can reach, which is what a big head or a stretched hitbox gives. The allowed distance is `Reach.MaxDistance` plus both peds' speed times `Reach.LagSeconds`, because the server sees both a little late. `Reach.Strikes` far hits within `Reach.Window` ms raise the flag. An attacker on a vehicle or attached to something gets `Reach.MountedExtra` more meters, and the speed of what they ride counts instead of their own. Admins and players exempted with `'melee'` are not checked, and a group change refreshes the admin answer at once.
 
 Both start as log only. The detail shows the distance and the allowed distance, so you can tune the numbers on your own server. `Block = true` also cancels the hits over the limit. Admins are skipped when `ExemptAdmins` is on.
+
+### Where melee hits land
+
+`Melee.Heads` counts melee hits between players: the body part, how far the attacker and the target are turned away from each other, and the distance. It is off by default and never blocks a hit. Two reasons come out of it, both [guesses](#guesses):
+
+- `headNever`: a player who takes many hits and hardly any on the head, while others with the same number of hits would have taken `Never.Expected`. It takes the hits of `Never.Attackers` different players, more hits of the same one add nothing, also after they came back
+- `headWide`: a player whose head hits come from over `Wide.Angle` degrees or `Wide.Distance` meters much more often than those of others
+
+Every player is compared with all the others on the same weapon. Nobody is judged before others made `Baseline` hits with it, and one player gives a fifth of that at most. For `headNever` the player with the most head hits is left out of it. So it needs at least six people who fight with the same weapon, and nothing happens on an empty server or right after a restart. The detail has the counted number, the expected one and the ping.
+
+`meleestats` in the server console shows the numbers of everybody since the start of the resource:
+
+```
+1840 melee hits between players, 402 on the head (22%)
+Attacker turned away 0 to 30 degrees: 1507 hits, 24% on the head
+Distance 1.0 to 1.5 m: 966 hits, 23% on the head
+Body part 20: 402 hits (22%)
+```
+
+Read them before you change a value. `Wide.Angle` and `Wide.Distance` belong where only few hits on the head are left. When no hit has body part 20, put the part your server shows for the head in `Parts`. `exports.raven_core:getMeleeStats()` returns the same numbers.
+
+The body part comes from the game of the attacker, and the server sees both players a little late. That is why one hit says nothing and why these two can only be a log. Hits without damage, on dead players, from over 10 meters, from or on a vehicle, and hits of players exempted with `'melee'` do not count.
 
 ## Task clears on other players
 

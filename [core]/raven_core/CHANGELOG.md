@@ -2,6 +2,14 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.15.0] - 2026-12-26
+
+### Added
+- `Melee.Heads` counts where melee hits between players land and from where, and compares every player with the others. Reasons `headNever` and `headWide`, both guesses: always a log and no points. See [the manual](docs/anticheat.md#where-melee-hits-land)
+- Command `meleestats` in the server console and export `getMeleeStats` show the numbers
+
+It is off, and without it the command and the export are not there
+
 ## [3.14.0] - 2026-12-25
 
 ### Added

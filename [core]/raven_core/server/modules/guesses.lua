@@ -1,7 +1,7 @@
 local settings <const> = Config.AntiCheat or {}
 
 --@ Reasons that are guesses from what the server sees. Always a log, whatever Actions says, and never part of the score
-Core.GuessReasons = { vehicleSpeed = true, godmodeHit = true, cameraFar = true }
+Core.GuessReasons = { vehicleSpeed = true, godmodeHit = true, cameraFar = true, headNever = true, headWide = true }
 
 if settings.Enabled == false then
     return

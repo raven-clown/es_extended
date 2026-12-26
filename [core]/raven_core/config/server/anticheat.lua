@@ -21,7 +21,7 @@ Config.AntiCheat = {
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs billing gangsystem phone (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
-    --@ vehicleSpeed, godmodeHit and cameraFar (Movement.Vehicles, GodMode.OnHit and Camera) are guesses and can only be 'log' or false
+    --@ vehicleSpeed, godmodeHit, cameraFar, headNever and headWide (Movement.Vehicles, GodMode.OnHit, Camera and Melee.Heads) are guesses and can only be 'log' or false
     --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
@@ -346,6 +346,31 @@ Config.AntiCheat = {
             Strikes = 3, --@ Hits over the distance within Window ms before a flag
             Window = 30000,
             Block = false, --@ Cancel hits over the distance
+        },
+        --@ Where melee hits between players land and from where. Collects numbers and compares every player with all the others on the same weapon
+        --@ Two guesses: always a log, whatever Actions says, and no points for Score. The command meleestats in the server console shows the numbers
+        --@ Leave it on for some days and read the numbers before you change anything here
+        Heads = {
+            Enabled = false,
+            Parts = { 20 }, --@ Body parts that count as the head, as the game numbers them. meleestats lists every part that was hit
+            --@ headNever: a player who is hit a lot and hardly ever on the head, seen by several others. false turns it off
+            Never = {
+                Enabled = true,
+                Expected = 12, --@ Judged once others would have taken this many head hits from the same number of hits, 5 or more
+                Share = 0.1, --@ Reported with this share of the expected head hits or less
+                Attackers = 3, --@ It takes the hits of this many different players, 2 or more, so nobody can get another player reported alone
+                Baseline = 300, --@ Hits on others with the same weapon before anybody is judged, 50 or more. One player gives a fifth of it at most
+            },
+            --@ headWide: a player whose head hits often come from the side, from behind or from far. false turns it off
+            Wide = {
+                Enabled = true,
+                Angle = 60, --@ Degrees the attacker is turned away from the target, 0 looks right at it, 180 the other way
+                Distance = 2.5, --@ Meters between both. A hit over the angle or over the distance counts
+                Heads = 30, --@ Judged every so many head hits, 10 or more
+                Least = 10, --@ Reported with at least this many of them from wide or far
+                Factor = 3, --@ and this many times as many as others have
+                Baseline = 100, --@ Head hits of others with the same weapon before anybody is judged, 20 or more. One player gives a fifth of it at most
+            },
         },
     },
 
