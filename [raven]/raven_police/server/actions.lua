@@ -3,7 +3,7 @@ PoliceActions = {}
 --@ What an officer does to somebody or to a vehicle. The client only says what and whom, everything else is read here, and once more after
 --@ every wait
 
-local Actions, Officers, People, Cuffs, Rules, Wire = PoliceActions, PoliceOfficers, PolicePeople, PoliceCuffs, PoliceRules, PoliceWire
+local Actions, Officers, People, Cuffs, Rules, Wire, Bans = PoliceActions, PoliceOfficers, PolicePeople, PoliceCuffs, PoliceRules, PoliceWire, PoliceBans
 
 local features <const>, settings <const> = Officers.book.features, Officers.book.settings
 local STEP <const> = 200
@@ -12,6 +12,8 @@ local SEAT_MS <const> = 5000
 
 --@ { [playerId] = work } of officers and of whom they are busy with, { [entity] = work } of vehicles
 local busy, cars = {}, {}
+--@ { [officerId] = playerId } whom each officer searched last
+local searching = {}
 
 --@ Which right of Config.Jobs each of them needs
 local RIGHT <const> = {
@@ -149,7 +151,7 @@ local function cuff(officerId, targetId, on)
             return on and "has_cuffs" or "no_cuffs"
         end
         local _, _, why, gap = both(officerId, targetId, settings.cuffs.distance)
-        return why, gap
+        return why or Bans.why(officerId, targetId), gap
     end
     local why, gap = check()
     if why then
@@ -213,7 +215,7 @@ function RUN.escort(officerId, targetId)
     end
     local ok, no, gap = agreed(officerId, "escort", targetId, function()
         local _, _, why, far = both(officerId, targetId, settings.escort.distance)
-        return why or not Cuffs.is(targetId) and "no_cuffs" or nil, why and far or nil
+        return why or Bans.why(officerId, targetId) or not Cuffs.is(targetId) and "no_cuffs" or nil, why and far or nil
     end)
     if not ok then
         return false, no, gap
@@ -221,6 +223,12 @@ function RUN.escort(officerId, targetId)
     ok, no = Config.Escorting.start(officerId, targetId, settings.escort.pose)
     if not ok then
         return false, known(no)
+    end
+    --@ raven_hold may have waited for a hook of its own
+    no = Bans.why(officerId, targetId)
+    if no then
+        Config.Escorting.stop(officerId)
+        return false, no
     end
     told(officerId, "escort", targetId, "Escort", ("%s walks %s along"):format(name(officerId), name(targetId)))
     return true
@@ -248,6 +256,7 @@ local SEATED <const> = { distance = settings.seats.distance, open = true, still 
 function RUN.enter(officerId, targetId, netId)
     local function check()
         local me, _, why, gap = both(officerId, targetId, settings.seats.near)
+        why = why or Bans.why(officerId, targetId)
         if why then
             return why, gap
         elseif not Cuffs.is(targetId) then
@@ -269,11 +278,12 @@ function RUN.enter(officerId, targetId, netId)
     busy[targetId] = work
     local ok, no = asked(officerId, "enter", targetId)
     why = not ok and no or check()
+    if not why and Config.Escorting.led(targetId) then
+        Config.Escorting.stop(targetId)
+        Wait(STEP)
+        why = check()
+    end
     if not why then
-        if Config.Escorting.led(targetId) then
-            Config.Escorting.stop(targetId)
-            Wait(STEP)
-        end
         Config.FrameworkExempt(targetId, SEAT_MS)
         TriggerClientEvent("raven_police:seat", targetId, netId, true)
         why = not arrives(targetId, car.entity) and "car_full" or nil
@@ -293,6 +303,8 @@ function RUN.exit(officerId, targetId)
             return "nobody"
         elseif not other.vehicle then
             return "not_now"
+        elseif Bans.why(officerId, targetId) then
+            return Bans.why(officerId, targetId)
         elseif not Cuffs.is(targetId) then
             return "no_cuffs"
         end
@@ -325,14 +337,22 @@ end
 function RUN.search(officerId, targetId)
     local ok, no, gap = agreed(officerId, "search", targetId, function()
         local _, _, why, far = both(officerId, targetId, settings.search.distance)
-        if why ~= "target_dead" then
+        if why and why ~= "target_dead" then
             return why, far
         end
+        return Bans.why(officerId, targetId)
     end)
     if not ok then
         return false, no, gap
     elseif not Config.Bag.search(officerId, targetId) then
         return false, "not_now"
+    end
+    searching[officerId] = targetId
+    --@ raven_inventory may have waited for a hook of its own
+    no = Bans.why(officerId, targetId)
+    if no then
+        Actions.endSearch(officerId)
+        return false, no
     end
     told(officerId, "search", targetId, "Search", ("%s searched %s"):format(name(officerId), name(targetId)))
     return true
@@ -503,8 +523,23 @@ function Actions.stop(playerId)
     end
 end
 
+--@ Closes the search this player is part of, as the officer or as the other one
+function Actions.endSearch(playerId)
+    local ended = {}
+    for officerId, targetId in pairs(searching) do
+        if officerId == playerId or targetId == playerId then
+            ended[officerId] = targetId
+        end
+    end
+    for officerId, targetId in pairs(ended) do
+        searching[officerId] = nil
+        Config.Bag.close(officerId, targetId)
+    end
+end
+
 --@ Somebody leaves, or something went wrong: nothing they were part of goes on
 function Actions.leave(playerId)
+    searching[playerId] = nil
     local work = busy[playerId]
     if not work then
         return

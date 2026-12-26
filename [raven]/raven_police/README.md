@@ -21,6 +21,7 @@ What officers do on raven_core: handcuffs, identity cards, walking somebody alon
 - A curfew around an officer, from 20 to 150 meters and up to 15 at once. Everybody has the circle on the map, the edge can only be seen from close by, and whoever walks in has 15 seconds to leave. It ends by itself after 30 minutes
 - A countdown to stop a vehicle: J in a vehicle, and everybody within 20 meters sees the same ten seconds
 - Rights of every job by grade in one table
+- No officer decides a match of raven_battleworld or an event of another script
 - Every part can be turned off
 - Exports, events and hooks for other scripts, and logs
 
@@ -62,6 +63,7 @@ These are used when they run, without one its part is gone:
 | [raven_billing](../raven_billing/README.md) | Fines as bills |
 | [raven_banking](../raven_banking/README.md) | The account cash from fines goes into when raven_billing does not run |
 | [raven_ambulance](../raven_ambulance/README.md) | Who is down, and getting up in jail |
+| [raven_battleworld](../raven_battleworld/README.md) 1.0.0 | Who is in a match |
 | [raven_notify](../raven_notify/README.md) | Messages, bars, and the countdown to stop a vehicle. Without it that is a card of raven_police |
 | [raven_logs](../raven_logs/README.md) 1.19.0 | Logs. Without it they go to the Discord logs of the core |
 
@@ -117,6 +119,18 @@ What is wrong in the config is left out and named in the console at the start. A
 
 A grade also has every right of the ones below it. F6 opens this menu for the jobs in `Config.Menu.jobs`. A job with a menu of its own can use `getActions` and `act`.
 
+### Matches and events
+
+While somebody is in a match of raven_battleworld, no officer handcuffs, walks along, seats, searches or charges them, and an officer in a match does none of it to others. A bar that runs ends, an officer who walks them along lets go, and a search that is open closes. `Config.Features.match = false` turns that off. Another script says the same with the export `forbidPolice`, which works either way. It is for what officers do with raven_police: a script that also wants nobody robbed, searched with `/search` or carried calls `forbidRob` of raven_inventory and `forbid` of raven_hold too, as raven_battleworld does. It is over when the match or the event ends, when the resource that said it stops, and when the player leaves the server.
+
+Whoever goes into a match in handcuffs has them off for that time and `isCuffed` answers `false`. They are back on when it is over, also after leaving the server in the match or a crash, as long as `Config.Cuffs.rejoin` allows. Minutes of `setCuffed` and `Config.Cuffs.free` go on in the match. `setCuffed(playerId, true)` answers `false` and `"target_in_event"`, `setCuffed(playerId, false)` takes them off for good. Looking at an identity card and the export `jail` work as always.
+
+After a restart raven_police asks raven_battleworld again. Other scripts call `forbidPolice` again on `raven_police:ready`.
+
+```lua
+exports.raven_police:forbidPolice(playerId, true)
+```
+
 ## Exports
 
 On the server:
@@ -127,6 +141,7 @@ On the server:
 | `hasRight(playerId, right)` | Whether a player may do something now, one of the rights above |
 | `isCuffed(playerId)` | |
 | `setCuffed(playerId, on, options)` | Handcuffs on or off at once. `options`: `by` the player id of an officer, `minutes` until they come off by themselves. `true`, or `false` and why |
+| `forbidPolice(playerId, on)` | Nobody does anything to this player with raven_police, and they do it to nobody, until the same resource says `false`. See [Matches and events](#matches-and-events). `false` when there is no such player |
 | `addCase(kind, coords, options)` | Reports something. The id of the case, or `false` and why. When it was reported already it is the id of that case |
 | `closeCase(id, result)` | `result` is `"caught"`, `"fined"`, `"nobody"`, `"false"` or `"script"` |
 | `getCases()` | The open cases |

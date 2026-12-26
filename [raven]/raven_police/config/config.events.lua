@@ -18,6 +18,9 @@ Config.EventRoute = {
     billPaid = "raven_billing:paid",
     billChanged = "raven_billing:changed",
     billCancelled = "raven_billing:cancelled",
+    --@ raven_battleworld: somebody went into a match or is out of it. (playerId)
+    matchEntered = "raven_battleworld:entered",
+    matchLeft = "raven_battleworld:left",
 }
 
 --@ What raven_police tells other scripts on the server. case is what the export getCases answers for one:

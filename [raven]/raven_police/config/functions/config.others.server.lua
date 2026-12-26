@@ -169,9 +169,30 @@ function Config.Bag.search(officerId, targetId)
     return (Config.Call("raven_inventory", "searchPlayer", officerId, targetId))
 end
 
+--@ Ends a search that is still open. A robbery is none
+function Config.Bag.close(officerId, targetId)
+    local answered, open = Config.Call("raven_inventory", "isSearched", targetId)
+    if not answered or not open then
+        return
+    end
+    local _, robbing = Config.Call("raven_inventory", "isRobbing", officerId)
+    if robbing ~= true then
+        Config.Call("raven_inventory", "endSearch", officerId)
+    end
+end
+
 --@ Handcuffs are on, nobody holds up their hands in them
 function Config.Bag.lower(playerId)
     Config.Call("raven_inventory", "setHandsUp", playerId, false)
+end
+
+--@ Matches nobody should win with handcuffs. Who goes in and out comes with matchEntered and matchLeft of config.events.lua
+Config.Matches = { resource = "raven_battleworld" }
+
+---@return boolean
+function Config.Matches.inside(playerId)
+    local answered, on = Config.Call(Config.Matches.resource, "isInMatch", playerId)
+    return answered == true and on == true
 end
 
 Config.Vehicles = {}

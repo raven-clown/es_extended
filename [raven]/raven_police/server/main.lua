@@ -47,6 +47,11 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     Board.close(playerId)
 end)
 
+--@ The one of the game: the framework also says it for somebody who only changes the character, and they are still in the event
+AddEventHandler("playerDropped", function()
+    PoliceBans.leave(tonumber(source))
+end)
+
 AddEventHandler(Config.EventRoute.revived, function(playerId, how)
     Cuffs.revived(tonumber(playerId), how)
 end)
@@ -124,6 +129,8 @@ AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         Cuffs.stop()
         Jail.stop()
+    else
+        PoliceGuard.stopped(name)
     end
 end)
 
