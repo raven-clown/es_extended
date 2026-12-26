@@ -36,6 +36,7 @@ end
 
 local never <const> = { switch(heads.Never, true), "Never" }
 local wide <const> = { switch(heads.Wide, true), "Wide" }
+local often <const> = { switch(heads.Often, true), "Often" }
 
 local EXPECTED <const> = number(never, "Expected", 12, 5)
 local SHARE <const> = number(never, "Share", 0.1, 0)
@@ -52,6 +53,21 @@ if LEAST > BATCH then
     LEAST = BATCH
 end
 
+local HITS <const> = number(often, "Hits", 100, 30)
+local VICTIMS = number(often, "Victims", 4, 2)
+local FEWER <const> = number(often, "Factor", 4, 1)
+
+if VICTIMS > HITS then
+    Console.warning("anticheat", "Melee.Heads.Often.Victims can not be over Hits, %s is used", HITS)
+    VICTIMS = HITS
+end
+
+--@ Hits on one player that count, more is not a fight but somebody who stands still for a friend
+local ONE <const> = math.ceil(HITS / VICTIMS)
+--@ With fewer expected than this it is luck where others hit nearly only the head too
+local BODY <const> = 10
+--@ Milliseconds after which the numbers of a player are forgotten, twice that at most
+local KEEP <const> = 6 * 3600000
 --@ One swing can be sent more than once
 local SWING <const> = 200
 --@ Further than any melee hit, meleeReach is there for those
@@ -60,21 +76,13 @@ local FURTHEST <const> = 10.0
 local PART <const> = 5
 local DEAD <const> = (settings.Movement or {}).DeadHealth or 0
 
-local parts <const>, weapons <const> = {}, {}
+local parts <const>, weapons <const> = {}, Core.MeleeWeapons
 
 for _, part in ipairs(type(heads.Parts) == "table" and heads.Parts or { heads.Parts == nil and 20 or heads.Parts }) do
     if math.type(part) == "integer" and part >= 0 and part <= 255 then
         parts[part] = true
     else
         Console.warning("anticheat", "Melee.Heads.Parts takes numbers from 0 to 255, %s does not fit", tostring(part))
-    end
-end
-
-for _, name in ipairs(melee.Weapons or { "WEAPON_UNARMED" }) do
-    local hash = type(name) == "string" and joaat(name) or math.tointeger(name)
-
-    if hash then
-        weapons[hash & 0xFFFFFFFF] = true
     end
 end
 
@@ -90,10 +98,32 @@ end
 
 --@ Every bucket is { hits, hits on the head }. 30 degrees each for angle and side, half a meter each for distance
 local stats <const> = { hits = 0, heads = 0, parts = {}, angle = buckets(6), side = buckets(6), distance = buckets(8) }
---@ What is normal, by weapon: head hits among all hits, and wide ones among the head hits
+--@ What is normal, by weapon: head hits among all hits taken, wide ones among the head hits, and hits on the rest of the body among all hits made
 local onHead <const> = { withoutTop = true, least = number(never, "Baseline", 300, 50), weapons = {} }
 local fromWide <const> = { least = number(wide, "Baseline", 100, 20), weapons = {} }
-local attackers <const>, victims <const>, lastSwing <const>, licenses <const> = {}, {}, {}, {}
+local onBody <const> = { withoutTop = true, ownHits = true, least = number(often, "Baseline", 300, 50), weapons = {} }
+local lastSwing <const>, licenses <const> = {}, {}
+
+local function keeper()
+    return { new = {}, old = {}, since = GetGameTimer() }
+end
+
+--@ By license, so coming back does not start them over
+local attackers <const>, aimers <const>, victims <const> = keeper(), keeper(), keeper()
+
+local function recall(kept, license)
+    local now <const> = GetGameTimer()
+
+    if now - kept.since > KEEP then
+        kept.old, kept.new, kept.since = kept.new, {}, now
+    end
+
+    local entry <const> = kept.new[license] or kept.old[license]
+
+    kept.new[license], kept.old[license] = entry, nil
+
+    return entry
+end
 
 --@ Coming back must not make somebody a new player
 local function licenseOf(playerId)
@@ -139,8 +169,14 @@ local function learn(normal, weapon, giver, owner, yes)
     entry.count, entry.yes = entry.count + 1, entry.yes + add
     own.count, own.yes = own.count + 1, own.yes + add
 
+    if given == entry.top then
+        return
+    end
+
     if not entry.top or given.yes > entry.top.yes then
-        entry.top = given
+        entry.top, entry.second = given, entry.top
+    elseif not entry.second or given.yes > entry.second.yes then
+        entry.second = given
     end
 end
 
@@ -159,9 +195,16 @@ local function shareOfOthers(normal, weapon, owner)
         return nil
     end
 
-    --@ Whoever sent the most head hits is left out, one player could make them look normal where they are rare
+    --@ Whoever sent the most of them is left out, one player could make them look normal where they are rare
     if normal.withoutTop then
-        count, yes = count - entry.top.count, math.max(0, yes - entry.top.yes)
+        local top = entry.top
+
+        --@ The hits of the owner are gone already
+        if normal.ownHits and top == entry.given[owner] then
+            top = entry.second
+        end
+
+        count, yes = count - top.count, math.max(0, yes - top.yes)
     end
 
     return yes / count
@@ -174,17 +217,18 @@ local function report(playerId, reason, detail)
 end
 
 local function noteAttacker(playerId, weapon, far)
-    local share <const> = shareOfOthers(fromWide, weapon, licenseOf(playerId))
+    local license <const> = licenseOf(playerId)
+    local share <const> = shareOfOthers(fromWide, weapon, license)
 
     if not share then
         return
     end
 
-    local entry = attackers[playerId]
+    local entry = recall(attackers, license)
 
     if not entry then
         entry = { count = 0, wide = 0, expected = 0.0 }
-        attackers[playerId] = entry
+        attackers.new[license] = entry
     end
 
     entry.count, entry.wide, entry.expected = entry.count + 1, entry.wide + (far and 1 or 0), entry.expected + share
@@ -193,25 +237,61 @@ local function noteAttacker(playerId, weapon, far)
         return
     end
 
-    attackers[playerId] = nil
+    attackers.new[license] = nil
 
     if entry.wide >= LEAST and entry.wide >= entry.expected * FACTOR then
         report(playerId, "headWide", ("%d of %d melee head hits from over %.0f degrees or %.1f m, %.1f expected"):format(entry.wide, entry.count, ANGLE, DISTANCE, entry.expected))
     end
 end
 
+local function noteAim(playerId, victim, weapon, head)
+    local license <const> = licenseOf(playerId)
+    local share <const> = shareOfOthers(onBody, weapon, license)
+
+    if not share then
+        return
+    end
+
+    local entry = recall(aimers, license)
+
+    if not entry then
+        entry = { hits = 0, body = 0, expected = 0.0, victims = 0, on = {} }
+        aimers.new[license] = entry
+    end
+
+    local on <const> = entry.on[victim] or 0
+
+    if on >= ONE then
+        return
+    end
+
+    entry.on[victim], entry.victims = on + 1, entry.victims + (on == 0 and 1 or 0)
+    entry.hits, entry.body, entry.expected = entry.hits + 1, entry.body + (head and 0 or 1), entry.expected + share
+
+    if entry.hits < HITS or entry.victims < VICTIMS then
+        return
+    end
+
+    aimers.new[license] = nil
+
+    if entry.expected >= BODY and entry.body * FEWER <= entry.expected then
+        report(playerId, "headOften", ("%d of %d melee hits on %d players on the head, %.0f expected"):format(entry.hits - entry.body, entry.hits, entry.victims, entry.hits - entry.expected))
+    end
+end
+
 local function noteVictim(playerId, attacker, weapon, head)
-    local share <const> = shareOfOthers(onHead, weapon, licenseOf(playerId))
+    local license <const> = licenseOf(playerId)
+    local share <const> = shareOfOthers(onHead, weapon, license)
 
     if not share or share == 0 then
         return
     end
 
-    local entry = victims[playerId]
+    local entry = recall(victims, license)
 
     if not entry then
         entry = { hits = 0, heads = 0, expected = 0.0, attackers = 0, by = {} }
-        victims[playerId] = entry
+        victims.new[license] = entry
     end
 
     local by <const> = entry.by[attacker] or 0.0
@@ -231,7 +311,7 @@ local function noteVictim(playerId, attacker, weapon, head)
         return
     end
 
-    victims[playerId] = nil
+    victims.new[license] = nil
 
     if entry.heads <= entry.expected * SHARE then
         report(playerId, "headNever", ("%d of %d melee hits of %d players on the head, %.0f expected"):format(entry.heads, entry.hits, entry.attackers, entry.expected))
@@ -265,9 +345,9 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     local weapon = type(data.weaponType) == "number" and math.tointeger(data.weaponType)
     local part <const> = type(data.hitComponent) == "number" and math.tointeger(data.hitComponent)
 
-    weapon = weapon and weapon & 0xFFFFFFFF
+    weapon = weapon and weapons[weapon & 0xFFFFFFFF]
 
-    if not weapon or not weapons[weapon] or not part or part < 0 or part > 255 then
+    if not weapon or not part or part < 0 or part > 255 then
         return
     end
 
@@ -316,6 +396,11 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
         noteAttacker(sender, weapon, far)
     end
 
+    if often[1] then
+        learn(onBody, weapon, attacker, attacker, not head)
+        noteAim(sender, licenseOf(victim), weapon, head)
+    end
+
     if never[1] then
         learn(onHead, weapon, attacker, licenseOf(victim), head)
         noteVictim(victim, attacker, weapon, head)
@@ -323,7 +408,7 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
 end)
 
 AddEventHandler("playerDropped", function()
-    attackers[source], victims[source], lastSwing[source], licenses[source] = nil, nil, nil, nil
+    lastSwing[source], licenses[source] = nil, nil
 end)
 
 exports("getMeleeStats", function()
