@@ -158,6 +158,42 @@ test("who_nobody_may_rob_is_not_robbed_in_handcuffs_either", function()
     eq({ told(), #world.cases }, { { "robProgress", "rob_target", "searchOpen" }, 1 })
 end)
 
+test("who_nobody_may_rob_is_not_searched_by_a_job_either", function()
+    start("police", true)
+    GetInvokingResource = function() return "match" end
+    world.api.forbidRob(2, true)
+    fire(1, "search", 2)
+    world.api.searchPlayer(1, 2)
+    eq({ told(), world.api.isSearched(2) }, { { "search_refused", "search_refused" }, false })
+    world.api.searchPlayer(1, 2, true)
+    eq({ told(), world.api.isSearched(2) }, { { "searchOpen" }, true })
+    world.api.forbidRob(2, true)
+    second()
+    eq(told(), {})
+    world.api.endSearch(1)
+    world.api.forbidRob(2, false)
+    told()
+    world.api.searchPlayer(1, 2)
+    eq(told(), { "searchOpen" })
+end)
+
+test("a_search_ends_when_the_player_becomes_somebody_nobody_may_rob", function()
+    start("police", true)
+    GetInvokingResource = function() return "match" end
+    world.api.searchPlayer(1, 2)
+    told()
+    world.api.forbidRob(2, true)
+    eq({ told(), world.api.isSearched(2) }, { { "searchClosed" }, false })
+
+    start("police", true)
+    Config.Hooks.CanSearch = function()
+        world.api.forbidRob(2, true)
+        return true
+    end
+    world.api.searchPlayer(1, 2)
+    eq({ told(), world.api.isSearched(2) }, { { "search_refused" }, false })
+end)
+
 test("without_raven_police_nobody_is_cuffed_and_a_robbery_goes_on", function()
     start("unemployed")
     world.police = false
