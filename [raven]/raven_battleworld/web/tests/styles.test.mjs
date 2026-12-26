@@ -25,7 +25,7 @@ test("every text the page asks for is in the locale, and nothing is there for no
   const asked = new Set([...source.matchAll(/\bL\.(\w+)/g)].map(([, key]) => key));
   for (const key of asked) assert.ok(known.has(key), `${key} is missing`);
   // Names that are put together, such as how_ and a number
-  const built = /^(how_|locker_|award_|mode_)/;
+  const built = /^(how_|locker_|award_|mode_|wish_|rank_|period_|sort_|lens_|avg_)/;
   for (const key of known) assert.ok(asked.has(key) || built.test(key) || new RegExp(`\\b${key}\\b`).test(source + client), `${key} is used by nobody`);
 });
 

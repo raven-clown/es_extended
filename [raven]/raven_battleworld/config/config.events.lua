@@ -28,3 +28,8 @@ Config.EventRoute = {
 --@   raven_battleworld:cancelled   (code)
 --@   raven_battleworld:entered     (playerId, code, side)
 --@   raven_battleworld:left        (playerId, code)
+--@   raven_battleworld:replay      (code, round)                 the round is played again, its kills do not count
+--@   raven_battleworld:council     (playerId, code, on)          somebody came into council mode or left it
+--@   raven_battleworld:reported    (playerId, code, id, text)    somebody asked the council
+--@   raven_battleworld:corrected   (code, name, by, playerId, reason)  name is what was done, see the export correct in the README
+--@   raven_battleworld:amended     (code, scoreA, scoreB, by, reason)  the result of a match that is over was put right

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_battleworld"
 description "Fights between two sides that run by themselves: rooms, arenas, a limit for each weapon, breaks for buffs, a score bar and a table in two looks, a winner in 3D, and every match and every kill written down"
 author "raven-clown"
-version "1.0.0"
+version "1.2.0"
 
 dependencies {
     "raven_core",
@@ -23,6 +23,8 @@ shared_scripts {
     "config/config.features.lua",
     "config/config.room.lua",
     "config/config.match.lua",
+    "config/config.council.lua",
+    "config/config.history.lua",
     "config/config.weapons.lua",
     "config/config.arenas.lua",
     "config/config.screen.lua",
@@ -30,6 +32,8 @@ shared_scripts {
     "shared/domain/features.lua",
     "shared/domain/arena.lua",
     "shared/domain/weapons.lua",
+    "shared/domain/boards.lua",
+    "shared/domain/play.lua",
     "shared/domain/settings.lua",
     "shared/domain/rules.lua",
     "shared/domain/wire.lua",
@@ -50,7 +54,12 @@ client_scripts {
     "client/zone.lua",
     "client/hand.lua",
     "client/faces.lua",
+    "client/copies.lua",
+    "client/again.lua",
     "client/scene.lua",
+    "client/pages.lua",
+    "client/council.lua",
+    "client/chat.lua",
     "client/main.lua",
 }
 
@@ -58,6 +67,7 @@ server_scripts {
     "@raven_core/console.lua",
     "@oxmysql/lib/MySQL.lua",
     "config/config.database.lua",
+    "config/config.database.history.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.others.server.lua",
     "config/functions/config.functions.server.lua",
@@ -65,18 +75,28 @@ server_scripts {
     "shared/domain/flow.lua",
     "shared/domain/limits.lua",
     "shared/domain/tally.lua",
+    "shared/domain/reports.lua",
     "server/book.lua",
     "server/records.lua",
     "server/points.lua",
+    "server/lookup.lua",
+    "server/extra.lua",
     "server/state.lua",
     "server/sides.lua",
     "server/bodies.lua",
     "server/live.lua",
     "server/buffs.lua",
+    "server/replay.lua",
+    "server/news.lua",
     "server/match.lua",
     "server/fight.lua",
+    "server/council.lua",
+    "server/chat.lua",
     "server/rooms.lua",
+    "server/ranking.lua",
+    "server/archive.lua",
     "server/window.lua",
+    "server/pages.lua",
     "server/exports.lua",
     "server/main.lua",
 }

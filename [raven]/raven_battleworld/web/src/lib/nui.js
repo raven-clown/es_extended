@@ -2,7 +2,10 @@ export const inGame = typeof window.GetParentResourceName === "function";
 const resource = inGame ? window.GetParentResourceName() : "raven_battleworld";
 
 export async function fetchNui(name, body = {}) {
-  if (!inGame) return null;
+  if (!inGame) {
+    window.mock?.asked?.(name, body);
+    return null;
+  }
   try {
     const res = await fetch(`https://${resource}/${name}`, {
       method: "POST",

@@ -22,8 +22,11 @@ local wanted <const> = { "use", "base" }
 if features.table then
     wanted[#wanted + 1] = "table"
 end
-if features.call then
+if features.call or features.reports then
     wanted[#wanted + 1] = "join"
+end
+if features.chat or features.reports then
+    wanted[#wanted + 1] = "chat"
 end
 if features.ready then
     wanted[#wanted + 1] = "ready"

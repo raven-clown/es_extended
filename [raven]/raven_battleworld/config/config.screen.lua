@@ -19,6 +19,8 @@ Config.Keys = {
     --@ Lockers of the base, getting somebody up
     use = "E",
     gang = "G",
+    --@ Writing to the own side and to the council
+    chat = "U",
 }
 
 Config.Bar = {

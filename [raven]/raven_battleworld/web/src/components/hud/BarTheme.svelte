@@ -5,7 +5,7 @@
   import { fill } from "../../lib/text.js";
   import { alive } from "../../lib/match.js";
 
-  let { teams, clock, match, L } = $props();
+  let { teams, clock, match, marked, L } = $props();
 
   const pips = $derived(Array.from({ length: match.need }));
 </script>
@@ -25,7 +25,7 @@
       </div>
     {:else}
       <div class="slots" class:small={most > 8} style="--n:{most}">
-        {#each one.people as person (person.place)}<Slot {person} me={person.place === match.place} small={most > 8} mirror={right} />{/each}
+        {#each one.people as person (person.place)}<Slot {person} me={person.place === marked} small={most > 8} mirror={right} />{/each}
       </div>
     {/if}
     <b class="score"><SubtleNumber value={one.score} /></b>

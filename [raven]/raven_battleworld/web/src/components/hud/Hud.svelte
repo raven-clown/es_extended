@@ -21,6 +21,7 @@
   const teams = $derived(facing(match).map((side) => ({ number: side, side: match.sides[side - 1], people: crew(match, side), score: scoreOf(match, side), shade: tones[side] })));
   const clock = $derived(middle(match, time.now, L, bar.hurry));
   const me = $derived(match.people[match.place]);
+  const marked = $derived(here.watch ? here.watch.picked : match.place);
   const Bar = $derived(app.look === "slant" ? BarSlant : BarTheme);
 </script>
 
@@ -28,13 +29,13 @@
   {#if here.ring}<Ring ring={here.ring} person={me} {L} />{/if}
   {#if features.bar}
     <div class="top" style="--top:{bar.top};--k:{bar.scale * (app.look === 'slant' ? 0.84 : 0.78)}">
-      {#key app.look}<div class="hold" in:dissolve={{ duration: 200 }}><Bar {teams} {clock} {match} {L} /></div>{/key}
+      {#key app.look}<div class="hold" in:dissolve={{ duration: 200 }}><Bar {teams} {clock} {match} {marked} {L} /></div>{/key}
     </div>
   {/if}
   {#if features.feed}<Feed shades={tones} own={match.side} />{/if}
   {#if features.buffs}<Buffs person={me} />{/if}
-  <Prompts {match} {L} />
-  {#if !here.ring}<Notice {match} {L} />{/if}
+  {#if !here.watch}<Prompts {match} {L} />{/if}
+  {#if !here.ring && !here.watch}<Notice {match} {L} />{/if}
   {#if here.table && features.table && !covered}<Table {teams} {match} {L} />{/if}
 </div>
 

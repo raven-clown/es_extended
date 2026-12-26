@@ -7,6 +7,9 @@ local Live, Book, State, Wire = BattleLive, BattleBook, BattleState, BattleWire
 local features <const>, settings <const> = Book.features, Book.settings
 local enemies <const> = settings.enemies
 
+--@ Bytes a second
+local LATENT <const> = 40000
+
 --@ { [playerId] = { [place] = version } } of everybody who holds the key of the table
 local lookers = {}
 
@@ -25,7 +28,7 @@ local function phaseOf(room, now)
     local last = flow.rounds[#flow.rounds]
     return {
         flow.phase, flow.left(now), flow.round, flow.score[1], flow.score[2], flow.paused and (flow.resumes and 2 or 1) or 0, flow.deciding(),
-        last and last.winner or 0, last and last.how or 0, flow.winner or -1, flow.walkover, flow.resumes and flow.resumes - now or 0,
+        last and last.winner or 0, last and last.how or 0, flow.winner or -1, flow.walkover, flow.resumes and flow.resumes - now or 0, last and last.seconds or 0,
     }
 end
 
@@ -39,23 +42,37 @@ function Live.phase(room, now, person)
     end
 end
 
---@ Everything somebody needs who comes in
-function Live.enter(room, person, now)
+--@ A match as it stands, for somebody who sees it for the first time
+local function whole(room, now, place, side)
     local terms, rows = room.terms, {}
     for i, other in ipairs(room.people) do
         rows[i] = rowOf(other)
     end
-    TriggerClientEvent("raven_battleworld:enter", person.id, {
-        code = room.code, place = person.place, side = person.side, arena = terms.arena, size = terms.size, need = terms.need, time = terms.time, locker = terms.locker, revives = terms.revives,
+    return {
+        code = room.code, place = place, side = side, arena = terms.arena, size = terms.size, need = terms.need, time = terms.time, locker = terms.locker, revives = terms.revives,
         weapons = terms.weapons, limits = terms.limits, friendly = terms.friendly, a = Wire.side.pack(room.sides[1]), b = Wire.side.pack(room.sides[2]), people = rows,
         phase = phaseOf(room, now),
-    })
+    }
+end
+
+--@ Everything somebody needs who comes in
+function Live.enter(room, person, now)
+    TriggerClientEvent("raven_battleworld:enter", person.id, whole(room, now, person.place, person.side))
     Live.whole(room, person)
+end
+
+--@ The same for council mode, which sees both sides
+---@param viewer table { id, all = true }
+function Live.watch(room, viewer, now)
+    TriggerClientEvent("raven_battleworld:watch", viewer.id, whole(room, now, 0, 1))
+    Live.whole(room, viewer)
+    lookers[viewer.id] = { all = true, hands = {} }
+    Live.stats(room, viewer)
 end
 
 --@ Whether somebody sees health, armour or buffs of a person
 local function sees(viewer, person, what)
-    return viewer.side == person.side or enemies[what]
+    return viewer.all or viewer.side == person.side or enemies[what]
 end
 
 --@ Health and armour of everybody they may see, for somebody who comes in
@@ -98,6 +115,10 @@ function Live.vitals(room)
         if #other[side] > 0 then
             State.tell(room, 3 - side, "raven_battleworld:live", other[side])
         end
+    end
+    if room.viewers and next(room.viewers) and #own[1] + #own[2] > 0 then
+        local all = table.move(own[1], 1, #own[1], 1, {})
+        State.show(room, "raven_battleworld:live", table.move(own[2], 1, #own[2], #all + 1, all))
     end
 end
 
@@ -148,7 +169,9 @@ end
 
 ---@param on boolean
 function Live.look(playerId, on)
-    if on and features.table then
+    if lookers[playerId] and lookers[playerId].all then
+        return
+    elseif on and features.table then
         if not lookers[playerId] then
             lookers[playerId] = {}
             local room, person = State.inside(playerId)
@@ -161,24 +184,45 @@ function Live.look(playerId, on)
     end
 end
 
+--@ What is in the hands, council mode shows it next to the names
+local function hands(room, viewer, seen)
+    local out = {}
+    for _, person in ipairs(room.people) do
+        local code = person.here and person.hand or 0
+        if (seen[person.place] or 0) ~= code then
+            seen[person.place] = code
+            out[#out + 1] = Wire.hand(person.place, code)
+        end
+    end
+    if #out > 0 then
+        TriggerClientEvent("raven_battleworld:hands", viewer.id, out)
+    end
+end
+
 --@ The numbers that changed, for whoever looks at the table
----@param only table|nil one person
+---@param only table|nil one person or viewer
 function Live.stats(room, only)
-    local rows = { {}, {} }
-    for _, viewer in ipairs(only and { only } or State.present(room)) do
+    local rows, viewers = { {}, {}, {} }, only and { only } or State.present(room)
+    for _, viewer in pairs(not only and room.viewers or {}) do
+        viewers[#viewers + 1] = viewer
+    end
+    for _, viewer in ipairs(viewers) do
         local seen = lookers[viewer.id]
         if seen then
             local out = {}
             for _, person in ipairs(room.people) do
                 if seen[person.place] ~= person.version then
                     seen[person.place] = person.version
-                    local cache = rows[viewer.side]
-                    cache[person.place] = cache[person.place] or statsOf(room, person, person.side == viewer.side)
+                    local cache = rows[viewer.all and 3 or viewer.side]
+                    cache[person.place] = cache[person.place] or statsOf(room, person, viewer.all or person.side == viewer.side)
                     out[#out + 1] = cache[person.place]
                 end
             end
             if #out > 0 then
                 TriggerClientEvent("raven_battleworld:stats", viewer.id, out)
+            end
+            if viewer.all then
+                hands(room, viewer, seen.hands)
             end
         end
     end
@@ -203,7 +247,16 @@ function Live.finale(room, person)
     TriggerClientEvent("raven_battleworld:final", person.id, {
         winner = room.flow.winner, walkover = room.flow.walkover, a = room.flow.score[1], b = room.flow.score[2], people = rows, rounds = rounds, ranked = worth.ranked, pointsA = worth.a,
         pointsB = worth.b, story = worth.story > 0 and { story.name, story.scoreA, story.scoreB, worth.storyA, worth.storyB } or nil, seconds = finale.seconds,
+        play = finale.play and finale.play.seconds or nil,
     })
+end
+
+--@ The best moment is a few kilobytes and has time until the big screens are over, so it does not go all at once
+---@param play table from BattleReplay.best
+function Live.play(room, play)
+    for _, person in ipairs(State.present(room)) do
+        TriggerLatentClientEvent("raven_battleworld:play", person.id, LATENT, play)
+    end
 end
 
 function Live.leave(playerId)
