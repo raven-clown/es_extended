@@ -5,9 +5,10 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 ## [3.17.1] - 2026-12-26
 
 ### Fixed
-- `ESX.Streaming` gives up after 30 seconds and says so in the console when a model, animation, texture, effect or weapon never loads. A name that does not exist kept a loop running every frame for as long as the player stayed. As with an unknown model the answer is nil and the callback is not called. An animation the game does not know is not waited for at all
+- `ESX.Streaming` gives up after 60 seconds and says so in the console when a model, animation, texture, effect or weapon never loads. A name that does not exist kept a loop running every frame for as long as the player stayed. As with an unknown model the answer is nil and the callback is not called. An animation the game does not know is not waited for at all
 - `ESX.Game.GetPedMugshot` no longer waits for ever when the game has no room for another picture. It returns nil after 10 seconds
-- `ESX.Game.Teleport` and `ESX.Game.SpawnVehicle` go on when the entity is deleted meanwhile, or after 10 seconds without ground
+- `ESX.Game.Teleport` and `ESX.Game.SpawnVehicle` go on after 10 seconds without ground. A vehicle that was deleted meanwhile is an error, like a model that does not exist, and is not handed over
+- `ESX.Game.SpawnObject` returns nil and does not call back when its model does not exist or never loads. It handed over object 0
 
 ## [3.17.0] - 2026-12-26
 

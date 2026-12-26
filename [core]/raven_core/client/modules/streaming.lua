@@ -1,6 +1,6 @@
 ESX.Streaming = {}
 
-local MOST_MS <const> = 30000
+local MOST_MS <const> = 60000
 
 --@ A name that does not exist never loads
 local function loads(loaded, name)

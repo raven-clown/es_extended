@@ -575,7 +575,9 @@ end
 function ESX.Game.SpawnObject(object, coords, cb, networked)
     local model = type(object) == "number" and object or joaat(object)
 
-    ESX.Streaming.RequestModel(model)
+    if not ESX.Streaming.RequestModel(model) then
+        return
+    end
 
 	local obj = CreateObject(model, coords.x, coords.y, coords.z, networked == nil or networked, false, true)
 	return cb and cb(obj) or obj
@@ -654,6 +656,13 @@ function ESX.Game.SpawnVehicle(vehicleModel, coords, heading, cb, networked)
 
         RequestCollisionAtCoord(vector.x, vector.y, vector.z)
         awaitCollision(vehicle)
+        if not DoesEntityExist(vehicle) then
+            local why = ("The vehicle ^5%s^7 was gone before it was ready"):format(model)
+            if promise then
+                return promise:reject(why)
+            end
+            error(why)
+        end
 
         if promise then
             promise:resolve(vehicle)

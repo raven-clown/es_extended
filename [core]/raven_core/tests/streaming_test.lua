@@ -87,3 +87,38 @@ test("a_teleport_goes_on_without_the_ground_and_after_the_entity_is_gone", funct
     ESX.Game.Teleport(8, { x = 1, y = 2, z = 3 }, function() done = done + 1 end)
     eq({ done, world.waits - before <= 1 }, { 2, true })
 end)
+
+test("an_object_without_its_model_is_not_made", function()
+    game()
+    local made, called = 0, false
+    CreateObject = function() made = made + 1 return 0 end
+    eq({ ESX.Game.SpawnObject("missing", { x = 1, y = 2, z = 3 }, function() called = true end) }, {})
+    eq({ made, called }, { 0, false })
+    HasModelLoaded = function() return true end
+    CreateObject = function() return 44 end
+    eq(ESX.Game.SpawnObject("chair", { x = 1, y = 2, z = 3 }), 44)
+end)
+
+local function vehicles()
+    game()
+    HasModelLoaded = function() return true end
+    CreateVehicle = function() return 9 end
+    vec = vector3
+    ESX.IsFunctionReference = function(fn) return type(fn) == "function" end
+    CreateThread = function(run) run() end
+    for _, name in ipairs({ "SetVehicleHasBeenOwnedByPlayer", "SetVehicleNeedsToBeHotwired", "SetModelAsNoLongerNeeded", "SetVehRadioStation", "SetNetworkIdCanMigrate", "SetEntityAsMissionEntity" }) do
+        _G[name] = function() end
+    end
+    NetworkGetNetworkIdFromEntity = function() return 1 end
+end
+
+test("a_vehicle_that_was_deleted_meanwhile_is_not_handed_over", function()
+    vehicles()
+    local got
+    ESX.Game.SpawnVehicle("adder", { x = 1, y = 2, z = 3 }, 0.0, function(vehicle) got = vehicle end)
+    eq(got, 9)
+    got = nil
+    HasCollisionLoadedAroundEntity = function() world.gone[9] = true return false end
+    local ok = pcall(ESX.Game.SpawnVehicle, "adder", { x = 1, y = 2, z = 3 }, 0.0, function(vehicle) got = vehicle end)
+    eq({ ok, got }, { false, nil })
+end)
