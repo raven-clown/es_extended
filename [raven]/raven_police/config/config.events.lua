@@ -31,6 +31,8 @@ Config.EventRoute = {
 --@   raven_police:jailed       (identifier, playerId, minutes, by)
 --@   raven_police:released     (identifier, playerId, how, by)  how is "time", "officer" or "script", playerId nil for who is away
 --@   raven_police:wanted       (entry, on)                     entry = { kind, identifier, name, reason, at, till, by, byName }, off when it ended
+--@   raven_police:curfew       (area, on, playerId)            area is what getCurfews answers for one, playerId nil without an officer
 --@ On the client:
 --@   raven_police:state        (true or false)                 the own player got handcuffs or lost them
 --@   raven_police:prisoner     (true or false)                 the own player went to jail or left it
+--@   raven_police:inCurfew     (name or false)                 the own player walked into a curfew or out of it

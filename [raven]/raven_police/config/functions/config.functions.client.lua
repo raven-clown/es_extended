@@ -40,6 +40,22 @@ Config.Hooks.StopProgress = function()
     end
 end
 
+--@ Seconds that run down. what is "chase" or "curfew", options = { title, text, seconds }. Return true when something of yours shows it,
+--@ false shows the card of raven_police
+Config.Hooks.Countdown = function(what, options)
+    if what == "chase" and GetResourceState("raven_notify") == "started" then
+        return exports.raven_notify:countdown({ id = "police_" .. what, title = options.title, text = options.text, seconds = options.seconds, kind = "warning", icon = "car" }) ~= nil
+    end
+    return false
+end
+
+--@ It is over or was stopped. Only for what Countdown showed itself
+Config.Hooks.StopCountdown = function(what)
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:stopCountdown("police_" .. what)
+    end
+end
+
 --@ The window of the agency, nil hides the entry in the menu
 Config.Hooks.OpenAgency = function()
     exports.raven_agency:open()
@@ -66,4 +82,8 @@ end
 
 --@ The own player went to jail or left it
 Config.Hooks.OnJailed = function(on)
+end
+
+--@ The own player walked into a curfew or out of it. name is what it is called, false outside of all of them
+Config.Hooks.OnCurfew = function(name)
 end

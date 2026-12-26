@@ -57,7 +57,20 @@ local function boot(change)
     C = {
         events = {}, nui = {}, commands = {}, keys = {}, sent = {}, page = {}, told = {}, blocked = {}, bars = {}, played = 0, disabled = 0,
         started = { raven_inventory = true, raven_phone = true, raven_hold = true }, players = {}, vehicles = {}, kvp = {}, pressed = {},
+        x = 0, blips = {}, drawn = 0, counting = {},
     }
+    AddBlipForRadius = function(x, _, _, radius)
+        C.blips[#C.blips + 1] = { x = x, radius = radius }
+        return #C.blips
+    end
+    AddBlipForCoord = function(x)
+        C.blips[#C.blips + 1] = { x = x }
+        return #C.blips
+    end
+    RemoveBlip = function(blip) C.blips[blip].gone = true end
+    SetBlipColour, SetBlipAlpha, SetBlipSprite, SetBlipScale, SetBlipAsShortRange = nothing, nothing, nothing, nothing, nothing
+    BeginTextCommandSetBlipName, AddTextComponentSubstringPlayerName, EndTextCommandSetBlipName = nothing, nothing, nothing
+    DrawMarker = function() C.drawn = C.drawn + 1 end
     GetCurrentResourceName = function() return "raven_police" end
     GetGameTimer = function() return now end
     CreateThread = function(fn) resume(coroutine.create(fn)) end
@@ -113,9 +126,14 @@ local function boot(change)
     GetPlayerFromServerId = function(id) return C.players[id - 10] and id - 10 or -1 end
     GetEntityCoords = function(entity)
         local one = C.players[entity - 1000] or C.vehicles[entity]
-        return one and at(one.x) or at(0)
+        return one and at(one.x) or at(C.x)
     end
-    IsPedInAnyVehicle = function(ped) return (C.players[ped - 1000] or {}).car ~= nil end
+    IsPedInAnyVehicle = function(ped)
+        if ped == 1000 then
+            return C.driving == true
+        end
+        return (C.players[ped - 1000] or {}).car ~= nil
+    end
     GetVehiclePedIsIn = function(ped) return (C.players[ped - 1000] or {}).car or 0 end
     Player = function(id) return { state = { cuffed = (C.players[id - 10] or {}).cuffed } } end
     GetGamePool = function()
@@ -162,6 +180,11 @@ local function boot(change)
                     return not C.cancelled
                 end,
                 cancelProgress = function() C.cancelled = true end,
+                countdown = function(_, options)
+                    C.counting[#C.counting + 1] = options
+                    return options.id
+                end,
+                stopCountdown = function(_, id) C.stopped = id end,
             }
         end,
     })
@@ -172,13 +195,14 @@ local function boot(change)
         "raven_police/config/config.locale.lua", "raven_police/config/config.events.lua", "raven_police/config/config.features.lua", "raven_police/config/config.jobs.lua",
         "raven_police/config/config.cuffs.lua", "raven_police/config/config.actions.lua", "raven_police/config/config.board.lua",
         "raven_police/config/config.charges.lua", "raven_police/config/config.jail.lua", "raven_police/config/config.records.lua",
+        "raven_police/config/config.curfew.lua",
     }) do
         load_module(path)
     end
     if change then
         change()
     end
-    for _, path in ipairs({ "features", "rights", "wire", "settings", "book" }) do
+    for _, path in ipairs({ "features", "rights", "wire", "settings", "book", "ring" }) do
         load_module(("raven_police/shared/domain/%s.lua"):format(path))
     end
     Config.FrameworkLoaded = function() return true end
@@ -190,10 +214,15 @@ local function boot(change)
     end
     Config.FrameworkMenuOpen = function() return C.menu ~= nil end
     Config.FrameworkMenuClose = function() C.menu = nil end
+    Config.FrameworkInput = function(_, _, submit)
+        C.typed = submit
+        return C.dialog ~= false
+    end
+    Config.FrameworkInputClose = function() C.typed = nil end
     load_module("raven_police/config/functions/config.functions.client.lua")
     Config.Hooks.Notify = function(_, _, code) C.told[#C.told + 1] = code end
     C.started.raven_notify = true
-    for _, path in ipairs({ "me", "keys", "screen", "people", "cuffs", "alerts", "window", "card", "jail", "actions", "menu", "main" }) do
+    for _, path in ipairs({ "me", "keys", "screen", "people", "cuffs", "alerts", "window", "card", "jail", "count", "curfew", "actions", "menu", "main" }) do
         load_module(("raven_police/client/%s.lua"):format(path))
     end
     TriggerEvent("onClientResourceStart", "raven_police")
@@ -262,7 +291,7 @@ end
 
 test("getActions has what the job may do, in the order of the menu, and nothing off duty", function()
     boot()
-    eq(ids(exported.getActions()), "card cuff escort vehicle search owner impound board")
+    eq(ids(exported.getActions()), "card cuff escort vehicle search owner impound curfew board")
     job("council", 0, true)
     eq(ids(exported.getActions()), "card escort search")
     job("police", 2, false)
@@ -278,7 +307,7 @@ test("what is off or needs a resource that is not running is not in the list", f
         end
     end)
     C.started.raven_hold, C.started.raven_inventory = nil, nil
-    eq(ids(exported.getActions()), "card cuff vehicle impound")
+    eq(ids(exported.getActions()), "card cuff vehicle impound curfew")
     eq({ exported.act("owner"), exported.openBoard(), C.commands.cases == nil }, { false, false, true })
 end)
 
@@ -629,12 +658,12 @@ test("in jail: a card that counts, everything of the job is closed, and it all e
     eq({ exported.act("card"), exported.openMenu(), exported.openBoard() }, { false, false, false })
     C.paused = true
     run(60000)
-    eq({ exported.getJailTime(), shown("jailHidden"), (select(2, shown("jailHidden"))) }, { 540, true, 1 })
+    eq({ exported.getJailTime(), shown("behind"), (select(2, shown("behind"))) }, { 540, true, 1 })
     fire("jail", PoliceWire.jail.pack({ place = 1, left = 300, total = 900, charges = { 4 } }))
     eq({ exported.getJailTime(), told }, { 300, { true } })
     fire("jail", false)
     run(1000)
-    eq({ shown("jail"), shown("jailHidden"), exported.isJailed(), told, #threads }, { false, false, false, { true, false }, 0 })
+    eq({ shown("jail"), shown("behind"), exported.isJailed(), told, #threads }, { false, false, false, { true, false }, 0 })
 end)
 
 test("the server moved the player: dark and still until the ground is there, and never stuck", function()
@@ -651,6 +680,126 @@ test("the server moved the player: dark and still until the ground is there, and
     fire("moved", 400.0, 0.0, 45.0, 180.0)
     run(10000)
     eq({ C.stood, C.dark, C.frozen, #threads }, { { 400.0, 0.0 }, false, false, 0 })
+end)
+
+local function ring(id, x, more)
+    local row = { id = id, x = x, y = 0, z = 0, radius = 50, left = 1800 }
+    for key, value in pairs(more or {}) do
+        row[key] = value
+    end
+    return PoliceWire.curfew.pack(row)
+end
+
+local function gone()
+    local count = 0
+    for _, blip in ipairs(C.blips) do
+        count = count + (blip.gone and 1 or 0)
+    end
+    return count
+end
+
+test("a curfew: a circle on the map, the edge only from close by, and 15 seconds to leave", function()
+    boot()
+    C.x = 3000
+    fire("curfew", ring(1, 0, { name = "Harbour" }))
+    run(30000)
+    eq({ #C.blips, C.drawn, (sent("ring")), exported.inCurfew() }, { 2, 0, 0, false })
+    C.x = 80
+    run(6000)
+    eq({ C.drawn > 0, (sent("ring")) }, { true, 0 })
+    C.x = 45
+    run(600)
+    eq({ select(2, sent("ring")), exported.inCurfew() }, { { "ring", PoliceWire.CURFEWS.inside, 1 }, "Harbour" })
+    fire("leave", 1)
+    eq({ (shown("count")), #C.counting }, { { what = "curfew", seconds = 15 }, 0 })
+    run(14000)
+    eq({ (select(2, shown("countOver"))), #C.told }, { 0, 0 })
+    run(1500)
+    eq({ (shown("countOver")), C.told }, { "curfew", { "curfew_inside" } })
+    fire("curfewOver", 1)
+    run(6000)
+    eq({ C.told, exported.inCurfew(), gone(), #threads }, { { "curfew_inside", "curfew_over" }, false, 2, 0 })
+end)
+
+test("whoever leaves in time reads nothing, and walking in again starts over", function()
+    boot()
+    fire("curfews", { ring(1, 0), ring(2, 500) })
+    run(100)
+    fire("leave", 1)
+    run(5000)
+    C.x = 200
+    run(5000)
+    eq({ (shown("countOver")), C.told, exported.inCurfew() }, { "curfew", {}, false })
+    run(20000)
+    eq(C.told, {})
+    C.x = 500
+    run(5000)
+    eq({ sent("ring"), exported.inCurfew() }, { 2, "Alta Street" })
+    fire("leave", 1)
+    eq((select(2, shown("count"))), 1)
+    fire("curfewOver", 1)
+    fire("curfewOver", 2)
+    fire("curfewOver", 2)
+    run(6000)
+    eq(#threads, 0)
+end)
+
+test("without the map, the edge and the warning none of it is there", function()
+    boot(function()
+        Config.Features.curfew = { map = false, edge = false, warn = false }
+    end)
+    fire("curfew", ring(1, 0))
+    run(3000)
+    eq({ #C.blips, C.drawn, (sent("ring")), exported.inCurfew() }, { 0, 0, 0, "Alta Street" })
+    fire("curfewOver", 1)
+    run(6000)
+    eq({ #C.told, #threads }, { 0, 0 })
+end)
+
+test("the menu of the curfews: a size, a name, and ending one", function()
+    boot()
+    eq(exported.act("curfew"), true)
+    eq({ C.menu.elements[1].value, C.menu.elements[1].options[1], #C.menu.elements }, { 2, "20 m", 1 })
+    C.submit(4, nil, C.menu.elements[1])
+    C.typed("Pier")
+    eq(select(2, sent("ring")), { "ring", PoliceWire.CURFEWS.start, 5, "Pier" })
+    C.dialog = false
+    exported.act("curfew")
+    C.submit(0, nil, C.menu.elements[1])
+    eq(select(2, sent("ring")), { "ring", PoliceWire.CURFEWS.start, 1 })
+    fire("curfew", ring(7, 3000, { name = "Pier" }))
+    exported.act("curfew")
+    eq({ C.menu.elements[2].label, C.menu.elements[2].right }, { "Pier", "30 min" })
+    C.submit(7, nil, C.menu.elements[2])
+    C.submit("end")
+    eq(select(2, sent("ring")), { "ring", PoliceWire.CURFEWS.stop, 7 })
+    exported.act("curfew")
+    job("police", 0, true)
+    eq({ C.menu, exported.act("curfew") }, { nil, false })
+    exported.openMenu()
+    fire("curfewOver", 7)
+    run(6000)
+    eq(#threads, 0)
+end)
+
+test("the key of the handcuffs in a vehicle starts the countdown, on foot it stays the key of the handcuffs", function()
+    boot()
+    C.players[1] = { x = 1 }
+    C.commands.cuff()
+    eq((select(2, sent("do")))[2], PoliceWire.DOES.cuff)
+    run(5000)
+    C.driving = true
+    C.commands.cuff()
+    eq((select(2, sent("do")))[2], PoliceWire.DOES.chase)
+    fire("chase")
+    eq({ #C.counting, C.counting[1].seconds, (select(2, shown("count"))) }, { 1, 10, 0 })
+    run(11000)
+    eq({ C.stopped, #threads }, { "police_chase", 0 })
+    C.started.raven_notify = nil
+    fire("chase")
+    eq((shown("count")), { what = "chase", seconds = 10 })
+    run(11000)
+    eq({ (shown("countOver")), #threads }, { "chase", 0 })
 end)
 
 test("nothing runs for somebody who only walks around", function()

@@ -2,6 +2,19 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-26
+
+In a config you already changed:
+- Add the rights `curfew` and `chase` to `Config.Jobs` in `config/config.jobs.lua`, nobody has them by themselves
+- Copy the new texts of `config/config.locale.lua`
+
+### Added
+- Curfews, opened from the menu around the officer in the sizes of `config/config.curfew.lua`, with a name or called like the street. 15 at once at most, and each ends by itself after 30 minutes
+- The circle of a curfew on the map, its edge in the world for who is close to it, and 15 seconds to leave for who walks in
+- The countdown to stop a vehicle: the key of the handcuffs in a vehicle, and everybody within 20 meters counts down together. It shows in raven_notify, or in a card without it
+- The entry `curfew` for `getActions` and `act`
+- Exports `inCurfew`, `getCurfews`, `startCurfew` and `stopCurfew`, events and hooks for all of it
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

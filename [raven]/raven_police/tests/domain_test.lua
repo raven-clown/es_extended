@@ -1,5 +1,5 @@
 load_module("raven_lib/shared/domain/row.lua")
-for _, name in ipairs({ "features", "rights", "wire", "settings", "book", "rules", "pile", "charges", "term" }) do
+for _, name in ipairs({ "features", "rights", "wire", "settings", "book", "rules", "pile", "charges", "term", "ring" }) do
     load_module(("raven_police/shared/domain/%s.lua"):format(name))
 end
 vector3 = function(x, y, z)
@@ -18,7 +18,7 @@ end
 
 local function defaults()
     Config = nil
-    for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records", "curfew" }) do
         load_module(("raven_police/config/config.%s.lua"):format(name))
     end
     return Config
@@ -30,6 +30,26 @@ test("the config it comes with has no mistake", function()
         list[#list + 1] = what .. " " .. text
     end)
     eq(list, {})
+end)
+
+test("ring: the gap to the edge, above and below too, and how long nobody has to look", function()
+    local ring = { x = 100.0, y = 0.0, z = 30.0, radius = 50 }
+    local function gap(x, z)
+        return PoliceRing.gap(ring, { x = x, y = 0.0, z = z }, 80)
+    end
+    eq({ gap(100.0, 30.0), gap(150.0, 30.0), gap(170.0, 30.0), gap(100.0, 130.0) }, { -50.0, 0.0, 20.0, 20.0 })
+    eq({ PoliceRing.rest(20, 100, 500, 5000), PoliceRing.rest(200, 100, 500, 5000), PoliceRing.rest(9000, 100, 500, 5000) }, { 500, 2000, 5000 })
+end)
+
+test("curfew: the settings that come with it are good, and mistakes are said", function()
+    local config, list, say = defaults(), heard()
+    local rule = PoliceSettings.read(config, say).curfew
+    eq({ #list, rule.sizes, rule.usual, rule.most, rule.exempt.police }, { 0, { 20, 40, 60, 80, 100, 150 }, 3, 15, true })
+    config.Curfew.sizes = { 2, "wide", 30 }
+    config.Curfew.usual, config.Curfew.most = 7, 900
+    config.Chase.seconds = "soon"
+    local settings = PoliceSettings.read(config, say)
+    eq({ settings.curfew.sizes, settings.curfew.usual, settings.curfew.most, settings.chase.seconds, #list >= 4 }, { { 30 }, 1, 15, 10, true })
 end)
 
 test("places: a center that knows no w is read, and one that is wrong is said", function()

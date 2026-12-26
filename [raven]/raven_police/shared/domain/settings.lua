@@ -256,6 +256,8 @@ local function spot(value)
     return out
 end
 
+Settings.spot = spot
+
 --@ Where prisoners go, in their order
 local function places(say, raw)
     local out, byId = {}, {}
@@ -329,6 +331,49 @@ local function wanted(say, raw)
     return { reason = whole(say, "Config.Wanted.reason", raw.reason, 3, 0, 50), days = days, usual = usual, jailed = raw.jailed ~= false }
 end
 
+local function curfew(say, config)
+    local raw = tableOf(say, "Config.Curfew", config.Curfew)
+    local sizes = {}
+    for _, value in ipairs(raw.sizes == nil and { 20, 40, 60, 80, 100, 150 } or tableOf(say, "Config.Curfew.sizes", raw.sizes)) do
+        local meters = tonumber(value)
+        if meters and meters >= 5 and meters <= 1000 and #sizes < 20 then
+            sizes[#sizes + 1] = meters
+        else
+            say("Config.Curfew.sizes: %s is no radius from 5 to 1000 meters", tostring(value))
+        end
+    end
+    if #sizes == 0 then
+        sizes = { 60 }
+    end
+    local usual = 1
+    for i, meters in ipairs(sizes) do
+        usual = meters == raw.usual and i or usual
+    end
+    local look, edge = tableOf(say, "Config.Curfew.map", raw.map), tableOf(say, "Config.Curfew.edge", raw.edge)
+    local color, given = { 10, 175, 251, 70 }, tableOf(say, "Config.Curfew.edge.color", edge.color)
+    for i = 1, 4 do
+        color[i] = whole(say, ("Config.Curfew.edge.color[%d]"):format(i), given[i], color[i], 0, 255)
+    end
+    return {
+        sizes = sizes, usual = usual, height = number(say, "Config.Curfew.height", raw.height, 80, 1, 5000), most = whole(say, "Config.Curfew.most", raw.most, 15, 1, 50),
+        minutes = whole(say, "Config.Curfew.minutes", raw.minutes, 30, 1, 1440), warn = whole(say, "Config.Curfew.warn", raw.warn, 15, 0, 600),
+        exempt = set(words(say, "Config.Curfew.exempt", raw.exempt, { "police" })), align = text(tableOf(say, "Config.Menu", config.Menu).align, "top-left"),
+        map = {
+            color = whole(say, "Config.Curfew.map.color", look.color, 17, 0, 85), alpha = whole(say, "Config.Curfew.map.alpha", look.alpha, 90, 0, 255),
+            sprite = look.sprite ~= false and whole(say, "Config.Curfew.map.sprite", look.sprite, 60, 0, 2000) or nil, scale = number(say, "Config.Curfew.map.scale", look.scale, 0.8, 0.1, 3),
+        },
+        edge = { near = number(say, "Config.Curfew.edge.near", edge.near, 40, 5, 300), height = number(say, "Config.Curfew.edge.height", edge.height, 24, 1, 200), color = color },
+    }
+end
+
+local function chase(say, raw)
+    raw = tableOf(say, "Config.Chase", raw)
+    return {
+        seconds = whole(say, "Config.Chase.seconds", raw.seconds, 10, 1, 120), distance = number(say, "Config.Chase.distance", raw.distance, 20, 1, 200),
+        pause = whole(say, "Config.Chase.pause", raw.pause, 30, 0, 3600),
+    }
+end
+
 ---@param config table Config
 ---@param say fun(text: string, ...: any)
 ---@return table
@@ -350,6 +395,8 @@ function Settings.read(config, say)
         placeOf = prisonOf,
         records = { found = whole(say, "Config.Records.found", records.found, 30, 5, 60), page = whole(say, "Config.Records.page", records.page, 40, 20, 100) },
         wanted = wanted(say, config.Wanted),
+        curfew = curfew(say, config),
+        chase = chase(say, config.Chase),
         jobs = Rights.read(config.Jobs, say),
         duty = config.Duty ~= false,
         report = number(say, "Config.Report", config.Report, 40, 0, 100000),

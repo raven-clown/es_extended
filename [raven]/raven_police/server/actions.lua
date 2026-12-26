@@ -16,6 +16,7 @@ local busy, cars = {}, {}
 --@ Which right of Config.Jobs each of them needs
 local RIGHT <const> = {
     card = "card", cuff = "cuff", uncuff = "cuff", escort = "escort", enter = "vehicle", exit = "vehicle", search = "search", owner = "owner", impound = "impound",
+    chase = "chase",
 }
 
 local function name(playerId)
@@ -428,6 +429,38 @@ function RUN.impound(officerId, _, netId)
     end
     Config.FrameworkNotify(officerId, "impounded", "success")
     told(officerId, "impound", plate, "Impound", ("%s impounded %s"):format(name(officerId), plate))
+    return true
+end
+
+--@ { ["v" .. entity] = ms, ["p" .. playerId] = ms } until when neither the vehicle nor the officer starts another countdown
+local rests = {}
+
+---@return boolean
+local function resting(officerId, vehicle)
+    local ms = GetGameTimer()
+    for key, till in pairs(rests) do
+        if till <= ms then
+            rests[key] = nil
+        end
+    end
+    return rests["v" .. vehicle] ~= nil or rests["p" .. officerId] ~= nil
+end
+
+function RUN.chase(officerId)
+    local rule, me = settings.chase, nil
+    local ok, no = agreed(officerId, "chase", nil, function()
+        me = People.look(officerId)
+        return me and (Rules.chase(me) or resting(officerId, me.vehicle) and "chase_early" or nil) or not me and "not_now" or nil
+    end)
+    if not ok then
+        return false, no
+    end
+    local till = GetGameTimer() + rule.pause * 1000
+    rests["v" .. me.vehicle], rests["p" .. officerId] = till, till
+    for _, playerId in ipairs(People.around(me, rule.distance)) do
+        TriggerClientEvent("raven_police:chase", playerId)
+    end
+    told(officerId, "chase", nil, "Chase", ("%s told a vehicle to stop"):format(name(officerId)))
     return true
 end
 

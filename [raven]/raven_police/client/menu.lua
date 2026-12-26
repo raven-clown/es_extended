@@ -23,6 +23,9 @@ local function rows()
         local right = nil
         if action.id == "cuff" and features.cuff.key then
             right = Keys.label("cuff")
+        elseif action.id == "curfew" then
+            local count = PoliceCurfewClient.count()
+            right = count > 0 and L.curfew_open:format(count) or nil
         elseif action.id == "board" then
             local count = Me.may("board") and PoliceAlerts.waiting() or 0
             right = count > 0 and L.menu_waiting:format(count) or Keys.label("board")
@@ -69,10 +72,8 @@ if features.menu then
     Keys.add("menu", L.key_menu, look.command, look.key, Menu.open)
 end
 
-if features.cuff and features.cuff.key then
-    Keys.add("cuff", L.key_cuff, (Config.Cuffs or {}).command, (Config.Cuffs or {}).key, function()
-        Actions.run("cuff")
-    end)
+if features.cuff and features.cuff.key or features.chase then
+    Keys.add("cuff", L.key_cuff, (Config.Cuffs or {}).command, (Config.Cuffs or {}).key, Actions.key)
 end
 
 Me.onChange(function()

@@ -88,6 +88,25 @@ Config.Locale = {
     owner_watch = "Officers look out for %s",
     not_wanted = "Nobody looks for them any more",
 
+    --@ Curfew
+    curfew_on = "Curfew over %d m, it ends in %d minutes",
+    curfew_off = "The curfew is over",
+    curfew_full = "There are too many curfews already",
+    curfew_gone = "This curfew is over already",
+    curfew_inside = "You are in a curfew, get out of here",
+    curfew_over = "The curfew here is over",
+    curfew_start = "New around you",
+    curfew_size = "%d m",
+    curfew_name = "Name, empty for the street",
+    curfew_left = "%d min",
+    curfew_end = "End it",
+    curfew_open = "%d open",
+    curfew_map = "Curfew: %s",
+
+    --@ The countdown for a vehicle
+    no_seat = "Sit in a vehicle for that",
+    chase_early = "Wait a moment before the next countdown",
+
     --@ The menu
     menu_title = "Police",
     menu_card = "Identity card",
@@ -97,6 +116,7 @@ Config.Locale = {
     menu_search = "Search",
     menu_owner = "Owner of the vehicle",
     menu_impound = "Impound the vehicle",
+    menu_curfew = "Curfew",
     menu_board = "Cases",
     --@ The same entry for a rank that does not see the cases
     menu_records = "Records and prisoners",
@@ -105,7 +125,7 @@ Config.Locale = {
 
     --@ In the key settings of the game
     key_menu = "Police: menu",
-    key_cuff = "Police: handcuffs",
+    key_cuff = "Police: handcuffs, in a vehicle the countdown to stop",
     key_board = "Police: cases",
     key_hold = "Police: hold to take a case",
 
@@ -276,6 +296,12 @@ Config.Locale = {
 
         --@ The card of a prisoner
         in_jail = "In jail",
+
+        --@ The cards that count down
+        chase_title = "Stop the vehicle",
+        chase_text = "The police tells you to stop",
+        curfew_title = "Curfew",
+        curfew_text = "Leave the area within",
 
         born = "Born",
         body = "Sex, height",

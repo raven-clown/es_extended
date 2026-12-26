@@ -12,8 +12,8 @@ end
 Config.Hooks.Cuffed = function(targetId, on, officerId)
 end
 
---@ Before everything else in the menu. what is "card", "escort", "enter" (into a vehicle), "exit", "search", "owner" or "impound",
---@ target the player id, or the plate for "owner" and "impound"
+--@ Before everything else in the menu. what is "card", "escort", "enter" (into a vehicle), "exit", "search", "owner", "impound" or
+--@ "chase", target the player id, the plate for "owner" and "impound", and nil for "chase"
 Config.Hooks.WillAct = function(officerId, what, target)
     return true
 end
@@ -61,6 +61,15 @@ end
 
 --@ Officers look for somebody from now on, or not any more. entry = { kind = "warrant" or "watch", identifier, name, reason, at, till, by, byName }
 Config.Hooks.Wanted = function(entry, on)
+end
+
+--@ Before an officer starts a curfew. area = { coords, radius, name = nil without one }
+Config.Hooks.WillCurfew = function(officerId, area)
+    return true
+end
+
+--@ A curfew started or ended. area is what getCurfews answers for one, officerId is nil for a script and for the end of the time
+Config.Hooks.Curfew = function(area, on, officerId)
 end
 
 --@ True when the player is down

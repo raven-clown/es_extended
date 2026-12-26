@@ -69,6 +69,12 @@ exports("isJailed", function()
     return PoliceJailClient.is()
 end)
 
+--@ The curfew the own player is in
+---@return string|false name
+exports("inCurfew", function()
+    return PoliceCurfewClient.inside() or false
+end)
+
 ---@return integer seconds the own player still has, 0 for who is free
 exports("getJailTime", function()
     return PoliceJailClient.left()

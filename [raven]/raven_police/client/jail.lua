@@ -7,7 +7,6 @@ local Jail, Me, Screen, Wire = PoliceJailClient, PoliceMe, PoliceScreen, PoliceW
 local features <const>, places <const> = Me.book.features, Me.book.settings.places
 --@ ms the ground is waited for, and how long the picture takes to go and to come back
 local GROUND_MS <const>, OUT_MS <const>, IN_MS <const> = 6000, 150, 500
-local PAUSE_MS <const> = 500
 
 --@ GetGameTimer when the time is over, nil for who is free
 local ends = nil
@@ -23,24 +22,6 @@ function Jail.left()
     return ends and math.max(0, math.ceil((ends - GetGameTimer()) / 1000)) or 0
 end
 
---@ The card goes away behind the map and the settings of the game. Only runs in jail
-local function hide()
-    CreateThread(function()
-        local paused = false
-        while ends do
-            local pause = IsPauseMenuActive() and true or false
-            if pause ~= paused then
-                paused = pause
-                Screen.send("jailHidden", paused)
-            end
-            Wait(PAUSE_MS)
-        end
-        if paused then
-            Screen.send("jailHidden", false)
-        end
-    end)
-end
-
 ---@param now table|nil { place, left, total, charges }
 function Jail.set(now)
     local before = ends ~= nil
@@ -50,9 +31,7 @@ function Jail.set(now)
     ends = now and GetGameTimer() + now.left * 1000 or nil
     if features.jail and features.jail.card then
         Screen.send("jail", now and { place = places[now.place] and places[now.place].label or tostring(now.place), left = now.left, total = now.total, charges = now.charges } or false)
-    end
-    if ends and not before and features.jail and features.jail.card then
-        hide()
+        Screen.behind("jail", ends ~= nil)
     end
     if before ~= (ends ~= nil) then
         TriggerEvent("raven_police:prisoner", ends ~= nil)

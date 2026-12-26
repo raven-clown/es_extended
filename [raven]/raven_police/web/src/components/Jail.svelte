@@ -33,9 +33,7 @@
 
 <style>
   .jail {
-    position: absolute;
-    left: calc(50% - 165 * var(--u));
-    top: calc(28 * var(--u));
+    position: relative;
     display: flex;
     align-items: center;
     gap: calc(16 * var(--u));

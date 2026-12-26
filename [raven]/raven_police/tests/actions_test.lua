@@ -299,7 +299,7 @@ end)
 
 test("every action that is off is refused", function()
     scene(function(config)
-        for _, name in ipairs({ "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board", "charge", "jail", "records" }) do
+        for _, name in ipairs({ "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board", "charge", "jail", "records", "curfew", "chase" }) do
             config.Features[name] = false
         end
     end)
@@ -309,6 +309,7 @@ test("every action that is off is refused", function()
         W.act(1, code, 2, 5000)
         eq(W.told(1), "not_now")
     end
+    eq({ W.events["raven_police:ring"], W.out.inCurfew(vector3(0.0, 0.0, 0.0)) }, { nil, false })
     eq({ W.events["raven_police:op"], W.out.addCase("call", vector3(0.0, 0.0, 0.0)) }, { nil, false, "the feature board is off" })
     clean()
 end)

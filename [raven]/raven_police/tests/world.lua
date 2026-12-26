@@ -959,12 +959,12 @@ local function database()
 end
 
 local SHARED <const> = { "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua" }
-for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records" }) do
+for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records", "curfew" }) do
     SHARED[#SHARED + 1] = ("raven_police/config/config.%s.lua"):format(name)
 end
-local DOMAIN <const> = { "features", "rights", "wire", "settings", "book" }
+local DOMAIN <const> = { "features", "rights", "wire", "settings", "book", "ring" }
 local SERVER <const> = {
-    "writer", "numbers", "officers", "people", "cuffs", "wanted", "actions", "cases", "history", "fees", "jail", "charge", "records", "pages", "board", "exports", "main",
+    "writer", "numbers", "officers", "people", "cuffs", "wanted", "actions", "cases", "history", "fees", "jail", "curfew", "charge", "records", "pages", "board", "exports", "main",
 }
 
 ---@param change nil|fun(config: table)

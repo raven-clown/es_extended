@@ -16,6 +16,36 @@ function Screen.send(action, value)
     end
 end
 
+local PAUSE_MS <const> = 500
+--@ What is on the screen for longer: { [what] = true }
+local shown, looking = {}, false
+
+--@ The cards with a time go away behind the map and the settings of the game. Only runs while there is one
+---@param what string
+---@param on boolean
+function Screen.behind(what, on)
+    shown[what] = on or nil
+    if looking or not on then
+        return
+    end
+    looking = true
+    CreateThread(function()
+        local paused = false
+        while next(shown) do
+            local pause = IsPauseMenuActive() and true or false
+            if pause ~= paused then
+                paused = pause
+                Screen.send("behind", paused)
+            end
+            Wait(PAUSE_MS)
+        end
+        looking = false
+        if paused then
+            Screen.send("behind", false)
+        end
+    end)
+end
+
 --@ What the page has to know once
 local function config()
     local features, settings = Me.book.features, Me.book.settings

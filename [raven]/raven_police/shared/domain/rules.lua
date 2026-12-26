@@ -43,6 +43,18 @@ function Rules.charge(me, other, gap, most, cuffed)
     end
 end
 
+--@ An officer who tells a vehicle to stop
+---@return string|nil why
+function Rules.chase(me)
+    if me.dead then
+        return "you_dead"
+    elseif me.cuffed then
+        return "you_in_cuffs"
+    elseif not me.vehicle then
+        return "no_seat"
+    end
+end
+
 --@ Whether they can not run from the handcuffs
 ---@param needs table { hands, fallen, stunned } what is enough
 ---@param state table the same, what is true right now
