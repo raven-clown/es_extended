@@ -40,6 +40,7 @@ Config.Categories = {
     market = { webhook = "raven_logs_market", color = "lightgreen", discord = false, keep = 90 },
     ambulance = { webhook = "raven_logs_ambulance", color = "red", discord = false, keep = 90 },
     hold = { webhook = "raven_logs_hold", color = "blue", discord = false, keep = 30 },
+    battleworld = { webhook = "raven_logs_battleworld", color = "blue", discord = false, keep = 90 },
     agency = { webhook = "raven_logs_agency", color = "blue", discord = false, keep = 180 },
     police = { webhook = "raven_logs_police", color = "blue", discord = false, keep = 180 },
     council = { webhook = "raven_logs_council", color = "yellow", discord = false, keep = 180 },

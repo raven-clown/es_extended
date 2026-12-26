@@ -1,0 +1,137 @@
+import { app } from "./store.svelte.js";
+import { fetchNui } from "./nui.js";
+import { draftOf, keepOf, termsOf } from "./rooms.js";
+
+// The window. rooms is { [code]: room }, view is the page in front
+export const desk = $state({
+  open: false, council: false, gangsHere: true, me: { gangs: [], citizen: false, inside: null }, rooms: {}, view: "rooms", seen: null, crew: {}, gangs: null, stories: {}, sets: [], log: null, draft: null, busy: false, now: 0,
+});
+
+const KEPT = "raven_battleworld_room";
+let ticker = 0;
+
+export const ask = (name, ...values) => fetchNui("do", [app.config.actions[name], ...values]);
+
+function clock() {
+  desk.now = performance.now();
+}
+
+const stamp = (room, now) => ({ ...room, till: now + (room.left ?? 0) });
+
+function kept() {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT));
+  } catch {
+    return null;
+  }
+}
+
+export function look(code) {
+  desk.seen = code;
+  if (code) ask("look", code);
+}
+
+export function to(view) {
+  if (view === "create" && !desk.draft) desk.draft = draftOf(app.config, kept(), desk.gangsHere);
+  if (view === "create" && !desk.gangs && desk.gangsHere) ask("gangs");
+  if (view === "limits") ask("lock");
+  desk.view = view;
+}
+
+export function join(code, side, password) {
+  if (desk.busy) return;
+  desk.busy = true;
+  setTimeout(() => (desk.busy = false), 1500);
+  ask("join", code, side ?? 0, password || undefined);
+}
+
+export function create() {
+  if (desk.busy) return;
+  desk.busy = true;
+  setTimeout(() => (desk.busy = false), 2500);
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(keepOf(desk.draft)));
+  } catch {
+    // Only this one time then
+  }
+  fetchNui("create", termsOf($state.snapshot(desk.draft)));
+}
+
+export function close() {
+  if (!desk.open) return;
+  TAKE.shut();
+  fetchNui("shut");
+}
+
+const TAKE = {
+  window(value, now) {
+    desk.council = value.council;
+    if (desk.gangsHere !== (value.gang !== false)) desk.draft = null;
+    desk.gangsHere = value.gang !== false;
+    desk.me = { gangs: value.gangs ?? [], citizen: value.citizen, inside: value.inside ?? null };
+    desk.rooms = Object.fromEntries((value.rooms ?? []).map((room) => [room.code, stamp(room, now)]));
+    desk.gangs = null;
+    desk.busy = false;
+    if (desk.me.inside) {
+      desk.seen = desk.me.inside;
+      desk.view = "lobby";
+    } else if (desk.view === "lobby" || !desk.council) desk.view = "rooms";
+    else if (desk.view !== "rooms") to(desk.view);
+    desk.open = true;
+    clearInterval(ticker);
+    ticker = setInterval(clock, 200);
+  },
+  shut() {
+    desk.open = false;
+    clearInterval(ticker);
+  },
+  rooms(value, now) {
+    const rooms = { ...desk.rooms };
+    for (const room of value.rows ?? []) rooms[room.code] = stamp(room, now);
+    for (const code of value.gone ?? []) {
+      delete rooms[code];
+      if (desk.me.inside === code) desk.me.inside = null;
+      if (desk.seen === code && desk.view === "lobby") desk.view = "rooms";
+    }
+    desk.rooms = rooms;
+  },
+  crew: (value) => (desk.crew = { ...desk.crew, [value.code]: { people: value.people, meetings: value.meetings } }),
+  gangs(value) {
+    desk.gangs = value;
+    // Numbers of people change while the page is kept
+    for (const side of ["a", "b"]) if (desk.draft?.[side]) desk.draft[side] = value.find((gang) => gang.id === desk.draft[side].id) ?? null;
+  },
+  story: (value) => (desk.stories = { ...desk.stories, [`${value.a}:${value.b}`]: value.story }),
+  locks(value) {
+    desk.sets = value.sets;
+    desk.log = value.log;
+  },
+  joined(code) {
+    desk.busy = false;
+    if (!code) return;
+    desk.me.inside = code;
+    if (!desk.open) return;
+    look(code);
+    desk.view = "lobby";
+  },
+  created(code) {
+    desk.busy = false;
+    if (!code) return;
+    look(code);
+    desk.view = "lobby";
+  },
+};
+
+export function leaveRoom() {
+  ask("leave");
+  desk.me.inside = null;
+  desk.view = "rooms";
+}
+
+export function take({ action, value }) {
+  if (!TAKE[action]) return false;
+  const now = performance.now();
+  desk.now = now;
+  TAKE[action](value, now);
+  return true;
+}

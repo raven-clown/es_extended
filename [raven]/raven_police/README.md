@@ -59,7 +59,7 @@ These are used when they run, without one its part is gone:
 | [raven_banking](../raven_banking/README.md) | The account cash from fines goes into when raven_billing does not run |
 | [raven_ambulance](../raven_ambulance/README.md) | Who is down, and getting up in jail |
 | [raven_notify](../raven_notify/README.md) | Messages and bars |
-| [raven_logs](../raven_logs/README.md) 1.18.0 | Logs. Without it they go to the Discord logs of the core |
+| [raven_logs](../raven_logs/README.md) 1.19.0 | Logs. Without it they go to the Discord logs of the core |
 
 ## Install
 

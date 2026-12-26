@@ -2,13 +2,21 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
-## [1.18.0] - 2026-12-26
+## [1.19.0] - 2026-12-26
 
 In a config you already changed:
 - Copy the line `police` of `Config.Categories` from `config/config.general.lua` when you use raven_police
 
 ### Added
 - Category `police` for raven_police
+
+## [1.18.0] - 2026-12-26
+
+In a config you already changed:
+- Copy the line `battleworld` of `Config.Categories` from `config/config.general.lua` when you use raven_battleworld
+
+### Added
+- Category `battleworld` for raven_battleworld
 
 ## [1.17.0] - 2026-12-26
 
