@@ -1,5 +1,5 @@
 --@ Every part on its own: true, false, or a table with its options. What is off is gone from the screen, no loop runs for it, and the server
---@ refuses it. Exports for other scripts still work. A table with all of its options off is the same as false
+--@ refuses it. Exports for other scripts still work. A table with all of its options off is the same as false, only the pay goes on by itself
 
 --@ window      the window of the agency
 --@ duty        coming on duty and leaving it. The job needs a line in Config.Duty.Jobs of raven_core, a job without one is always on duty
@@ -19,6 +19,11 @@
 --@
 --@ history     the page with everything that happened, and the last lines of it in the overview
 --@ bank        what is in the account of the agency, and a button that opens raven_banking
+--@
+--@ pay         members are paid out of the account of the agency, see config.pay.lua. Turn off the pay of raven_core for them first
+--@             now        a leader can pay before the time has come
+--@             extras     a leader can add a bonus or a deduction
+--@             rules      a leader can change the rules in the window
 
 Config.Features = {
     window = true,
@@ -35,4 +40,6 @@ Config.Features = {
 
     history = true,
     bank = true,
+
+    pay = false,
 }

@@ -42,11 +42,25 @@ local function close(row)
     end
 end
 
+--@ The latest moment somebody asked up to
+local heard = 0
+
+--@ The time for everything that is written down. Never older than what was answered already, also when the clock of the machine is put back
+---@return integer
+function Fees.moment()
+    return math.max(os.time(), heard)
+end
+
+---@param to integer os.time
+function Fees.heard(to)
+    heard = math.max(heard, to)
+end
+
 --@ An answer that got lost leaves the row in doubt: before anything else happens it is read again
 local function step(row, to, paid, bill)
     paid, bill = paid or row.paid or 0, bill or row.bill or 0
-    row.doubt = true
-    if not Config.DatabaseFee(row.id, row.step, to, paid, bill) then
+    row.doubt = Fees.moment()
+    if not Config.DatabaseFee(row.id, row.step, to, paid, bill, row.doubt) then
         return false
     end
     row.step, row.paid, row.bill, row.doubt = to, paid, bill, nil
@@ -54,6 +68,157 @@ local function step(row, to, paid, bill)
         close(row)
     end
     return true
+end
+
+--@ What a bill costs and what was paid of it, on its way into the case. raven_billing says it once. What could not be written is tried again,
+--@ and the numbers of those bills are kept outside of the database, so a restart looks at them again
+local RETRY <const>, PACE <const>, PAGE <const> = 5000, 50, 200
+local KEPT <const> = "bill:"
+
+--@ { [bill] = { fee, paid } } not in the table yet, { [bill] = true } kept, { [bill] = { fee, paid } } raven_billing did not answer
+local told, kept, unknown = {}, {}, {}
+--@ { [bill] = token } raven_billing is asked right now. An event in the meantime is newer than the answer
+local asked = {}
+local writing, broken, flight = false, false, nil
+
+local function keep(number)
+    if not kept[number] then
+        kept[number] = true
+        SetResourceKvp(KEPT .. number, "1")
+    end
+end
+
+local function forget(number)
+    if kept[number] then
+        kept[number] = nil
+        DeleteResourceKvp(KEPT .. number)
+    end
+end
+
+local function write()
+    while next(told) do
+        local numbers = {}
+        for number in pairs(told) do
+            numbers[#numbers + 1] = number
+        end
+        for _, number in ipairs(numbers) do
+            local sums = told[number]
+            flight = Fees.moment()
+            local ok, err = pcall(Config.DatabaseBill, number, sums.fee, sums.paid, flight)
+            flight = nil
+            if ok then
+                broken = false
+                if told[number] == sums then
+                    told[number] = nil
+                    forget(number)
+                end
+            else
+                if not broken then
+                    broken = true
+                    Console.warning("fees", "what was paid of bill %d could not be written down, it is tried again: %s", number, tostring(err))
+                end
+                Wait(RETRY)
+            end
+        end
+    end
+    writing = false
+end
+
+local function tell(number, fee, paid)
+    told[number] = { fee = fee, paid = paid }
+    keep(number)
+    if not writing then
+        writing = true
+        CreateThread(write)
+    end
+end
+
+--@ Asks raven_billing about a bill and writes down what is different
+---@param was table { fee, paid } what the case says, empty when that is not known
+local function look(number, was)
+    local token = {}
+    asked[number], unknown[number] = token, nil
+    local bill = Config.Bills.of(number)
+    if asked[number] ~= token then
+        return
+    end
+    asked[number] = nil
+    if bill == nil then
+        unknown[number] = was
+    elseif bill and (bill.fee ~= was.fee or bill.paid ~= was.paid) then
+        tell(number, bill.fee, bill.paid)
+    elseif not told[number] then
+        forget(number)
+    end
+end
+
+--@ A bill may have been paid before the case knew its number
+local function early(number, fee)
+    CreateThread(function()
+        look(number, { fee = fee, paid = 0 })
+    end)
+end
+
+--@ After a start: the bills that were kept, those of the last days and everything that is not paid. Afterwards only what had no answer
+local function catchUp()
+    local handle = StartFindKvp(KEPT)
+    local key = FindKvp(handle)
+    while key do
+        local number = math.tointeger(tonumber(key:sub(#KEPT + 1)))
+        if number then
+            kept[number], unknown[number] = true, unknown[number] or {}
+        end
+        key = FindKvp(handle)
+    end
+    EndFindKvp(handle)
+    local after, since, more = 0, os.time() - GIVE_UP, true
+    while true do
+        --@ It may be added while the server runs
+        while not Config.Bills.here() do
+            Wait(EVERY * 1000)
+        end
+        local list = {}
+        for number, was in pairs(unknown) do
+            list[#list + 1] = { bill = number, was = was }
+        end
+        for _, entry in ipairs(list) do
+            --@ An event since then said it already
+            if unknown[entry.bill] == entry.was then
+                look(entry.bill, entry.was)
+                Wait(PACE)
+            end
+        end
+        while more do
+            local ok, rows = pcall(Config.DatabaseBills, after, since, PAGE)
+            if not ok then
+                break
+            end
+            for _, row in ipairs(rows) do
+                after = row.id
+                look(row.bill, row)
+                Wait(PACE)
+            end
+            more = #rows == PAGE
+        end
+        Wait(EVERY * 1000)
+    end
+end
+
+--@ Whether everything that was written before a moment is in the table for sure. Waits a little for what is on its way
+---@param before integer os.time
+---@return boolean
+function Fees.written(before)
+    for _ = 1, 100 do
+        local sure = not flight or flight >= before
+        for _, row in pairs(open) do
+            sure = sure and (not row.doubt or row.doubt >= before)
+        end
+        if sure then
+            return true
+        end
+        Wait(100)
+    end
+    return false
 end
 
 local function reasonOf(row)
@@ -73,6 +238,7 @@ local function bill(row)
     if number then
         if step(row, Fees.DONE, 0, number) then
             log(row, ("A bill was written for %s"):format(row.patientName), row.fee)
+            early(number, row.fee)
         end
     elseif number == false then
         Console.warning("fees", "no bill for case %d: %s. Cash is taken instead", row.id, tostring(why))
@@ -142,10 +308,15 @@ end
 
 ---@return boolean open false when nothing is left to do
 local function again(row)
+    --@ The lost write may have happened long after its own time. Whoever asked in between gets the case once more
+    Config.DatabaseTouch(row.id, Fees.moment())
     local now = Config.DatabaseFeeOf(row.id)
     if not now or now.step == Fees.DONE then
         close(row)
         wallet.unmark(row.patient, row.id)
+        if now and now.bill > 0 then
+            early(now.bill, row.fee)
+        end
         return false
     end
     row.step, row.paid, row.bill, row.doubt = now.step, now.paid, now.bill, nil
@@ -233,28 +404,16 @@ function Fees.join(identifier)
 end
 
 --@ What a bill costs and what was paid of it, for the history. It moves no money
----@param bill table { id, amount, paid }
----@param stands boolean false when it was cancelled
-function Fees.billed(bill, stands)
+---@param bill table as raven_billing shows it
+---@param gone boolean|nil it was cancelled, whatever the bill says
+function Fees.billed(bill, gone)
     local number = math.tointeger(tonumber(bill.id))
     if not number then
         return
     end
-    local fee, paid = 0, 0
-    if stands then
-        fee, paid = math.max(0, math.floor(tonumber(bill.amount) or 0)), math.max(0, math.floor(tonumber(bill.paid) or 0))
-    end
-    CreateThread(function()
-        for try = 1, 5 do
-            local ok, err = pcall(Config.DatabaseBill, number, fee, paid)
-            if ok then
-                return
-            elseif try == 5 then
-                Console.warning("fees", "what was paid of bill %d could not be written down: %s", number, tostring(err))
-            end
-            Wait(5000)
-        end
-    end)
+    local sums = gone and { fee = 0, paid = 0 } or Config.Bills.sums(bill)
+    asked[number], unknown[number] = nil, nil
+    tell(number, sums.fee, sums.paid)
 end
 
 --@ After a start: everything that was under way
@@ -268,6 +427,7 @@ function Fees.start()
             Wait(EVERY * 1000)
         end
     end)
+    CreateThread(catchUp)
 end
 
 return Fees

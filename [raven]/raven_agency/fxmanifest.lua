@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_agency"
-description "The jobs people work for together: duty and its hours counted by the server, members out of the real job, invitations that are answered, ranks, and a history of all of it"
+description "The jobs people work for together: duty and its hours counted by the server, members out of the real job, invitations that are answered, ranks, pay out of the account of the agency, and a history of all of it"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",
@@ -24,10 +24,12 @@ shared_scripts {
     "config/config.agencies.lua",
     "config/config.duty.lua",
     "config/config.members.lua",
+    "config/config.pay.lua",
     "shared/domain/features.lua",
     "shared/domain/settings.lua",
     "shared/domain/book.lua",
     "shared/domain/wire.lua",
+    "shared/domain/pay.lua",
 }
 
 client_scripts {
@@ -64,7 +66,9 @@ server_scripts {
     "server/jobs.lua",
     "server/duty.lua",
     "server/invites.lua",
+    "server/payroll.lua",
     "server/board.lua",
+    "server/paydesk.lua",
     "server/exports.lua",
     "server/main.lua",
 }

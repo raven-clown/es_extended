@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS `raven_ambulance_downs` (
     KEY `here` (`here`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
--- Every case that is over: who was down, who helped, where, and what became of the fee
+-- Every case that is over: who was down, who helped, where, and what became of the fee. changed is when it ended or its fee moved last
 CREATE TABLE IF NOT EXISTS `raven_ambulance_cases` (
     `id` BIGINT UNSIGNED NOT NULL,
     `how` TINYINT UNSIGNED NOT NULL,
@@ -46,9 +46,11 @@ CREATE TABLE IF NOT EXISTS `raven_ambulance_cases` (
     `taken` INT UNSIGNED NOT NULL DEFAULT 0,
     `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
     `zone` VARCHAR(40) NOT NULL DEFAULT '',
+    `changed` INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     KEY `step` (`step`),
     KEY `ended` (`ended`),
+    KEY `changed` (`changed`),
     KEY `bill` (`bill`),
     KEY `patient` (`patient`, `ended`),
     KEY `medic` (`medic`, `ended`),

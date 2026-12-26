@@ -27,3 +27,12 @@ end
 --@ who has seconds, what counts of the shift, and why: "off", "gone", "left" or "idle"
 Config.Hooks.ShiftEnded = function(agency, identifier, who)
 end
+
+--@ Runs before a leader pays before the time has come. need is what everybody together should get. Return false to stop it, as above
+Config.Hooks.WillPay = function(playerId, agency, need)
+    return true
+end
+
+--@ who has amount and run, the number of the run
+Config.Hooks.Paid = function(agency, identifier, who)
+end

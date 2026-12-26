@@ -45,7 +45,7 @@ These are used when they run:
 | [raven_inventory](../raven_inventory/README.md) 1.17.0 | Nobody is robbed during a match, the key of the table is free, and the pictures of weapons. Without pictures the page draws its own |
 | [raven_hold](../raven_hold/README.md) | Nobody is carried during a match |
 | [raven_notify](../raven_notify/README.md) | Messages |
-| [raven_logs](../raven_logs/README.md) 1.17.0 | Logs. Without it they go to the Discord logs of the core |
+| [raven_logs](../raven_logs/README.md) 1.18.0 | Logs. Without it they go to the Discord logs of the core |
 
 ## Install
 

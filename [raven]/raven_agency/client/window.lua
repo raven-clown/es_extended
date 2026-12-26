@@ -7,16 +7,16 @@ local L <const> = Config.Locale
 
 local book <const> = AgencyBook.new(Config)
 local on <const> = book.features.window ~= false
-local PAGES <const> = { overview = true, members = true, history = true }
+local PAGES <const> = { overview = true, members = true, pay = true, history = true }
 --@ ms until an answer that never came is given up. A rank of somebody who just leaves the game waits for them
 local PATIENCE <const>, LONG <const> = 10000, 45000
-local SLOW <const> = { rank = true, kick = true, quit = true }
+local SLOW <const> = { rank = true, kick = true, quit = true, paynow = true, extra = true, rules = true }
 
 --@ opening is a table of its own for each try, so an answer to an older one is not taken for it
 local open, opening, down = false, nil, false
 local agency = nil
 --@ The ranks the page has already
-local mark = nil
+local mark, grades = nil, {}
 --@ { [token] = done } what is on its way, and { [token] = true } the openings that were given up
 local waiting, late, last = {}, {}, 0
 
@@ -35,6 +35,22 @@ end
 local function read(page)
     page.crew = page.crew and Wire.member.unpackAll(page.crew) or nil
     page.latest = page.latest and lines(page.latest) or nil
+    return page
+end
+
+--@ The rules of the pay as the page shows them. The server only sends what leaders changed, the rest is in the config
+local function rules(page)
+    local rule = book.settings.agencies[agency].pay
+    local function read(text)
+        local now, salary = AgencyPay.with(rule, grades, text), {}
+        for i, entry in ipairs(grades) do
+            salary[i] = { grade = entry.grade, value = now.salary[entry.grade] or 0 }
+        end
+        return { share = now.share, perCase = now.perCase, bonus = now.bonus, fund = now.fund, salary = salary }
+    end
+    page.rules, page.coming = read(page.rules), page.coming and read(page.coming) or nil
+    page.every, page.day, page.at, page.within, page.most = rule.every, rule.day, ("%02d:%02d"):format(rule.hour, rule.min), rule.within, rule.limits
+    page.rows = Wire.pay.unpackAll(page.rows)
     return page
 end
 
@@ -83,7 +99,7 @@ local function shut(told)
     RavenHooks.run("OnClose")
 end
 
----@param page string|nil "overview", "members" or "history"
+---@param page string|nil "overview", "members", "pay" or "history"
 ---@return boolean opening false when it can not be opened, or was open and is closed now
 function Window.open(page)
     if open then
@@ -114,8 +130,9 @@ function Window.open(page)
         end
         local rule = book.settings.agencies[name]
         if board.setup then
-            mark = board.setup.mark
+            mark, grades = board.setup.mark, board.setup.grades
             board.setup.anywhere, board.setup.leaveAnywhere = rule.anywhere, rule.leaveAnywhere
+            board.setup.pay, board.setup.work = book.features.pay and rule.pay ~= nil, rule.work ~= nil
         end
         open = true
         Screen.send("open", { board = read(board), page = PAGES[page] and page or nil })
@@ -192,6 +209,14 @@ if on then
                 page.rows = Wire.member.unpackAll(page.rows)
             elseif name == "log" then
                 page.rows = lines(page.rows)
+            elseif name == "pay" then
+                if not agency or not book.settings.agencies[agency].pay then
+                    done({ failed = true })
+                    return
+                end
+                page = rules(page)
+            elseif name == "slip" then
+                page.rows = Wire.extra.unpackAll(page.rows)
             elseif name == "bank" then
                 shut()
             end
