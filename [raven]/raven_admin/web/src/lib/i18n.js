@@ -565,6 +565,10 @@ const defaults = {
   city_done_hold: "Let go.",
   city_done_bill: "Bill cancelled. What was paid goes back.",
   city_done_bills: "Nothing is owed any more.",
+  city_done_some: "Cleared, but some bills are still there.",
+  city_waits: "Being cancelled. The money is still on its way back.",
+  city_asked: "Not accepted yet",
+  city_cancelling: "Being cancelled",
   city_accounts: "Bank accounts",
   city_noAccounts: "No accounts.",
   city_bills: "Open bills",
@@ -581,6 +585,7 @@ const defaults = {
   city_minutes: "%s minutes",
   city_less: "%s minutes less",
   err_city_off: "That script is not running.",
+  err_city_poor: "The agency does not have the money to give back.",
   err_city_gone: "That is over already, or the script refused.",
 };
 

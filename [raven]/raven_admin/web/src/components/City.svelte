@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { flip } from "svelte/animate";
   import Skel from "./Skel.svelte";
   import Icon from "./Icon.svelte";
@@ -9,24 +9,29 @@
   import { tip } from "../lib/tip.js";
   import { cardIn, cardOut, flipMotion } from "../lib/motion.js";
 
-  let { ctx, license, identifier, canAct = false, say } = $props();
+  // stamp changes when the profile was loaded again, own is the character of whoever looks
+  let { ctx, license, identifier, stamp, canAct = false, own = false, say } = $props();
 
   let data = $state(null);
   let loading = $state(true);
+  let broken = $state(false);
   let busy = $state(false);
   let copied = $state(null);
   let copyTimer;
 
-  onMount(() => {
-    load();
-    return () => clearTimeout(copyTimer);
+  $effect(() => {
+    stamp;
+    untrack(load);
   });
+
+  $effect(() => () => clearTimeout(copyTimer));
 
   async function load() {
     busy = true;
     const res = await call("city", { license, identifier });
     busy = loading = false;
-    if (!res || !res.ok) return say(errorText(res?.error), true);
+    broken = !res || !res.ok;
+    if (broken) return say(errorText(res?.error), true);
     data = res.city;
   }
 
@@ -41,7 +46,8 @@
       return;
     }
     data = res.city;
-    say(t(`city_done_${name}`));
+    if (res.waits) return say(t("city_waits"));
+    say(t(name === "bills" && data.bills?.open?.length ? "city_done_some" : `city_done_${name}`));
   }
 
   function glide(node, { from, to }) {
@@ -56,7 +62,8 @@
   }
 
   const free = $derived(canAct && ctx.can("city.free"));
-  const mayBill = $derived(canAct && ctx.can("city.bills"));
+  const mayBill = $derived(canAct && !own && ctx.can("city.bills"));
+  const OTHERS = ["jail", "service"];
 
   const states = $derived.by(() => {
     if (!data) return [];
@@ -74,6 +81,8 @@
   });
 
   const unread = $derived(Boolean(data && [data.medic, data.police, data.service, data.match, data.hold].some((part) => part?.failed)));
+  const debts = $derived(data?.bills?.open ?? []);
+  const lines = $derived(data?.police?.lines ?? []);
   const watches = $derived(Boolean(data && (data.medic || data.police || data.service || data.match || data.hold)));
   const blocks = $derived(
     !data ? [] : [facts && "facts", watches && "now", (data.bank || data.bills) && "money", data.police && "record"].filter(Boolean),
@@ -114,7 +123,7 @@
               {#if data.shop}
                 <div class="tile">
                   <span class="cap">{t("city_points")}</span>
-                  {#if data.shop.failed}{@render failed()}{:else}<span class="big small">{num(data.shop.points)}</span>{/if}
+                  {#if data.shop.failed}{@render failed()}{:else}<span class="big small">{data.shop.points == null ? "-" : num(data.shop.points)}</span>{/if}
                 </div>
               {/if}
             </div>
@@ -123,16 +132,16 @@
             {#if unread}
               <p class="hint warn" style="margin-bottom: calc(8 * var(--u))">{t("city_unread")}</p>
             {:else if states.length === 0}
-              <p class="hint">{t("city_free")}</p>
+              <p class="hint" in:cardIn>{t("city_free")}</p>
             {/if}
-            {#if states.length}
+            {#if watches}
               <div class="rows">
                 {#each states as s (s.key)}
                   <div class="rec state" animate:flip={flipMotion} in:cardIn out:cardOut>
                     <Icon name={s.icon} size={15} />
                     <span class="n">{s.text}</span>
                     <span class="meta grow">{s.note ?? ""}</span>
-                    {#if s.act && free}<Hold label={t(`city_do_${s.act}`)} disabled={busy} ondone={() => act(s.act)} />{/if}
+                    {#if s.act && free && !(own && OTHERS.includes(s.act))}<Hold label={t(`city_do_${s.act}`)} disabled={busy} ondone={() => act(s.act)} />{/if}
                   </div>
                 {/each}
               </div>
@@ -167,23 +176,22 @@
                   </div>
                   {#if data.bills.failed}
                     <p class="hint warn">{t("city_failed")}</p>
-                  {:else if !data.bills.open?.length}
-                    <p class="hint">{t("city_noBills")}</p>
                   {:else}
+                    {#if !debts.length}<p class="hint" in:cardIn>{t("city_noBills")}</p>{/if}
                     <div class="rows">
-                      {#each data.bills.open as b (b.id)}
+                      {#each debts as b (b.id)}
                         <div class="rec" animate:flip={flipMotion} in:cardIn out:cardOut>
                           <span class="top">
                             <span class="n">{b.reason ?? t("city_bill", b.id)}{b.more > 0 ? ` +${b.more}` : ""}</span>
-                            <b class="sum">{num(b.owed)}</b>
+                            <b class="sum" class:mute={b.state}>{num(b.state ? b.amount : b.owed)}</b>
                           </span>
                           <span class="top">
-                            <span class="meta grow">{[`#${b.id}`, b.by ?? b.agency, ago(b.created)].filter(Boolean).join(", ")}</span>
-                            {#if mayBill}<Hold label={t("city_do_bill")} disabled={busy} ondone={() => act("bill", { bill: b.id })} />{/if}
+                            <span class="meta grow">{[b.state && t(`city_${b.state}`), `#${b.id}`, b.by ?? b.agency, ago(b.created)].filter(Boolean).join(", ")}</span>
+                            {#if mayBill && b.state !== "cancelling"}<Hold label={t("city_do_bill")} disabled={busy} ondone={() => act("bill", { bill: b.id })} />{/if}
                           </span>
                         </div>
                       {/each}
-                      {#if mayBill && data.bills.open.length > 1}
+                      {#if mayBill && debts.filter((b) => b.state !== "cancelling").length > 1}
                         <div class="end"><Hold label={t("city_do_bills")} danger ms={1200} disabled={busy} ondone={() => act("bills")} /></div>
                       {/if}
                     </div>
@@ -194,15 +202,15 @@
           {:else}
             <div class="sec">
               <span class="cap">{t("city_record")}</span><span class="rule"></span>
-              {#if !data.police.failed}<span class="totals">{t("city_totals", num(data.police.times), num(data.police.jailed), num(data.police.fines))}</span>{/if}
+              {#if data.police.lines}<span class="totals">{t("city_totals", num(data.police.times), num(data.police.jailed), num(data.police.fines))}</span>{/if}
             </div>
-            {#if data.police.failed}
+            {#if !data.police.lines}
               <p class="hint warn">{t("city_failed")}</p>
-            {:else if !data.police.lines?.length}
+            {:else if !lines.length}
               <p class="hint">{t("city_clean")}</p>
             {:else}
               <div class="rows">
-                {#each data.police.lines as l (l.id)}
+                {#each lines as l (l.id)}
                   <div class="rec state">
                     <span class="n">{l.free ? t("city_let") : t(l.charges === 1 ? "city_charge" : "city_charges", l.charges)}</span>
                     <span class="meta grow">{[!l.free && l.fine > 0 && t("city_fine", num(l.fine)), l.minutes > 0 && t(l.free ? "city_less" : "city_minutes", num(l.minutes)), l.note, l.by && t("by", l.by)].filter(Boolean).join(", ")}</span>
@@ -215,6 +223,8 @@
         </div>
       {/each}
     </div>
+  {:else if broken}
+    <p class="hint warn">{t("city_failed")}</p>
   {/if}
 </Skel>
 

@@ -1,7 +1,8 @@
 --@ What the City tab of a player reads from other scripts, and what staff can do there. Each block talks to the raven one; put the
 --@ exports of another script in the bodies to use that one instead. running = false hides the block, Config.City turns one off.
 --@ who is { identifier, src = player id while this character is in the game, job = name of their job }. An error hides the block and is
---@ written to the console. The functions in act answer true when it was done
+--@ written to the console. The functions in act answer true when it was done, or false and why: "waits" when it was begun and ends by
+--@ itself later, "poor" when there is no money to give back
 
 local function started(name)
     return function()
@@ -16,6 +17,9 @@ local function known(value, why)
     end
     return value
 end
+
+--@ What raven_billing says when a bill is not cancelled at once
+local CANCEL <const> = { cancel_waits = "waits", agency_poor = "poor" }
 
 Config.CityParts = {
     phone = {
@@ -68,14 +72,16 @@ Config.CityParts = {
             local out = {}
             for i, bill in ipairs(known(exports.raven_billing:getBills(who.identifier, { state = "open" }))) do
                 local first = bill.reasons and bill.reasons[1]
-                out[i] = { id = bill.id, agency = bill.agency, by = bill.issuer, owed = bill.owed, reason = first and first.label or bill.note, more = bill.reasons and #bill.reasons - 1 or 0, created = bill.created }
+                --@ An invoice nobody answered yet and a bill that is being cancelled owe nothing
+                out[i] = { id = bill.id, state = bill.state ~= "open" and bill.state or nil, amount = bill.amount, agency = bill.agency, by = bill.issuer, owed = bill.owed, reason = first and first.label or bill.note, more = bill.reasons and #bill.reasons - 1 or 0, created = bill.created }
             end
             return { open = out, debt = exports.raven_billing:getDebt(who.identifier) }
         end,
         act = {
             --@ What was paid goes back
             bill = function(_, reason, bill)
-                return (exports.raven_billing:cancel(bill, reason))
+                local ok, why = exports.raven_billing:cancel(bill, reason)
+                return ok, not ok and CANCEL[why] or nil
             end,
             --@ Nothing has to be paid any more, what was paid stays paid
             bills = function(who, reason)
@@ -86,11 +92,17 @@ Config.CityParts = {
     police = {
         running = started("raven_police"),
         read = function(who)
-            local record = known(exports.raven_police:getRecord(who.identifier))
+            local found, record = pcall(function()
+                return known(exports.raven_police:getRecord(who.identifier))
+            end)
+            if not found then
+                Console.error("city", "police record: %s", tostring(record))
+            end
+            record = found and record or {}
             local out = {
                 cuffed = who.src and exports.raven_police:isCuffed(who.src) or nil, jail = exports.raven_police:getJailTime(who.identifier),
                 wanted = exports.raven_police:isWanted(who.identifier) or nil,
-                times = record.times, jailed = record.jailed, fines = record.fines, owed = record.owed, lines = {},
+                times = record.times, jailed = record.jailed, fines = record.fines, owed = record.owed, lines = found and {} or nil,
             }
             for i, line in ipairs(record.records or {}) do
                 if i > 6 then

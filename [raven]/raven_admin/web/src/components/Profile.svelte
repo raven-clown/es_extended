@@ -401,7 +401,7 @@
         {:else if tb.value === "city"}
           {#if c}
             {#key c.identifier}
-              <City {ctx} license={p.license} identifier={c.identifier} canAct={selfOk} {say} />
+              <City {ctx} license={p.license} identifier={c.identifier} stamp={data} canAct={selfOk} own={Boolean(p.self)} {say} />
             {/key}
           {:else}
             <p class="hint">{t("noChar")}</p>

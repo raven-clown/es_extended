@@ -47,7 +47,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 - City on the profile: what the other scripts know about a character. A part whose script does not run is left out, and `Config.City` turns single parts or the whole tab off:
   - phone number, gang and rank, hours on duty in the last 7 days, shop points, bank accounts with balances, open bills, police record
   - what holds them right now: down, handcuffs, jail, warrant, community service, a battle room, carrying or being carried
-  - with `city.free`: take off handcuffs, let out of jail, end community service, take out of a match, end carrying. With `city.bills`: cancel one bill (what was paid goes back) or clear all open ones. Each is held to confirm and written to the audit list
+  - with `city.free`: take off handcuffs, let out of jail, end community service, take out of a match, end carrying. With `city.bills`: cancel one bill (what was paid goes back) or clear all open ones. Each is held to confirm and written to the audit list. Jail, service and bills of their own character need somebody else
 - History on the profile: every name the player has joined with and every character name, with first and last seen, and linked accounts that share an identifier or hardware ID, marked banned or online. IP only counts with the `ip` permission
 - Player reports:
   - players send `/report <text>`, with a cooldown, a minimum length and a cap on open reports per player

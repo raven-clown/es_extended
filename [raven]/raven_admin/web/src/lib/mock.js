@@ -452,7 +452,7 @@ export async function mockCall(name, payload) {
       city = {
         phone: { number: "0812345678" }, gang: { id: 12, tag: "OWL", name: "Night Owls", rank: "Lieutenant" }, duty: { week: 45000, since: now - 5400 }, shop: { points: 1250 },
         bank: { accounts: [{ number: 1000001, name: "Main account", balance: 184200 }, { number: 2000001, name: "Boat fund", balance: 25000 }, { number: 2000002, name: "A name that is longer than the room there is for it", balance: 1250000 }] },
-        bills: { debt: 6200, open: [{ id: 805, by: "Ava Boon", agency: "ambulance", owed: 1200, reason: "Treatment", more: 0, created: now - 7200 }, { id: 798, by: "Mia Walker", agency: "police", owed: 5000, reason: "Speeding", more: 2, created: now - 86400 * 2 }] },
+        bills: { debt: 6200, open: [{ id: 805, by: "Ava Boon", agency: "ambulance", owed: 1200, reason: "Treatment", more: 0, created: now - 7200 }, { id: 798, by: "Mia Walker", agency: "police", owed: 5000, reason: "Speeding", more: 2, created: now - 86400 * 2 }, { id: 811, state: "asked", amount: 750, by: "Leo Grant", agency: "mechanic", owed: 0, reason: "Repair", more: 0, created: now - 600 }, { id: 790, state: "cancelling", amount: 300, by: "Mia Walker", agency: "police", owed: 0, reason: "Parking", more: 0, created: now - 86400 * 3 }] },
         police: { cuffed: true, jail: 840, wanted: "warrant", times: 7, jailed: 95, fines: 18500, owed: 5000, lines: [
           { id: 3, at: now - 86400 * 2, by: "Mia Walker", charges: 3, fine: 5000, minutes: 20, note: "Fled from a stop" },
           { id: 2, free: true, at: now - 86400 * 9, by: "Noah Reed", charges: 0, minutes: 5, note: "Good conduct" },
@@ -467,7 +467,7 @@ export async function mockCall(name, payload) {
       if (payload.act === "match") city.match = {};
       if (payload.act === "hold") city.hold = {};
       if (payload.act === "bill") city.bills.open = city.bills.open.filter((b) => b.id !== payload.bill);
-      if (payload.act === "bills") city.bills.open = [];
+      if (payload.act === "bills") city.bills.open = city.bills.open.filter((b) => b.state === "cancelling");
       city.bills.debt = city.bills.open.reduce((n, b) => n + b.owed, 0);
     }
     return { ok: true, city: structuredClone(city) };

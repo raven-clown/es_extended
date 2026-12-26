@@ -4,20 +4,20 @@ local fail = Core.fail
 
 local MAX_BILL <const> = 9007199254740991
 
---@ here = only for a character who is in the game
+--@ here = only for a character who is in the game, others = not on their own character
 local DO <const> = {
     uncuff = { part = "police", perm = "city.free", here = true, title = "Handcuffs off" },
-    jail = { part = "police", perm = "city.free", title = "Let out of jail" },
-    service = { part = "service", perm = "city.free", title = "End community service" },
+    jail = { part = "police", perm = "city.free", others = true, title = "Let out of jail" },
+    service = { part = "service", perm = "city.free", others = true, title = "End community service" },
     hold = { part = "hold", perm = "city.free", here = true, title = "End carrying" },
     match = { part = "match", perm = "city.free", here = true, title = "Take out of a match" },
-    bill = { part = "bills", perm = "city.bills", title = "Cancel a bill" },
-    bills = { part = "bills", perm = "city.bills", title = "Clear all bills" },
+    bill = { part = "bills", perm = "city.bills", others = true, title = "Cancel a bill" },
+    bills = { part = "bills", perm = "city.bills", others = true, title = "Clear all bills" },
 }
 
 local function part(name)
     local found = Config.CityParts and Config.CityParts[name]
-    if not found or type(Config.City) ~= "table" or Config.City[name] == false then
+    if not found or Config.City == false or type(Config.City) == "table" and Config.City[name] == false then
         return nil
     end
     local ok, runs = pcall(found.running)
@@ -87,7 +87,7 @@ A.cityDo = { perm = "city", run = function(ctx, p)
     if not Staff.can(ctx.role, act.perm) then
         return fail("denied")
     end
-    local license, src, err = Core.reach(ctx, p.license, true)
+    local license, src, err = Core.reach(ctx, p.license, not act.others)
     if not license then
         return fail(err)
     end
@@ -114,9 +114,12 @@ A.cityDo = { perm = "city", run = function(ctx, p)
             return fail("city_gone")
         end
     end
-    if run(who, Locale.CityReason or "Staff decision", bill) ~= true then
-        return fail("city_gone")
+    local ok, why = run(who, Locale.CityReason or "Staff decision", bill)
+    local waits = why == "waits"
+    if ok ~= true and not waits then
+        return fail(why == "poor" and "city_poor" or "city_gone")
     end
-    Core.log(ctx, "city_" .. p.act, act.title, row and ("Bill %d, %s left to pay"):format(bill, tostring(row.owed)) or p.identifier, who.src or p.identifier, nil, nil, bill and { "bill:" .. bill } or nil)
-    return { ok = true, city = read(who) }
+    local about = row and ("Bill %d, %s left to pay"):format(bill, tostring(row.owed)) or p.identifier
+    Core.log(ctx, "city_" .. p.act, act.title, waits and about .. ", the money is still on its way back" or about, who.src or p.identifier, nil, nil, bill and { "bill:" .. bill } or nil)
+    return { ok = true, city = read(who), waits = waits or nil }
 end }
