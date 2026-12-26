@@ -1,0 +1,232 @@
+--@ The other resources raven_battleworld talks to: gangs, medics, carrying, the bag and the vaults. Change this file to use another one.
+--@ Whatever is not running is left out
+
+local WAIT_MS <const> = 10000
+
+--@ A resource that stops never answers what it was asked before that
+---@param resource string
+---@param name string of the export
+---@return boolean answered
+---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
+function Config.Call(resource, name, ...)
+    if GetResourceState(resource) ~= "started" then
+        return false
+    end
+    local args, waiting, over = table.pack(...), promise.new(), false
+    local function finish(answer)
+        if not over then
+            over = true
+            waiting:resolve(answer)
+        end
+    end
+    Citizen.CreateThreadNow(function()
+        finish(table.pack(pcall(function()
+            return exports[resource][name](exports[resource], table.unpack(args, 1, args.n))
+        end)))
+    end)
+    if not over then
+        SetTimeout(WAIT_MS, function()
+            finish({ n = 1, false })
+        end)
+    end
+    local answer = Citizen.Await(waiting)
+    return table.unpack(answer, 1, answer.n)
+end
+
+local call <const> = Config.Call
+
+local function installed(resource)
+    local state = GetResourceState(resource)
+    return state ~= "missing" and state ~= "unknown"
+end
+
+local GANGS <const> = "raven_gangsystem"
+
+Config.Gang = {}
+
+---@return boolean
+function Config.Gang.here()
+    return GetResourceState(GANGS) == "started"
+end
+
+local function kinds()
+    local list = type(Config.Gangs) == "table" and type(Config.Gangs.kinds) == "table" and Config.Gangs.kinds or {}
+    local out = {}
+    for _, kind in ipairs(list) do
+        out[kind] = true
+    end
+    return out, list
+end
+
+local function brief(gang)
+    local color = type(gang.color) == "string" and gang.color:match("^#?(%x%x%x%x%x%x)$")
+    return { id = math.tointeger(tonumber(gang.id)), name = tostring(gang.name or ""), tag = tostring(gang.tag or ""), color = color and "#" .. color or nil, logo = gang.logo }
+end
+
+--@ The gangs of a player that can fight
+---@return table { gangs = { [gang id] = true }, citizen = boolean, unknown = true when raven_gangsystem can not say it right now }
+function Config.Gang.of(playerId)
+    local out = { gangs = {}, citizen = true }
+    local _, list = kinds()
+    for _, kind in ipairs(list) do
+        local answered, gang = call(GANGS, "getGang", playerId, kind)
+        if answered and type(gang) == "table" and gang.id then
+            out.gangs[math.tointeger(tonumber(gang.id))] = true
+            out.citizen = false
+        elseif not answered and installed(GANGS) then
+            out.unknown = true
+        end
+    end
+    --@ While it still reads its tables everybody looks like a citizen
+    if out.citizen and not out.unknown and installed(GANGS) then
+        local answered, ready = call(GANGS, "isReady")
+        out.unknown = not answered or ready == false or nil
+    end
+    if out.unknown then
+        out.citizen = false
+    end
+    return out
+end
+
+---@return table[] { id, name, tag, color, logo } of every gang that can fight
+function Config.Gang.all()
+    local known, out = kinds(), {}
+    local answered, list = call(GANGS, "getGangs")
+    for _, gang in ipairs(answered and type(list) == "table" and list or {}) do
+        if known[gang.type] then
+            out[#out + 1] = brief(gang)
+        end
+    end
+    return out
+end
+
+---@return table|nil
+function Config.Gang.info(gangId)
+    local answered, gang = call(GANGS, "getInfo", gangId)
+    return answered and type(gang) == "table" and kinds()[gang.type] and brief(gang) or nil
+end
+
+---@return integer[] server ids of the members who are here
+function Config.Gang.online(gangId)
+    local answered, list = call(GANGS, "getOnline", gangId)
+    return answered and type(list) == "table" and list or {}
+end
+
+--@ Rank points. The same ref again counts once
+---@return boolean|nil done nil when nobody knows, then it is tried again
+function Config.Gang.points(gangId, amount, group, reason, ref)
+    if not installed(GANGS) then
+        return true
+    end
+    local answered, given, why = call(GANGS, "addPoints", gangId, amount, group, reason, ref)
+    if not answered or not given and (why == "failed" or why == nil) then
+        return nil
+    end
+    return true
+end
+
+--@ The same for somebody without a gang
+---@param identifier string
+function Config.Gang.citizenPoints(identifier, amount, group, reason, ref)
+    if not installed(GANGS) then
+        return true
+    end
+    local answered, given, why = call(GANGS, "addCitizenPoints", identifier, amount, group, reason, ref)
+    if not answered or not given and (why == "failed" or why == nil) then
+        return nil
+    end
+    return true
+end
+
+--@ The story two gangs have right now
+---@return table|nil { id, name, a, b, scoreA, scoreB }
+function Config.Gang.story(a, b)
+    local answered, list = call(GANGS, "getStories", a)
+    for _, story in ipairs(answered and type(list) == "table" and list or {}) do
+        if story.state == "running" and (story.a.id == b or story.b.id == b) then
+            local same = story.a.id == a
+            return { id = story.id, name = story.name, a = a, b = b, scoreA = same and story.scoreA or story.scoreB, scoreB = same and story.scoreB or story.scoreA }
+        end
+    end
+    return nil
+end
+
+--@ Points of a story. The same ref again counts once
+---@param given table<integer, integer> { [gang id] = points }
+function Config.Gang.score(storyId, given, ref, name)
+    if not installed(GANGS) then
+        return true
+    end
+    local answered, given2, why = call(GANGS, "addScore", storyId, given, ref, name)
+    if not answered or not given2 and (why == "failed" or why == nil) then
+        return nil
+    end
+    return true
+end
+
+local AMBULANCE <const> = "raven_ambulance"
+
+Config.Medic = {}
+
+---@return boolean
+function Config.Medic.here()
+    return GetResourceState(AMBULANCE) == "started"
+end
+
+--@ What the screen of somebody who is down shows during a match
+---@param mode table see README of raven_ambulance, or nil to take it away
+function Config.Medic.mode(playerId, mode)
+    if mode then
+        return call(AMBULANCE, "setMode", playerId, mode)
+    end
+    return call(AMBULANCE, "clearMode", playerId)
+end
+
+--@ Gets somebody up. Without raven_ambulance their own game does it
+---@param at table|nil { x, y, z, h }
+---@return boolean asked
+function Config.Medic.revive(playerId, health, at, by)
+    Config.FrameworkExempt(playerId, 5000, "vitals")
+    if at then
+        Config.FrameworkExempt(playerId, 8000, "movement")
+    end
+    if Config.Medic.here() then
+        local down, is = call(AMBULANCE, "isDown", playerId)
+        if down and is then
+            local answered, ok = call(AMBULANCE, "revive", playerId, { how = "script", by = by, health = health, at = at and vector4(at.x, at.y, at.z, at.h) or nil })
+            return answered and ok ~= false
+        end
+    end
+    TriggerClientEvent("raven_battleworld:up", playerId, health, at)
+    return true
+end
+
+Config.Hold = {}
+
+--@ Nobody carries or is carried during a match
+function Config.Hold.forbid(playerId, on)
+    call("raven_hold", "forbid", playerId, on)
+end
+
+Config.Bag = {}
+
+--@ Nobody is robbed during a match
+function Config.Bag.forbid(playerId, on)
+    call("raven_inventory", "forbidRob", playerId, on)
+end
+
+Config.Vault = {}
+
+---@return boolean
+function Config.Vault.here()
+    return GetResourceState("raven_vault") == "started"
+end
+
+---@param key string the name of the vault in raven_vault
+function Config.Vault.open(playerId, key)
+    call("raven_vault", "openVault", playerId, key)
+end
+
+function Config.Vault.close(playerId)
+    call("raven_vault", "closeVault", playerId)
+end

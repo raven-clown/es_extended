@@ -1,0 +1,191 @@
+--@ Where the server finds players, their jobs and groups, and how it moves them. Change this file to use another framework
+local ESX = exports.raven_core:getSharedObject()
+
+local function read(xPlayer)
+    local self = { source = xPlayer.source, identifier = xPlayer.identifier, job = xPlayer.job and xPlayer.job.name, grade = xPlayer.job and tonumber(xPlayer.job.grade) or 0 }
+    self.duty = xPlayer.job ~= nil and xPlayer.job.onDuty ~= false
+
+    function self.name()
+        return xPlayer.getName()
+    end
+
+    function self.group()
+        return xPlayer.getGroup()
+    end
+
+    return self
+end
+
+--@ The player as raven_battleworld reads them, nil without a character and while they leave
+function Config.FrameworkPlayer(playerId)
+    local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
+    return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
+end
+
+---@return integer[] server ids of everybody with a character
+function Config.FrameworkPlayers()
+    local out = {}
+    for _, id in ipairs(GetPlayers()) do
+        id = tonumber(id)
+        if Config.FrameworkPlayer(id) then
+            out[#out + 1] = id
+        end
+    end
+    return out
+end
+
+---@return boolean
+function Config.FrameworkAdmin(playerId)
+    local ok, admin = pcall(function()
+        return exports.raven_core:isAdmin(playerId)
+    end)
+    return ok and admin == true
+end
+
+--@ The anti-cheat leaves one thing alone. ms -1 is until 0 is said
+---@param what string "movement", "godmode" or "vitals"
+function Config.FrameworkExempt(playerId, ms, what)
+    pcall(function()
+        exports.raven_core:setAntiCheatExempt(playerId, ms, what)
+    end)
+end
+
+--@ Moves somebody into another world and to a place. A vehicle stays where it is
+---@param world integer routing bucket
+---@param at table { x, y, z, h }
+---@return boolean moved
+function Config.FrameworkMove(playerId, world, at)
+    Config.FrameworkExempt(playerId, 8000, "movement")
+    local ok, moved = pcall(function()
+        return exports.raven_core:setDimension(playerId, world, { force = true, vehicles = "leave", coords = vector4(at.x, at.y, at.z, at.h) })
+    end)
+    return ok and moved ~= false
+end
+
+---@return integer
+function Config.FrameworkWorld(playerId)
+    return GetPlayerRoutingBucket(playerId)
+end
+
+--@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+---@param more table|nil { args, string, depth, entries } when it carries more than a few numbers
+function Config.FrameworkEvent(name, run, more)
+    local payload = { args = 4, string = 64, depth = 1, entries = 8 }
+    for key, value in pairs(more or {}) do
+        payload[key] = value
+    end
+    local ok, why = exports.raven_core:secureEvent(name, { rate = Config.RateLimit, payload = payload, alive = false, notFrozen = false }, function(playerId, ...)
+        local args = table.pack(...)
+        CreateThread(function()
+            run(playerId, table.unpack(args, 1, args.n))
+        end)
+    end)
+    if not ok then
+        Console.error("events", "the event %s could not be registered: %s", name, tostring(why))
+    end
+end
+
+local printed = {}
+
+--@ Something the window and the keys can never send. The anti-cheat of the core writes it down, and does more once Actions there names
+--@ "battleworld"
+function Config.FrameworkFlag(playerId, detail)
+    local ok = pcall(function()
+        return exports.raven_core:report(playerId, "battleworld", detail)
+    end)
+    local now = GetGameTimer()
+    if ok or printed[playerId] and now - printed[playerId] < 10000 then
+        return
+    end
+    printed[playerId] = now
+    Console.cheat("battle", "%s (id %s) %s", GetPlayerName(playerId), playerId, detail)
+end
+
+local notice = RavenNotice.new(Config.Locale)
+
+--@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
+--@ kind is "success", "error" or "info". The rest fills the %s of the text
+function Config.FrameworkNotify(playerId, key, kind, ...)
+    TriggerClientEvent("raven_battleworld:notify", playerId, notice.pack(key, kind, ...))
+end
+
+--@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param actor number|string|nil A player id or an identifier
+---@param fields table|nil { { name, value }, ... }
+---@param data table|nil The same for searching in raven_logs
+function Config.FrameworkLog(title, message, actor, fields, data)
+    local category = Config.LogCategory
+    local how = Config.Logs and Config.Logs[title]
+    if how == false or type(category) ~= "string" or category == "" then
+        return
+    end
+    if GetResourceState("raven_logs") == "started" then
+        local ok = pcall(function()
+            exports.raven_logs:log({
+                category = category, event = "battleworld:" .. title:lower():gsub("%s+", "_"), title = title, message = message, actor = actor, fields = fields, data = data,
+            })
+        end)
+        if ok then
+            return
+        end
+    end
+    for _, field in ipairs(fields or {}) do
+        message = ("%s\n%s: %s"):format(message, field.name, field.value)
+    end
+    pcall(ESX.DiscordLog, category, title, type(how) == "string" and how or "default", message, actor)
+end
+
+--@ Health and armour of a player as the server sees them, in percent
+---@return number health, number armour
+function Config.FrameworkVitals(playerId)
+    local ped = GetPlayerPed(playerId)
+    if ped == 0 then
+        return 0, 0
+    end
+    --@ A character is dead at 100 and healthy at the most it can have
+    local most = GetEntityMaxHealth(ped)
+    if most <= 100 then
+        most = 200
+    end
+    local health = (GetEntityHealth(ped) - 100) / (most - 100) * 100
+    return math.max(0, math.min(100, health)), math.max(0, math.min(100, GetPedArmour(ped)))
+end
+
+---@return integer hash of the weapon in the hand
+function Config.FrameworkHand(playerId)
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and GetSelectedPedWeapon(ped) or 0
+end
+
+---@return table|nil { x, y, z, h }
+function Config.FrameworkPlace(playerId)
+    local ped = GetPlayerPed(playerId)
+    if ped == 0 then
+        return nil
+    end
+    local at = GetEntityCoords(ped)
+    return { x = at.x + 0.0, y = at.y + 0.0, z = at.z + 0.0, h = GetEntityHeading(ped) + 0.0 }
+end
+
+--@ Every hit between two players the server is told about, before it does something
+---@param run fun(attacker: integer, victim: integer, weapon: integer, head: boolean): boolean false takes the hit away
+function Config.FrameworkHits(run)
+    AddEventHandler("weaponDamageEvent", function(sender, data)
+        sender = tonumber(sender)
+        --@ 3 is a player
+        if not sender or type(data) ~= "table" or data.damageType ~= 3 or data.canceled then
+            return
+        end
+        local list = type(data.hitGlobalIds) == "table" and #data.hitGlobalIds > 0 and data.hitGlobalIds or { data.hitGlobalId }
+        for _, netId in ipairs(list) do
+            local ped = netId and netId ~= 0 and NetworkGetEntityFromNetworkId(netId) or 0
+            local victim = ped ~= 0 and DoesEntityExist(ped) and IsPedAPlayer(ped) and NetworkGetEntityOwner(ped) or nil
+            --@ 20 is the head
+            if victim and victim > 0 and victim ~= sender and run(sender, victim, data.weaponType, data.hitComponent == 20) == false then
+                data.canceled = true
+                CancelEvent()
+                return
+            end
+        end
+    end)
+end

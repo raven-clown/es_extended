@@ -1,0 +1,80 @@
+--@ Every part on its own: true, false, or a table with its options. What is off is gone from the screen, no loop runs for it, and the
+--@ server refuses it
+
+--@ Rooms
+--@ gangs       a gang against another gang. Needs raven_gangsystem
+--@ citizens    a gang against people without one. Needs raven_gangsystem
+--@ open        anybody picks a side
+--@ password    open rooms can have a password
+--@ call        members of both sides are asked to join with one key when a room is made
+--@             citizens   people without a gang are asked as well
+--@ rates       how often somebody won, next to their name in the room, and the last meetings of both sides
+--@ council     pausing and cancelling a match
+--@
+--@ Match
+--@ locker      a locker in the middle of each base while nobody fights. Needs raven_vault
+--@ lock        how many of each weapon one side can hold at once
+--@             sets       limits can be saved and used again
+--@ revive      members of a side get each other up during a round
+--@ friendly    a room can turn on that members of a side hurt each other
+--@ surrender   more than half of a side gives a round up. Needs raven_ambulance
+--@ ring        whoever leaves the arena loses health after a while
+--@ shrink      the arena gets smaller near the end of a round
+--@ back        whoever lost the connection comes back into their side
+--@ substitutes free places are filled during a break
+--@ ready       both sides skip a break when everybody is ready
+--@
+--@ Screen while a match runs
+--@ bar         the score bar
+--@             faces      pictures of the characters
+--@ table       the table while its key is held
+--@ feed        who killed whom
+--@ buffs       buffs of the own side, and the own ones with their time
+--@ round, result, winner, victory, summary
+--@             the big screens. Each one is left out on its own
+--@ sounds      sounds of the game with the big screens
+--@ slow        the game runs a little slower for a moment when a round ends
+--@
+--@ After a match
+--@ points      rank points of raven_gangsystem
+--@ story       points of a story the two gangs have in raven_gangsystem
+--@ mvp         the best player of a match
+--@ awards      small awards in the summary
+
+Config.Features = {
+    gangs = true,
+    citizens = true,
+    open = true,
+    password = true,
+    call = { citizens = true },
+    rates = true,
+    council = true,
+
+    locker = true,
+    lock = { sets = true },
+    revive = true,
+    friendly = true,
+    surrender = true,
+    ring = true,
+    shrink = false,
+    back = true,
+    substitutes = true,
+    ready = true,
+
+    bar = { faces = true },
+    table = true,
+    feed = true,
+    buffs = true,
+    round = true,
+    result = true,
+    winner = true,
+    victory = true,
+    summary = true,
+    sounds = true,
+    slow = true,
+
+    points = true,
+    story = true,
+    mvp = true,
+    awards = true,
+}

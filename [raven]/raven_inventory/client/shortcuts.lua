@@ -119,6 +119,17 @@ local function useSlot(slot)
     flash()
 end
 
+--@ Resources that need the key of the row for themselves right now
+local rowOff = {}
+
+exports("rowKey", function(state)
+    rowOff[GetInvokingResource() or GetCurrentResourceName()] = state == false or nil
+end)
+
+AddEventHandler("onClientResourceStop", function(name)
+    rowOff[name] = nil
+end)
+
 if not Config.Shortcuts.enabled then
     return
 end
@@ -130,7 +141,7 @@ for i = 1, SLOTS do
 end
 
 Config.FrameworkKey("raven_shortcut_toggle", Config.Locale.GAME.hotbar_row, Config.Shortcuts.toggleKey or "TAB", function()
-    if not Config.FrameworkLoaded() then
+    if next(rowOff) or not Config.FrameworkLoaded() then
         return
     end
 

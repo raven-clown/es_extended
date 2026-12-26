@@ -1,0 +1,690 @@
+local world, now, threads
+local PHASE = { base = 1, intro = 2, fight = 3, result = 4, field = 5, final = 6, over = 7 }
+
+function vector3(x, y, z)
+    return setmetatable({ x = x, y = y, z = z }, {
+        __sub = function(a, b) return vector3(a.x - b.x, a.y - b.y, a.z - b.z) end,
+        __len = function(a) return math.floor(math.sqrt(a.x ^ 2 + a.y ^ 2 + a.z ^ 2)) end,
+    })
+end
+vec3 = vector3
+function vec4(x, y, z, w) return { x = x, y = y, z = z, w = w } end
+
+local function start(fn, wake)
+    threads[#threads + 1] = { co = coroutine.create(fn), wake = wake or now }
+end
+
+local function step()
+    local list = threads
+    threads = {}
+    for _, thread in ipairs(list) do
+        if thread.wake <= now then
+            local ok, ms = coroutine.resume(thread.co)
+            assert(ok, ms)
+            if coroutine.status(thread.co) ~= "dead" then
+                threads[#threads + 1] = { co = thread.co, wake = now + (ms or 0) }
+            end
+        else
+            threads[#threads + 1] = thread
+        end
+    end
+end
+
+local function pass(ms)
+    for _ = 1, ms // 50 do
+        now = now + 50
+        step()
+    end
+end
+
+function CreateThread(fn) start(fn) end
+function Wait(ms) coroutine.yield(ms) end
+function SetTimeout(ms, fn) start(fn, now + ms) end
+function GetGameTimer() return now end
+function GetCurrentResourceName() return "raven_battleworld" end
+function GetResourceState(name) return world.started[name] and "started" or "missing" end
+function GetConvar(_, usual) return usual end
+function AddEventHandler(name, fn)
+    world.handlers[name] = world.handlers[name] or {}
+    table.insert(world.handlers[name], fn)
+end
+function RegisterNetEvent(name, fn)
+    if fn then
+        AddEventHandler(name, fn)
+    end
+end
+local function hear(name, ...)
+    local args = table.pack(...)
+    for _, fn in ipairs(world.handlers[name] or {}) do
+        start(function() fn(table.unpack(args, 1, args.n)) end)
+    end
+    step()
+end
+function TriggerEvent() end
+function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = table.pack(name, ...) end
+function SendNUIMessage(message) world.page[#world.page + 1] = message end
+function RegisterNUICallback(name, fn) world.nui[name] = fn end
+function RegisterCommand(name, fn) world.commands[name] = fn end
+function RegisterKeyMapping(name, _, _, key) world.mapped[name] = key end
+function GetControlInstructionalButton() return "t_K" end
+function joaat(name)
+    local hash = 0
+    for i = 1, #name do
+        hash = (hash * 31 + name:byte(i)) & 0x7fffffff
+    end
+    return hash
+end
+function IsPauseMenuActive() return world.paused == true end
+function SetNuiFocus(on) world.focus = on end
+function GetResourceKvpString(name) return world.kvp[name] end
+function SetResourceKvp(name, value) world.kvp[name] = value end
+
+function PlayerPedId() return 1 end
+function PlayerId() return 0 end
+function DoesEntityExist(ped) return world.peds[ped] ~= nil end
+function IsEntityDead(ped) return world.peds[ped].health <= 0 end
+IsPedFatallyInjured = IsEntityDead
+function SetEntityHealth(ped, health) world.peds[ped].health = health end
+function GetEntityHealth(ped) return world.peds[ped].health end
+function GetEntityMaxHealth() return 200 end
+function SetPedArmour(ped, armour) world.peds[ped].armour = armour end
+function GetEntityCoords(ped) return world.peds[ped].at end
+function SetEntityCoordsNoOffset(ped, x, y, z) world.peds[ped].at = vector3(x, y, z) end
+function GetEntityHeading() return 0.0 end
+function NetworkResurrectLocalPlayer(x, y, z)
+    world.peds[1].at, world.peds[1].health = vector3(x, y, z), 200
+    world.risen = (world.risen or 0) + 1
+end
+function GetActivePlayers() return { 0 } end
+function GetPlayerPed(player) return world.peds[player + 1] and player + 1 or 0 end
+function GetPlayerFromServerId(id) return world.peds[id - 9] and id - 10 or -1 end
+function FreezeEntityPosition(ped, on)
+    if ped == 1 then
+        world.frozen = on
+    end
+end
+function HasCollisionLoadedAroundEntity() return true end
+function DoScreenFadeOut() world.dark = true end
+function DoScreenFadeIn() world.dark = false end
+function GetSelectedPedWeapon() return world.hand end
+function SetCurrentPedWeapon(_, hash) world.hand = hash end
+function GetGameplayCamRot() return { x = 0, y = 0, z = 0 } end
+function DisableControlAction(_, control) world.off[control] = true end
+function DisableAllControlActions() world.off.all = true end
+function EnableControlAction() end
+function IsDisabledControlJustPressed() return world.jump == true end
+function PlaySoundFrontend(_, name) world.sounds[#world.sounds + 1] = name end
+function SetTimeScale(scale) world.speed = scale end
+function CreateCam()
+    world.cam = true
+    return 7
+end
+function DestroyCam() world.cam = false end
+function GetScreenCoordFromWorldCoord() return true, 0.5, 0.5 end
+function ClonePed()
+    world.clones = world.clones + 1
+    local id = 1000 + world.clones
+    world.peds[id] = { at = vector3(0, 0, 0), health = 200 }
+    return id
+end
+function DeleteEntity(ped) world.peds[ped] = nil end
+function HasAnimDictLoaded() return true end
+function TaskPlayAnim(ped) world.playing[ped] = true end
+function StopAnimTask(ped) world.playing[ped] = nil end
+function RegisterPedheadshotTransparent(ped)
+    world.shots[ped] = true
+    return ped
+end
+function UnregisterPedheadshot(handle) world.shots[handle] = nil end
+function IsPedheadshotReady() return true end
+function IsPedheadshotValid() return true end
+function GetPedheadshotTxdString(handle) return "shot" .. handle end
+function DrawMarker(kind, x, y, _, _, _, _, _, _, _, wide) world.drawn = { kind = kind, x = x, y = y, wide = wide, at = now } end
+for _, name in ipairs({
+    "RequestCollisionAtCoord", "ClearPedTasksImmediately", "SetEntityHeading", "SetGameplayCamRelativeHeading", "ClearPedBloodDamage", "ResetPedVisibleDamage", "RequestAnimDict", "RemoveAnimDict",
+    "RenderScriptCams", "SetCamCoord", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible",
+}) do
+    _G[name] = function() end
+end
+
+local function boot(change)
+    now, threads = 100000, {}
+    world = {
+        handlers = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, kvp = {}, out = {}, notes = {}, points = {}, off = {}, sounds = {}, playing = {}, shots = {}, banner = {}, clones = 0,
+        peds = { { at = vector3(0, 0, 10), health = 200, armour = 0 } }, hand = joaat("WEAPON_UNARMED"), bags = 0, spawns = 0,
+    }
+    exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
+    Config = nil
+    for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
+        load_module("raven_lib/" .. file .. ".lua")
+    end
+    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen" }) do
+        load_module("raven_battleworld/config/config." .. file .. ".lua")
+    end
+    if change then
+        change(Config)
+    end
+    for _, file in ipairs({ "read", "features", "arena", "weapons", "settings", "rules", "wire" }) do
+        load_module("raven_battleworld/shared/domain/" .. file .. ".lua")
+    end
+    RavenPoints = {
+        add = function(point)
+            world.points[#world.points + 1] = point
+            return point
+        end,
+        remove = function(point)
+            for i = #world.points, 1, -1 do
+                if world.points[i] == point then
+                    table.remove(world.points, i)
+                end
+            end
+        end,
+        refreshBlips = function() end,
+        active = function() return world.near end,
+    }
+    load_module("raven_battleworld/config/functions/config.others.client.lua")
+    load_module("raven_battleworld/config/functions/config.functions.client.lua")
+    Config.Hooks.Notify = function(text, kind, code) world.notes[#world.notes + 1] = { text, kind, code } end
+    Config.FrameworkLoaded = function() return world.unborn ~= true end
+    Config.FrameworkWeaponLabel = function(name) return "The " .. name end
+    Config.FrameworkSpawned = function() world.spawns = world.spawns + 1 end
+    Config.Gang.hideBanner = function(on) world.banner[#world.banner + 1] = on end
+    Config.Bag.rowKey = function(on) world.row = on end
+    Config.Bag.close = function() world.bags = world.bags + 1 end
+    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "scene", "main" }) do
+        load_module("raven_battleworld/client/" .. file .. ".lua")
+    end
+    world.nui.ready({}, function(value) world.config = value end)
+end
+
+local function phase(name, left, more)
+    more = more or {}
+    return { PHASE[name], left or 60000, more.round or 1, more.a or 0, more.b or 0, more.paused or 0, false, more.last or 0, 0, 0, false, 0 }
+end
+
+--@ Three a side: 1, 3, 5 against 2, 4, 6. The player is 1, server ids start at 10
+local function enter(more)
+    local rows = {}
+    for i = 1, 6 do
+        rows[i] = BattleWire.person.pack({ place = i, id = 9 + i, side = (i - 1) % 2 + 1, name = "P" .. i })
+    end
+    local data = {
+        code = "K7QF2", place = 1, side = 1, arena = 1, size = 3, need = 3, time = 300, locker = 4, revives = 1, limits = { 3 }, people = rows,
+        a = BattleWire.side.pack({ id = 1, name = "North", tag = "NTH", color = "#102030" }), b = BattleWire.side.pack({ id = 2, name = "South", tag = "STH" }), phase = phase("base"),
+    }
+    for key, value in pairs(more or {}) do
+        data[key] = value
+    end
+    hear("raven_battleworld:enter", data)
+end
+
+local function to(name, left, more)
+    hear("raven_battleworld:phase", phase(name, left, more))
+end
+
+local function key(name, up)
+    local run = world.commands[(up and "-" or "+") .. "raven_battle_" .. name]
+    if run then
+        run()
+        step()
+    end
+end
+
+local function told(action)
+    for i = #world.page, 1, -1 do
+        if world.page[i].action == action then
+            return world.page[i].value
+        end
+    end
+end
+
+local function count(action)
+    local n = 0
+    for _, message in ipairs(world.page) do
+        n = n + (message.action == action and 1 or 0)
+    end
+    return n
+end
+
+--@ What was asked with raven_battleworld:do, by name
+local function asked(name)
+    local n = 0
+    for _, entry in ipairs(world.sent) do
+        n = n + (entry[1] == "raven_battleworld:do" and entry[2] == BattleWire.DO[name] and 1 or 0)
+    end
+    return n
+end
+
+local function sent(name)
+    local n = 0
+    for _, entry in ipairs(world.sent) do
+        n = n + (entry[1] == "raven_battleworld:" .. name and 1 or 0)
+    end
+    return n
+end
+
+test("the page gets everything it can not know once, and later messages wait for it", function()
+    boot()
+    eq(world.config.look, "theme")
+    eq(world.config.weapons[1].label, "The WEAPON_WRENCH")
+    eq(world.config.arenas[1].name, Config.Locale.arenas.airport or "airport")
+    eq(world.config.actions.join, BattleWire.DO.join)
+    eq(world.config.pictures, "")
+end)
+
+test("a player keeps the look they picked, unless the config does not let them", function()
+    boot()
+    eq(world.out.setLook("slant"), true)
+    eq({ BattleScreen.look(), told("look") }, { "slant", "slant" })
+    eq(world.out.setLook("neon"), false)
+    Config.LookChoice = false
+    eq({ BattleScreen.look(), world.out.setLook("slant") }, { "theme", false })
+end)
+
+test("the window opens when the server says so, and only once", function()
+    boot()
+    eq(world.out.open(), true)
+    eq(world.out.open(), false)
+    eq({ sent("open"), world.focus }, { 1, nil })
+    hear("raven_battleworld:window", { rooms = {}, gangs = {}, council = true })
+    eq({ world.focus, told("window").council }, { true, true })
+    world.nui.shut({}, function() end)
+    eq({ world.focus, sent("shut") }, { false, 1 })
+    world.nui.shut({}, function() end)
+    eq(sent("shut"), 1)
+end)
+
+test("nobody opens it without a character, in the pause menu or against the hook", function()
+    boot()
+    world.unborn = true
+    eq(world.out.open(), false)
+    world.unborn, world.paused = false, true
+    eq(world.out.open(), false)
+    world.paused = false
+    Config.Hooks.CanOpen = function() return false, "not_now" end
+    eq(world.out.open(), false)
+    eq(world.notes[1][3], "not_now")
+    eq(#world.sent, 0)
+end)
+
+test("the page only asks for what is known", function()
+    boot()
+    world.nui["do"]({ 999, 1 }, function() end)
+    world.nui["do"]("join", function() end)
+    eq(#world.sent, 0)
+    world.nui["do"]({ BattleWire.DO.join, "K7QF2", 1 }, function() end)
+    eq(asked("join"), 1)
+end)
+
+test("the card that asks to join goes with its key, by itself, or once somebody is in", function()
+    boot()
+    local row = { "K7QF2", 1, 5, BattleWire.side.pack({ id = 1, name = "North" }), BattleWire.side.pack({ id = 2, name = "South" }), 20 }
+    key("join")
+    eq(asked("join"), 0)
+    hear("raven_battleworld:ask", row)
+    eq(told("ask").key, "K")
+    key("join")
+    eq({ asked("join"), world.sent[#world.sent][3], told("ask") }, { 1, "K7QF2", false })
+    key("join")
+    eq(asked("join"), 1)
+    hear("raven_battleworld:ask", row)
+    pass(20100)
+    key("join")
+    eq({ asked("join"), told("ask") }, { 1, false })
+    --@ An old card does not take the new one away
+    hear("raven_battleworld:ask", row)
+    pass(15000)
+    row[1] = "AAAAA"
+    hear("raven_battleworld:ask", row)
+    pass(6000)
+    eq(told("ask").code, "AAAAA")
+end)
+
+test("a match hides the banner and closes the window, leaving gives everything back", function()
+    boot()
+    hear("raven_battleworld:window", { rooms = {} })
+    enter()
+    eq({ world.focus, world.banner[1], world.out.isInMatch(), #world.points, world.row }, { false, true, true, 1, false })
+    eq(world.out.getMatch().arena, "airport")
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 60, 25)
+    pass(500)
+    eq({ world.out.isInMatch(), world.out.getMatch(), #world.points, world.banner[2], world.row }, { false, nil, 0, false, true })
+    eq({ world.peds[1].at.x, world.peds[1].health, world.peds[1].armour, world.dark, world.frozen }, { 5.0, 160, 25, false, false })
+    eq(count("leave"), 1)
+end)
+
+test("another character is not in the match any more, and has its keys", function()
+    boot()
+    enter()
+    to("intro", 3000)
+    hear("esx:onPlayerLogout")
+    pass(100)
+    eq({ world.out.isInMatch(), world.row, world.banner[#world.banner], world.frozen, count("leave") }, { false, true, false, false, 1 })
+end)
+
+test("somebody who is dead gets up before they are brought anywhere", function()
+    boot()
+    enter()
+    world.peds[1].health = 0
+    hear("raven_battleworld:go", 1.0, 2.0, 3.0, 0.0)
+    pass(500)
+    eq({ world.risen, world.spawns, world.peds[1].at.x, world.bags }, { 1, 1, 1.0, 1 })
+end)
+
+test("two ways at once end in the second one, seen and free", function()
+    boot()
+    enter()
+    hear("raven_battleworld:go", 1.0, 2.0, 3.0, 0.0)
+    pass(100)
+    hear("raven_battleworld:go", 9.0, 2.0, 3.0, 0.0)
+    pass(1000)
+    eq({ world.peds[1].at.x, world.dark, world.frozen }, { 9.0, false, false })
+end)
+
+test("nobody moves before the round starts or during a pause", function()
+    boot()
+    enter()
+    to("intro", 3000)
+    pass(50)
+    eq({ world.frozen, world.off[24] }, { true, true })
+    to("fight", 300000)
+    eq(world.frozen, false)
+    world.off = {}
+    pass(200)
+    eq(world.off[24], nil)
+    to("fight", 200000, { paused = 1 })
+    eq(world.frozen, true)
+    to("fight", 200000)
+    eq(world.frozen, false)
+end)
+
+test("the lockers are only offered in the own base while nobody fights", function()
+    boot()
+    enter()
+    eq(#told("prompts"), 0)
+    world.points[1].onEnter()
+    eq({ told("prompts")[1].what, told("prompts")[2].what, told("prompts")[2].name }, { "own", "gang", "North" })
+    key("use")
+    key("gang")
+    eq(asked("locker"), 2)
+    to("fight", 300000)
+    eq(#told("prompts"), 0)
+    key("use")
+    key("gang")
+    eq(asked("locker"), 2)
+end)
+
+test("a gang without a name of its own has no gang locker, and a room can turn lockers off", function()
+    boot()
+    enter({ a = BattleWire.side.pack({ id = 0, name = "" }) })
+    world.points[1].onEnter()
+    eq(#told("prompts"), 1)
+    boot()
+    enter({ locker = 1 })
+    eq(#world.points, 0)
+    boot(function(config) config.Features.locker = false end)
+    enter()
+    eq(#world.points, 0)
+end)
+
+test("after a round one key goes back to the base, once", function()
+    boot()
+    enter()
+    to("field", 60000)
+    eq(told("prompts")[1].what, "base")
+    key("base")
+    key("base")
+    eq(asked("base"), 1)
+    pass(700)
+    eq(#told("prompts"), 0)
+end)
+
+test("the server hears about the hand when it changes, and not about empty ones first", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    pass(1000)
+    eq(sent("hand"), 0)
+    world.hand = joaat("WEAPON_WRENCH")
+    pass(1000)
+    eq(sent("hand"), 1)
+    world.hand = joaat("WEAPON_UNARMED")
+    pass(1000)
+    eq(sent("hand"), 2)
+    to("field", 60000)
+    world.hand = joaat("WEAPON_BAT")
+    pass(1000)
+    eq(sent("hand"), 2)
+end)
+
+test("a weapon that is one too many leaves the hand, another one stays", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    world.hand = joaat("WEAPON_WRENCH")
+    hear("raven_battleworld:hand", 1, BattleWire.HAND.most, true)
+    eq({ world.hand, told("hand").limit, told("hand").label }, { joaat("WEAPON_UNARMED"), 3, "The WEAPON_WRENCH" })
+    world.hand = joaat("WEAPON_BAT")
+    hear("raven_battleworld:hand", 1, BattleWire.HAND.most, false)
+    eq({ world.hand, count("hand") }, { joaat("WEAPON_BAT"), 1 })
+end)
+
+test("getting somebody up needs the key held, next to them", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    world.peds[3] = { at = vector3(50, 0, 10), health = 0 }
+    hear("raven_battleworld:kill", { 2, 3, 1 })
+    pass(300)
+    eq(told("lying") or false, false)
+    world.peds[3].at = vector3(1, 0, 10)
+    pass(300)
+    eq(told("lying").place, 3)
+    key("use")
+    eq(asked("revive"), 1)
+    hear("raven_battleworld:saving", 3, 5)
+    pass(100)
+    eq({ told("saving").seconds, world.playing[1] }, { 5, true })
+    key("use", true)
+    eq(asked("let"), 1)
+    hear("raven_battleworld:saving", 0)
+    pass(100)
+    eq({ told("saving"), world.playing[1] }, { false, nil })
+end)
+
+test("a key that came up before the answer still lets go", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    world.peds[3] = { at = vector3(1, 0, 10), health = 0 }
+    hear("raven_battleworld:kill", { 2, 3, 1 })
+    pass(300)
+    key("use")
+    key("use", true)
+    eq(asked("let"), 0)
+    hear("raven_battleworld:saving", 3, 5)
+    pass(50)
+    eq(asked("let"), 1)
+end)
+
+test("nobody is offered to be got up by somebody who lies as well, or from the other side", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    world.peds[2] = { at = vector3(1, 0, 10), health = 0 }
+    world.peds[3] = { at = vector3(1, 0, 10), health = 0 }
+    hear("raven_battleworld:kill", { 1, 2, 1 })
+    pass(300)
+    eq(told("lying") or false, false)
+    hear("raven_battleworld:kill", { 2, 1, 1 })
+    hear("raven_battleworld:kill", { 2, 3, 1 })
+    pass(300)
+    eq(told("lying") or false, false)
+end)
+
+test("the ring points back until somebody is inside again or the round is over", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    local arena = Config.Arenas[1]
+    world.peds[1].at = vector3(arena.center.x, arena.center.y - arena.radius - 10, arena.center.z)
+    hear("raven_battleworld:ring", true, 7.5)
+    pass(50)
+    eq({ told("ring").wait, told("back").far, told("back").turn }, { 7.5, 10, 0 })
+    local before = count("back")
+    pass(1000)
+    eq(count("back"), before)
+    world.peds[1].at = vector3(arena.center.x - arena.radius - 10, arena.center.y, arena.center.z)
+    pass(200)
+    eq(told("back").turn, 90)
+    hear("raven_battleworld:ring", false)
+    eq(told("ring"), false)
+    hear("raven_battleworld:ring", true, 7.5)
+    to("result", 3000)
+    pass(200)
+    eq(told("ring"), false)
+end)
+
+test("the ring takes a part of the health, and the last of it kills", function()
+    boot()
+    enter()
+    hear("raven_battleworld:hurt", 5)
+    eq(world.peds[1].health, 195)
+    world.peds[1].health = 103
+    hear("raven_battleworld:hurt", 5)
+    eq(world.peds[1].health, 0)
+    boot()
+    hear("raven_battleworld:hurt", 5)
+    eq(world.peds[1].health, 200)
+end)
+
+test("the loops of a match end with it", function()
+    boot()
+    enter()
+    pass(3000)
+    to("fight", 300000)
+    pass(500)
+    eq(world.drawn.at, now)
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 100, 0)
+    pass(3000)
+    local before, page = world.drawn.at, #world.page
+    pass(2000)
+    eq({ world.drawn.at, #world.page, #threads }, { before, page, 0 })
+end)
+
+test("a match straight after another one draws its own arena", function()
+    boot()
+    enter()
+    pass(500)
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 100, 0)
+    enter({ arena = 2, phase = phase("fight", 300000) })
+    pass(1000)
+    eq({ world.drawn.x, world.drawn.at }, { Config.Arenas[2].center.x, now })
+end)
+
+test("the table is there while its key is held, in a match", function()
+    boot()
+    key("table")
+    eq(asked("table"), 0)
+    enter()
+    key("table")
+    eq({ told("table"), asked("table") }, { true, 1 })
+    pass(50)
+    eq(world.off[37], true)
+    key("table", true)
+    eq({ told("table"), asked("table") }, { false, 2 })
+    key("table")
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 100, 0)
+    eq(told("table"), false)
+end)
+
+test("pictures of small matches are taken once and given back", function()
+    boot()
+    world.peds[2] = { at = vector3(0, 0, 0), health = 200 }
+    enter()
+    pass(4000)
+    eq({ count("face"), world.shots[1], world.shots[2] }, { 2, true, true })
+    to("intro", 3000)
+    pass(4000)
+    eq(count("face"), 2)
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 100, 0)
+    eq(world.shots, {})
+    boot()
+    enter({ size = 15 })
+    pass(4000)
+    eq(count("face"), 0)
+end)
+
+test("the line of the winners is built and taken away again", function()
+    boot()
+    world.peds[3] = { at = vector3(0, 0, 0), health = 200 }
+    enter()
+    to("final", 60000)
+    hear("raven_battleworld:final", { winner = 1, people = {} })
+    world.nui.stage({ name = "victory", places = { 3, 1, 5, 99 } }, function() end)
+    pass(300)
+    eq({ world.cam, world.clones, #told("line") }, { true, 2, 3 })
+    world.jump = true
+    pass(50)
+    eq(count("skip") > 0, true)
+    world.nui.stage({ name = "summary" }, function() end)
+    eq({ world.cam, world.peds[1001], world.peds[1002] }, { false, nil, nil })
+    world.nui.stage({ name = false }, function() end)
+    world.off, world.jump = {}, false
+    pass(200)
+    eq(world.off.all, nil)
+end)
+
+test("a round counts down, starts and ends with its sounds, or without any", function()
+    boot()
+    enter()
+    to("intro", 5000)
+    pass(5000)
+    eq(#world.sounds, 3)
+    to("fight", 300000)
+    pass(100)
+    eq(world.sounds[4], "GO")
+    to("result", 3000, { last = 1 })
+    eq({ world.sounds[5], world.speed }, { "CHECKPOINT_PERFECT", 0.4 })
+    pass(1000)
+    eq(world.speed, 1.0)
+    boot(function(config) config.Features.sounds, config.Features.slow = false, false end)
+    enter()
+    to("intro", 5000)
+    pass(5000)
+    to("result", 3000, { last = 2 })
+    eq({ #world.sounds, world.speed }, { 0, nil })
+end)
+
+test("a client that never was in the match does nothing with what it hears", function()
+    boot()
+    local before = #world.page
+    to("fight", 300000)
+    hear("raven_battleworld:kill", { 1, 2, 1 })
+    hear("raven_battleworld:live", { 1 << 10 })
+    hear("raven_battleworld:people", {})
+    hear("raven_battleworld:final", { people = {} })
+    hear("raven_battleworld:ring", true, 5)
+    hear("raven_battleworld:hand", 1, 1, true)
+    world.nui.stage({ name = "winner" }, function() end)
+    pass(200)
+    eq(#world.page, before)
+end)
+
+test("a restart during the slow moment gives the usual speed back", function()
+    boot()
+    enter()
+    to("fight", 300000)
+    to("result", 3000, { last = 1 })
+    eq(world.speed, 0.4)
+    hear("onResourceStop", "raven_battleworld")
+    eq(world.speed, 1.0)
+end)
+
+test("a restart in the middle of a match leaves the player free", function()
+    boot()
+    enter()
+    to("intro", 3000)
+    hear("onResourceStop", "raven_battleworld")
+    eq({ world.frozen, world.banner[#world.banner], world.dark, world.row }, { false, false, false, true })
+end)
