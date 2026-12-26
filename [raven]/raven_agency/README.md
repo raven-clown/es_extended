@@ -172,11 +172,11 @@ On the server. `agency` is always the name of the job. A `target` is a player id
 | `addPay(target, amount, options)` | Waits. A bonus in the next run, below 0 a deduction. `options.by` as above, `options.reason` is needed with it |
 | `setPayRules(agency, changes, options)` | Waits. Other rules from the next run on: `{ share, perCase, bonus, fund, salary = { [grade] = amount } }`, only what is another one. `options.by` as above |
 
-`getHours` takes two moments of `os.time`. `from` counts and `to` does not, so two spans next to each other never have a second twice. With a target it answers a number, with `nil` for the target it needs `agency` and answers `{ [identifier] = seconds }` without those who have none. A shift that still runs counts up to now. It answers `nil` and why when nobody knows, for example `nil, "database"`: ask again later, it is never `0` by mistake.
+`getHours` takes two moments of `os.time`. `from` counts and `to` does not, so two spans next to each other never have a second twice. With a target it answers a number, with `nil` for the target it needs `agency` and answers `{ [identifier] = seconds }` without those who have none. A shift that still runs counts up to now. It answers `nil` when nobody knows, for example while the database is away: ask again later, it is never `0` by mistake.
 
 ```lua
 local week = 7 * 86400
-local seconds, why = exports.raven_agency:getHours(nil, start, start + week, "police")
+local seconds = exports.raven_agency:getHours(nil, start, start + week, "police")
 
 local ok, why = exports.raven_agency:setRank("char1:abc", 3, { by = source })
 ```
