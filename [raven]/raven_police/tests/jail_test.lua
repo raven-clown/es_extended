@@ -330,6 +330,28 @@ test("a warrant: with a reason, on the card and with the owner, and jail ends it
     clean()
 end)
 
+test("nobody writes or ends their own warrant", function()
+    scene()
+    local mine = PoliceWire.found.unpack(W.page(3, { text = "1" }, PAGE.people).rows[1]).who
+    eq({ W.page(1, { who = mine, kind = 1, reason = "Just me", days = 3 }, PAGE.warrant), W.told(1) }, { false, "not_yourself" })
+    eq(W.page(3, { who = mine, kind = 1, reason = "Took a bribe", days = 3 }, PAGE.warrant).ok, true)
+    eq({ W.page(1, { who = mine, kind = 1 }, PAGE.lift), W.told(1), W.out.isWanted(1) }, { false, "not_yourself", "warrant" })
+    clean()
+end)
+
+test("an officer who goes to jail loses the window on the server too", function()
+    scene()
+    W.op(1, "open")
+    W.call(W.out.jail, 1, 10)
+    W.run(100)
+    eq(W.last("board", 1)[1], false)
+    local before = W.count("board", 1)
+    W.out.addCase("steal", vector3(500.0, 0.0, 0.0))
+    W.seconds(5)
+    eq(W.count("board", 1), before)
+    clean()
+end)
+
 test("a warrant runs out by itself, a new one takes the place of the old one, both kinds can stand", function()
     scene()
     local number = PoliceWire.found.unpack(W.page(1, { text = "2" }, PAGE.people).rows[1]).who

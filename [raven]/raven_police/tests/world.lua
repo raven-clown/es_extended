@@ -521,6 +521,9 @@ function Billing:create(target, options)
     return true, #W.bills
 end
 function Billing:getBill(number)
+    if W.billFails then
+        return false, W.billFails
+    end
     return copy(W.bills[number])
 end
 

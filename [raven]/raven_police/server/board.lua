@@ -275,9 +275,15 @@ PoliceJail.on(function()
     end)
 end)
 
---@ Somebody in handcuffs looks at nothing
+--@ Somebody in handcuffs or in jail looks at nothing
 AddEventHandler("raven_police:cuffed", function(playerId, on)
     if on then
+        shut(playerId)
+    end
+end)
+
+AddEventHandler("raven_police:jailed", function(_, playerId)
+    if playerId then
         shut(playerId)
     end
 end)

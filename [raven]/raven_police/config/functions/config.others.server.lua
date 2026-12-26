@@ -113,7 +113,8 @@ end
 ---@return table|nil bill { paid, owed }, nil when nobody knows. A bill that is gone or cancelled owes nothing
 function Config.Bills.look(number)
     local answered, bill = Config.Call("raven_billing", "getBill", number)
-    if not answered then
+    --@ false is a database that does not answer, a bill that is gone is nil
+    if not answered or bill == false then
         return nil
     elseif type(bill) ~= "table" or bill.state == "cancelled" then
         return { paid = 0, owed = 0 }

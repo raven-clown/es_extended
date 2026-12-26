@@ -178,6 +178,8 @@ function Records.warrant(officerId, ask)
     local identifier, kind, days = Numbers.who(ask.who), math.tointeger(ask.kind), settings.wanted.days[math.tointeger(ask.days) or 0]
     if not identifier or not Wire.WANTED[kind or 0] or not days then
         return nil, "not_now"
+    elseif identifier == officerOf(officerId).identifier then
+        return nil, "not_yourself"
     end
     local player = Config.FrameworkPlayerOf(identifier)
     local about = player and { name = player.name() } or Config.DatabasePerson(identifier)
@@ -194,8 +196,10 @@ end
 
 ---@param ask table { who, kind }
 function Records.lift(officerId, ask)
-    local identifier = Numbers.who(ask.who)
-    if not identifier or not Wanted.lift(identifier, math.tointeger(ask.kind) or 0, officerOf(officerId)) then
+    local identifier, officer = Numbers.who(ask.who), officerOf(officerId)
+    if identifier == officer.identifier then
+        return nil, "not_yourself"
+    elseif not identifier or not Wanted.lift(identifier, math.tointeger(ask.kind) or 0, officer) then
         return nil, "not_wanted"
     end
     return { ok = true }

@@ -296,6 +296,23 @@ test("a bill that was paid while raven_police did not run is read after the star
     clean()
 end)
 
+test("raven_billing can not read a bill after a start: the fine is still owed, and read again later", function()
+    for _, why in ipairs({ "database", "not_ready" }) do
+        scene()
+        charge(1, {})
+        W.seconds(1)
+        W.billFails = why
+        W.restart()
+        W.minutes(1)
+        eq({ records()[1].paid, records()[1].owed }, { 0, 10000 }, why)
+        W.bills[1].paid, W.bills[1].owed, W.bills[1].state = 4000, 6000, "open"
+        W.billFails = nil
+        W.minutes(15)
+        eq({ records()[1].paid, records()[1].owed }, { 4000, 6000 }, why)
+        clean()
+    end
+end)
+
 test("the own case is closed with the charge, somebody else's is not", function()
     scene()
     local id = W.out.addCase("steal", vector3(500.0, 0.0, 0.0))
