@@ -24,6 +24,14 @@
 --@ substitutes free places are filled during a break
 --@ ready       both sides skip a break when everybody is ready
 --@
+--@ When something goes wrong
+--@ watch       council mode: the council flies through a match unseen
+--@ correct     the council puts a running match right: health, places, weapons, people, time, score, the round again
+--@ chat        a chat of the own side
+--@ reports     players write to the council from the match. Needs watch
+--@ unstuck     whoever is stuck goes back to the base once in a match. The button is in the chat, so chat or reports has to be on
+--@ agree       the heads of both sides agree on a pause or on playing the round again. In the same place
+--@
 --@ Screen while a match runs
 --@ bar         the score bar
 --@             faces      pictures of the characters
@@ -40,6 +48,16 @@
 --@ story       points of a story the two gangs have in raven_gangsystem
 --@ mvp         the best player of a match
 --@ awards      small awards in the summary
+--@ play        the best moment of a match, played again before the summary
+--@ announce    one line about the result for people who were not in it
+--@
+--@ What stays
+--@ history     every match that was played, with its rounds and people
+--@             results is on its own: the council puts the result of a match right. Needs history
+--@ ranking     rankings in the window
+--@             gangs, players, weapons     each one on its own
+--@ stats       a page with the numbers of one person
+--@ extra       other scripts add points and numbers of their own
 
 Config.Features = {
     gangs = true,
@@ -61,6 +79,13 @@ Config.Features = {
     substitutes = true,
     ready = true,
 
+    watch = true,
+    correct = true,
+    chat = true,
+    reports = true,
+    unstuck = true,
+    agree = true,
+
     bar = { faces = true },
     table = true,
     feed = true,
@@ -77,4 +102,12 @@ Config.Features = {
     story = true,
     mvp = true,
     awards = true,
+    play = true,
+    announce = true,
+
+    history = true,
+    results = true,
+    ranking = { gangs = true, players = true, weapons = true },
+    stats = true,
+    extra = true,
 }

@@ -7,7 +7,7 @@
   import { letterSize, lettersOf, logoOf, path } from "../../lib/badge.js";
   import { alive } from "../../lib/match.js";
 
-  let { teams, clock, match } = $props();
+  let { teams, clock, match, marked } = $props();
 
   const id = `slant${(next += 1)}`;
   const W = 1240;
@@ -42,7 +42,7 @@
             <g class="grow" style="--part:{person.out ? 0 : person.health / 100}"><rect x={x + 2} y="6" width={w - 4} height="22" fill="url(#{id}h{right ? 1 : 0})" /><rect x={x + 2} y="6" width={w - 4} height="5" fill="#fff" opacity=".28" /></g>
             <g class="grow" style="--part:{person.out ? 0 : person.armour / 100}"><rect x={x + 2} y="24" width={w - 4} height="4" fill="#eef4ff" /></g>
             {#if person.out}<rect class="flash" x={x - 3} y="1" width={w + 6} height="32" fill="#fff" />{/if}
-            {#if person.place === match.place}<rect x={x - 1} y="2" width={w + 2} height="30" fill="none" stroke="#fff" stroke-width="2.200" opacity={person.out ? 0.55 : 1} />{/if}
+            {#if person.place === marked}<rect x={x - 1} y="2" width={w + 2} height="30" fill="none" stroke="#fff" stroke-width="2.200" opacity={person.out ? 0.55 : 1} />{/if}
           </g>
         {/each}
       {/if}

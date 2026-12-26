@@ -2,11 +2,13 @@ BattleSettings = {}
 
 --@ Reads the config once. What is wrong in it is said and replaced, so nothing that runs later has to look again
 
-local Settings, Read, Arena, Weapons = BattleSettings, BattleRead, BattleArena, BattleWeapons
+local Settings, Read, Arena, Weapons, Boards = BattleSettings, BattleRead, BattleArena, BattleWeapons, BattleBoards
 
 Settings.WEAPONS = { "melee", "all" }
 Settings.LOCKERS = { "none", "personal", "gang", "both" }
 Settings.LOOKS = { "theme", "slant" }
+Settings.OPEN = { "all", "own" }
+Settings.TELL = { "all", "gangs" }
 Settings.STATS = { "kills", "deaths", "assists", "revives", "damage", "first", "best", "clutch" }
 --@ The most people one side can have
 Settings.MOST = 30
@@ -116,6 +118,50 @@ local function buffs(say, raw)
     return out, of
 end
 
+--@ Council mode, the chat and what goes with them
+local function council(say, config)
+    local reports, watch, correct = Read.table(say, "Config.Reports", config.Reports), Read.table(say, "Config.Watch", config.Watch), Read.table(say, "Config.Correct", config.Correct)
+    return {
+        remind = Read.number(say, "Config.Reports.remind", reports.remind, 60, 5, 3600), length = Read.whole(say, "Config.Reports.length", reports.length, 160, 20, 200),
+        every = Read.number(say, "Config.Reports.every", reports.every, 5, 0, 600), team = Read.number(say, "Config.Reports.team", reports.team, 1, 0, 600),
+        shown = Read.number(say, "Config.Reports.shown", reports.shown, 10, 1, 120), calm = Read.number(say, "Config.Reports.calm", reports.calm, 10, 0, 600),
+        pause = Read.whole(say, "Config.Reports.pause", reports.pause, 120, 5, 3600), most = Read.whole(say, "Config.Reports.most", reports.most, 100, 5, 1000),
+    }, {
+        speed = Read.number(say, "Config.Watch.speed", watch.speed, 12, 1, 200), fast = Read.number(say, "Config.Watch.fast", watch.fast, 45, 1, 500),
+        names = Read.number(say, "Config.Watch.names", watch.names, 150, 5, 400), height = Read.number(say, "Config.Watch.height", watch.height, 20, 0, 300),
+    }, {
+        step = Read.whole(say, "Config.Correct.step", correct.step, 30, 5, 600), most = Read.whole(say, "Config.Correct.most", correct.most, 600, 5, 3600),
+    }
+end
+
+--@ What stays after a match, and what is shown of it
+local function memory(say, config, features)
+    local history, ranking, stats = Read.table(say, "Config.History", config.History), Read.table(say, "Config.Ranking", config.Ranking), Read.table(say, "Config.Stats", config.Stats)
+    local play, announce, extra = Read.table(say, "Config.Play", config.Play), Read.table(say, "Config.Announce", config.Announce), Read.table(say, "Config.Extra", config.Extra)
+    local season, camera = Read.whole(say, "Config.Ranking.season", ranking.season, 3, 1, 12), Read.table(say, "Config.Play.camera", play.camera)
+    if 12 % season ~= 0 then
+        say("Config.Ranking.season has to be 1, 2, 3, 4, 6 or 12, 3 is used")
+        season = 3
+    end
+    return {
+        page = Read.whole(say, "Config.History.page", history.page, 20, 5, 50),
+        ranking = {
+            least = Read.whole(say, "Config.Ranking.least", ranking.least, 5, 1, 1000), season = season, rows = Read.whole(say, "Config.Ranking.rows", ranking.rows, 100, 3, 200),
+            keep = Read.number(say, "Config.Ranking.keep", ranking.keep, 60, 5, 3600), period = Read.word(say, "Config.Ranking.period", ranking.period, Boards.PERIOD.month, Boards.PERIODS),
+            sort = Read.word(say, "Config.Ranking.sort", ranking.sort, Boards.SORT.points, Boards.SORTS), extra = features.extra and ranking.extra ~= false,
+        },
+        stats = { open = Read.word(say, "Config.Stats.open", stats.open, 1, Settings.OPEN), line = Read.whole(say, "Config.Stats.line", stats.line, 20, 5, 50) },
+        play = features.play and {
+            within = Read.number(say, "Config.Play.within", play.within, 8, 1, 30) * 1000, lead = Read.number(say, "Config.Play.lead", play.lead, 2.5, 0, 10) * 1000,
+            tail = Read.number(say, "Config.Play.tail", play.tail, 1.5, 0.2, 10) * 1000, near = Read.number(say, "Config.Play.near", play.near, 25, 0, 200),
+            people = Read.whole(say, "Config.Play.people", play.people, 10, 1, 30), least = Read.number(say, "Config.Play.least", play.least, 20, 0, 1000), again = play.again ~= false,
+            back = Read.number(say, "Config.Play.camera.back", camera.back, 4.2, 1, 20), up = Read.number(say, "Config.Play.camera.up", camera.up, 1.9, -1, 15),
+        } or false,
+        announce = Read.word(say, "Config.Announce.to", announce.to, 2, Settings.TELL),
+        extra = { most = Read.whole(say, "Config.Extra.most", extra.most, 100000, 1, 1000000000), stats = Read.whole(say, "Config.Extra.stats", extra.stats, 20, 0, 100) },
+    }
+end
+
 ---@param config table
 ---@param features table from BattleFeatures.read
 ---@param hashOf fun(name: string): integer
@@ -175,6 +221,8 @@ function Settings.read(config, features, hashOf, say)
         out.mvp[name] = Read.number(say, "Config.MVP." .. name, mvp[name], ({ kill = 3, assist = 1, revive = 2, closer = 2, death = -1 })[name], -1000, 1000)
     end
     out.buffs, out.buffOf = buffs(say, config.Buffs)
+    out.reports, out.watch, out.correct = council(say, config)
+    out.memory = memory(say, config, features)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")
     end

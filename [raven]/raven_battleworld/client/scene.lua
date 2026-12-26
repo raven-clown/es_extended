@@ -1,9 +1,9 @@
 BattleScene = {}
 
---@ What the game does behind the big screens: sounds, the slow moment at the end of a round, and the line of the winners. The page says
---@ which screen is up
+--@ What the game does behind the big screens: sounds, the slow moment at the end of a round, the line of the winners and the best moment.
+--@ The page says which screen is up
 
-local Scene, Here, Screen = BattleScene, BattleHere, BattleScreen
+local Scene, Here, Screen, Copies, Again = BattleScene, BattleHere, BattleScreen, BattleCopies, BattleAgain
 
 local features <const>, settings <const> = Screen.features, Screen.settings
 local PHASE <const> = Here.PHASE
@@ -37,23 +37,7 @@ local function clear()
         DeleteEntity(ped)
     end
     peds = {}
-end
-
-local function pose(ped, index)
-    local list = type((Config.Victory or {}).anims) == "table" and Config.Victory.anims or {}
-    local clip = #list > 0 and list[(index - 1) % #list + 1] or nil
-    if not clip then
-        return
-    end
-    RequestAnimDict(clip.dict)
-    local limit = GetGameTimer() + 1500
-    while not HasAnimDictLoaded(clip.dict) and GetGameTimer() < limit do
-        Wait(20)
-    end
-    if DoesEntityExist(ped) then
-        TaskPlayAnim(ped, clip.dict, clip.clip, 4.0, -4.0, -1, 1, 0.0, false, false, false)
-    end
-    RemoveAnimDict(clip.dict)
+    Again.stop()
 end
 
 --@ Copies of the people the page names, best one first, in front of a camera
@@ -83,19 +67,11 @@ local function lineUp(places)
         --@ Seen from the camera the right side is the left one of the people
         local x, y = at.x - fy * spot[1] - fx * spot[2], at.y + fx * spot[1] - fy * spot[2]
         spots[#spots + 1] = { place = place, x = x, y = y }
-        local player = place == match.place and PlayerId() or GetPlayerFromServerId(person.id or -1)
-        local source = player ~= -1 and GetPlayerPed(player) or 0
-        if source ~= 0 then
-            local ped = ClonePed(source, false, false, true)
+        local ped = Copies.of(match, place, x, y, at.z, at.h)
+        if ped then
             peds[#peds + 1] = ped
-            SetEntityCoordsNoOffset(ped, x, y, at.z, false, false, false)
-            SetEntityHeading(ped, at.h)
-            FreezeEntityPosition(ped, true)
-            SetEntityInvincible(ped, true)
-            SetBlockingOfNonTemporaryEvents(ped, true)
-            ClearPedBloodDamage(ped)
             CreateThread(function()
-                pose(ped, i)
+                Copies.cheer(ped, i)
             end)
         end
     end
@@ -126,7 +102,7 @@ local function run(mine)
                     Screen.send("skip")
                 end
             end
-            if mine.name == "victory" then
+            if mine.name == "victory" or mine.name == "play" then
                 for _, player in ipairs(GetActivePlayers()) do
                     SetEntityLocallyInvisible(GetPlayerPed(player))
                 end
@@ -141,8 +117,9 @@ local function to(name, places)
     stage = nil
     clear()
     if name then
-        stage = { name = name, last = name == "winner" or name == "victory" or name == "summary" }
+        stage = { name = name, last = name == "winner" or name == "victory" or name == "play" or name == "summary" }
         run(stage)
+        local mine = stage
         if name == "winner" then
             SetTimeout(CLASH, function()
                 if stage and stage.name == "winner" then
@@ -152,6 +129,12 @@ local function to(name, places)
         elseif name == "victory" and type(places) == "table" then
             CreateThread(function()
                 lineUp(places)
+            end)
+        elseif name == "play" then
+            CreateThread(function()
+                Again.begin(function()
+                    return stage == mine
+                end)
             end)
         end
     end

@@ -102,6 +102,8 @@ end
 function Window.open(playerId)
     if not Book.ready then
         return false, "not_ready"
+    elseif BattleCouncil.of(playerId) then
+        return false
     end
     local ok, why = RavenHooks.allow("CanOpen", playerId)
     if not ok then
@@ -115,14 +117,22 @@ function Window.open(playerId)
     for id in pairs(who.gangs) do
         gangs[#gangs + 1] = id
     end
-    local council = Sides.council(playerId)
+    local council, player = Sides.council(playerId), Config.FrameworkPlayer(playerId)
     local inside = State.of(playerId)
     viewers[playerId] = { council = council, look = nil }
-    TriggerClientEvent("raven_battleworld:window", playerId, { council = council, gangs = gangs, citizen = who.citizen, rooms = rows, inside = inside and inside.code or nil, gang = Config.Gang.here() })
+    TriggerClientEvent("raven_battleworld:window", playerId, { council = council, gangs = gangs, citizen = who.citizen, rooms = rows, inside = inside and inside.code or nil, gang = Config.Gang.here(), deaf = council and BattleChat.isDeaf(playerId) or nil,
+        more = features.extra and BattleExtra.stats() or nil, others = settings.memory.stats.open == 1 or council,
+        me = player and BattleLookup.number(player.identifier) or nil,
+    })
     if inside then
         Window.look(playerId, inside.code)
     end
     return true
+end
+
+---@return boolean
+function Window.isOpen(playerId)
+    return viewers[playerId] ~= nil
 end
 
 function Window.close(playerId)

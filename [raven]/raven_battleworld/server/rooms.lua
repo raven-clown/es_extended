@@ -37,13 +37,18 @@ local function enough(room)
     return State.count(room, 1) >= least and State.count(room, 2) >= least
 end
 
---@ Everybody who may join gets a card with a key
+--@ The card with a key that asks somebody to join
+local function card(room)
+    return { room.code, room.terms.arena, room.terms.size, Wire.side.pack(room.sides[1]), Wire.side.pack(room.sides[2]), room_.ask }
+end
+
+--@ Everybody who may join gets one
 local function ask(room)
     if not features.call or not room.terms.call then
         return
     end
     local terms, sides = room.terms, room.sides
-    local message = { room.code, terms.arena, terms.size, Wire.side.pack(sides[1]), Wire.side.pack(sides[2]), room_.ask }
+    local message = card(room)
     local function send(playerId)
         if State.rooms[room.code] == room and room.state == Wire.STATE.lobby and not State.of(playerId) then
             TriggerClientEvent("raven_battleworld:ask", playerId, message)
@@ -57,6 +62,40 @@ local function ask(room)
             Sides.citizens(send)
         end)
     end
+end
+
+--@ A match that runs has a place for somebody, also when it takes no substitutes
+---@param who string|nil identifier of one person. Without it everybody of that side is asked, and one of them can come
+---@return boolean asked
+function Rooms.invite(room, side, who)
+    room.invited = room.invited or {}
+    local message = card(room)
+    local function send(playerId)
+        local player = Config.FrameworkPlayer(playerId)
+        local before = player and room.byWho[player.identifier]
+        if player and State.rooms[room.code] == room and not State.of(playerId) and not BattleCouncil.of(playerId) and not (before and before.banned) then
+            TriggerClientEvent("raven_battleworld:ask", playerId, message)
+        end
+    end
+    if who then
+        local playerId = Config.FrameworkByIdentifier(who)
+        if not playerId or State.of(playerId) then
+            return false
+        end
+        room.invited[who] = true
+        send(playerId)
+        return true
+    end
+    room.invited[side] = (room.invited[side] or 0) + 1
+    CreateThread(function()
+        for _, playerId in ipairs(Sides.asked(room.terms, { room.sides[side] })) do
+            send(playerId)
+        end
+        if side == 2 and room.terms.mode == Rules.MODE.citizens then
+            Sides.citizens(send)
+        end
+    end)
+    return true
 end
 
 ---@return string|nil why there can not be one more room
@@ -195,23 +234,27 @@ function Rooms.join(playerId, code, wish, password, force)
         return nil, "no_room"
     elseif room.starting then
         return nil, "not_now"
-    elseif State.of(playerId) then
+    elseif State.of(playerId) or BattleCouncil.of(playerId) then
         return nil, "in_room"
     end
-    local terms = room.terms
-    if terms.password and not force and password ~= terms.password then
+    local terms, before = room.terms, room.byWho[player.identifier]
+    local invited = room.invited or {}
+    local called = invited[player.identifier] == true
+    if terms.password and not force and not called and password ~= terms.password then
         return nil, "wrong_password"
     end
-    local before = room.byWho[player.identifier]
     if before and before.id then
         return nil, "in_room"
+    elseif before and before.banned then
+        return nil, "was_removed"
     end
+    local side, why = Sides.of(playerId, terms, before and before.side or wish)
     if room.state == Wire.STATE.running then
-        if room.decided or not features.substitutes and not (before and features.back) then
+        local free = called or features.substitutes or before and features.back or side and (invited[side] or 0) > 0
+        if room.decided or not free then
             return nil, "running"
         end
     end
-    local side, why = Sides.of(playerId, terms, before and before.side or wish)
     if not side then
         return nil, why
     elseif before and before.side ~= side and room.state == Wire.STATE.running then
@@ -228,7 +271,7 @@ function Rooms.join(playerId, code, wish, password, force)
         return nil, why or "not_now"
     end
     --@ Asking a hook or the gangs can take a moment
-    if State.rooms[code] ~= room or room.starting or State.of(playerId) or State.count(room, side) >= terms.size then
+    if State.rooms[code] ~= room or room.starting or State.of(playerId) or BattleCouncil.of(playerId) or State.count(room, side) >= terms.size then
         return nil, "not_now"
     end
     local health = Config.FrameworkVitals(playerId)
@@ -236,6 +279,11 @@ function Rooms.join(playerId, code, wish, password, force)
         return nil, "is_down"
     end
     local person = State.add(room, playerId, player.identifier, player.name(), side)
+    if called then
+        invited[player.identifier] = nil
+    elseif (invited[side] or 0) > 0 then
+        invited[side] = invited[side] - 1
+    end
     if room.state == Wire.STATE.running then
         Match.welcome(room, person)
     elseif terms.auto and full(room) and not room.counting and not room.stopped then

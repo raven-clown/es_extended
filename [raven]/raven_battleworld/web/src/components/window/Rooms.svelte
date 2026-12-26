@@ -3,6 +3,7 @@
   import Badge from "../Badge.svelte";
   import Icon from "../Icon.svelte";
   import Segmented from "../Segmented.svelte";
+  import Switch from "../Switch.svelte";
   import { ask, desk, join, look, to } from "../../lib/desk.svelte.js";
   import { app, setLook } from "../../lib/store.svelte.js";
   import { pair } from "../../lib/shade.js";
@@ -17,6 +18,7 @@
   const rooms = $derived(Object.values(desk.rooms));
   const hero = $derived(heroOf(rooms, desk.me));
   const others = $derived(sorted(rooms.filter((room) => room !== hero)));
+  const hears = $derived(desk.council && Boolean(app.config.features.reports));
   const substitutes = $derived(Boolean(app.config.features.substitutes));
   const typed = $derived(code.toUpperCase().replace(/[^0-9A-Z]/g, ""));
 
@@ -103,8 +105,11 @@
     {/each}
   </div>
 
-  {#if app.config.choice}
-    <div class="look"><span>{L.look}</span><Segmented items={[{ name: "theme", label: L.look_theme }, { name: "slant", label: L.look_slant }]} value={app.look} onchange={setLook} /></div>
+  {#if app.config.choice || hears}
+    <div class="look">
+      {#if hears}<span>{L.reports_on}</span><Switch on={!desk.deaf} label={L.reports_on} onchange={(on) => ask("deaf", !on)} /><i></i>{/if}
+      {#if app.config.choice}<span>{L.look}</span><Segmented items={[{ name: "theme", label: L.look_theme }, { name: "slant", label: L.look_slant }]} value={app.look} onchange={setLook} />{/if}
+    </div>
   {/if}
 </div>
 

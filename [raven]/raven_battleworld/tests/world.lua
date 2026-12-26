@@ -138,8 +138,9 @@ end, decode = function(value)
 end }
 
 function W.fresh()
-    W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log = {}, {}, {}, {}, {}, {}, {}
+    W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log, W.reports = {}, {}, {}, {}, {}, {}, {}, {}
     W.errors, W.players, W.gangs, W.stories, W.points, W.refs, W.scores = {}, {}, {}, {}, {}, {}, {}
+    W.fixes, W.extra, W.asked = {}, {}, 0
     W.state = { raven_gangsystem = "started", raven_ambulance = "started", raven_vault = "started", raven_hold = "started", raven_inventory = "started" }
     W.dead, W.change, W.hooks, W.refuse, W.lag, W.apart, W.loading, W.slow = nil, nil, nil, nil, nil, nil, nil, nil
     threads = {}
@@ -211,7 +212,7 @@ function W.enter(id, identifier, options)
     W.players[id] = {
         source = id, identifier = identifier or "char" .. id, coords = vector3(at[1], at[2], at[3]), heading = 90.0, health = options.health or 200, armour = options.armour or 0, bucket = 0,
         hand = joaat("WEAPON_UNARMED"), job = options.job or "none", grade = options.grade or 0, group = options.group or "user", admin = options.admin, gang = options.gang, down = false,
-        mode = nil, held = {}, locks = {},
+        mode = nil, held = {}, locks = {}, arms = options.arms or {}, leader = options.leader,
     }
     W.fire("esx:playerLoaded", id, {}, false)
     local live = W.players[id]
@@ -249,6 +250,12 @@ end
 function W.act(id, action, ...)
     W.client(id, "do", BattleWire.DO[action], ...)
     W.run(30)
+end
+
+--@ The council puts something right. name is one of Wire.LOG
+function W.fix(id, code, name, target, value, reason)
+    W.client(id, "fix", code, BattleWire.LOG[name], target, value, reason)
+    W.run(100)
 end
 
 --@ They hold a weapon now, their game says so and the server sees it a moment later
@@ -341,6 +348,10 @@ function TriggerClientEvent(name, id, ...)
     obey(id, name, ...)
 end
 
+function TriggerLatentClientEvent(name, id, _, ...)
+    TriggerClientEvent(name, id, ...)
+end
+
 local V = {}
 V.__index = V
 function vector3(x, y, z)
@@ -427,7 +438,34 @@ function Core:getSharedObject()
                 getGroup = function()
                     return live.group
                 end,
+                getLoadout = function()
+                    return live.arms
+                end,
+                hasWeapon = function(name)
+                    for _, weapon in ipairs(live.arms) do
+                        if weapon.name == name then
+                            return true
+                        end
+                    end
+                    return false
+                end,
+                addWeapon = function(name, ammo)
+                    live.arms[#live.arms + 1] = { name = name, ammo = ammo, components = {} }
+                end,
+                setWeaponTint = function(_, tint)
+                    live.arms[#live.arms].tintIndex = tint
+                end,
+                addWeaponComponent = function(_, component)
+                    table.insert(live.arms[#live.arms].components, component)
+                end,
             }
+        end,
+        GetPlayerFromIdentifier = function(identifier)
+            for id, live in pairs(W.players) do
+                if live.identifier == identifier then
+                    return { source = id, identifier = identifier, dropping = live.dropping }
+                end
+            end
         end,
         DiscordLog = function(_, title)
             W.logs[#W.logs + 1] = title
@@ -491,8 +529,33 @@ function W.gang(id, name, kind)
 end
 
 function Gangs:getGang(id, kind)
-    local gang = not W.loading and W.players[id] and W.gangs[W.players[id].gang]
-    return gang and gang.type == kind and gang or nil
+    local live = W.players[id]
+    for _, other in pairs(type(id) == "string" and W.players or {}) do
+        live = other.identifier == id and other or live
+    end
+    local gang = not W.loading and live and W.gangs[live.gang]
+    if not gang or gang.type ~= kind then
+        return nil
+    end
+    local out = copy(gang)
+    out.isLeader = live.leader == true
+    return out
+end
+function Gangs:getMembers(id)
+    local out = {}
+    for _, live in pairs(W.players) do
+        if live.gang == id then
+            out[#out + 1] = { identifier = live.identifier }
+        end
+    end
+    return out
+end
+function Gangs:getStory(id)
+    for _, story in ipairs(W.stories) do
+        if story.id == id then
+            return story
+        end
+    end
 end
 function Gangs:isReady()
     return not W.loading
@@ -533,6 +596,39 @@ function Gangs:addPoints(gang, amount, group, _, ref)
     assert(group == "event")
     return once("gang" .. gang .. ref, function()
         W.points[gang] = (W.points[gang] or 0) + amount
+    end)
+end
+--@ Never more than there are, and the answer says how many
+local function take(who, amount, ref)
+    if W.refuse then
+        return false, "failed"
+    elseif W.refs[ref] then
+        return true, "counted"
+    end
+    local by = math.min(W.points[who] or 0, amount)
+    if by == 0 then
+        return false, "no_points"
+    end
+    W.refs[ref], W.points[who] = true, W.points[who] - by
+    return -by
+end
+function Gangs:removePoints(gang, amount, _, _, ref)
+    return take(gang, amount, "gang" .. gang .. ref)
+end
+function Gangs:removeCitizenPoints(who, amount, _, _, ref)
+    return take(who, amount, who .. ref)
+end
+function Gangs:setScores(story, given, ref)
+    local need = (Gangs:getStory(story) or {}).need
+    for _, score in pairs(given) do
+        if need and score > need then
+            return false, "bad_score"
+        end
+    end
+    return once("story" .. story .. ref, function()
+        for gang, score in pairs(given) do
+            W.scores[gang] = score
+        end
     end)
 end
 function Gangs:addCitizenPoints(who, amount, _, _, ref)
@@ -746,6 +842,15 @@ local function database()
             end
         end)
     end
+    function Config.DatabaseReport(row)
+        return step(function()
+            local id = row.id or #W.reports + 1
+            local kept = copy(W.reports[id] or row)
+            kept.id, kept.round, kept.state, kept.by, kept.lines = id, row.round, row.state, row.by, copy(row.lines)
+            W.reports[id] = kept
+            return id
+        end)
+    end
     function Config.DatabaseLogs()
         return step(function()
             return {}
@@ -754,6 +859,7 @@ local function database()
     function Config.DatabaseClean()
         return false
     end
+    load_module("raven_battleworld/tests/tables.lua")(W, step)
 end
 
 --@ Starting and ending
@@ -771,7 +877,7 @@ function W.boot(change)
     for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -787,10 +893,13 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "read", "features", "arena", "weapons", "settings", "rules", "wire", "code", "flow", "limits", "tally" }) do
+    for _, name in ipairs({ "read", "features", "arena", "weapons", "boards", "play", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
-    for _, name in ipairs({ "book", "records", "points", "state", "sides", "bodies", "live", "buffs", "match", "fight", "rooms", "window", "exports", "main" }) do
+    for _, name in ipairs({
+        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "buffs", "replay", "news", "match", "fight", "council", "chat", "rooms", "ranking", "archive", "window", "pages",
+        "exports", "main",
+    }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))
     end
     W.run(200)

@@ -10,6 +10,8 @@ local OPTIONS <const> = {
     locker = {}, lock = { "sets" }, revive = {}, friendly = {}, surrender = {}, ring = {}, shrink = {}, back = {}, substitutes = {}, ready = {},
     bar = { "faces" }, table = {}, feed = {}, buffs = {}, round = {}, result = {}, winner = {}, victory = {}, summary = {}, sounds = {}, slow = {},
     points = {}, story = {}, mvp = {}, awards = {},
+    watch = {}, correct = {}, chat = {}, reports = {}, unstuck = {}, agree = {},
+    history = {}, ranking = { "gangs", "players", "weapons" }, stats = {}, results = {}, play = {}, announce = {}, extra = {},
 }
 
 --@ Off until somebody turns them on
@@ -65,6 +67,14 @@ function Features.read(raw, say)
             end
             out[name] = entry
         end
+    end
+    if out.reports and not out.watch then
+        say("Config.Features.reports needs watch, reports are turned off")
+        out.reports = false
+    end
+    if out.results and not out.history then
+        say("Config.Features.results needs history, results are turned off")
+        out.results = false
     end
     return out
 end

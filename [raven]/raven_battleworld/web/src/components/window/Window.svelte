@@ -1,13 +1,17 @@
 <script>
   import { untrack } from "svelte";
   import Create from "./Create.svelte";
+  import History from "./History.svelte";
   import Icon from "../Icon.svelte";
   import Limits from "./Limits.svelte";
   import Lobby from "./Lobby.svelte";
+  import Person from "./Person.svelte";
+  import Ranking from "./Ranking.svelte";
   import Rooms from "./Rooms.svelte";
   import Segmented from "../Segmented.svelte";
   import Side from "./Side.svelte";
-  import { close, desk, join, to } from "../../lib/desk.svelte.js";
+  import { book } from "../../lib/books.svelte.js";
+  import { close, desk, join, to, toMatch, toPerson } from "../../lib/desk.svelte.js";
   import { app } from "../../lib/store.svelte.js";
   import { painted } from "../../lib/motion.js";
 
@@ -23,6 +27,16 @@
   const room = $derived(desk.rooms[desk.seen] ?? null);
   const HEAD = { create: { back: "rooms", title: "create" }, limits: { back: "create", title: "lock_title", hint: "lock_hint" } };
   const head = $derived(HEAD[desk.view]);
+  const { ranking, history, stats } = app.config.features;
+  // Without a ranking the own page has nothing it could be opened from
+  const tabs = $derived([{ name: "rooms", label: L.tab_rooms }, ...(ranking ? [{ name: "ranking", label: L.tab_ranking }] : []), ...(history ? [{ name: "history", label: L.tab_history }] : []), ...(stats && !ranking ? [{ name: "person", label: L.my_page }] : [])]);
+  const own = $derived(!ranking && (book.who.number || book.me) === book.me);
+  const tab = $derived(desk.view === "person" && !own ? desk.from : desk.view);
+
+  function pick(name) {
+    if (name === "person") toPerson({ number: 0 });
+    else to(name);
+  }
 
   $effect(() => {
     if (room) last = room;
@@ -51,6 +65,7 @@
     if (e.key !== "Escape" || !desk.open) return;
     if (choice) choice = null;
     else if (head) to(head.back);
+    else if (desk.view === "person" && !own) to(desk.from);
     else close();
   }
 </script>
@@ -65,17 +80,20 @@
         <div class="heads">
           <div class="head" class:on={front && !head} inert={Boolean(head)}>
             <h1>{L.title}</h1>
-            <Segmented items={[{ name: "rooms", label: L.tab_rooms }]} value={desk.view === "rooms" ? "rooms" : ""} onchange={() => to("rooms")} />
+            <Segmented items={tabs} value={tab} onchange={pick} />
           </div>
           {#each Object.entries(HEAD) as [view, { back, title, hint }] (view)}
             <div class="head" class:on={front && desk.view === view} inert={desk.view !== view}><button type="button" class="act" onclick={() => to(back)}><Icon name="back" size={16} />{L.back}</button><h1>{L[title]}</h1>{#if hint}<span>{L[hint]}</span>{/if}</div>
           {/each}
         </div>
-        {#if desk.council}<button type="button" class="act new" class:away={Boolean(head) || Boolean(desk.me.inside)} inert={Boolean(head) || Boolean(desk.me.inside)} onclick={() => to("create")}><Icon name="plus" size={16} width={2.4} />{L.create}</button>{/if}
+        {#if desk.council}<button type="button" class="act new" class:away={desk.view !== "rooms" || Boolean(desk.me.inside)} inert={desk.view !== "rooms" || Boolean(desk.me.inside)} onclick={() => to("create")}><Icon name="plus" size={16} width={2.4} />{L.create}</button>{/if}
         <button type="button" class="act square" onclick={close} aria-label={L.close}><Icon name="x" size={19} /></button>
       </header>
       <div class="pages">
         {#if seen.rooms}<div class="page" class:draw={desk.view === "rooms" && front !== "rooms"} class:on={front === "rooms"} inert={front !== "rooms"}><Rooms {L} onside={(of, sides) => (choice = { room: of, sides })} /></div>{/if}
+        {#if seen.ranking}<div class="page" class:draw={desk.view === "ranking" && front !== "ranking"} class:on={front === "ranking"} inert={front !== "ranking"}><Ranking {L} onperson={toPerson} /></div>{/if}
+        {#if seen.history}<div class="page" class:draw={desk.view === "history" && front !== "history"} class:on={front === "history"} inert={front !== "history"}><History {L} onperson={toPerson} /></div>{/if}
+        {#if seen.person}<div class="page" class:draw={desk.view === "person" && front !== "person"} class:on={front === "person"} inert={front !== "person"}><Person {L} back={!own} onback={() => to(desk.from)} onperson={toPerson} onmatch={history ? toMatch : undefined} /></div>{/if}
         {#if seen.create && desk.draft}<div class="page" class:draw={desk.view === "create" && front !== "create"} class:on={front === "create"} inert={front !== "create"}><Create {L} /></div>{/if}
         {#if seen.limits && desk.draft}<div class="page" class:draw={desk.view === "limits" && front !== "limits"} class:on={front === "limits"} inert={front !== "limits"}><Limits {L} /></div>{/if}
         {#if seen.lobby && (room ?? last)}<div class="page" class:draw={desk.view === "lobby" && front !== "lobby"} class:on={front === "lobby"} inert={front !== "lobby"}><Lobby room={room ?? last} {L} /></div>{/if}
