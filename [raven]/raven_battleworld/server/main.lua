@@ -114,6 +114,16 @@ local DO <const> = {
     rise = function(playerId)
         return BattleStands.exit(playerId)
     end,
+    accept = function(playerId, id)
+        local code, why = BattleChallenge.accept(playerId, math.tointeger(id))
+        return code ~= nil, why
+    end,
+    decline = function(playerId, id)
+        return BattleChallenge.decline(playerId, math.tointeger(id))
+    end,
+    withdraw = function(playerId, id)
+        return BattleChallenge.withdraw(playerId, math.tointeger(id))
+    end,
     plans = Window.plans,
     unplan = function(playerId, id)
         if not Sides.council(playerId) then
@@ -156,6 +166,11 @@ Config.FrameworkEvent("raven_battleworld:shut", function(playerId)
 end)
 
 Config.FrameworkEvent("raven_battleworld:create", function(playerId, raw)
+    if type(raw) == "table" and raw.challenge == true then
+        local sent, reason, minutes = BattleChallenge.send(playerId, raw)
+        TriggerClientEvent("raven_battleworld:challenged", playerId, sent ~= nil)
+        return answer(playerId, sent ~= nil, reason, minutes)
+    end
     if not Sides.council(playerId) then
         Config.FrameworkFlag(playerId, "tried to create a room without the right")
         return answer(playerId, false, "no_right")

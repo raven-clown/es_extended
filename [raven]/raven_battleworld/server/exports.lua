@@ -142,6 +142,38 @@ exports("stopSpectating", function(playerId)
     return BattleStands.exit(id(playerId))
 end)
 
+--@ The leader of a gang challenges another one, with the options of createRoom. a can be left out by whoever leads only one gang
+---@return integer|false id, string|nil why
+exports("sendChallenge", function(playerId, options)
+    if type(options) ~= "table" then
+        return false, "bad_room"
+    end
+    local sent, why = BattleChallenge.send(id(playerId), BattleRules.raw(options, Book.settings))
+    return sent or false, why
+end)
+
+---@return string|false code of the room that opened, string|nil why
+exports("acceptChallenge", function(playerId, challenge)
+    local code, why = BattleChallenge.accept(id(playerId), id(challenge))
+    return code or false, why
+end)
+
+---@return boolean ok, string|nil why
+exports("declineChallenge", function(playerId, challenge)
+    return BattleChallenge.decline(id(playerId), id(challenge))
+end)
+
+---@return boolean ok, string|nil why
+exports("withdrawChallenge", function(playerId, challenge)
+    return BattleChallenge.withdraw(id(playerId), id(challenge))
+end)
+
+---@param gang integer|nil only the ones of this gang
+---@return table[] { id, a, b, mode, arena, size, need, by, left }, left in seconds
+exports("getChallenges", function(gang)
+    return BattleChallenge.all(id(gang))
+end)
+
 --@ Prizes somebody won and does not have yet
 ---@param identifier string
 ---@return table[] { code, things = { { kind = 1 for an item and 2 for money, name, count }, ... }, made }

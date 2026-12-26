@@ -1052,7 +1052,7 @@ function W.boot(change)
     for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "shared/domain/marks", "adapters/hooks", "adapters/wallet" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "spectate", "prizes", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "challenge", "spectate", "prizes", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -1072,7 +1072,7 @@ function W.boot(change)
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
     for _, name in ipairs({
-        "book", "records", "points", "rewards", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "stands", "rooms", "schedule", "ranking", "archive", "window", "pages",
+        "book", "records", "points", "rewards", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "stands", "rooms", "schedule", "challenge", "ranking", "archive", "window", "pages",
         "exports", "main",
     }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))

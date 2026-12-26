@@ -98,6 +98,20 @@ function Window.look(playerId, code)
     return true
 end
 
+--@ Open challenges, for leaders who have the window open
+---@return table[]|nil rows, integer[]|nil gangs they lead
+local function duels(who)
+    if not features.challenge or not next(who.leads) then
+        return nil
+    end
+    local leads = {}
+    for id in pairs(who.leads) do
+        leads[#leads + 1] = id
+    end
+    table.sort(leads)
+    return BattleChallenge.rows(who.leads), leads
+end
+
 ---@return boolean ok, string|nil why
 function Window.open(playerId)
     if not Book.ready then
@@ -119,10 +133,11 @@ function Window.open(playerId)
     end
     local council, player = Sides.council(playerId), Config.FrameworkPlayer(playerId)
     local inside = State.of(playerId)
-    viewers[playerId] = { council = council, look = nil }
+    local challenges, leads = duels(who)
+    viewers[playerId] = { council = council, look = nil, leads = leads ~= nil }
     TriggerClientEvent("raven_battleworld:window", playerId, { council = council, gangs = gangs, citizen = who.citizen, rooms = rows, inside = inside and inside.code or nil, gang = Config.Gang.here(), deaf = council and BattleChat.isDeaf(playerId) or nil,
         more = features.extra and BattleExtra.stats() or nil, others = settings.memory.stats.open == 1 or council,
-        me = player and BattleLookup.number(player.identifier) or nil,
+        me = player and BattleLookup.number(player.identifier) or nil, leads = leads, challenges = challenges,
     })
     if inside then
         Window.look(playerId, inside.code)
@@ -157,6 +172,22 @@ BattleSchedule.whenChanged(function()
     end)
 end)
 
+local called = false
+BattleChallenge.whenChanged(function()
+    if called then
+        return
+    end
+    called = true
+    SetTimeout(COLLECT, function()
+        called = false
+        for playerId, viewer in pairs(viewers) do
+            if viewer.leads then
+                TriggerClientEvent("raven_battleworld:challenges", playerId, duels(Config.Gang.of(playerId)) or {})
+            end
+        end
+    end)
+end)
+
 ---@return boolean
 function Window.isOpen(playerId)
     return viewers[playerId] ~= nil
@@ -166,9 +197,14 @@ function Window.close(playerId)
     viewers[playerId] = nil
 end
 
+--@ Whether somebody may see what a new match between gangs needs
+local function makes(playerId)
+    return Sides.council(playerId) or features.challenge and next(Config.Gang.of(playerId).leads) ~= nil
+end
+
 --@ Every gang that can fight, for the page that creates a room
 function Window.gangs(playerId)
-    if not Sides.council(playerId) then
+    if not makes(playerId) then
         return false, "no_right"
     end
     local rows = {}
@@ -182,7 +218,7 @@ end
 --@ The story two gangs have, shown next to its switch
 function Window.story(playerId, a, b)
     a, b = math.tointeger(tonumber(a)), math.tointeger(tonumber(b))
-    if not a or not b or not features.story or not settings.story or not Sides.council(playerId) then
+    if not a or not b or not features.story or not settings.story or not makes(playerId) then
         return false
     end
     local story = Config.Gang.story(a, b)

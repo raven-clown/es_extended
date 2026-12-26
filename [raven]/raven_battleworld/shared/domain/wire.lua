@@ -6,7 +6,7 @@ local Wire = BattleWire
 
 --@ What a player asks for with raven_battleworld:do
 Wire.DO = { join = 1, leave = 2, look = 3, ready = 4, base = 5, stop = 6, go = 7, cancel = 8, pause = 9, resume = 10, locker = 11, revive = 12, let = 13, table = 14, gangs = 15, lock = 16, dropset = 17, story = 18,
-    watch = 19, unwatch = 20, claim = 21, done = 22, deaf = 23, stuck = 24, agree = 25, plans = 26, unplan = 27, sit = 28, rise = 29 }
+    watch = 19, unwatch = 20, claim = 21, done = 22, deaf = 23, stuck = 24, agree = 25, plans = 26, unplan = 27, sit = 28, rise = 29, accept = 30, decline = 31, withdraw = 32 }
 Wire.DOES = {}
 for name, code in pairs(Wire.DO) do
     Wire.DOES[code] = name
@@ -23,6 +23,9 @@ Wire.room = RavenRow.new({
 
 --@ A match for later. left are seconds, win is nil without rank points, every is 1 each day and 2 on some days, code is its room
 Wire.plan = RavenRow.new({ "id", "day", "minute", "left", "mode", "arena", "size", "a", "b", "story", "win", "every", "note", "code" })
+
+--@ One gang challenges another. left are ms until it is over, mine is true for whoever leads the gang that sent it
+Wire.challenge = RavenRow.new({ "id", "a", "b", "arena", "size", "need", "weapons", "kit", "left", "mine" })
 
 --@ color and logo are nil without one, id is 0 for people without a gang
 Wire.side = RavenRow.new({ "id", "name", "tag", "color", "logo" })

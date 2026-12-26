@@ -10,7 +10,7 @@ local open, asked = false, false
 local offer = nil
 --@ The page an export asked for
 local wanted = nil
-local VIEWS <const> = { rooms = true, schedule = Screen.features.schedule, ranking = Screen.features.ranking, history = Screen.features.history, person = Screen.features.stats }
+local VIEWS <const> = { rooms = true, challenge = Screen.features.challenge, schedule = Screen.features.schedule, ranking = Screen.features.ranking, history = Screen.features.history, person = Screen.features.stats }
 
 local function ask(name, ...)
     TriggerServerEvent("raven_battleworld:do", Wire.DO[name], ...)
@@ -23,7 +23,7 @@ function Window.isOpen()
     return open
 end
 
----@param view string|nil "rooms", "schedule", "ranking", "history" or "person" for the own page
+---@param view string|nil "rooms", "challenge" for leaders of a gang, "schedule", "ranking", "history" or "person" for the own page
 ---@return boolean asked the server has the last word
 function Window.open(view)
     if view ~= nil and not VIEWS[view] then
@@ -71,6 +71,14 @@ local function roomsOf(rows)
     return out
 end
 
+local function challengesOf(rows)
+    local out = Wire.challenge.unpackAll(rows)
+    for _, one in ipairs(out) do
+        one.a, one.b = Wire.side.unpack(one.a), Wire.side.unpack(one.b)
+    end
+    return out
+end
+
 RegisterNetEvent("raven_battleworld:window", function(data)
     asked = false
     --@ A match or council mode began while it was on its way, and has the screen now
@@ -79,6 +87,7 @@ RegisterNetEvent("raven_battleworld:window", function(data)
         return
     end
     data.rooms, data.view = roomsOf(data.rooms), wanted
+    data.challenges = data.challenges and challengesOf(data.challenges) or nil
     open, wanted = true, nil
     SetNuiFocus(true, true)
     Screen.send("window", data)
@@ -144,6 +153,16 @@ RegisterNetEvent("raven_battleworld:plans", function(rows, today, minute, may)
         plan.a, plan.b = Wire.side.unpack(plan.a), Wire.side.unpack(plan.b)
     end
     Screen.send("plans", { rows = out, today = today, minute = minute, may = may or {} })
+end)
+
+RegisterNetEvent("raven_battleworld:challenges", function(rows)
+    if open then
+        Screen.send("challenges", challengesOf(rows))
+    end
+end)
+
+RegisterNetEvent("raven_battleworld:challenged", function(ok)
+    Screen.send("challenged", ok == true)
 end)
 
 RegisterNetEvent("raven_battleworld:planned", function(ok)

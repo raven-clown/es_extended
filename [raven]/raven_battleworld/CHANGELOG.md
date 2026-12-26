@@ -2,6 +2,24 @@
 
 All notable changes to raven_battleworld. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- Kits: a room can hand the same weapons, ammunition and armour out to everybody. The own weapons of the same kind come back when somebody leaves the match, also after a crash
+- A schedule: the council plans matches for later, and matches of the config open by themselves on their days. Both sides are asked before it starts
+- Watching a match from outside: whoever watches stays where they are and sees the match built again on their own screen, 30 seconds later than it happens. Members of both gangs can not
+- Prizes for the winners and the best player, money or items. They are written down with the result and given once, also after a crash. Off until `prizes` is turned on
+- Leaders of a gang challenge another gang, a leader over there accepts, and the room opens without the council. Off until `challenge` is turned on
+- The exports `addSchedule`, `removeSchedule`, `getSchedule`, `spectate`, `stopSpectating`, `getSpectated`, `getSpectators`, `sendChallenge`, `acceptChallenge`, `declineChallenge`, `withdrawChallenge`, `getChallenges` and `getPrizes`, the events `spectator` and `prized`, and nine hooks
+- `config.kits.lua`, `config.schedule.lua`, `config.spectate.lua`, `config.prizes.lua` and `config.challenge.lua`
+
+### Changed
+- Two new tables, one for the schedule and one for prizes. Both are made at the start
+- A room that is gone from the list fades out
+
+### Fixed
+- Whoever joins is checked once more after the hook `CanJoin`, so nothing that changed meanwhile is missed
+
 ## [1.2.0] - 2026-12-26
 
 ### Added

@@ -155,7 +155,7 @@ exports("stopSpectating", function()
     end
 end)
 
----@param view string|nil "rooms", "ranking", "history" or "person" for the own page
+---@param view string|nil "rooms", "challenge" for leaders of a gang, "schedule", "ranking", "history" or "person" for the own page
 ---@return boolean asked the server has the last word
 exports("open", function(view)
     return Window.open(view)

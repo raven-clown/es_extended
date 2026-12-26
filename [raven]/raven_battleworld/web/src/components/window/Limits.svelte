@@ -57,7 +57,7 @@
     <p>{L.lock_put}</p>
     <div class="option"><span>{L.lock_tell}</span><Switch on={draft.tell} label={L.lock_tell} onchange={(on) => (draft.tell = on)} /></div>
     <div class="option"><span>{L.lock_free}</span><Switch on={draft.free} label={L.lock_free} onchange={(on) => (draft.free = on)} /></div>
-    {#if sets}
+    {#if sets && desk.council}
       <h3>{L.sets}</h3>
       <div class="save"><input class="field" bind:value={name} placeholder={L.set_name} maxlength="40" onkeydown={(e) => e.key === "Enter" && save()} /><button type="button" class="act" disabled={!name.trim()} onclick={save}>{L.set_save}</button></div>
       <div class="sets" use:more>
@@ -66,12 +66,14 @@
         {:else}<p>{desk.log ? L.sets_none : " "}</p>{/each}
       </div>
     {/if}
+    {#if desk.council}
     <h3>{L.lock_log}</h3>
     <div class="log" use:more>
       {#each desk.log ?? [] as line, i (i)}
         <div class="line"><div><b>{line.name}</b><small>{said(line)}</small></div><small>{fill(L.lock_round, line.round, at(line.at))}</small></div>
       {:else}<p>{desk.log ? L.lock_log_none : " "}</p>{/each}
     </div>
+    {/if}
   </div>
 </div>
 

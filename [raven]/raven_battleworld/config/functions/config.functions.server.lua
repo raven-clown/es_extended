@@ -30,6 +30,18 @@ end
 Config.Hooks.Planned = function(playerId, plan)
 end
 
+--@ Before the leader of a gang challenges another one. challenge = { a, b, mode, arena, size, need, by, left }, a and b are gang ids
+Config.Hooks.WillChallenge = function(playerId, challenge)
+    return true
+end
+
+Config.Hooks.Challenged = function(playerId, challenge)
+end
+
+--@ A leader answered. code is the room that opened, nil when they declined
+Config.Hooks.ChallengeAnswered = function(playerId, challenge, code)
+end
+
 --@ Before somebody joins a room, and again before the match takes them. The place to keep somebody out who is in jail
 Config.Hooks.CanJoin = function(playerId, match, side)
     return true

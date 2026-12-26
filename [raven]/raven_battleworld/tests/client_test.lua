@@ -183,7 +183,7 @@ local function boot(change)
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "kits", "schedule", "spectate", "prizes", "screen", "council", "history" }) do
+    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "kits", "schedule", "challenge", "spectate", "prizes", "screen", "council", "history" }) do
         load_module("raven_battleworld/config/config." .. file .. ".lua")
     end
     if change then

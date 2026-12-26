@@ -26,11 +26,14 @@
   const wrong = $derived(problem(draft) ?? (when && over(when, clock.today, clock.minute) ? "plan_over" : null));
   const last = $derived(when ? shift(clock.today, config.schedule.days) : 0);
   const near = (next) => between(clock.today, next.day) >= 0 && next.day <= last && !over(next, clock.today, clock.minute);
+  const duel = $derived(desk.challenge);
+  const may = $derived(duel ? config.challenge : { rank: config.points.on, story: config.story });
+  const choices = (i) => (duel && desk.gangs ? desk.gangs.filter((gang) => (i === 0 ? desk.me.leads.includes(gang.id) : !desk.me.gangs.includes(gang.id))) : desk.gangs);
   const TEXT = { [MODE.gangs]: "mode_gangs", [MODE.citizens]: "mode_citizens", [MODE.open]: "mode_open" };
   let other = $state(false);
 
   $effect(() => {
-    if (config.story && draft.mode === MODE.gangs && draft.a && draft.b && story === undefined) ask("story", draft.a.id, draft.b.id);
+    if (may.story && draft.mode === MODE.gangs && draft.a && draft.b && story === undefined) ask("story", draft.a.id, draft.b.id);
   });
 
   function mode(value) {
@@ -67,6 +70,7 @@
 
 <div class="create">
   <div class="left" use:more>
+    {#if !duel}
     <div class="modes">
       {#each draft.modes as value (value)}
         <button type="button" class="pickable" class:on={draft.mode === value} onclick={() => mode(value)}>
@@ -78,14 +82,15 @@
         </button>
       {/each}
     </div>
+    {/if}
 
     <div class="versus" style="--a:{shades[0].raw.join(',')};--b:{shades[1].raw.join(',')}">
       {#each sides as side, i (i)}
-        {@const free = draft.mode !== MODE.open && (i === 0 || draft.mode === MODE.gangs)}
+        {@const free = draft.mode !== MODE.open && (i === 0 ? !duel || desk.me.leads.length > 1 : draft.mode === MODE.gangs)}
         <div class="team" class:right={i === 1}>
           <Badge side={side ?? { tag: i ? "B" : "A" }} size={78} tone={side ? shades[i].main : "#4a5367"} />
           <div class="who"><b class:empty={!side}>{side?.name ?? L.no_side}</b><span>{side?.online !== undefined ? fill(L.online, side.online) : " "}</span></div>
-          {#if free}<GangPick gangs={desk.gangs} value={side} taken={i ? draft.a : draft.b} right={i === 1} {L} onpick={(gang) => (draft[i ? "b" : "a"] = gang)} />{/if}
+          {#if free}<GangPick gangs={choices(i)} value={side} taken={i ? draft.a : draft.b} right={i === 1} {L} onpick={(gang) => (draft[i ? "b" : "a"] = gang)} />{/if}
         </div>
         {#if i === 0}<small>{L.vs}</small>{/if}
       {/each}
@@ -137,17 +142,17 @@
       {#if features.locker}
         <div class="option"><span>{L.locker}</span><Stepper text={L[`locker_${draft.weapons === KIT ? 1 : draft.locker}`]} label={L.locker} less={draft.weapons !== KIT && draft.locker > 1} more={draft.weapons !== KIT && draft.locker < lockers} onless={() => (draft.locker -= 1)} onmore={() => (draft.locker += 1)} /></div>
       {/if}
-      {#if !desk.later}<div class="option"><span>{L.auto}</span><Switch on={draft.auto} label={L.auto} onchange={(on) => (draft.auto = on)} /></div>{/if}
+      {#if !desk.later && !duel}<div class="option"><span>{L.auto}</span><Switch on={draft.auto} label={L.auto} onchange={(on) => (draft.auto = on)} /></div>{/if}
       {#if features.call && draft.mode !== MODE.open}<div class="option"><span>{L.call}</span><Switch on={draft.call} label={L.call} onchange={(on) => (draft.call = on)} /></div>{/if}
       {#if features.friendly}<div class="option"><span>{L.friendly}</span><Switch on={draft.friendly} label={L.friendly} onchange={(on) => (draft.friendly = on)} /></div>{/if}
       {#if features.spectate}<div class="option"><span>{L.spectate}</span><Switch on={draft.spectate} label={L.spectate} onchange={(on) => (draft.spectate = on)} /></div>{/if}
       {#if features.password && draft.mode === MODE.open}<div class="option"><span>{L.password}</span><input class="field" bind:value={draft.password} placeholder={L.password_hint} maxlength="24" /></div>{/if}
-      {#if config.story && draft.mode === MODE.gangs}
+      {#if may.story && draft.mode === MODE.gangs}
         <div class="option high"><span>{L.story}<small>{story ? `${story.name} ${story.a} : ${story.b}` : L.no_story}</small></span><Switch on={draft.story && Boolean(story)} disabled={!story} label={L.story} onchange={(on) => (draft.story = on)} /></div>
       {/if}
-      {#if config.points.on && draft.mode !== MODE.open}
+      {#if config.points.on && may.rank && draft.mode !== MODE.open}
         <div class="option"><span>{L.rank}</span><Switch on={draft.rank} label={L.rank} onchange={(on) => (draft.rank = on)} /></div>
-        {#if config.points.change}
+        {#if config.points.change && !duel}
           <div class="worth" class:off={!draft.rank}>
             {#each [["win", L.rank_win], ["draw", L.rank_draw], ["lose", L.rank_lose]] as [name, label] (name)}
               <span><small>{label}</small><Stepper width={34} text={String(draft[name])} {label} less={draft.rank && draft[name] > 0} more={draft.rank && draft[name] < config.points.most} onless={() => (draft[name] -= 1)} onmore={() => (draft[name] += 1)} /></span>
@@ -156,7 +161,7 @@
         {/if}
       {/if}
     </div>
-    <button type="button" class="act go big" disabled={Boolean(wrong) || desk.busy} onclick={create}>{wrong ? L[wrong] : desk.later ? L.add_plan : L.create_now}</button>
+    <button type="button" class="act go big" disabled={Boolean(wrong) || desk.busy} onclick={create}>{wrong ? L[wrong] : duel ? L.challenge_send : desk.later ? L.add_plan : L.create_now}</button>
   </div>
 </div>
 
@@ -228,6 +233,9 @@
     padding: 0 calc(26 * var(--u));
     border-radius: calc(10 * var(--u));
     background: radial-gradient(60% 130% at 0 50%, rgba(var(--a), 0.4), transparent), radial-gradient(60% 130% at 100% 50%, rgba(var(--b), 0.36), transparent), #131824;
+  }
+  .versus:first-child {
+    margin-top: 0;
   }
   .versus > small {
     text-align: center;

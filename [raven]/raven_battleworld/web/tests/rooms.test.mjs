@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOBBY, MODE, NO_LIMIT, draftOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn, watchable } from "../src/lib/rooms.js";
+import { LOBBY, MODE, NO_LIMIT, draftOf, duelOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn, watchable } from "../src/lib/rooms.js";
 
 const room = (more) => ({ code: "AAAAA", mode: MODE.gangs, state: LOBBY, size: 5, a: { id: 1 }, b: { id: 2 }, countA: 0, countB: 0, ...more });
 const me = (more) => ({ gangs: [], citizen: false, inside: null, ...more });
@@ -24,6 +24,15 @@ test("who gets into a room, and what the others read", () => {
   assert.deepEqual(entry(room({ state: 2 }), me({ gangs: [2] }), true).sides, [2]);
   assert.equal(entry(room(), me({ gangs: [2], inside: "AAAAA" })).why, "your_room");
   assert.deepEqual(entry(room(), me({ gangs: [2], inside: "BBBBB" })), { sides: [], why: null });
+});
+
+test("a challenge has the own gang on one side and never on the other", () => {
+  const gangs = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const leader = me({ gangs: [2, 3], leads: [3] });
+  assert.deepEqual(duelOf({ a: null, b: null }, leader, gangs), { a: gangs[2], b: null });
+  assert.deepEqual(duelOf({ a: gangs[0], b: gangs[1] }, leader, gangs), { a: gangs[2], b: null });
+  assert.deepEqual(duelOf({ a: gangs[2], b: gangs[0] }, leader, null), { a: gangs[2], b: gangs[0] });
+  assert.deepEqual(duelOf({ a: null, b: null }, leader, null), { a: null, b: null });
 });
 
 test("the page starts with the own room, then with one for the own gang", () => {

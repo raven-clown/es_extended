@@ -9,6 +9,7 @@
 --@ call        members of both sides are asked to join with one key when a room is made
 --@             citizens   people without a gang are asked as well
 --@ schedule    matches for later, see config.schedule.lua
+--@ challenge   leaders challenge another gang without the council, see config.challenge.lua. Off until you want it
 --@ rates       how often somebody won, next to their name in the room, and the last meetings of both sides
 --@ council     pausing and cancelling a match
 --@ spectate    watching a match from outside, later than it happens, see config.spectate.lua
@@ -70,6 +71,7 @@ Config.Features = {
     password = true,
     call = { citizens = true },
     schedule = true,
+    challenge = false,
     rates = true,
     council = true,
     spectate = true,

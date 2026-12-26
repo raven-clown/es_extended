@@ -26,7 +26,7 @@
   let last = $state.raw(null);
 
   const room = $derived(desk.rooms[desk.seen] ?? null);
-  const HEAD = $derived({ create: desk.later ? { back: "schedule", title: "add_plan" } : { back: "rooms", title: "create" }, limits: { back: "create", title: "lock_title", hint: "lock_hint" } });
+  const HEAD = $derived({ create: desk.challenge ? { back: "rooms", title: "challenge" } : desk.later ? { back: "schedule", title: "add_plan" } : { back: "rooms", title: "create" }, limits: { back: "create", title: "lock_title", hint: "lock_hint" } });
   const head = $derived(HEAD[desk.view]);
   const { ranking, history, stats, schedule } = app.config.features;
   // Without a ranking the own page has nothing it could be opened from

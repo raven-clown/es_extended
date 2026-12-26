@@ -9,6 +9,10 @@ Fights between two sides that run by themselves: a room, two bases, rounds with 
 - Five arenas to begin with, more in the config. Every match has a world of its own
 - Before a round everybody stands in their base with a locker for the vaults of raven_vault. After a round there is time to let buffs run out before anybody is moved. Both sides skip a break when they are ready
 - A limit for each weapon and side. Whoever raises one too many has an empty hand, the weapon stays in the bag, and the window shows who that was. Limits can be saved and used again
+- Kits: a room hands the same weapons out to everybody, and nobody loses their own
+- A schedule for matches later on, planned by the council or opened by the config on days of the week
+- Watching a match from outside, a little later than it happens
+- Leaders challenge other gangs without the council, and prizes for the winners. Both are off until you turn them on
 - A score bar with armour, health and buffs of the own side, a table with everybody, and a small list of who killed whom. All of it in two looks, players choose
 - Leaving the arena counts down and then costs health
 - Getting up members of the own side, giving a round up, coming back after a lost connection, filling free places in a break
@@ -84,6 +88,28 @@ Then set who creates rooms in `Config.Council`, and look at the arenas in the ga
 
 A side that is empty when a round starts has lost the match. Nobody gets points then.
 
+## Kits, schedule, watching, challenges and prizes
+
+### Kits
+
+A room can hand out the weapons instead of asking everybody to bring them. The first ones are in `config.kits.lua`. What somebody had of the same weapons is written down before, and is back as it was when they leave the match, also after a crash. A kit can not be given away or thrown away, and is filled up again before each round. A room with a kit has no locker. Items of the own bag can be used as always, so an arena should have no shop and no vault of another script inside of it.
+
+### Schedule
+
+The council plans a match on the page with the schedule, two weeks ahead at most. Ten minutes before its time it becomes a room, both sides are asked to join, and asked again one minute before. It does not start earlier when it is full, and waits ten minutes for people. Matches in `Config.Schedule.every` open by themselves every day or on days of the week. All times are the clock of the server.
+
+### Watching
+
+A match that runs has a button for everybody who is not in one of the two gangs and never was in the match. They stay where they are, and the match is built again on their screen with copies of the people in it, 30 seconds later than it happens. Arrow keys change the player, the mouse turns the camera. Whoever watched a match can not come into it. The one who creates a room can turn this off, and `Config.Spectate.most` limits how many watch at once.
+
+### Challenges
+
+With the feature `challenge` the leader of a gang picks another gang and the rules. A leader of that gang has ten minutes to accept in the window, then the room opens and both sides are called. A gang has one open challenge or room at a time. These matches give no rank points and count for no story unless `config.challenge.lua` says so.
+
+### Prizes
+
+With the feature `prizes` everybody of the side that won gets what `config.prizes.lua` says, the best player something on top. They count only for matches with rank points, for people who played half of the rounds, and three times a day. A prize is written down in the same step as the result. Whoever left gets it when they come back, and whoever has no room for it once there is some.
+
 ## When something goes wrong
 
 `U` opens the chat. One tab is for the own side, the other one for the council. A report has the match, the round and the place with it. Everybody of the council who is free gets a card, the first one with `Y` has it and is there at once. A report nobody took is shown again after a minute, and one whose taker leaves council mode is free again. The council can turn reports off in the window.
@@ -126,6 +152,11 @@ The best moment is the most that somebody did within eight seconds: kills, getti
 | `config.match.lua` | Rounds, the ring, what counts as a kill, getting up, the locker, the best player, awards, buffs, what is seen of the other side |
 | `config.council.lua` | Council mode, putting a match right, the chat and reports |
 | `config.history.lua` | The history, the rankings, the page of a player, the best moment, the line about the result, what other scripts add |
+| `config.kits.lua` | The kits |
+| `config.schedule.lua` | How far ahead matches are planned, when their rooms open, and matches that open by themselves |
+| `config.spectate.lua` | How much later a match is shown, how many can watch it, the camera |
+| `config.prizes.lua` | What winners and the best player get, and for which matches |
+| `config.challenge.lua` | How long an answer takes, how often a gang can challenge, points and stories |
 | `config.weapons.lua` | The weapons with their limits |
 | `config.arenas.lua` | The arenas |
 | `config.screen.lua` | The look, sizes, places, keys, colours, sounds |
@@ -157,7 +188,7 @@ On the server. What changes something answers `false` and why when it did not wo
 | `isInMatch(player)` | `true` while a match has them, not in a room that still waits |
 | `getRoom(who)` | By player id or code. `nil` or `{ code, state, mode, arena, size, need, a, b, scoreA, scoreB, round, side, alive, people }` |
 | `getRooms()` | Every room |
-| `createRoom(options, name)` | The options of the page: `mode` is `"gangs"`, `"citizens"` or `"open"`, `a` and `b` are gang ids, `arena` is a name of `Config.Arenas`, then `size, need, time, field, base, final, weapons, locker, revives, auto, call, friendly, limits, password`. Answers the code |
+| `createRoom(options, name)` | The options of the page: `mode` is `"gangs"`, `"citizens"` or `"open"`, `a` and `b` are gang ids, `arena` is a name of `Config.Arenas`, then `size, need, time, field, base, final, weapons, locker, revives, auto, call, friendly, spectate, limits, password`. `weapons` is `"melee"`, `"all"` or `"kit"`, then `kit` is a name of `Config.Kits`. Answers the code |
 | `joinRoom(player, code, side)` | Without asking for the password. Only open rooms need the side |
 | `leaveRoom(player)` | |
 | `cancelRoom(code)` | It does not count. A match that is decided can not be cancelled |
@@ -166,6 +197,14 @@ On the server. What changes something answers `false` and why when it did not wo
 | `enterCouncil(player, code)`, `leaveCouncil(player)` | They need the same rights as in the window |
 | `getCouncil(player)` | The code of the match they look after, or `nil` |
 | `getReports(code)` | Open reports `{ id, code, name, side, round, text, by }`, of every match without a code |
+| `addSchedule(options, at, note, name)` | A match for later with the options of `createRoom`. `at` is seconds since 1970, so `os.time() + 3600` is in an hour. Answers its id |
+| `removeSchedule(id)`, `getSchedule()` | `{ id, at, mode, arena, size, a, b, note, code, every }`, the next one first |
+| `spectate(player, code)`, `stopSpectating(player)` | Somebody watches a match from outside, with the same rules as in the window |
+| `getSpectated(player)`, `getSpectators(code)` | The code of the match they watch, and the player ids of everybody who watches one |
+| `sendChallenge(player, options)` | In the name of a leader, with the options of `createRoom`. Answers the id |
+| `acceptChallenge(player, id)`, `declineChallenge(player, id)`, `withdrawChallenge(player, id)` | What the buttons in the window do. `acceptChallenge` answers the code of the room |
+| `getChallenges(gangId)` | `{ id, a, b, mode, arena, size, need, by, left }`, of every gang without an id |
+| `getPrizes(identifier)` | Prizes they won and do not have yet, `{ code, things, made }` |
 | `setBuff(player, name, seconds)` | A name of `Config.Buffs` |
 | `clearBuff(player, name)` | |
 
@@ -200,7 +239,7 @@ exports.raven_battleworld:addStat(source, "flags", 1, "flags:" .. eventId .. ":"
 local code, why = exports.raven_battleworld:createRoom({ mode = "gangs", a = 3, b = 7, arena = "airport", size = 10, limits = { WEAPON_WRENCH = 3, WEAPON_BAT = 5 } })
 ```
 
-On the client: `isInMatch()`, `getMatch()`, `getCouncil()`, `open(view)`, `close()` and `setLook(look)`. `view` is `"rooms"`, `"ranking"`, `"history"` or `"person"`.
+On the client: `isInMatch()`, `getMatch()`, `getCouncil()`, `getSpectated()`, `spectate(code)`, `stopSpectating()`, `open(view)`, `close()` and `setLook(look)`. `view` is `"rooms"`, `"challenge"`, `"schedule"`, `"ranking"`, `"history"` or `"person"`.
 
 ### Events
 
@@ -220,12 +259,14 @@ On the server. `side` is 1 or 2, 0 is nobody.
 | `raven_battleworld:reported` | `playerId, code, id, text` |
 | `raven_battleworld:corrected` | `code, name, by, playerId, reason` |
 | `raven_battleworld:amended` | `code, scoreA, scoreB, by, reason`, a match that is over |
+| `raven_battleworld:prized` | `identifier, code, things`, they have it now. `things` are `{ kind, name, count }`, kind 1 is an item and 2 is money |
+| `raven_battleworld:spectator` | `playerId, code, on` |
 | `raven_battleworld:entered` | `playerId, code, side` |
 | `raven_battleworld:left` | `playerId, code` |
 
 ### Hooks
 
-In `config/functions/`. On the server `CanOpen`, `WillCreate`, `CanJoin` and `WillAmend` can refuse and say why, `IsCouncil` answers who belongs to the council, and `Created`, `Entered`, `Left`, `Started`, `Died`, `RoundOver`, `Over`, `Cancelled`, `Watching`, `Reported`, `Corrected` and `Amended` tell what happened. On the client `CanOpen` can refuse, `Entered`, `Left`, `BigScreen` and `RoundOver` tell what happened, and `Notify`, `ShowText` and `HideText` do the work.
+In `config/functions/`. On the server `CanOpen`, `WillCreate`, `WillPlan`, `WillChallenge`, `WillPrize`, `CanJoin`, `CanSpectate` and `WillAmend` can refuse and say why, `IsCouncil` answers who belongs to the council, and `Created`, `Entered`, `Left`, `Started`, `Died`, `RoundOver`, `Over`, `Cancelled`, `Watching`, `Reported`, `Corrected`, `Amended`, `Planned`, `Challenged`, `ChallengeAnswered`, `Prized` and `Spectating` tell what happened. On the client `CanOpen` can refuse, `Entered`, `Left`, `BigScreen` and `RoundOver` tell what happened, and `Notify`, `ShowText` and `HideText` do the work.
 
 ## Tests
 
@@ -235,4 +276,4 @@ node ../unit/run.js "[raven]/raven_battleworld/tests/match_test.lua"
 cd "../../[raven]/raven_battleworld/web" && npm install && node --test
 ```
 
-`load_test.lua` has 60 people in one match while 2,000 are on the server. `npm run dev` in `web/` shows the page in a browser with made up data: `?screen=base`, `round`, `fight`, `field`, `win`, `lose`, `draw`, `winner`, `victory` or `summary` with `&size=30` and `&look=slant`, `?screen=fight&watch` for council mode, `&chat=council` for the chat, `?screen=play&play` for the best moment, and `?window=rooms`, `create`, `limits`, `lobby`, `ranking`, `history` or `person`. `npm run build` writes `html/`.
+`load_test.lua` has 60 people in one match while 2,000 are on the server, and another one with 50 who watch it. `npm run dev` in `web/` shows the page in a browser with made up data: `?screen=base`, `round`, `fight`, `field`, `win`, `lose`, `draw`, `winner`, `victory` or `summary` with `&size=30` and `&look=slant`, `?screen=fight&watch` for council mode, `&chat=council` for the chat, `?screen=play&play` for the best moment, `?screen=fight&stands` for watching, and `?window=rooms`, `schedule`, `create`, `limits`, `lobby`, `ranking`, `history` or `person`. `npm run build` writes `html/`.

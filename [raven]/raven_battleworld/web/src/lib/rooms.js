@@ -66,6 +66,12 @@ export function draftOf(config, kept, gangs = true) {
   };
 }
 
+// Both sides of a challenge: a gang somebody leads against one they are not in
+export function duelOf(draft, me, gangs) {
+  const leads = (gang) => Boolean(gang) && me.leads.includes(gang.id);
+  return { a: leads(draft.a) ? draft.a : ((gangs ?? []).find(leads) ?? null), b: draft.b && !me.gangs.includes(draft.b.id) ? draft.b : null };
+}
+
 const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "kit", "locker", "auto", "call", "friendly", "spectate", "story", "rank", "tell", "free", "limits"];
 export const keepOf = (draft) => Object.fromEntries(KEEP.map((name) => [name, draft[name]]));
 

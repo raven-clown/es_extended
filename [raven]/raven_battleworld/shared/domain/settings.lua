@@ -191,6 +191,14 @@ local function spectate(say, raw)
     }
 end
 
+local function challenge(say, raw)
+    raw = Read.table(say, "Config.Challenge", raw)
+    return {
+        answer = math.floor(Read.number(say, "Config.Challenge.answer", raw.answer, 10, 1, 120) * 60000), every = math.floor(Read.number(say, "Config.Challenge.every", raw.every, 5, 0, 1440) * 60000),
+        rank = raw.rank == true, story = raw.story == true,
+    }
+end
+
 ---@param config table
 ---@param features table from BattleFeatures.read
 ---@param hashOf fun(name: string): integer
@@ -259,6 +267,7 @@ function Settings.read(config, features, hashOf, say)
     out.memory = memory(say, config, features)
     out.schedule = plans(say, config.Schedule)
     out.spectate = spectate(say, config.Spectate)
+    out.challenge = challenge(say, config.Challenge)
     out.prizes = BattlePrizes.read(say, config.Prizes, features)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")

@@ -4,11 +4,11 @@
   import Icon from "../Icon.svelte";
   import Segmented from "../Segmented.svelte";
   import Switch from "../Switch.svelte";
-  import { ask, desk, join, look, to } from "../../lib/desk.svelte.js";
+  import { ask, desk, join, look, to, toChallenge } from "../../lib/desk.svelte.js";
   import { app, setLook } from "../../lib/store.svelte.js";
   import { pair } from "../../lib/shade.js";
   import { hhmm } from "../../lib/plans.js";
-  import { LOBBY, entry, heroOf, sorted, watchable } from "../../lib/rooms.js";
+  import { KIT, LOBBY, entry, heroOf, sorted, watchable } from "../../lib/rooms.js";
   import { dissolve, glideOut, reduced } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
   import { clock, fill } from "../../lib/text.js";
@@ -19,6 +19,9 @@
   const rooms = $derived(Object.values(desk.rooms));
   const hero = $derived(heroOf(rooms, desk.me));
   const others = $derived(sorted(rooms.filter((room) => room !== hero)));
+  // Challenges stand above the rooms
+  const rows = $derived([...desk.duels.map((duel) => ({ key: `c${duel.id}`, duel })), ...others.map((room) => ({ key: room.code, room }))]);
+  const weapons = (duel) => (duel.weapons === KIT ? (app.config.kits[duel.kit - 1]?.name ?? "") : duel.weapons === 2 ? L.weapons_all : L.weapons_melee);
   const hears = $derived(desk.council && Boolean(app.config.features.reports));
   const substitutes = $derived(Boolean(app.config.features.substitutes));
   const typed = $derived(code.toUpperCase().replace(/[^0-9A-Z]/g, ""));
@@ -82,17 +85,26 @@
   <div class="bar">
     <h2>{hero ? L.other_rooms : L.all_rooms}</h2>
     <span class="grow"></span>
+    {#if desk.me.leads.length > 0}<button type="button" class="act" onclick={toChallenge}><Icon name="swords" size={17} />{L.challenge}</button>{/if}
     <input class="field" bind:value={code} placeholder={L.code_field} maxlength="8" onkeydown={(e) => e.key === "Enter" && byCode()} />
     <button type="button" class="act" disabled={typed.length < 5 || desk.busy || Boolean(desk.me.inside)} onclick={byCode}>{L.join}</button>
   </div>
 
   <div class="list" use:more>
-    {#each others as room (room.code)}
-      {@const shade = tones(room)}
-      {@const can = entry(room, desk.me, substitutes)}
-      {@const eyes = watchable(room, desk.me)}
-      <div class="row" animate:flip={{ duration: reduced() ? 0 : 250, easing: glideOut }} in:dissolve={{ duration: 200 }}>
-        <div class="versus"><Badge side={room.a} size={48} tone={shade[0].main} /><b>{room.a.name}</b><small>{L.vs}</small><b class="other">{room.b.name}</b><Badge side={room.b} size={48} tone={shade[1].main} /></div>
+    {#each rows as { key, room, duel } (key)}
+      {@const shade = tones(duel ?? room)}
+      {@const can = room && entry(room, desk.me, substitutes)}
+      {@const eyes = room && watchable(room, desk.me)}
+      <div class="row" animate:flip={{ duration: reduced() ? 0 : 250, easing: glideOut }} in:dissolve={{ duration: 200 }} out:dissolve={{ duration: 150 }}>
+        <div class="versus"><Badge side={(duel ?? room).a} size={48} tone={shade[0].main} /><b>{(duel ?? room).a.name}</b><small>{L.vs}</small><b class="other">{(duel ?? room).b.name}</b><Badge side={(duel ?? room).b} size={48} tone={shade[1].main} /></div>
+        {#if duel}
+        <span>{arena(duel)}, {fill(L.size_of, duel.size, duel.size)}<br />{weapons(duel)}</span>
+        <span>{fill(L.first_to, duel.need)}</span>
+        <span class="fight">{fill(duel.mine ? L.challenge_waits : L.challenge_left, wait(duel))}</span>
+        <span class="end">
+          {#if duel.mine}<button type="button" class="act" onclick={() => ask("withdraw", duel.id)}>{L.challenge_withdraw}</button>{:else}<button type="button" class="act" onclick={() => ask("decline", duel.id)}>{L.challenge_decline}</button><button type="button" class="act go" onclick={() => ask("accept", duel.id)}>{L.challenge_accept}</button>{/if}
+        </span>
+        {:else}
         <span>{arena(room)}, {fill(L.size_of, room.size, room.size)}</span>
         <span>{fill(L.count_of, room.countA + room.countB, room.size * 2)}</span>
         <span class:fight={room.state !== LOBBY}>{status(room)}</span>
@@ -102,6 +114,7 @@
           {#if eyes}<button type="button" class="act" onclick={() => ask("sit", room.code)}>{L.stands}</button>{/if}
           {#if desk.council}<button type="button" class="act" onclick={() => open(room)}>{L.manage}</button>{/if}
         </span>
+        {/if}
       </div>
     {:else}
       <div class="none" in:dissolve={{ duration: 200 }}><span><b>{L.no_rooms}</b>{L.no_rooms_hint}</span>{#if desk.council}<button type="button" class="act" onclick={() => to("create", false)}>{L.create}</button>{/if}</div>

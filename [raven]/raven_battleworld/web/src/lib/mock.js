@@ -1,7 +1,7 @@
 import source from "@locale?raw";
 import { app, here } from "./store.svelte.js";
 import { book } from "./books.svelte.js";
-import { desk, to, toPerson } from "./desk.svelte.js";
+import { desk, to, toChallenge, toPerson } from "./desk.svelte.js";
 import { HOW, PHASE } from "./match.js";
 import { library, moment } from "./mock.books.js";
 
@@ -10,6 +10,7 @@ import { library, moment } from "./mock.books.js";
 // hand, banned, lying, saving, paused, resume, last, buffs, feed, drawn, lost, walkover, at=<ms of the scene>, left=<seconds>
 // ?window=rooms|create|limits|lobby with council, inside, none, many, long, nogang, running, count, view of the lobby by size=<people>
 // ?window=ranking|history|person with part=gangs|players|weapons, lens=overview|weapons|matches, who=<number>, empty, few, new, extra, guns, fixed, walkover, wait=<ms>, silent
+// ?window=rooms&leader with duels is a leader of a gang, ?window=create&leader&challenge the page for one
 // ?ask shows the card that calls somebody, ?report the one for the council
 // ?screen=<any of them>&stands is a match watched from outside with pick=<place>
 // ?screen=fight&watch is council mode with pick=<place>, taken, noreports. ?screen=fight&chat=side|council opens the chat with head, stuck, by, nobody
@@ -77,8 +78,8 @@ export const config = {
   room: { size: range(5, 1, 30), need: range(3, 1, 10), time: range(300, 60, 900, 30), revives: range(1, 0, 5), sizes: [5, 10, 15, 20, 25, 30], weapons: 1, locker: 4, auto: true, call: true, friendly: false, spectate: true },
   breaks: { field: 60, base: 60, final: 60, limits: range(60, 0, 300, 15) }, points: { on: true, change: true, most: 20, modes: [worth, worth, worth] }, lock: { tell: true, free: true }, story: "match",
   finale: { winner: 5.2, victory: 7, most: 5 }, resume: 3, intro: 4, result: 3, revive: 5, colors: ["#0aaffb", "#f0924a"], bar: { top: 16, scale: 1, hurry: 10 }, feed: { side: "right", top: 112, edge: 30, scale: 1, rows: 4, seconds: has("feed") ? 9999 : 6 }, buffBar: { bottom: 44, scale: 1 },
-  actions: { join: 1, leave: 2, look: 3, ready: 4, base: 5, stop: 6, go: 7, cancel: 8, pause: 9, resume: 10, locker: 11, revive: 12, let: 13, table: 14, gangs: 15, lock: 16, dropset: 17, story: 18, watch: 19, unwatch: 20, claim: 21, done: 22, deaf: 23, stuck: 24, agree: 25, plans: 26, unplan: 27, sit: 28, rise: 29 }, keys: { table: "TAB", join: "Y", base: "G", ready: "F5", use: "E", gang: "G", chat: "U" },
-  schedule: { days: 14, note: 40 },
+  actions: { join: 1, leave: 2, look: 3, ready: 4, base: 5, stop: 6, go: 7, cancel: 8, pause: 9, resume: 10, locker: 11, revive: 12, let: 13, table: 14, gangs: 15, lock: 16, dropset: 17, story: 18, watch: 19, unwatch: 20, claim: 21, done: 22, deaf: 23, stuck: 24, agree: 25, plans: 26, unplan: 27, sit: 28, rise: 29, accept: 30, decline: 31, withdraw: 32 }, keys: { table: "TAB", join: "Y", base: "G", ready: "F5", use: "E", gang: "G", chat: "U" },
+  schedule: { days: 14, note: 40 }, challenge: { rank: has("ranked"), story: has("ranked") },
   reports: { length: 160, shown: has("chat") ? 9999 : 10, pause: 120 }, correct: { step: 30, most: 600 }, to: { side: 1, council: 2 }, logs: { pause: 2, resume: 3, cancel: 4, raise: 8, spawn: 9, arm: 10, remove: 11, swap: 12, bring: 13, time: 14, score: 15, replay: 16, limits: 17, amend: 18 },
 };
 
@@ -237,6 +238,11 @@ function room(code, a, b, more) {
   return { code, state: 1, mode: 1, arena: 1, size: 5, need: 3, a, b, countA: 4, countB: 3, scoreA: 0, scoreB: 0, round: 0, password: false, left: 84000, counting: false, time: 300, field: 60, base: 60, final: 60, weapons: 1, locker: 4, revives: 1, friendly: false, story: [pick("Dock war", "ศึกท่าเรือ"), 4, 4], ...worth, rank: true, enough: 3, paused: false, ...more };
 }
 
+const duels = () => [
+  { id: 1, a: GANGS[2], b: GANGS[0], arena: 1, size: 10, need: 3, weapons: 2, left: 521000 },
+  { id: 2, a: GANGS[0], b: GANGS[long ? 6 : 1], arena: 4, size: 5, need: 5, weapons: 3, kit: 1, left: 63000, mine: true },
+];
+
 function playWindow(take) {
   const send = (action, data) => take({ action, value: data });
   const view = query.get("window");
@@ -250,7 +256,7 @@ function playWindow(take) {
     room("Z2KDE", GANGS[3], GANGS[4], { state: 2, arena: 5, size: 5, countA: 5, countB: 5, scoreA: 2, scoreB: 1, stands: true }),
   ];
   if (has("many")) for (let i = 0; i < 12; i += 1) rooms.push(room(`Q${10 + i}AA`, GANGS[i % 7], GANGS[(i + 3) % 7], { arena: 1 + (i % 5), size: 5 + (i % 4) * 5, countA: i % 5, countB: i % 4 }));
-  send("window", { council: has("council"), gangs: has("nogang") ? [] : [1], citizen: has("nogang"), rooms: has("none") ? [] : rooms, inside: inside ? "K7QF2" : undefined, gang: !has("nogangs"), me: 1, others: !has("alone"), more: has("extra") ? [["crates", pick("Crates won", "กล่องที่ชิงได้")]] : [] });
+  send("window", { council: has("council"), gangs: has("nogang") ? [] : [1], citizen: has("nogang"), rooms: has("none") ? [] : rooms, inside: inside ? "K7QF2" : undefined, gang: !has("nogangs"), leads: has("leader") ? (has("two") ? [1, 5] : [1]) : undefined, challenges: has("leader") && has("duels") ? duels() : undefined, me: 1, others: !has("alone"), more: has("extra") ? [["crates", pick("Crates won", "กล่องที่ชิงได้")]] : [] });
   send("crew", { code: "K7QF2", people: people().filter((row) => row.side === 1 || Math.ceil(row.place / 2) <= count).map((row, i) => ({ ...row, rate: i === 4 ? -1 : row.rate })), meetings: has("first") ? [] : [[3, 1, 1], [2, 3, 2], [3, 2, 1], [1, 3, 2], [2, 2, 0]] });
   const answer = () => {
     send("gangs", GANGS);
@@ -259,7 +265,8 @@ function playWindow(take) {
     send("locks", { sets: has("nosets") ? [] : [{ id: 1, name: pick("Weekend", "วันหยุด"), limits: weapons.map(() => 2) }, { id: 2, name: pick("No machetes", "ห้ามมีดยาว"), limits: weapons.map((entry, i) => (i === 3 ? 0 : entry.most)) }], log: has("nosets") ? [] : [{ name: long ? LONG : "Ken Osei", weapon: 2, label: "Pool cue", count: 6, round: 3, at }, { name: "Mek Thong", weapon: 8, label: "Golf club", count: 0, round: 2, at: at - 200 }, { name: "Tom Hale", weapon: 4, label: "Machete", count: 3, round: 1, at: at - 520 }] });
   };
   if (view === "create" || view === "limits") {
-    to("create");
+    if (has("challenge")) toChallenge();
+    else to("create");
     answer();
     if (!has("empty")) Object.assign(desk.draft, { a: GANGS[0], b: GANGS[1] });
     if (view === "limits") to("limits");
@@ -285,6 +292,8 @@ export function play(take, skip) {
     doing(name, body);
     if (name === "do" && body[0] === 26 && !has("silent")) setTimeout(plans, value("wait", 60));
     if (name === "do" && body[0] === 27) (rows = rows.filter((row) => row.id !== body[1]), setTimeout(plans, 60));
+    if (name === "do" && body[0] >= 30) setTimeout(() => take({ action: "challenges", value: desk.duels.filter((one) => one.id !== body[1]) }), 60);
+    if (name === "create" && body.challenge) setTimeout(() => (take({ action: "challenged", value: true }), take({ action: "challenges", value: [{ ...duels()[1], b: desk.draft.b, size: body.size }] })), 60);
     if (name === "create" && body.day) {
       rows = [...rows, { id: 99, left: 90000, arena: body.arena, size: body.size, mode: body.mode, a: desk.draft.a, b: desk.draft.b, day: body.day, minute: body.minute, note: body.note }].sort((a, b) => a.day - b.day || a.minute - b.minute);
       setTimeout(() => (take({ action: "planned", value: true }), plans()), 60);
