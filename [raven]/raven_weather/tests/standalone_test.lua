@@ -226,7 +226,7 @@ local function real(off)
     Config.Clock.Freeze = true
     Config.Real.Enabled = not off
     local kept = Console
-    Console = setmetatable({ warn = function(...) told[#told + 1] = { ... } end }, { __index = function() return function() end end })
+    Console = { warning = function(...) told[#told + 1] = { ... } end, loaded = function() end }
     load_module("raven_weather/shared/domain/state.lua")
     load_module("raven_weather/shared/domain/cycle.lua")
     load_module("raven_weather/shared/domain/real.lua")

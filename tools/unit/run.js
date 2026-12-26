@@ -96,7 +96,15 @@ Console = setmetatable({
     write = function(category, part, _, text) say(category)(part, text) end,
     each = function(category, ...) say(category)(...) end,
     config = { Secret = {} },
-}, { __index = function(_, category) return say(category) end })
+}, {
+    __index = function(_, name)
+        for _, category in ipairs({ "cheat", "error", "warning", "start", "join", "save", "staff", "info" }) do
+            if category == name then
+                return say(category)
+            end
+        end
+    end,
+})
 `;
 
 (async () => {

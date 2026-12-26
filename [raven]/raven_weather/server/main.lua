@@ -61,7 +61,7 @@ local function ask()
             follow()
         elseif not failed then
             failed = true
-            Console.warn("weather", "The real weather did not come (%s). The last forecast is used until it does", tostring(status))
+            Console.warning("weather", "The real weather did not come (%s). The last forecast is used until it does", tostring(status))
         end
     end, "GET", "", { Accept = "application/json" })
 end
