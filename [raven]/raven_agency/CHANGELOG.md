@@ -2,6 +2,19 @@
 
 All notable changes to raven_agency. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-26
+
+### Added
+- Pay for all agencies, off at first: a share of the bills, a bonus for each case, a salary for the time on duty by rank, and a part of it that stays in the account. Every day, week or month, or when a leader presses the button
+- A page for it in the window: this run and the last one, the pay of each member with everything it is made of, a bonus or a deduction with a reason, and the rules
+- Rules a leader can change from the next run on, with limits in the config
+- `work` in the config of an agency: the export of another resource that tells what its members did
+- The right `pay`, the exports `getPay`, `payNow`, `addPay` and `setPayRules`, the event `raven_agency:paid`, and the hooks `WillPay` and `Paid`
+- A filter for the pay in the history
+
+### Changed
+- A shift has a line of its own for each rank, so an hour is paid by the rank it was worked with. The table of 1.0.0 gets the column by itself
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

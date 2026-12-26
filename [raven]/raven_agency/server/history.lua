@@ -8,6 +8,7 @@ local on <const>, rule <const> = People.book.features.history, People.book.setti
 local KINDS <const> = {
     people = { Wire.KIND.joined, Wire.KIND.rank, Wire.KIND.kicked, Wire.KIND.quit, Wire.KIND.changed },
     duty = { Wire.KIND.on, Wire.KIND.off },
+    pay = { Wire.KIND.extra, Wire.KIND.rules, Wire.KIND.paid },
 }
 --@ They stay when the others go, because the window shows since when somebody is a member
 local KEPT <const> = { Wire.KIND.joined, Wire.KIND.rank }

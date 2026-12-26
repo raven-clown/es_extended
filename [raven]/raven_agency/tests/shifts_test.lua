@@ -222,7 +222,9 @@ test("a new rank does not touch the shift", function()
     W.call(W.out.setRank, 1, 3)
     W.seconds(100)
     W.quit(1)
-    eq(#W.shifts, 1)
+    --@ A line for each rank, in the same shift
+    eq({ #W.shifts, W.shifts[1].shift == W.shifts[2].shift, W.shifts[2].grade }, { 2, true, 3 })
+    eq(#W.told_all("shiftEnded"), 1)
     near(W.saved("kit"), 200)
 end)
 

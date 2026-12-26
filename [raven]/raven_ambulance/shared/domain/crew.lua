@@ -54,4 +54,22 @@ function Crew.fill(case, members, fresh)
     end
 end
 
+--@ Puts the rows of one case together
+---@param rows table[] { id, at, paid, about, member, name, counts, taken, arrived } those of a case next to each other
+---@return table[] see the export getWork
+function Crew.work(rows)
+    local out = {}
+    for _, row in ipairs(rows) do
+        local case = out[#out]
+        if not case or case.id ~= row.id then
+            case = { id = row.id, at = row.at, paid = row.paid, about = row.about, crew = {} }
+            out[#out + 1] = case
+        end
+        case.crew[#case.crew + 1] = {
+            member = row.member, name = row.name, counts = row.counts, seconds = row.taken > 0 and row.arrived >= row.taken and row.arrived - row.taken or nil,
+        }
+    end
+    return out
+end
+
 return Crew

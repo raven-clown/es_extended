@@ -32,7 +32,8 @@ Config.Money = {
 --@ Payments that could not be finished at once are looked at again
 Config.Settle = {
     every = 60,         --@ seconds
-    days = 7,           --@ days until a fee nobody could collect is given up
+    --@ days until a fee nobody could collect is given up. After a start the paid bills of this many days are compared with raven_billing too
+    days = 7,
 }
 
 --@ Every case is written down, for the pages of the window and for other scripts

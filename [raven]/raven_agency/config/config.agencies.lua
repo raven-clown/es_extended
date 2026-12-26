@@ -15,10 +15,11 @@ Config.Everyone = {
     --@   kick     throwing out somebody below
     --@   money    what is in the account, as long as the bank lets them see it too
     --@   log      the history of everybody. Everybody sees their own
+    --@   pay      the pay of everybody, paying now, a bonus or a deduction for somebody below, and the rules. Everybody sees their own pay
     rights = {
         [0] = { "see" },
         [2] = { "hours" },
-        [3] = { "invite", "rank", "kick", "money", "log" },
+        [3] = { "invite", "rank", "kick", "money", "log", "pay" },
     },
     --@ Where its members come on duty and leave it: { coords = vec3(x, y, z), radius = 2.0 }
     points = {},
@@ -28,6 +29,11 @@ Config.Everyone = {
     leaveAnywhere = true,
     --@ The account of raven_banking. nil takes "job:" and the name of the agency, false has none
     account = nil,
+    --@ Features.pay: what is another one than in config.pay.lua, for example { share = 40, salary = { [0] = 800 } }. false does not pay them
+    pay = nil,
+    --@ Features.pay: the resource that tells what its members did, and the export it does it with, see README. Without one, and while this
+    --@ resource is not on the server, only the time on duty is paid
+    work = nil,
     --@ Items for the time on duty, Features.gear: { "armband" } or { armband = 1, radio = 1 }
     gear = false,
     --@ The job after leaving it: { job = "unemployed", grade = 0 }. nil takes Config.Home
@@ -43,12 +49,14 @@ Config.Agencies = {
         rights = {
             [0] = { "see" },
             [2] = { "hours" },
-            [3] = { "invite", "rank", "kick", "money", "log" },
+            [3] = { "invite", "rank", "kick", "money", "log", "pay" },
         },
+        work = { resource = "raven_police", export = "getWork" },
     },
     ambulance = {
         most = 60,
         points = { { coords = vec3(311.5, -593.2, 43.3), radius = 2.0 } },
+        work = { resource = "raven_ambulance", export = "getWork" },
     },
     council = {
         most = 20,

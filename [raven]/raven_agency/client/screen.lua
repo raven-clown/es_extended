@@ -24,7 +24,7 @@ local function config()
         locale = Config.Locale.ui, currency = Config.Currency or "$", bank = features.bank ~= false, history = features.history ~= false, shifts = features.shifts ~= false,
         phone = features.phone ~= false, button = features.duty and features.duty.button or false, points = features.duty and features.duty.points or false,
         invite = features.invite, rank = features.rank ~= false, kick = features.kick ~= false, quit = features.quit ~= false,
-        least = settings.kick.least, most = settings.kick.most, side = settings.invite.side, top = settings.invite.top,
+        pay = features.pay, least = settings.kick.least, most = settings.kick.most, side = settings.invite.side, top = settings.invite.top,
     }
 end
 
