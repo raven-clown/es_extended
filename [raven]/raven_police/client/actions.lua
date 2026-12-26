@@ -99,13 +99,19 @@ local RUN <const> = {
             Me.tell("no_vehicle")
         end
     end,
+    curfew = function()
+        PoliceCurfewClient.menu()
+    end,
     board = function()
         PoliceWindow.open()
     end,
+    chase = function()
+        ask("chase")
+    end,
 }
 
---@ In the order of the menu
-local ORDER <const> = { "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board" }
+--@ In the order of the menu. The countdown for a vehicle only has its key
+local ORDER <const> = { "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "curfew", "board" }
 --@ What somebody else has to run for it
 local NEEDS <const> = { escort = "raven_hold", search = "raven_inventory" }
 
@@ -136,6 +142,21 @@ function Actions.run(id)
     end
     RUN[id]()
     return true
+end
+
+--@ The key of the handcuffs. Who sits in a vehicle has no use for them
+function Actions.key()
+    if can("chase") and IsPedInAnyVehicle(PlayerPedId(), false) then
+        Actions.run("chase")
+    elseif features.cuff and features.cuff.key then
+        Actions.run("cuff")
+    end
+end
+
+if features.chase then
+    RegisterNetEvent("raven_police:chase", function()
+        PoliceCount.start("chase", settings.chase.seconds)
+    end)
 end
 
 ---@return boolean

@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_police"
-description "The work of the police: a menu with rights for every job and grade, handcuffs the server keeps, an identity card, a board of cases that is taken, closed and written down, charges with fines and jail, records and warrants"
+description "The work of the police: a menu with rights for every job and grade, handcuffs the server keeps, an identity card, a board of cases that is taken, closed and written down, charges with fines and jail, records and warrants, curfews and a countdown for vehicles that have to stop"
 author "raven-clown"
-version "1.1.0"
+version "1.2.0"
 
 dependencies {
     "raven_core",
@@ -28,11 +28,13 @@ shared_scripts {
     "config/config.charges.lua",
     "config/config.jail.lua",
     "config/config.records.lua",
+    "config/config.curfew.lua",
     "shared/domain/features.lua",
     "shared/domain/rights.lua",
     "shared/domain/wire.lua",
     "shared/domain/settings.lua",
     "shared/domain/book.lua",
+    "shared/domain/ring.lua",
 }
 
 client_scripts {
@@ -48,6 +50,8 @@ client_scripts {
     "client/window.lua",
     "client/card.lua",
     "client/jail.lua",
+    "client/count.lua",
+    "client/curfew.lua",
     "client/actions.lua",
     "client/menu.lua",
     "client/main.lua",
@@ -80,6 +84,7 @@ server_scripts {
     "server/history.lua",
     "server/fees.lua",
     "server/jail.lua",
+    "server/curfew.lua",
     "server/charge.lua",
     "server/records.lua",
     "server/pages.lua",

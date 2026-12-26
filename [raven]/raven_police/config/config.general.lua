@@ -34,6 +34,7 @@ Config.Notify = {
     you_fined = { duration = 9000 },
     fine_cash = { duration = 9000 },
     jail_city = { duration = 9000 },
+    curfew_inside = { duration = 9000 },
 }
 
 --@ Category for raven_logs or the Discord logs of the core, "" turns logs off
@@ -55,4 +56,6 @@ Config.Logs = {
     ["Fine"] = "yellow",
     ["Release"] = "yellow",
     ["Wanted"] = "red",
+    ["Curfew"] = "yellow",
+    ["Chase"] = false,
 }

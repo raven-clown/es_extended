@@ -1,7 +1,7 @@
 --@ What other scripts can use on the server, see README. Handcuffs and cases of a script do not ask for a job, the script did that
 
 local Officers, Cuffs, Cases, History = PoliceOfficers, PoliceCuffs, PoliceCases, PoliceHistory
-local Jail, Charge, Records, Wanted = PoliceJail, PoliceCharge, PoliceRecords, PoliceWanted
+local Jail, Charge, Records, Wanted, Curfew = PoliceJail, PoliceCharge, PoliceRecords, PoliceWanted, PoliceCurfew
 
 local function id(playerId)
     return math.tointeger(tonumber(playerId))
@@ -168,6 +168,42 @@ end)
 exports("getRecord", function(player)
     local identifier = identifierOf(player)
     return identifier and Records.public(identifier) or nil
+end)
+
+--@ The curfew a place lies in
+---@param coords vector3|table
+---@param bucket integer|nil only the ones of this bucket
+---@return table|false area { id, coords, radius, name = nil when it is called like its street, bucket, at, till, by, byName }
+exports("inCurfew", function(coords, bucket)
+    local at = PoliceSettings.spot(coords)
+    local ring = at and Curfew.at(at, bucket)
+    return ring and Curfew.public(ring) or false
+end)
+
+---@return table[] areas the oldest first
+exports("getCurfews", function()
+    return Curfew.all()
+end)
+
+---@param coords vector3|table
+---@param radius number meters, 5 to 1000
+---@param options table|nil { name, minutes, bucket, by = player id of an officer }
+---@return integer|false id, string|nil why
+exports("startCurfew", function(coords, radius, options)
+    options = type(options) == "table" and options or {}
+    local at, minutes = PoliceSettings.spot(coords), tonumber(options.minutes) or Officers.book.settings.curfew.minutes
+    radius = tonumber(radius)
+    if not Officers.book.features.curfew then
+        return false, "the feature curfew is off"
+    elseif not at or not radius or not (radius >= 5 and radius <= 1000) or not (minutes >= 1 and minutes <= 1440) then
+        return false, "bad_numbers"
+    end
+    return Curfew.start(at, radius, { name = options.name, minutes = math.floor(minutes), bucket = id(options.bucket), officer = officerOf(options.by) })
+end)
+
+---@return boolean ended false when there is none with this number
+exports("stopCurfew", function(curfewId)
+    return Curfew.stop(id(curfewId) or 0, "script")
 end)
 
 --@ Reports something to the officers on duty

@@ -16,10 +16,12 @@ local OPTIONS <const> = {
     jail = { "card", "clothes", "revive", "announce" },
     records = {},
     wanted = { "watch", "badge" },
+    curfew = { "map", "edge", "warn" },
+    chase = {},
 }
 
 --@ These are still something when all of their options are off
-local BARE <const> = { card = true, cuff = true, board = true, charge = true, jail = true, wanted = true }
+local BARE <const> = { card = true, cuff = true, board = true, charge = true, jail = true, wanted = true, curfew = true }
 --@ Options that have to be asked for
 local QUIET <const> = { ["jail.announce"] = true }
 

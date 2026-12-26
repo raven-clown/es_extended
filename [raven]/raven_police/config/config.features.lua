@@ -39,6 +39,12 @@
 --@ wanted      warrants
 --@             watch      the lighter kind: officers look out for somebody
 --@             badge      it shows on the identity card and with the owner of a vehicle
+--@
+--@ curfew      areas people have to leave for a while, with their entry in the menu
+--@             map        the circle on the map
+--@             edge       the edge in the world, only for who is close to it
+--@             warn       whoever walks in gets some seconds to leave, then a message
+--@ chase       the key of the handcuffs in a vehicle: everybody close by counts down together
 
 Config.Features = {
     menu = true,
@@ -60,4 +66,7 @@ Config.Features = {
     jail = { card = true, clothes = true, revive = true, announce = false },
     records = true,
     wanted = { watch = true, badge = true },
+
+    curfew = { map = true, edge = true, warn = true },
+    chase = true,
 }

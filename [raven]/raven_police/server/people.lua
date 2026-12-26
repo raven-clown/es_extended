@@ -50,6 +50,21 @@ function People.carOf(entity, me)
     }
 end
 
+--@ Everybody close to a place, for what rarely happens: it looks at every player once
+---@param me table a side of People.look
+---@return integer[] playerIds
+function People.around(me, meters)
+    local out = {}
+    for _, playerId in ipairs(GetPlayers()) do
+        local id = tonumber(playerId)
+        local ped = People.ped(id)
+        if ped and #(GetEntityCoords(ped) - me.at) <= meters and GetPlayerRoutingBucket(id) == me.bucket then
+            out[#out + 1] = id
+        end
+    end
+    return out
+end
+
 --@ Reports somebody who asks for something from far away. The menu only offers what is close
 ---@param gap number
 function People.far(playerId, gap, what)

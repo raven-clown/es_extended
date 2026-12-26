@@ -30,7 +30,7 @@ local drawn = false
 --@ A menu of ESX.UI.Menu, drawn by raven_menu or whatever else registers "default"
 ---@param name string
 ---@param data table { title, align, elements = { { label, right, value }, ... } }
----@param submit fun(value: any, menu: table)
+---@param submit fun(value: any, menu: table, row: table) row is the element, with everything that was given for it
 ---@return boolean opened
 function Config.FrameworkMenu(name, data, submit)
     --@ What is registered is a copy from the moment it was asked for, a menu that started later is not in an old one
@@ -39,7 +39,7 @@ function Config.FrameworkMenu(name, data, submit)
         return false
     end
     ESX.UI.Menu.Open("default", GetCurrentResourceName(), name, data, function(chosen, menu)
-        submit(chosen.current.value, menu)
+        submit(chosen.current.value, menu, chosen.current)
     end, function(_, menu)
         menu.close()
     end)
@@ -52,4 +52,26 @@ end
 
 function Config.FrameworkMenuClose(name)
     ESX.UI.Menu.Close("default", GetCurrentResourceName(), name)
+end
+
+--@ One line to type in, drawn by whatever registers "dialog"
+---@param submit fun(text: string|nil) nil when nothing was typed. Does not run when the player goes back
+---@return boolean opened
+function Config.FrameworkInput(name, title, submit)
+    if exports.raven_core:getSharedObject().UI.Menu.RegisteredTypes["dialog"] == nil then
+        return false
+    end
+    ESX.UI.Menu.Open("dialog", GetCurrentResourceName(), name, { title = title }, function(typed, menu)
+        menu.close()
+        submit(typed.value ~= nil and tostring(typed.value) or nil)
+    end, function(_, menu)
+        menu.close()
+    end)
+    return true
+end
+
+function Config.FrameworkInputClose(name)
+    if ESX.UI.Menu.IsOpen("dialog", GetCurrentResourceName(), name) then
+        ESX.UI.Menu.Close("dialog", GetCurrentResourceName(), name)
+    end
 end

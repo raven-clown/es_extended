@@ -4,7 +4,7 @@ import jail from "@jail?raw";
 import source from "@locale?raw";
 import { desk, useMock } from "./desk.svelte.js";
 
-// Only for `npm run dev`. ?screen=board|alerts|card|jail, view=charge|prisoners|records, and none, many, long, low (a rank that may do little), slow, broken,
+// Only for `npm run dev`. ?screen=board|alerts|card|jail|chase|curfew, view=charge|prisoners|records, and none, many, long, low (a rank that may do little), slow, broken,
 // card=gang|tag|both|none|photo, mine, taken
 
 const pairs = (text) => Object.fromEntries([...text.matchAll(/^\s*(?:\["(\w+)"\]|(\w+))\s*=\s*"((?:[^"\\]|\\.)*)",/gm)].map(([, quoted, key, value]) => [quoted ?? key, value]));
@@ -180,6 +180,8 @@ export function play(take) {
   window.mock = { send, open: () => send("board", full()), close: () => send("board", false) };
   if (screen === "board") setTimeout(() => window.mock.open(), 80);
   if (screen === "jail") send("jail", { place: has("long") ? LONG : prisons[0].label, left: 2292, total: 3000, charges: has("none") ? {} : [1, 16, 24] });
+  if (screen === "chase") send("count", { what: "chase", seconds: 10 });
+  if (screen === "curfew") send("count", { what: "curfew", seconds: 15 });
   if (screen === "card") send("card", card[query.get("card") ?? "gang"]);
   if (screen === "alerts") {
     const shown = has("many") ? cases.slice(0, 5) : cases.slice(0, 2);

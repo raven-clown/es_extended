@@ -7,7 +7,9 @@ local Wire = PoliceWire
 --@ The place in each list is what is sent and saved, only add new ones at the end
 
 --@ What an officer does to somebody or to a vehicle
-Wire.DO = { "card", "cuff", "uncuff", "escort", "enter", "exit", "search", "owner", "impound" }
+Wire.DO = { "card", "cuff", "uncuff", "escort", "enter", "exit", "search", "owner", "impound", "chase" }
+--@ What is asked about a curfew: a new one, the end of one, and somebody who walked into one
+Wire.CURFEW = { "start", "stop", "inside" }
 --@ What an officer does with the cases
 Wire.OPS = { "open", "close", "take", "leave", "finish" }
 --@ What a page of the window asks for
@@ -22,8 +24,9 @@ Wire.RECORDS = { "charge", "shorter", "free" }
 --@ What the window shows somebody, sent in this order when it opens
 Wire.FLAGS = { "board", "take", "history", "charge", "change", "case", "jail", "prisoners", "release", "records", "wanted" }
 
-Wire.DOES, Wire.OP, Wire.PAGE, Wire.END, Wire.WANT, Wire.RECORD = {}, {}, {}, {}, {}, {}
+Wire.DOES, Wire.OP, Wire.PAGE, Wire.END, Wire.WANT, Wire.RECORD, Wire.CURFEWS = {}, {}, {}, {}, {}, {}, {}
 for _, pair in ipairs({
+    { Wire.CURFEW, Wire.CURFEWS },
     { Wire.DO, Wire.DOES }, { Wire.OPS, Wire.OP }, { Wire.PAGES, Wire.PAGE }, { Wire.ENDS, Wire.END }, { Wire.WANTED, Wire.WANT }, { Wire.RECORDS, Wire.RECORD },
 }) do
     for i, name in ipairs(pair[1]) do
@@ -56,5 +59,7 @@ Wire.record = RavenRow.new({ "id", "kind", "at", "charges", "fine", "minutes", "
 Wire.wanted = RavenRow.new({ "kind", "reason", "at", "by", "till" })
 --@ The own time in jail
 Wire.jail = RavenRow.new({ "place", "left", "total", "charges" })
+--@ A curfew. Without a name it is called like its street, which only the client knows. left is seconds
+Wire.curfew = RavenRow.new({ "id", "x", "y", "z", "radius", "name", "left" })
 
 return Wire

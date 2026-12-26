@@ -61,7 +61,15 @@ Config.FrameworkEvent("raven_police:hello", function(playerId)
     Cuffs.hello(playerId)
     Cases.hello(playerId)
     Jail.hello(playerId)
+    PoliceCurfew.hello(playerId)
 end, { down = true })
+
+if features.curfew then
+    --@ code is a number of PoliceWire.CURFEW, a is the size or the curfew, b a name
+    Config.FrameworkEvent("raven_police:ring", function(playerId, code, a, b)
+        answer(playerId, PoliceCurfew.run(playerId, code, a, b))
+    end, { down = true, bytes = 160 })
+end
 
 --@ code is a number of PoliceWire.DO, target a player id, netId a vehicle
 Config.FrameworkEvent("raven_police:do", function(playerId, code, target, netId)

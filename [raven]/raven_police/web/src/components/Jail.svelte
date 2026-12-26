@@ -22,7 +22,7 @@
   });
 </script>
 
-<div class="hud jail" class:off={!shown} in:rise={{ far: -12 }} out:dissolve={{ duration: 150 }}>
+<div class="hud jail" class:off={!shown} in:rise|global={{ far: -12 }} out:dissolve|global={{ duration: 150 }}>
   <div class="text">
     <b>{jail.place}</b>
     <p>{text || config.locale.in_jail}</p>
@@ -33,9 +33,7 @@
 
 <style>
   .jail {
-    position: absolute;
-    left: calc(50% - 165 * var(--u));
-    top: calc(28 * var(--u));
+    position: relative;
     display: flex;
     align-items: center;
     gap: calc(16 * var(--u));

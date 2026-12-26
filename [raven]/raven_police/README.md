@@ -1,6 +1,6 @@
 # raven_police
 
-What officers do on raven_core: handcuffs, identity cards, walking somebody along, searching, vehicles, a board of cases that everything reported ends up on, and charges with fines, jail, records and warrants. The server decides all of it, and what an officer worked on is written down for their pay.
+What officers do on raven_core: handcuffs, identity cards, walking somebody along, searching, vehicles, a board of cases that everything reported ends up on, charges with fines, jail, records and warrants, and curfews. The server decides all of it, and what an officer worked on is written down for their pay.
 
 ## Features
 
@@ -18,6 +18,8 @@ What officers do on raven_core: handcuffs, identity cards, walking somebody alon
 - Jail in several places with a time each may keep somebody. The time waits while they are away, or runs on if you like that more
 - A page of the prisoners, and letting somebody out or taking minutes off with a reason
 - Records by name or id: charges, unpaid fines, times in jail. Warrants and watches with a reason and an end
+- A curfew around an officer, from 20 to 150 meters and up to 15 at once. Everybody has the circle on the map, the edge can only be seen from close by, and whoever walks in has 15 seconds to leave. It ends by itself after 30 minutes
+- A countdown to stop a vehicle: J in a vehicle, and everybody within 20 meters sees the same ten seconds
 - Rights of every job by grade in one table
 - No officer decides a match of raven_battleworld or an event of another script
 - Every part can be turned off
@@ -35,8 +37,10 @@ What officers do on raven_core: handcuffs, identity cards, walking somebody alon
 - A fine is written down before anything moves, with a reference of its own. It is asked for once, also when the server crashes or the database is away in between
 - The time in jail is counted and saved by the server. Whoever gets out of the area is put back
 - Nobody lets themselves out or changes their own warrant, and nothing in the records can be deleted in the game. Everything has the name of who did it
+- A curfew is where the officer stands and as wide as one of the sizes in the config. The game of a player only says that they walked in, and the server looks whether they did
+- Without a curfew nothing runs for anybody. With one, whoever is far away looks once in five seconds how far it is, and only from close by more often
 - Handcuffs, jail, charges, warrants and closed cases are kept while the database is away, locked or read only, and written when it is back
-- Open cases are only in memory. A restart of the resource or the server ends them without a result, and nobody gets them counted
+- Open cases and curfews are only in memory. A restart of the resource or the server ends them, a case without a result, and nobody gets it counted
 
 ## Requirements
 
@@ -60,7 +64,7 @@ These are used when they run, without one its part is gone:
 | [raven_banking](../raven_banking/README.md) | The account cash from fines goes into when raven_billing does not run |
 | [raven_ambulance](../raven_ambulance/README.md) | Who is down, and getting up in jail |
 | [raven_battleworld](../raven_battleworld/README.md) 1.0.0 | Who is in a match |
-| [raven_notify](../raven_notify/README.md) | Messages and bars |
+| [raven_notify](../raven_notify/README.md) | Messages, bars, and the countdown to stop a vehicle. Without it that is a card of raven_police |
 | [raven_logs](../raven_logs/README.md) 1.19.0 | Logs. Without it they go to the Discord logs of the core |
 
 ## Install
@@ -83,12 +87,13 @@ These are used when they run, without one its part is gone:
 | `config.charges.lua` | The charges and their groups, limits, the bill, cash |
 | `config.jail.lua` | Times, clothes, and the places with their area |
 | `config.records.lua` | Searching, and how long a warrant lasts |
+| `config.curfew.lua` | Sizes, time and look of a curfew, who may stay, and the countdown to stop a vehicle |
 | `config.locale.lua` | Every text |
 | `config.database.lua` | Every query |
 | `config.events.lua` | Event names of your framework, and the events for other scripts |
 | `functions/` | Hooks, notifications, and how the framework and the other resources are asked |
 
-What is wrong in the config is left out and named in the console at the start. Exports still work while the feature for players is off, with three exceptions: `setCuffed` puts no handcuffs on without `cuff`, `jail` answers `false` without `jail`, and `isWanted` always does without `wanted`. Warrants are written in the records, so they need `records` as well. `html/custom.css` is loaded last, for your own colors and sizes.
+What is wrong in the config is left out and named in the console at the start. An export whose feature is off changes nothing and answers `false`: `setCuffed` needs `cuff`, `addCase` needs `board`, `jail` needs `jail`, `isWanted` needs `wanted` and `startCurfew` needs `curfew`. Warrants are written in the records, so they need `records` as well. `html/custom.css` is loaded last, for your own colors and sizes.
 
 ### Rights
 
@@ -109,6 +114,8 @@ What is wrong in the config is left out and named in the console at the start. E
 | `records` | Looking people up |
 | `wanted` | Warrants and watches, together with `records` |
 | `release` | Letting prisoners out, or giving them less time |
+| `curfew` | Opening a curfew, and ending any of them |
+| `chase` | The countdown to stop a vehicle |
 
 A grade also has every right of the ones below it. F6 opens this menu for the jobs in `Config.Menu.jobs`. A job with a menu of its own can use `getActions` and `act`.
 
@@ -144,6 +151,10 @@ On the server:
 | `isJailed(player)`, `getJailTime(player)` | The time is in seconds |
 | `isWanted(player)` | `"warrant"`, `"watch"` or `false` |
 | `getRecord(player)` | Waits for the database. `{ identifier, name, times, jailed, fines, owed, left, wanted, records }` |
+| `inCurfew(coords, bucket)` | The curfew a place lies in, or `false`. Without `bucket` in all of them |
+| `getCurfews()` | `{ { id, coords, radius, name, bucket, at, till, by, byName }, ... }`. `name` is `nil` when it is called like its street |
+| `startCurfew(coords, radius, options)` | 5 to 1000 meters. `options`: `name`, `minutes`, `bucket`, `by`. Its id, or `false` and why |
+| `stopCurfew(id)` | `false` when there is none |
 | `getWork(since, to)` | Waits for the database. What was worked on between two moments of `os.time`, for the pay of raven_agency. `nil` and why when it is not sure, ask again then |
 
 `kind` is an `id` of `Config.Kinds`. The options of `addCase` are all optional: `by` the player id of who reports, `name`, `phone`, `title`, `note`, `weapon` as a hash, `blur` in meters and `bucket`.
@@ -159,10 +170,11 @@ On the client:
 | Export | |
 | --- | --- |
 | `getActions()` | What the player may do now, in the order of the menu: `{ { id, label }, ... }` |
-| `act(id)` | Does one of them: `card`, `cuff`, `escort`, `vehicle`, `search`, `owner`, `impound` or `board` |
+| `act(id)` | Does one of them: `card`, `cuff`, `escort`, `vehicle`, `search`, `owner`, `impound`, `curfew` or `board` |
 | `openMenu()`, `openBoard()` | |
 | `isCuffed()` | Whether the own player is in handcuffs |
 | `isJailed()`, `getJailTime()` | The own player. The time is in seconds |
+| `inCurfew()` | The name of the curfew the own player is in, or `false`. It only goes by the place: the game knows neither routing buckets nor who may stay, ask the server for that |
 
 ### Events
 
@@ -179,12 +191,13 @@ On the server. A case is what `getCases` answers for one.
 | `raven_police:jailed` | `identifier, playerId, minutes, by` |
 | `raven_police:released` | `identifier, playerId, how, by`. `how` is `"time"`, `"officer"` or `"script"` |
 | `raven_police:wanted` | `entry, on`. `entry` is `{ kind, identifier, name, reason, at, till, by, byName }` |
+| `raven_police:curfew` | `area, on, playerId`. `area` is what `getCurfews` answers for one |
 
-On the client `raven_police:state` says with `true` or `false` that the own player got handcuffs or lost them, and `raven_police:prisoner` that they went to jail or left it.
+On the client `raven_police:state` says with `true` or `false` that the own player got handcuffs or lost them, `raven_police:prisoner` that they went to jail or left it, and `raven_police:inCurfew` has the name of the curfew they walked into, or `false`.
 
 ### Hooks
 
-In `config/functions/`. On the server `WillCuff`, `WillAct`, `WillTake`, `WillCharge` and `WillJail` can refuse and say why. `Cuffed`, `Acted`, `CaseAdded`, `CaseTaken`, `CaseClosed`, `Charged`, `Jailed`, `Released` and `Wanted` tell what happened. `IsDead`, `HandsUp`, `IsLocked` and `Photo` answer a question. On the client `CanOpenMenu` can refuse, `OnCuffed`, `OnJailed` and `NewCase` tell what happened, and `Notify`, `Progress`, `StopProgress`, `OpenAgency` and `HasAgency` do the work.
+In `config/functions/`. On the server `WillCuff`, `WillAct`, `WillTake`, `WillCharge`, `WillJail` and `WillCurfew` can refuse and say why. `Cuffed`, `Acted`, `CaseAdded`, `CaseTaken`, `CaseClosed`, `Charged`, `Jailed`, `Released`, `Wanted` and `Curfew` tell what happened. `IsDead`, `HandsUp`, `IsLocked` and `Photo` answer a question. On the client `CanOpenMenu` can refuse, `OnCuffed`, `OnJailed`, `OnCurfew` and `NewCase` tell what happened, and `Notify`, `Progress`, `StopProgress`, `Countdown`, `StopCountdown`, `OpenAgency` and `HasAgency` do the work.
 
 ## Tests
 
@@ -197,4 +210,4 @@ npm install --prefix "[raven]/raven_police/web"
 node --test "[[]raven]/raven_police/web/tests/*.test.mjs"
 ```
 
-`npm run dev` in `web/` shows the window in a browser with made up data: `?screen=board`, `alerts`, `card` or `jail`, and `view=charge`, `prisoners` or `records`. `npm run build` writes `html/`.
+`npm run dev` in `web/` shows the window in a browser with made up data: `?screen=board`, `alerts`, `card`, `jail`, `curfew` or `chase`, and `view=charge`, `prisoners` or `records`. `npm run build` writes `html/`.

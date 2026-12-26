@@ -24,6 +24,8 @@ RegisterNetEvent(Config.EventRoute.playerLogout, function()
     Me.set(nil)
     PoliceCuffsClient.set(false)
     PoliceJailClient.set(nil)
+    PoliceCurfewClient.leave()
+    PoliceCount.stop("chase")
     PoliceCard.hide()
 end)
 
@@ -67,6 +69,12 @@ end)
 ---@return boolean
 exports("isJailed", function()
     return PoliceJailClient.is()
+end)
+
+--@ The curfew the own player is in
+---@return string|false name
+exports("inCurfew", function()
+    return PoliceCurfewClient.inside() or false
 end)
 
 ---@return integer seconds the own player still has, 0 for who is free
