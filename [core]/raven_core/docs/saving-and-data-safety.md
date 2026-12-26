@@ -22,6 +22,7 @@ The player functions that change money, items, weapons, job or group mark the pl
 - A player is written once `Delay` seconds have passed since their first unsaved change. Further changes inside that window ride along in the same write, so a player using 8 items a second during a fight still costs one write per window, not eight per second.
 - At most `MaxPerSecond` players are written per second. The rest wait in order, so a burst never fills the oxmysql pool and logins keep their database slots.
 - A failed write puts the player back in the queue.
+- Two players who gave each other something are written at the same time, whoever of them is saved first, and up to 16 when they passed things on. All of them count for `MaxPerSecond`. These are separate writes: when one fails, that player is back in the queue. Scripts that move things between players themselves call `exports.raven_core:SaveTogether(playerId, otherId)` afterwards.
 - The periodic save still runs for position, health, statuses and playtime.
 
 ```lua

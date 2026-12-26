@@ -412,8 +412,11 @@ end
 function Config.DatabaseSearch(text, limit)
     local name = ("CONCAT(COALESCE(`%s`, ''), ' ', COALESCE(`%s`, ''))"):format(USERS.first, USERS.last)
     local safe = text:gsub("[\\%%_]", "\\%0")
-    return ask("query", ("SELECT `%s` AS `identifier`, %s AS `name` FROM `%s` WHERE %s LIKE ? ORDER BY %s LIKE ? DESC, `name` LIMIT ?"):format(USERS.identifier, name, USERS.table, name, name),
-        { "%" .. safe .. "%", safe .. "%", limit }) or {}
+    --@ The limit inside keeps the names in the index of raven_core, sorting right there would read every whole row
+    return ask("query", ([[
+        SELECT `identifier`, `name` FROM (SELECT `%s` AS `identifier`, %s AS `name` FROM `%s` WHERE %s LIKE ? LIMIT 1000000) `found`
+        ORDER BY `name` LIKE ? DESC, `name` LIMIT ?
+    ]]):format(USERS.identifier, name, USERS.table, name), { "%" .. safe .. "%", safe .. "%", limit }) or {}
 end
 
 ---@return table|nil { name, birth, sex, job, jobLabel } of a character

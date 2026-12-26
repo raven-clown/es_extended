@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS `users` (
 	`last_seen` TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
 
 	PRIMARY KEY (`identifier`),
-	KEY `idx_users_job` (`job`, `job_grade`)
+	KEY `idx_users_job` (`job`, `job_grade`),
+	KEY `idx_users_name` (`firstname`, `lastname`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS `user_characters` (

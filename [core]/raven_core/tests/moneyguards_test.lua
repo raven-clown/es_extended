@@ -1,4 +1,4 @@
-local net, events, registered, resources, states, caller, clock, asked, told, moved, timers, hanging, printed
+local net, events, registered, resources, states, caller, clock, asked, told, moved, together, timers, hanging, printed
 
 --@ Threads and promises of the server. A thread that waits is in hanging
 local function threads()
@@ -66,7 +66,9 @@ end
 local function boot(guards)
     net, events, registered, resources, states, clock, asked, told, moved = {}, {}, {}, {}, {}, 0, {}, {}, {}
     Config = { RateLimits = {}, DistanceGive = 3.0, NonTransferableAccounts = { bank = true }, MoneyGuards = guards }
+    together = {}
     Core = {
+        SaveTogether = function(one, other) together[#together + 1] = { one, other } end,
         Limit = function() return true end,
         ItemGuarded = function() return false end,
         ToCount = function(value)
@@ -425,4 +427,14 @@ test("the export answers for resources that move cash on their own", function()
     eq({ registered.isMoneyGuarded(1, "money", 3000000000) }, { true, "bills first" })
     eq({ registered.isMoneyGuarded("1", "money", 600, 2) }, { false })
     eq({ registered.isMoneyGuarded(nil, "money", 600), registered.isMoneyGuarded(1, nil, 600), registered.isMoneyGuarded(1, "money", -5) }, { false, false, false })
+end)
+
+test("both are saved together after a give, and not after one that failed", function()
+    boot({})
+    give(100)
+    eq(together, { { 1, 2 } })
+    give(5000)
+    ESX.Players[2].full = true
+    give(100)
+    eq(#together, 1)
 end)

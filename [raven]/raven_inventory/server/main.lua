@@ -628,6 +628,10 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
         return
     end
 
+    if not confiscate and Config.FrameworkSaveTogether then
+        Config.FrameworkSaveTogether(searcher, s.target)
+    end
+
     if confiscate then
         RavenHooks.run("OnConfiscate", searcher, s.target, kind, name, amount)
     end

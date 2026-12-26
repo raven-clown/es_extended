@@ -54,3 +54,139 @@ test("a_save_that_is_still_running_does_not_keep_the_last_one_back", function()
     handlers.onResourceStop("raven_core")
     eq(#sent, 30)
 end)
+
+--@ Quick saves on, every save goes through, time stands where the test puts it
+local function quick()
+    local now, waits = 0, {}
+    handlers, sent, threads = {}, {}, {}
+    load()
+    Config = { Database = { QuickSave = { Enabled = true, Delay = 5 } } }
+    GetGameTimer = function() return now end
+    MySQL.prepare.await = function(_, parameters) sent[#sent + 1] = parameters[9] return 1 end
+    CreateThread = function(fn) waits[#waits + 1] = fn end
+    load_module("raven_core/server/modules/save.lua")
+    local loop = coroutine.create(waits[1])
+    CreateThread = function(fn) fn() end
+    Wait = function() if coroutine.running() == loop then coroutine.yield() end end
+    coroutine.resume(loop)
+    return function(at)
+        now = at
+        assert(coroutine.resume(loop))
+    end
+end
+
+test("two_players_who_moved_something_are_saved_at_the_same_time", function()
+    local pass = quick()
+    for id = 1, 3 do
+        ESX.Players[id] = player(id)
+    end
+    Core.MarkPlayerDirty(1)
+    pass(4000)
+    Core.MarkPlayerDirty(2)
+    Core.MarkPlayerDirty(3)
+    Core.SaveTogether(1, 2)
+    pass(5000)
+    table.sort(sent)
+    eq(table.concat(sent, " "), "char1:1 char1:2")
+    pass(9000)
+    eq(#sent, 3)
+end)
+
+test("a_forced_save_takes_the_other_one_along_and_only_once", function()
+    quick()
+    for id = 1, 3 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    Core.SaveTogether(1, 2)
+    Core.SaveTogether(2, 3)
+    Core.SavePlayer(ESX.Players[3], nil, true)
+    table.sort(sent)
+    eq(table.concat(sent, " "), "char1:1 char1:2 char1:3")
+    Core.SavePlayer(ESX.Players[1], nil, true)
+    eq(#sent, 4)
+end)
+
+test("somebody_who_left_or_was_saved_already_is_not_saved_again", function()
+    quick()
+    ESX.Players[1], ESX.Players[2] = player(1), player(2)
+    Core.SaveTogether(1, 2)
+    Core.SaveTogether(1, 1)
+    Core.SaveTogether(1, 77)
+    Core.SavePlayer(ESX.Players[1], nil, true)
+    eq(#sent, 1)
+    Core.MarkPlayerDirty(1)
+    Core.MarkPlayerDirty(2)
+    Core.SaveTogether(1, 2)
+    ESX.Players[2] = nil
+    Core.SavePlayer(ESX.Players[1], nil, true)
+    eq(#sent, 2)
+end)
+
+test("a_long_chain_of_gives_is_not_one_big_write", function()
+    local pass = quick()
+    for id = 1, 1000 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    for id = 1, 999 do
+        Core.SaveTogether(id, id + 1)
+    end
+    pass(5000)
+    eq(#sent >= 100 and #sent < 120, true)
+    for _ = 1, 10 do
+        pass(5000)
+    end
+    eq(#sent, 1000)
+end)
+
+test("an_error_of_the_other_one_is_not_told_as_an_error_of_the_first", function()
+    quick()
+    local errors, answers = {}, {}
+    Console = setmetatable({ each = function(_, _, _, identifier) errors[#errors + 1] = identifier end }, { __index = function() return function() end end })
+    for id = 1, 3 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    ESX.Players[2].getInventory = function() error("odd", 0) end
+    Core.SaveTogether(1, 2)
+    Core.SavePlayer(ESX.Players[1], function(ok) answers[#answers + 1] = ok end, true)
+    eq({ answers, errors, sent }, { { true }, { "char1:2" }, { "char1:1" } })
+    Core.SaveTogether(1, 2)
+    Core.SaveTogether(2, 3)
+    local done = 0
+    Core.SavePlayers(function() done = done + 1 end, true)
+    eq({ done, #sent }, { 1, 3 })
+end)
+
+test("one_player_who_can_not_be_saved_does_not_stop_the_others", function()
+    local pass = quick()
+    for id = 1, 2 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    ESX.Players[1].getInventory = function() error("odd", 0) end
+    pass(5000)
+    eq(sent, { "char1:2" })
+end)
+
+test("when_everybody_is_saved_those_who_belong_together_go_in_the_same_batch", function()
+    quick()
+    for id = 1, 200 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    for id = 1, 100 do
+        Core.SaveTogether(id, id + 100)
+    end
+    Core.SavePlayers(nil, true)
+    eq(#sent, 25)
+    local seen, apart = {}, 0
+    for _, identifier in ipairs(sent) do
+        seen[tonumber(identifier:match("%d+$"))] = true
+    end
+    for id = 1, 100 do
+        apart = apart + ((seen[id] or false) ~= (seen[id + 100] or false) and 1 or 0)
+    end
+    eq(apart <= 1, true)
+end)

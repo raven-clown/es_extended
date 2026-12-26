@@ -57,8 +57,9 @@ The migrations are written to run on an existing ESX Legacy database without los
 2. Stop the server and delete the old `es_extended` folder. Then copy `[core]/raven_core` and `[compat]/es_extended` from this repository. Do not leave the old folder next to the compat one. Two resources named `es_extended` clash.
 3. In `server.cfg`, change the three `add_ace resource.es_extended` lines to `resource.raven_core` and replace `ensure es_extended` with `ensure raven_core` followed by `ensure es_extended`. The database keeps its name.
 4. Remove `esx_skin`, `skinchanger`, `esx_status` and `esx_basicneeds` from `server.cfg` if you use the built-in skin and status systems (both are on by default). Leaving them running next to the core makes two systems fight over the same data.
-5. Start the server and watch the console for migration lines and warnings. Two warnings need action:
+5. Start the server and watch the console for migration lines and warnings. Three warnings need action:
    - `table owned_vehicles has no index that starts with owner`: garage lookups read the whole table. Migration 004 adds the index on tables it creates. For an older table add it yourself: `ALTER TABLE owned_vehicles ADD INDEX idx_owned_vehicles_owner (owner);`
+   - `table users has no index that starts with firstname`: searches for a name read the whole table. Migration 007 adds the index. It is left out when you already have a migration of your own with the number 7, or when the table still has the row format `COMPACT`. Then run `ALTER TABLE users ROW_FORMAT=DYNAMIC, ADD INDEX idx_users_name (firstname, lastname);` yourself.
    - `column users.ssn is NOT NULL without a default`: some identity resources create this column. New players cannot be created until it allows NULL: `ALTER TABLE users MODIFY ssn VARCHAR(20) NULL;`
 6. Check `config/weapons.lua`. Saved weapons that are not listed there stay in the database but are not given to players, and the console prints one warning per missing weapon name.
 
@@ -78,8 +79,9 @@ Files live in `migrations/` and are named `NNN_name.sql`. On every start, `Core.
 | `004_owned_vehicles.sql` | `owned_vehicles` with an `owner` index |
 | `005_job_grade_unique.sql` | unique `(job_name, grade)` on `job_grades` |
 | `006_name_length.sql` | `users.firstname` and `users.lastname` hold long names on older databases |
+| `007_name_search.sql` | `users(firstname, lastname)` index for searches by name |
 
-To add your own change, create the next number, for example `007_my_table.sql`. Write each statement on its own lines ending with `;`. Lines starting with `--` are ignored.
+To add your own change, start at 1001, for example `1001_my_table.sql`. The numbers below belong to updates of this core, and a number that is recorded already never runs again. Write each statement on its own lines ending with `;`. Lines starting with `--` are ignored.
 
 To run migrations by hand instead, set `Config.Database.AutoMigrate = false` in `config/server/database.lua` and run the files in order with any MariaDB client.
 

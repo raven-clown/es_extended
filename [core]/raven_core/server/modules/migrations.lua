@@ -3,6 +3,7 @@ local TABLE_QUERY <const> = "CREATE TABLE IF NOT EXISTS `esx_migrations` (`versi
 local CHECK_QUERY <const> = [[
     SELECT
         (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'owned_vehicles' AND seq_in_index = 1 AND column_name = 'owner') AS owner_index,
+        (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'users' AND seq_in_index = 1 AND column_name = 'firstname') AS name_index,
         (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'ssn' AND is_nullable = 'NO' AND column_default IS NULL) AS strict_ssn
 ]]
 local tolerated <const> = { "Duplicate column name", "Duplicate key name" }
@@ -104,6 +105,10 @@ local function checkSchema()
         Console.warning("database", "table %s has no index that starts with %s, garage lookups read the whole table", "owned_vehicles", "owner")
     end
 
+    if tonumber(result.name_index) == 0 then
+        Console.warning("database", "table %s has no index that starts with %s, searches for a name read the whole table", "users", "firstname")
+    end
+
     if tonumber(result.strict_ssn) ~= 0 then
         Console.warning("database", "column %s is NOT NULL without a default, new players cannot be created until it allows NULL", "users.ssn")
     end
@@ -139,7 +144,7 @@ function Core.RunMigrations()
 
                 if done then
                     MySQL.insert.await("INSERT IGNORE INTO `esx_migrations` (`version`, `name`) VALUES (?, ?)", { migration.version, migration.name })
-                    count += 1
+                    count = count + 1
                     Console.start("database", "update %03d %s applied in %s", migration.version, migration.name, Console.time(GetGameTimer() - startTime, "start"))
                 else
                     Console.error("database", "update %03d %s failed, it runs again on the next start: %s", migration.version, migration.name, tostring(reason))

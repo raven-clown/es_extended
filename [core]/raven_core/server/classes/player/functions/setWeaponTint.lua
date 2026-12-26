@@ -6,6 +6,7 @@ return function(self, weaponName, weaponTintIndex)
 
         if weaponObject.tints and weaponObject.tints[weaponTintIndex] then
             self.loadout[loadoutNum].tintIndex = weaponTintIndex
+            Core.MarkPlayerDirty(self.source)
             self.triggerEvent("esx:setWeaponTint", weaponName, weaponTintIndex)
             self.triggerEvent("esx:addInventoryItem", weaponObject.tints[weaponTintIndex], false, true)
         end

@@ -178,6 +178,7 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
             sourceXPlayer.showNotification(TranslateCap("gave_item", count, label, targetXPlayer.name))
             targetXPlayer.showNotification(TranslateCap("received_item", count, label, sourceXPlayer.name))
+            Core.SaveTogether(playerId, targetXPlayer.source)
             TriggerEvent("esx:onGiveInventoryItem", playerId, target, itemType, itemName, count)
         end
     elseif itemType == "item_account" then
@@ -207,6 +208,7 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
         local amount = ESX.Math.GroupDigits(count)
         sourceXPlayer.showNotification(TranslateCap("gave_account_money", amount, account.label, targetXPlayer.name))
         targetXPlayer.showNotification(TranslateCap("received_account_money", amount, account.label, sourceXPlayer.name))
+        Core.SaveTogether(playerId, targetXPlayer.source)
         TriggerEvent("esx:onGiveInventoryItem", playerId, target, itemType, itemName, count)
     elseif itemType == "item_weapon" then
         itemName = string.upper(itemName)
@@ -241,6 +243,7 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
         sourceXPlayer.showNotification(TranslateCap("gave_weapon", label, targetXPlayer.name))
         targetXPlayer.showNotification(TranslateCap("received_weapon", label, sourceXPlayer.name))
+        Core.SaveTogether(playerId, targetXPlayer.source)
         TriggerEvent("esx:onGiveInventoryItem", playerId, target, itemType, itemName, ammo)
     elseif itemType == "item_ammo" then
         itemName = string.upper(itemName)
@@ -267,6 +270,7 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
         sourceXPlayer.showNotification(TranslateCap("gave_ammo", count, sourceWeapon.label, targetXPlayer.name))
         targetXPlayer.showNotification(TranslateCap("received_ammo", count, sourceWeapon.label, sourceXPlayer.name))
+        Core.SaveTogether(playerId, targetXPlayer.source)
         TriggerEvent("esx:onGiveInventoryItem", playerId, target, itemType, itemName, count)
     end
 end)
