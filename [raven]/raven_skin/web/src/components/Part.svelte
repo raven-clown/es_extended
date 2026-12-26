@@ -64,7 +64,7 @@
     </div>
     <div class="fill"><Grid {part} {list} value={now} {owned} onpick={choose} lock={(n) => mark(n)} {live} /></div>
     {#if colour}
-      <Colours value={value(colour.key)} max={colourMost} onpick={(n) => pick({ [colour.key]: n })} lock={(n) => now >= 0 && mark(now, n)} hidden={ui.showLocked || ui.staff ? null : (n) => n !== value(colour.key) && shut(now, n) !== null} />
+      <Colours value={value(colour.key)} max={colourMost} onpick={(n) => pick({ [colour.key]: n })} lock={(n) => now >= 0 && mark(now, n)} whole={!ui.staff && now >= 0 && shut(now) !== null} hidden={ui.showLocked || ui.staff ? null : (n) => n !== value(colour.key) && shut(now, n) !== null} />
     {/if}
     {#if strength}
       <div class="line"><span>{t("how_strong")}</span><Slide value={value(strength)} max={10} onchange={(n) => strong(main, n)} label={t("how_strong")} /><b>{value(strength)}</b></div>

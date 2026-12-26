@@ -4,7 +4,8 @@
   import { say, t } from "../lib/ui.svelte.js";
 
   // The colours of a piece. The line is always there, also with one colour, so nothing below it moves
-  let { value, max, onpick, lock, hidden = null } = $props();
+  // With the whole piece locked the colours are only dim, the lock is on the piece
+  let { value, max, onpick, lock, whole = false, hidden = null } = $props();
 
   let line = $state();
   const list = $derived(Array.from({ length: max + 1 }, (_, n) => n).filter((n) => !hidden?.(n)));
@@ -23,7 +24,7 @@
   <div class="line" bind:this={line} use:sideways>
     {#each list as n (n)}
       {@const shut = lock(n)}
-      <button type="button" class:on={n === value} class:shut aria-label="{t('colour')} {n}" onclick={() => onpick(n)}>{n}{#if shut}<i><Icon name="lock" size={11} /></i>{/if}</button>
+      <button type="button" class:on={n === value} class:shut aria-label="{t('colour')} {n}" onclick={() => onpick(n)}>{n}{#if shut && !whole}<i><Icon name="lock" size={11} /></i>{/if}</button>
     {/each}
   </div>
 </section>
