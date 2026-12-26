@@ -13,6 +13,7 @@
 --@ rates       how often somebody won, next to their name in the room, and the last meetings of both sides
 --@ council     pausing and cancelling a match
 --@ spectate    watching a match from outside, later than it happens, see config.spectate.lua
+--@ custody     whoever is in handcuffs or in jail stays out of a match. Needs raven_police
 --@
 --@ Match
 --@ locker      a locker in the middle of each base while nobody fights. Needs raven_vault
@@ -75,6 +76,7 @@ Config.Features = {
     rates = true,
     council = true,
     spectate = true,
+    custody = true,
 
     locker = true,
     lock = { sets = true },

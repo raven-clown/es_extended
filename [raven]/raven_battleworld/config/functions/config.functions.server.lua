@@ -42,7 +42,8 @@ end
 Config.Hooks.ChallengeAnswered = function(playerId, challenge, code)
 end
 
---@ Before somebody joins a room, and again before the match takes them. The place to keep somebody out who is in jail
+--@ Before somebody joins a room, and again before the match takes them. Handcuffs and the jail of raven_police
+--@ are asked on their own, see custody in config.features.lua
 Config.Hooks.CanJoin = function(playerId, match, side)
     return true
 end

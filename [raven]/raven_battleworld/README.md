@@ -53,6 +53,7 @@ These are used when they run:
 | [raven_vault](../raven_vault/README.md) | The locker in the base. Without it there is none |
 | [raven_inventory](../raven_inventory/README.md) 1.17.0 | Nobody is robbed during a match, the key of the table is free, and the pictures of weapons. Without pictures the page draws its own |
 | [raven_hold](../raven_hold/README.md) | Nobody is carried during a match |
+| [raven_police](../raven_police/README.md) | Whoever is in handcuffs or in jail can not join, and is taken out of a room before its match starts. The switch is `custody` in `config.features.lua` |
 | [raven_notify](../raven_notify/README.md) | Messages |
 | [raven_logs](../raven_logs/README.md) 1.18.0 | Logs. Without it they go to the Discord logs of the core |
 

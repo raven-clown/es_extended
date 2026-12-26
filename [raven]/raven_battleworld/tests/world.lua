@@ -445,7 +445,7 @@ end
 
 --@ Other resources
 
-local Core, Gangs, Medics, Vault, Hold, Bag = {}, {}, {}, {}, {}, {}
+local Core, Gangs, Medics, Vault, Hold, Bag, Police = {}, {}, {}, {}, {}, {}, {}
 
 function Core:getPlayerAppearance()
     return { sex = 1, mom = 0, helmet_1 = 0, ears_1 = -1, torso_1 = 12, torso_2 = 0 }
@@ -789,12 +789,20 @@ end
 function Hold:forbid(id, on)
     W.held[id] = on or nil
 end
+--@ Not running unless a test starts it
+function Police:isCuffed(id)
+    Wait(W.slow or 0)
+    return W.cuffed[id] == true
+end
+function Police:isJailed(id)
+    return W.jailed[id] == true
+end
 function Bag:forbidRob(id, on)
     W.robs[id] = on or nil
 end
 
 exports = setmetatable({
-    raven_core = Core, raven_gangsystem = Gangs, raven_ambulance = Medics, raven_vault = Vault, raven_hold = Hold, raven_inventory = Bag,
+    raven_core = Core, raven_gangsystem = Gangs, raven_ambulance = Medics, raven_vault = Vault, raven_hold = Hold, raven_inventory = Bag, raven_police = Police,
 }, { __call = function(_, name, fn)
     W.out[name] = fn
 end })
@@ -1043,7 +1051,7 @@ function W.boot(change)
     W.change = change or W.change
     handlers, W.net = {}, {}
     W.events, W.flags, W.sent, W.heard, W.logs, W.out, W.exempt, W.console = {}, {}, {}, {}, {}, {}, {}, {}
-    W.vaults, W.held, W.robs, W.traffic = {}, {}, {}, 0
+    W.vaults, W.held, W.robs, W.cuffed, W.jailed, W.traffic = {}, {}, {}, {}, {}, 0
     Config = nil
     local function say(_, text, ...)
         W.console[#W.console + 1] = select("#", ...) > 0 and text:format(...) or text

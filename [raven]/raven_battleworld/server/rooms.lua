@@ -273,7 +273,7 @@ function Rooms.join(playerId, code, wish, password, force)
         return nil, "own_points"
     end
     local allowed, state = nil, room.state
-    allowed, why = RavenHooks.allow("CanJoin", playerId, State.brief(room), side)
+    allowed, why = Sides.allowed(room, playerId, side)
     if not allowed then
         return nil, why or "not_now"
     end

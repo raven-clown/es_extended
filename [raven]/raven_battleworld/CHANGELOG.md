@@ -10,6 +10,7 @@ All notable changes to raven_battleworld. Versions follow [semantic versioning](
 - Watching a match from outside: whoever watches stays where they are and sees the match built again on their own screen, 30 seconds later than it happens. Members of both gangs can not
 - Prizes for the winners and the best player, money or items. They are written down with the result and given once, also after a crash. Off until `prizes` is turned on
 - Leaders of a gang challenge another gang, a leader over there accepts, and the room opens without the council. Off until `challenge` is turned on
+- Whoever is in handcuffs or in jail of raven_police stays out of a match, also when they were caught while the room waited. The switch is `custody`
 - The exports `addSchedule`, `removeSchedule`, `getSchedule`, `spectate`, `stopSpectating`, `getSpectated`, `getSpectators`, `sendChallenge`, `acceptChallenge`, `declineChallenge`, `withdrawChallenge`, `getChallenges` and `getPrizes`, the events `spectator` and `prized`, and nine hooks
 - `config.kits.lua`, `config.schedule.lua`, `config.spectate.lua`, `config.prizes.lua` and `config.challenge.lua`
 
