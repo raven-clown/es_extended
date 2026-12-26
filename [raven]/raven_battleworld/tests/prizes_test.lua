@@ -214,6 +214,30 @@ test("whoever comes back in the moment the match ends does not wait for the next
     calm()
 end)
 
+test("matches that end in the same moment are written one after the other", function()
+    fresh()
+    local write, now, most, done = Config.DatabaseFinish, 0, 0, 0
+    Config.DatabaseFinish = function(...)
+        now = now + 1
+        most = math.max(most, now)
+        Wait(50)
+        local ok, why = pcall(write, ...)
+        now = now - 1
+        if not ok then
+            error(why, 0)
+        end
+    end
+    for i = 1, 5 do
+        local id = Config.DatabaseBegin({ code = "SAME" .. i, mode = 1, arena = "yard", size = 1, need = 1, arms = 1, a = 1, b = 2, nameA = "A", nameB = "B", creator = "", creatorName = "", started = os.time() })
+        BattleRecords.finish({ id = id, code = "SAME" .. i, days = {}, mode = 1, ended = os.time() }, {}, {}, {}, function() end, function()
+            done = done + 1
+        end)
+    end
+    W.seconds(5)
+    eq({ done, most }, { 5, 1 })
+    calm()
+end)
+
 test("a crash at any moment gives each prize once or not at all with its match", function()
     local seen = {}
     for ms = 0, 900, 15 do

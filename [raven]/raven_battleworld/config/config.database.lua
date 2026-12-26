@@ -480,6 +480,18 @@ end
 ---@param arms table[] { identifier, weapon, rounds, kills, deaths, damage, heads }
 ---@param kills table[] { round, at, killer, victim, weapon, head, far }
 function Config.DatabaseFinish(match, people, arms, kills)
+    --@ Counted before and not inside of the insert, which would lock the rows of everybody else. One match is written after the other
+    local prizes, had = match.prizes and match.prizes.rows or {}, {}
+    if #prizes > 0 and match.prizes.most > 0 then
+        local values = { match.prizes.since }
+        for i, prize in ipairs(prizes) do
+            values[i + 1] = prize.identifier
+        end
+        local query = ("SELECT `identifier`, COUNT(*) AS `count` FROM `%s` WHERE `made` >= ? AND `identifier` IN (%s) GROUP BY `identifier`"):format(PRIZES, places(prizes))
+        for _, row in ipairs(ask("query", query, values) or {}) do
+            had[row.identifier] = int(row.count)
+        end
+    end
     local queries = {
         {
             query = ([[
@@ -557,16 +569,13 @@ function Config.DatabaseFinish(match, people, arms, kills)
         lines[i] = { match.id, i, k.round, k.at, k.killer or "", k.victim, k.weapon or "", k.head and 1 or 0, k.far }
     end
     add(("INSERT INTO `%s` (`match`, `nr`, `round`, `at`, `killer`, `victim`, `weapon`, `head`, `far`) VALUES %%s"):format(KILLS), lines, 9)
-    for _, prize in ipairs(match.prizes and match.prizes.rows or {}) do
-        local limit = match.prizes.most > 0
-        local query = ("INSERT INTO `%s` (`match`, `code`, `identifier`, `things`, `state`, `made`) SELECT ?, ?, ?, ?, ?, ?"):format(PRIZES)
-        local values = { match.id, match.code, prize.identifier, json.encode(prize.things), RavenMarks.OWED, match.ended }
-        if limit then
-            query = query .. (" FROM DUAL WHERE (SELECT COUNT(*) FROM `%s` p WHERE p.`identifier` = ? AND p.`made` >= ?) < ?"):format(PRIZES)
-            values[7], values[8], values[9] = prize.identifier, match.prizes.since, match.prizes.most
+    local won = {}
+    for _, prize in ipairs(prizes) do
+        if match.prizes.most == 0 or (had[prize.identifier] or 0) < match.prizes.most then
+            won[#won + 1] = { match.id, match.code, prize.identifier, json.encode(prize.things), RavenMarks.OWED, match.ended }
         end
-        queries[#queries + 1] = { query = query, values = values }
     end
+    add(("INSERT INTO `%s` (`match`, `code`, `identifier`, `things`, `state`, `made`) VALUES %%s"):format(PRIZES), won, 6)
     if ask("transaction", queries) ~= true then
         error("the match could not be written", 0)
     end
