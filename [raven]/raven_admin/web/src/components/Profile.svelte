@@ -63,6 +63,7 @@
     { key: "heal", icon: "heart", show: can("heal"), ok: on && selfOk },
     { key: "revive", icon: "pulse", show: can("heal"), ok: on && selfOk },
     { key: "shot", icon: "camera", show: can("screenshot"), ok: on && selfOk },
+    { key: "clothes", icon: "shirt", show: can("clothes") && can("clothes.copy") && ctx.boxes?.clothes, ok: on && acts },
     { key: "give", icon: "gift", show: can("items.give") || can("money.edit") || can("weapons.give") || can("vehicle.give"), ok: selfOk && (on || (Boolean(c) && can("players.offline"))) },
     { key: "warn", icon: "alert", show: can("warn"), ok: acts },
     { key: "note", icon: "note", show: can("note"), ok: acts },

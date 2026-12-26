@@ -143,6 +143,8 @@
     <path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z" /><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" />
   {:else if name === "garage"}
     <path d="M3.5 20V9L12 4l8.5 5v11" /><path d="M7 20v-7h10v7M7 16h10" />
+  {:else if name === "shirt"}
+    <path d="M8.5 4.5c.8 2 6.200 2 7 0L21 8l-2.200 4-2.300-1v8.500h-9V11l-2.300 1L3 8z" />
   {:else if name === "coords"}
     <circle cx="12" cy="12" r="3" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
   {/if}

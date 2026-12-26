@@ -98,6 +98,8 @@ before.spectate = function()
     end
 end
 
+before.clothes = before.spectate
+
 after.profile = function(_, res)
     if res.char and res.char.vehicles then
         for _, v in ipairs(res.char.vehicles) do

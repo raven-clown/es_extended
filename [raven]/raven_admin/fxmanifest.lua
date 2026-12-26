@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_admin"
 author "raven-clown"
 description "Staff panel: roles by rank, bans with hardware IDs, player search, profiles, giving, self tools, weather and time"
-version "1.12.0"
+version "1.13.0"
 
 dependencies {
     "raven_core",
@@ -69,6 +69,7 @@ server_scripts {
     "server/actions/chars.lua",
     "server/actions/garage.lua",
     "server/actions/city.lua",
+    "server/actions/clothes.lua",
     "server/main.lua",
 }
 

@@ -2,6 +2,14 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.19.0] - 2026-12-26
+
+### Added
+- `openSkinSession` takes `submit = false`: the client only previews, and the resource that opened the session saves. For shops that check and charge on the server. See [the manual](docs/skin-and-outfits.md#shops-and-editors-of-your-own)
+- Event `esx:skin:newCharacter` before the built-in editor opens for a new character. A resource with a character creator of its own cancels it
+- Export `savePlayerSkin(playerId, cb)` writes the skin now and says whether it worked
+- `esx:skin:changed` carries the keys a client script put on, as its fourth value for `clientOutfit`
+
 ## [3.17.1] - 2026-12-26
 
 ### Fixed

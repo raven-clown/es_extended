@@ -2,6 +2,13 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.13.0] - 2026-12-26
+
+### Added
+- The clothes menu of [raven_skin](../raven_skin/README.md) opens from the profile of a player, on their outfit, and from the Tools tab. Both buttons are gone while it does not run. Another script goes into `Config.Clothes` in `functions/config.resources.server.lua`
+- Permissions `clothes`, `clothes.lock`, `clothes.copy` and `clothes.give`. In a config you already changed, add them to the roles that should have them, and copy `Config.Clothes` from the new `config.resources.server.lua`
+- Export `can(playerId, permission, target)` for scripts that want to use the roles of the panel
+
 ## [1.12.0] - 2026-12-26
 
 ### Added

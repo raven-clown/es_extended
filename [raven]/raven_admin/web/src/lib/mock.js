@@ -130,7 +130,7 @@ export function mockOpen() {
       { name: "race", label: "Race track", bucket: 20, count: 2 },
     ],
     myBucket: 0,
-    boxes: { vault: true, trunk: true, garage: true, city: true },
+    boxes: { vault: true, trunk: true, garage: true, city: true, clothes: true },
     images: null,
     world: { ...world },
     tools: [...tools],
