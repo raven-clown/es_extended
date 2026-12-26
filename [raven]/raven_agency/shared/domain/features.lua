@@ -7,11 +7,14 @@ local Features = AgencyFeatures
 --@ What a feature has when the config says only true
 local OPTIONS <const> = {
     window = {}, duty = { "points", "button" }, shifts = {}, idle = {}, gear = {},
-    phone = {}, invite = { "near", "id" }, rank = {}, kick = {}, quit = {}, history = {}, bank = {},
+    phone = {}, invite = { "near", "id" }, rank = {}, kick = {}, quit = {}, history = {}, bank = {}, pay = { "now", "extras", "rules" },
 }
 
+--@ Features that still do something with all of their options off
+local ALONE <const> = { pay = true }
+
 --@ Off until somebody turns them on
-local OFF <const> = { gear = true }
+local OFF <const> = { gear = true, pay = true }
 
 local function has(list, value)
     for _, entry in ipairs(list) do
@@ -53,7 +56,7 @@ function Features.read(raw, say)
                     say("%s does not know %s", name, tostring(option))
                 end
             end
-            local any = #options == 0
+            local any = #options == 0 or ALONE[name] == true
             for _, option in ipairs(options) do
                 local one = given[option]
                 if one ~= nil and type(one) ~= "boolean" then

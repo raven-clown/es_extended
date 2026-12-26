@@ -146,8 +146,10 @@ local function lines(rows)
     return out
 end
 
---@ READS wait for the database and ask may() for the rights. See reading() for who gets what they read
+--@ READS wait for the database and ask may() for the rights. See reading() for who gets what they read. The ones of the pay are in
+--@ server/paydesk.lua
 local READS, ASKS = {}, {}
+Board.reads, Board.asks, Board.may = READS, ASKS, may
 
 function READS.open(person)
     local agency = People.agency(person.agency)

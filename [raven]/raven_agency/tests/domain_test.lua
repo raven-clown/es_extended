@@ -1,4 +1,4 @@
-for _, name in ipairs({ "features", "settings", "book", "rules", "span" }) do
+for _, name in ipairs({ "features", "settings", "book", "pay", "rules", "span" }) do
     load_module(("raven_agency/shared/domain/%s.lua"):format(name))
 end
 
@@ -17,7 +17,7 @@ test("the config that comes with it has nothing wrong in it", function()
         return { x = x, y = y, z = z }
     end
     Config = nil
-    for _, name in ipairs({ "general", "features", "agencies", "duty", "members" }) do
+    for _, name in ipairs({ "general", "features", "agencies", "duty", "members", "pay" }) do
         load_module(("raven_agency/config/config.%s.lua"):format(name))
     end
     local book, said = read(Config)

@@ -54,11 +54,24 @@ export function initials(name) {
   return (first(parts[0]) + (parts.length > 1 ? first(parts.at(-1)) : "")).toLocaleUpperCase();
 }
 
+// "share 60 50,s2 1500 1700": the rule, what it was and what it is
+function ruled(text, rank, L) {
+  const names = { share: L.rule_share, perCase: L.rule_case, bonus: L.log_fast, fund: L.rule_fund };
+  return String(text ?? "").split(",").filter(Boolean).map((part) => {
+    const [key, old, next] = part.split(" ");
+    const say = (n) => (key === "share" || key === "fund" ? fill(L.percent, { n }) : num(n));
+    return fill(L.log_rule, { rule: names[key] ?? fill(L.rule_salary, { rank: rank(Number(key.slice(1))) }), old: say(old), new: say(next) });
+  }).join(", ");
+}
+
+const OWN = { joined: "log_joined", rank: "log_rank", kicked: "log_kicked", quit: "log_quit", changed: "log_changed", on: "log_on", extra: "log_extra", rules: "log_rules", paid: "log_paid" };
+const BY = { joined: "log_invited", rank: "log_rank_by", kicked: "log_kicked_by", extra: "log_extra_by", paid: "log_paid_by" };
+
 // Who, and what they did. The reason stands apart
-export function happened(line, rank, L) {
-  const values = { name: line.about, rank: rank(line.a), time: long(line.a, L) };
-  const own = { joined: "log_joined", rank: "log_rank", kicked: "log_kicked", quit: "log_quit", changed: "log_changed", on: "log_on", off: `log_off${line.why && line.why !== "off" ? `_${line.why}` : ""}` };
-  const by = { joined: "log_invited", rank: "log_rank_by", kicked: "log_kicked_by" };
-  const key = line.by && by[line.kind] ? by[line.kind] : own[line.kind];
-  return { who: line.by && by[line.kind] ? line.by : line.about, what: fill(L[key], values), reason: line.reason ?? "" };
+export function happened(line, rank, L, currency = "$") {
+  const values = { name: line.about, rank: rank(line.a), time: long(line.a, L), n: num(line.b), money: currency + num(Math.abs(line.a)) };
+  const by = line.by && BY[line.kind];
+  let key = by || (line.kind === "off" ? `log_off${line.why && line.why !== "off" ? `_${line.why}` : ""}` : OWN[line.kind]);
+  if (line.kind === "extra" && line.a < 0) key = by ? "log_extra_less_by" : "log_extra_less";
+  return { who: (by ? line.by : line.about) || L.tab_pay, what: fill(L[key], values), reason: line.kind === "rules" ? ruled(line.reason, rank, L) : (line.reason ?? "") };
 }
