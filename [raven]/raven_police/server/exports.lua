@@ -1,6 +1,7 @@
 --@ What other scripts can use on the server, see README. Handcuffs and cases of a script do not ask for a job, the script did that
 
 local Officers, Cuffs, Cases, History = PoliceOfficers, PoliceCuffs, PoliceCases, PoliceHistory
+local Jail, Charge, Records, Wanted = PoliceJail, PoliceCharge, PoliceRecords, PoliceWanted
 
 local function id(playerId)
     return math.tointeger(tonumber(playerId))
@@ -38,6 +39,117 @@ exports("setCuffed", function(playerId, on, options)
         return Cuffs.put(playerId, id(options.by), tonumber(options.minutes))
     end
     return Cuffs.free(playerId, id(options.by), "script")
+end)
+
+--@ Somebody by their player id or by their identifier
+---@return table|nil person { identifier, name, id = player id or nil }
+local function personOf(player)
+    local number = id(player)
+    local here = number and Config.FrameworkPlayer(number) or type(player) == "string" and Config.FrameworkPlayerOf(player) or nil
+    if here then
+        return { identifier = here.identifier, name = here.name(), id = here.source }
+    end
+    local about = type(player) == "string" and not number and Config.DatabasePerson(player) or nil
+    return about and { identifier = player, name = about.name } or nil
+end
+
+---@param player integer|string player id or identifier
+---@return string|nil identifier
+local function identifierOf(player)
+    local number = id(player)
+    local here = number and Config.FrameworkPlayer(number)
+    return here and here.identifier or not number and type(player) == "string" and player or nil
+end
+
+---@param by any player id of an officer
+---@return table|nil officer { identifier, name, source }
+local function officerOf(by)
+    local player = id(by) and Config.FrameworkPlayer(id(by))
+    return player and { identifier = player.identifier, name = player.name(), source = player.source } or nil
+end
+
+---@param player integer|string player id or identifier
+---@return boolean
+exports("isJailed", function(player)
+    local identifier = identifierOf(player)
+    return identifier ~= nil and Jail.left(identifier) > 0
+end)
+
+---@return integer seconds, 0 for who is free
+exports("getJailTime", function(player)
+    local identifier = identifierOf(player)
+    return identifier and Jail.left(identifier) or 0
+end)
+
+--@ Puts somebody into jail, or gives them more time there. Leaves a line in the records. Call it in a thread
+---@param player integer|string player id or identifier
+---@param minutes integer
+---@param options table|nil { charges = { codes of Config.Charges }, place = name in Config.Prisons, by = player id of an officer, note }
+---@return integer|false minutes that were added, string|nil why
+exports("jail", function(player, minutes, options)
+    minutes, options = math.tointeger(tonumber(minutes)), type(options) == "table" and options or {}
+    if not Jail.open() then
+        return false, "the feature jail is off, or there is no place in Config.Prisons"
+    elseif not Cases.ready() then
+        return false, "not_ready"
+    elseif not minutes or minutes < 1 then
+        return false, "bad_minutes"
+    end
+    local codes = {}
+    for i, code in ipairs(type(options.charges) == "table" and options.charges or {}) do
+        if not Officers.book.settings.chargeOf[code] then
+            return false, "bad_charges"
+        end
+        codes[i] = code
+    end
+    local person = personOf(player)
+    if not person then
+        return false, "nobody"
+    end
+    minutes = PoliceCharges.term(Officers.book.settings.jail, minutes)
+    local ok, why = RavenHooks.allow("WillJail", person.id, minutes, id(options.by))
+    if not ok then
+        return false, why or "not_now"
+    end
+    --@ They may have come or gone while the hook waited
+    local here = Config.FrameworkPlayerOf(person.identifier)
+    person.id = here and here.source or nil
+    local place = Jail.placeFor(person.identifier, minutes, options.place)
+    if not place then
+        return false, "no_place"
+    end
+    return Charge.write(person, { codes = codes, fine = 0, minutes = minutes, place = place, note = options.note }, officerOf(options.by)).minutes
+end)
+
+--@ Lets somebody out, or takes some minutes off
+---@param player integer|string player id or identifier
+---@param options table|nil { minutes = only so many less, reason, by = player id of an officer }
+---@return boolean done false when they are not in jail
+exports("release", function(player, options)
+    options = type(options) == "table" and options or {}
+    local identifier, minutes = identifierOf(player), math.tointeger(tonumber(options.minutes))
+    for _, row in ipairs(identifier and Jail.list() or {}) do
+        if row.identifier == identifier then
+            return Records.cut(identifier, row.name, minutes and minutes > 0 and minutes * 60 or nil, PoliceBook.line(options.reason, 100), officerOf(options.by))
+        end
+    end
+    return false
+end)
+
+---@param player integer|string player id or identifier
+---@return string|false kind "warrant" or "watch"
+exports("isWanted", function(player)
+    local identifier = identifierOf(player)
+    local row = identifier and Wanted.of(identifier)
+    return row and PoliceWire.WANTED[row.kind] or false
+end)
+
+--@ What is known about somebody. Waits for the database, so call it in a thread
+---@param player integer|string player id or identifier
+---@return table|nil { identifier, name, times, jailed, fines, owed, left = seconds in jail, wanted = { entry, ... }, records = the newest ones first }
+exports("getRecord", function(player)
+    local identifier = identifierOf(player)
+    return identifier and Records.public(identifier) or nil
 end)
 
 --@ Reports something to the officers on duty

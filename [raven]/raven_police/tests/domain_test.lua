@@ -1,6 +1,12 @@
 load_module("raven_lib/shared/domain/row.lua")
-for _, name in ipairs({ "features", "rights", "wire", "settings", "book", "rules", "pile" }) do
+for _, name in ipairs({ "features", "rights", "wire", "settings", "book", "rules", "pile", "charges", "term" }) do
     load_module(("raven_police/shared/domain/%s.lua"):format(name))
+end
+vector3 = function(x, y, z)
+    return { x = x, y = y, z = z }
+end
+vector4 = function(x, y, z, w)
+    return { x = x, y = y, z = z, w = w }
 end
 
 local function heard()
@@ -12,7 +18,7 @@ end
 
 local function defaults()
     Config = nil
-    for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records" }) do
         load_module(("raven_police/config/config.%s.lua"):format(name))
     end
     return Config

@@ -136,9 +136,16 @@ end
 W.copy = copy
 
 function W.fresh()
-    W.errors, W.players, W.cars, W.rows, W.bags = {}, {}, {}, { cases = {}, cuffs = {} }, {}
+    W.errors, W.players, W.cars, W.rows, W.bags = {}, {}, {}, { cases = {}, cuffs = {}, records = {}, jail = {}, wanted = {} }, {}
     W.dead, W.change, W.hooks, W.slow, W.writes = nil, nil, nil, nil, 0
-    W.state = { raven_hold = "started", raven_garage = "started", raven_inventory = "started", raven_phone = "started", raven_gangsystem = "started", raven_ambulance = "started" }
+    W.halt, W.halted, W.lost = nil, nil, nil
+    --@ What is saved of each player, the bills of raven_billing and the accounts of raven_banking. A crash leaves them
+    W.saved, W.bills, W.accounts, W.refs, W.forbidden = {}, {}, { ["job:police"] = 0 }, {}, {}
+    W.billFails, W.bankFails = nil, nil
+    W.state = {
+        raven_hold = "started", raven_garage = "started", raven_inventory = "started", raven_phone = "started", raven_gangsystem = "started", raven_ambulance = "started",
+        raven_billing = "started", raven_banking = "started",
+    }
     W.carried, W.garage, W.gangs, W.refuse = {}, {}, {}, nil
     W.impounded, W.searched, W.kicked, W.garageFails, W.names = nil, nil, nil, nil, nil
     threads, nowMs = {}, 0
@@ -222,8 +229,11 @@ function W.join(id, identifier, options)
     options = options or {}
     W.players[id] = {
         id = id, identifier = identifier, name = options.name or identifier, job = options.job or "unemployed", grade = options.grade or 0, onDuty = options.onDuty ~= false, coords = vector3(options.at or 0.0, 0.0, 0.0),
-        card = options.card or {}, bucket = options.bucket or 0, hands = false, down = false,
+        card = options.card or {}, bucket = options.bucket or 0, hands = false, down = false, skin = options.skin ~= false,
     }
+    local saved = W.saved[identifier] or { cash = options.cash or 0, marks = {} }
+    W.saved[identifier] = saved
+    W.players[id].cash, W.players[id].marks = saved.cash, copy(saved.marks)
     W.bags[id] = {}
     W.fire("esx:playerLoaded", id)
     W.run(10)
@@ -236,8 +246,15 @@ function W.officer(id, identifier, options)
     return W.join(id, identifier, options)
 end
 
+--@ Money and marks of a player go into their row together
+function W.save(id)
+    local live = W.players[id]
+    W.saved[live.identifier] = { cash = live.cash, marks = copy(live.marks) }
+end
+
 function W.leave(id)
     W.fire("esx:playerDropped", id, "left")
+    W.save(id)
     W.players[id], W.bags[id] = nil, nil
     W.run(10)
 end
@@ -471,8 +488,73 @@ end
 function Medics:isDown(id)
     return W.players[id] ~= nil and W.players[id].down
 end
+function Medics:revive(id, options)
+    W.players[id].down = false
+    W.go(id, options.at.x, options.at.y)
+end
+function Hold:forbid(id, on)
+    W.forbidden[id] = on or nil
+end
 
-exports = setmetatable({ raven_hold = Hold, raven_garage = Garage, raven_inventory = Bag, raven_phone = Phone, raven_gangsystem = Gangs, raven_ambulance = Medics }, { __call = function(_, name, fn)
+local Billing, Banking = {}, {}
+
+--@ W.billFails is what it answers instead, or "throw"
+function Billing:create(target, options)
+    Wait(5)
+    if W.billFails == "throw" then
+        error("broken")
+    elseif W.billFails then
+        return false, W.billFails
+    end
+    for number, bill in pairs(W.bills) do
+        if bill.ref == options.ref then
+            return true, number
+        end
+    end
+    local amount = 0
+    for _, line in ipairs(options.reasons) do
+        assert(line.amount >= 1 and line.label ~= "", "a line without an amount or a label")
+        amount = amount + line.amount
+    end
+    assert(#options.reasons <= 20, "too many lines")
+    W.bills[#W.bills + 1] = { id = #W.bills + 1, ref = options.ref, who = target, agency = options.agency, lines = options.reasons, amount = amount, paid = 0, owed = amount, state = "open" }
+    return true, #W.bills
+end
+function Billing:getBill(number)
+    return copy(W.bills[number])
+end
+
+--@ Pays some of a bill, cancels it, or gives it another amount
+function W.pay(number, amount)
+    local bill = W.bills[number]
+    bill.paid, bill.owed = bill.paid + amount, bill.owed - amount
+    bill.state = bill.owed == 0 and "paid" or "open"
+    W.fire("raven_billing:paid", copy(bill), amount)
+    W.run(100)
+end
+function W.cancel(number)
+    local bill = W.bills[number]
+    bill.state, bill.owed = "cancelled", 0
+    W.fire("raven_billing:cancelled", copy(bill), "", bill.paid)
+    W.run(100)
+end
+
+function Banking:add(account, amount, options)
+    Wait(5)
+    if W.bankFails then
+        return false, W.bankFails
+    elseif not W.accounts[account] then
+        return false, "no_account"
+    elseif not W.refs[options.ref] then
+        W.refs[options.ref] = amount
+        W.accounts[account] = W.accounts[account] + amount
+    end
+    return true
+end
+
+exports = setmetatable({
+    raven_hold = Hold, raven_garage = Garage, raven_inventory = Bag, raven_phone = Phone, raven_gangsystem = Gangs, raven_ambulance = Medics, raven_billing = Billing, raven_banking = Banking,
+}, { __call = function(_, name, fn)
     W.out[name] = fn
 end })
 
@@ -490,7 +572,44 @@ local function framework()
             card = function()
                 return { name = live.name, job = live.job, jobLabel = live.job:sub(1, 1):upper() .. live.job:sub(2), birth = live.card.birth, sex = live.card.sex, height = live.card.height }
             end,
+            money = function()
+                return live.cash
+            end,
+            take = function(_, amount)
+                live.cash = live.cash - amount
+            end,
+            give = function(_, amount)
+                live.cash = live.cash + amount
+            end,
+            marks = function()
+                return copy(live.marks)
+            end,
+            mark = function(marks)
+                live.marks = copy(marks)
+            end,
+            dress = function(clothes)
+                if clothes and not live.skin then
+                    return false
+                end
+                live.outfit = clothes
+                return true
+            end,
         }
+    end
+    function Config.FrameworkLeaving()
+        return false
+    end
+    function Config.FrameworkSave(id)
+        Wait(5)
+        if W.players[id] and not W.dead then
+            W.save(id)
+        end
+    end
+    function Config.FrameworkMove(id, place)
+        W.moves[#W.moves + 1] = { id = id, x = place.x, y = place.y }
+        if not W.players[id].deaf then
+            W.go(id, place.x, place.y)
+        end
     end
     function Config.FrameworkPlayerOf(identifier)
         for id, live in pairs(W.players) do
@@ -502,13 +621,26 @@ local function framework()
     function Config.FrameworkExempt(id)
         W.exempt = id
     end
-    function Config.FrameworkEvent(name, run, down)
+    function Config.FrameworkEvent(name, run, options)
+        options = options or {}
         W.events[name] = function(id, ...)
             local live = W.players[id]
-            if not live or live.down and not down then
+            if not live or live.down and not options.down then
                 return
             end
             local args = table.pack(...)
+            for i = 1, args.n do
+                local count = 0
+                for _, value in pairs(type(args[i]) == "table" and args[i] or { args[i] }) do
+                    count = count + 1
+                    if type(value) == "table" or type(value) == "string" and #value > (options.bytes or 64) then
+                        return
+                    end
+                end
+                if count > 8 then
+                    return
+                end
+            end
             CreateThread(function()
                 run(id, table.unpack(args, 1, args.n))
             end)
@@ -532,12 +664,20 @@ end
 
 --@ The tables. These do what the queries of config.database.lua do
 
+--@ W.halt is the step at which the whole server goes down: W.halted is true then, and W.lost says that the step was still done
 local function step(write)
     Wait(W.slow or 1)
     if W.dead then
         error("the database is away", 0)
     end
     W.writes = W.writes + 1
+    if W.halt and W.writes >= W.halt then
+        if W.lost and not W.halted and write then
+            write()
+        end
+        W.halted = true
+        Citizen.Await({})
+    end
     return write and write()
 end
 
@@ -555,8 +695,13 @@ local function database()
     function Config.DatabaseLast()
         return step(function()
             local last = 0
-            for id in pairs(W.rows.cases) do
-                last = math.max(last, id)
+            for _, name in ipairs({ "cases", "records", "wanted" }) do
+                for id in pairs(W.rows[name]) do
+                    last = math.max(last, id)
+                end
+            end
+            for _, row in pairs(W.rows.jail) do
+                last = math.max(last, row.rev)
             end
             return last
         end)
@@ -628,20 +773,202 @@ local function database()
             return W.names and W.names[identifier]
         end)
     end
+
+    ---@param fits fun(row: table): boolean
+    local function records(fits)
+        local out = {}
+        for _, row in pairs(W.rows.records) do
+            if fits(row) then
+                out[#out + 1] = copy(row)
+            end
+        end
+        table.sort(out, function(a, b)
+            return a.id > b.id
+        end)
+        return out
+    end
+    function Config.DatabaseRecord(record, sentences)
+        step(function()
+            if record and not W.rows.records[record.id] then
+                local row = copy(record)
+                row.bill, row.paid, row.changed = 0, 0, record.at
+                W.rows.records[record.id] = row
+            end
+            for _, row in ipairs(sentences) do
+                local old = W.rows.jail[row.identifier]
+                if not old or row.rev >= old.rev then
+                    W.rows.jail[row.identifier] = copy(row)
+                end
+            end
+        end)
+    end
+    function Config.DatabaseJailed()
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.rows.jail) do
+                if row.inside then
+                    out[#out + 1] = copy(row)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseRecords(identifier, before, limit)
+        return step(function()
+            local out = records(function(row)
+                return row.who == identifier and (not before or row.id < before)
+            end)
+            return table.move(out, 1, math.min(#out, limit), 1, {})
+        end)
+    end
+    function Config.DatabaseTotals(list)
+        return step(function()
+            local out = {}
+            for _, identifier in ipairs(list) do
+                for _, row in pairs(W.rows.records) do
+                    if row.who == identifier then
+                        local sums = out[identifier] or { times = 0, jailed = 0, fines = 0, owed = 0 }
+                        out[identifier] = sums
+                        sums.times = sums.times + (row.kind == 1 and 1 or 0)
+                        sums.jailed = sums.jailed + (row.kind == 1 and row.minutes > 0 and 1 or 0)
+                        sums.fines, sums.owed = sums.fines + row.fine, sums.owed + row.owed
+                    end
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseLately(limit)
+        return step(function()
+            local out, seen = {}, {}
+            for _, row in ipairs(records(function(row)
+                return row.kind == 1
+            end)) do
+                if not seen[row.who] and #out < limit then
+                    seen[row.who], out[#out + 1] = true, { identifier = row.who, name = row.name }
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseSearch(text, limit)
+        return step(function()
+            local out = {}
+            for identifier, name in pairs(W.names or {}) do
+                if name:lower():find(text:lower(), 1, true) and #out < limit then
+                    out[#out + 1] = { identifier = identifier, name = name }
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.name < b.name
+            end)
+            return out
+        end)
+    end
+    function Config.DatabasePerson(identifier)
+        return step(function()
+            return W.names and W.names[identifier] and { name = W.names[identifier], job = "unemployed", jobLabel = "Unemployed", sex = "f", birth = "1990-01-01" } or nil
+        end)
+    end
+    function Config.DatabaseCharged(from, to)
+        return step(function()
+            local out = records(function(row)
+                return row.kind == 1 and row.changed >= from and row.changed < to
+            end)
+            for _, row in ipairs(out) do
+                row.crew = copy(W.rows.cases[row.case] and W.rows.cases[row.case].crew or {})
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseFine(id, from, to, bill, paid, owed, now)
+        return step(function()
+            local row = W.rows.records[id]
+            if not row or row.step ~= from then
+                return false
+            end
+            row.step, row.bill, row.paid, row.owed, row.changed = to, bill, paid, owed, now
+            return true
+        end)
+    end
+    function Config.DatabaseFineOf(id)
+        return step(function()
+            return copy(W.rows.records[id])
+        end)
+    end
+    function Config.DatabaseFinesOpen()
+        return step(function()
+            return records(function(row)
+                return row.step > 0
+            end)
+        end)
+    end
+    function Config.DatabaseUnpaid(after, limit)
+        return step(function()
+            local out = records(function(row)
+                return row.id > after and row.bill > 0 and row.owed > 0
+            end)
+            table.sort(out, function(a, b)
+                return a.id < b.id
+            end)
+            return table.move(out, 1, math.min(#out, limit), 1, {})
+        end)
+    end
+    function Config.DatabaseBilled(bill, paid, owed, now)
+        step(function()
+            for _, row in pairs(W.rows.records) do
+                if row.bill == bill and (row.paid ~= paid or row.owed ~= owed) then
+                    row.paid, row.owed, row.changed = paid, owed, now
+                end
+            end
+        end)
+    end
+    function Config.DatabaseMarks(identifier)
+        return step(function()
+            return W.saved[identifier] and copy(W.saved[identifier].marks)
+        end)
+    end
+    function Config.DatabaseWanted(now)
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.rows.wanted) do
+                if not row.ended and (row.till == 0 or row.till > now) then
+                    out[#out + 1] = copy(row)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseWantedOn(row)
+        step(function()
+            W.rows.wanted[row.id] = W.rows.wanted[row.id] or copy(row)
+        end)
+    end
+    function Config.DatabaseWantedOff(id, now, by, byName)
+        step(function()
+            local row = W.rows.wanted[id]
+            row.ended, row.endedBy, row.endedName = row.ended or now, row.endedBy or by, row.endedName or byName
+        end)
+    end
 end
 
 local SHARED <const> = { "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua" }
-for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board" }) do
+for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records" }) do
     SHARED[#SHARED + 1] = ("raven_police/config/config.%s.lua"):format(name)
 end
 local DOMAIN <const> = { "features", "rights", "wire", "settings", "book" }
-local SERVER <const> = { "writer", "officers", "people", "cuffs", "actions", "cases", "history", "board", "exports", "main" }
+local SERVER <const> = {
+    "writer", "numbers", "officers", "people", "cuffs", "wanted", "actions", "cases", "history", "fees", "jail", "charge", "records", "pages", "board", "exports", "main",
+}
 
 ---@param change nil|fun(config: table)
 function W.boot(change)
     W.change = change or W.change
     handlers, stateHandlers = {}, {}
-    W.events, W.flags, W.said, W.sent, W.heard, W.logs, W.out, W.console = {}, {}, {}, {}, {}, {}, {}, {}
+    W.events, W.flags, W.said, W.sent, W.heard, W.logs, W.out, W.console, W.moves = {}, {}, {}, {}, {}, {}, {}, {}, {}
+    vector4 = function(x, y, z, w)
+        return { x = x, y = y, z = z, w = w }
+    end
     Config = nil
     local function say(_, text, ...)
         W.console[#W.console + 1] = text:format(...)
@@ -657,10 +984,13 @@ function W.boot(change)
         load_module(("raven_police/shared/domain/%s.lua"):format(name))
     end
     load_module("raven_lib/shared/domain/marks.lua")
+    load_module("raven_lib/adapters/locks.lua")
+    load_module("raven_lib/adapters/wallet.lua")
     load_module("raven_police/config/functions/config.others.server.lua")
     load_module("raven_police/config/functions/config.functions.server.lua")
-    load_module("raven_police/shared/domain/rules.lua")
-    load_module("raven_police/shared/domain/pile.lua")
+    for _, name in ipairs({ "rules", "pile", "charges", "term" }) do
+        load_module(("raven_police/shared/domain/%s.lua"):format(name))
+    end
     framework()
     database()
     if W.hooks then
@@ -683,6 +1013,7 @@ end
 --@ The whole server is gone
 function W.crash()
     threads, W.players, W.cars, W.bags, W.carried, W.dead = {}, {}, {}, {}, {}, nil
+    W.halt, W.halted, W.lost, W.forbidden = nil, nil, nil, {}
     W.boot()
 end
 

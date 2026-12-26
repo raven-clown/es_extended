@@ -110,6 +110,9 @@ local ORDER <const> = { "card", "cuff", "escort", "vehicle", "search", "owner", 
 local NEEDS <const> = { escort = "raven_hold", search = "raven_inventory" }
 
 local function can(id)
+    if id == "board" then
+        return PoliceWindow.may()
+    end
     return RUN[id] ~= nil and features[id] ~= false and Me.may(id) and (not NEEDS[id] or GetResourceState(NEEDS[id]) == "started")
 end
 
@@ -118,7 +121,8 @@ function Actions.list()
     local out = {}
     for _, id in ipairs(ORDER) do
         if can(id) then
-            out[#out + 1] = { id = id, label = L["menu_" .. id] }
+            local cases = id ~= "board" or features.board and Me.may("board")
+            out[#out + 1] = { id = id, label = cases and L["menu_" .. id] or L.menu_records }
         end
     end
     return out
@@ -127,7 +131,7 @@ end
 ---@param id string
 ---@return boolean started the server still decides
 function Actions.run(id)
-    if not can(id) or working or PoliceCuffsClient.is() then
+    if not can(id) or working or PoliceCuffsClient.is() or PoliceJailClient.is() then
         return false
     end
     RUN[id]()

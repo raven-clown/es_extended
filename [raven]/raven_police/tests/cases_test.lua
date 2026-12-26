@@ -386,7 +386,7 @@ test("the window gets everything once, then only what changed", function()
     local board = W.last("board", 1)[1]
     local case = PoliceWire.case.unpack(board.cases[1])
     eq({ board.full, case.id, case.by, case.phone, case.weapon, case.note }, { true, id, "Nora Vance", "081 552", 99, "Two of them" })
-    eq({ #board.officers, #board.moves, board.me }, { 2, 8, { 1, true, true } })
+    eq({ #board.officers, #board.moves, table.unpack(board.me, 1, 4) }, { 2, 8, 1, true, true, true })
     local before = W.count("board", 1)
     W.seconds(6)
     eq(W.count("board", 1), before)

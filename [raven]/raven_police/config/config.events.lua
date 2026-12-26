@@ -14,6 +14,10 @@ Config.EventRoute = {
     serviceCalled = "raven_phone:serviceCalled",
     --@ raven_ambulance: somebody got up. (playerId, how)
     revived = "raven_ambulance:revived",
+    --@ raven_billing: something happened to a bill. (bill), bill = { id, agency, amount, paid }
+    billPaid = "raven_billing:paid",
+    billChanged = "raven_billing:changed",
+    billCancelled = "raven_billing:cancelled",
 }
 
 --@ What raven_police tells other scripts on the server. case is what the export getCases answers for one:
@@ -23,5 +27,10 @@ Config.EventRoute = {
 --@   raven_police:caseTaken    (case, playerId)
 --@   raven_police:caseLeft     (case, playerId)                they do not go there any more
 --@   raven_police:caseClosed   (case)                          written down, case is what getHistory answers for one
+--@   raven_police:charged      (record, playerId)              written down, record is one of the records of getRecord
+--@   raven_police:jailed       (identifier, playerId, minutes, by)
+--@   raven_police:released     (identifier, playerId, how, by)  how is "time", "officer" or "script", playerId nil for who is away
+--@   raven_police:wanted       (entry, on)                     entry = { kind, identifier, name, reason, at, till, by, byName }, off when it ended
 --@ On the client:
 --@   raven_police:state        (true or false)                 the own player got handcuffs or lost them
+--@   raven_police:prisoner     (true or false)                 the own player went to jail or left it

@@ -24,7 +24,7 @@ local function rows()
         if action.id == "cuff" and features.cuff.key then
             right = Keys.label("cuff")
         elseif action.id == "board" then
-            local count = PoliceAlerts.waiting()
+            local count = Me.may("board") and PoliceAlerts.waiting() or 0
             right = count > 0 and L.menu_waiting:format(count) or Keys.label("board")
         end
         out[#out + 1] = { label = action.label, right = right, value = action.id }
@@ -37,7 +37,7 @@ end
 
 ---@return boolean opened
 function Menu.open()
-    if PoliceCard.hide() or close() or not settings.menu[Me.job() or ""] or PoliceCuffsClient.is() or Actions.busy() then
+    if PoliceCard.hide() or close() or not settings.menu[Me.job() or ""] or PoliceCuffsClient.is() or PoliceJailClient.is() or Actions.busy() then
         return false
     end
     local list = rows()
@@ -79,10 +79,12 @@ Me.onChange(function()
     close()
 end)
 
-AddEventHandler("raven_police:state", function(cuffed)
-    if cuffed then
-        close()
-    end
-end)
+for _, name in ipairs({ "raven_police:state", "raven_police:prisoner" }) do
+    AddEventHandler(name, function(on)
+        if on then
+            close()
+        end
+    end)
+end
 
 return Menu

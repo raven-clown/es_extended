@@ -60,7 +60,7 @@ local function sees(playerId, on)
 end
 
 ---@param officerId integer|nil
----@param how string|nil why they came off without an officer: "time", "hospital" or "script"
+---@param how string|nil why they came off without an officer: "time", "hospital", "jail" or "script"
 local function off(playerId, officerId, how)
     local row = worn[playerId]
     if not row then

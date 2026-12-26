@@ -63,3 +63,7 @@ end
 --@ The own player got handcuffs or lost them. Example: closing a radio
 Config.Hooks.OnCuffed = function(on)
 end
+
+--@ The own player went to jail or left it
+Config.Hooks.OnJailed = function(on)
+end

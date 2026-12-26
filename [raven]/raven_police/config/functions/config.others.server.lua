@@ -1,4 +1,4 @@
---@ The other resources raven_police talks to: carrying, the bag, vehicles, gangs and the phone. Change this file to use another one.
+--@ The other resources raven_police talks to: carrying, bills, the bank, medics, the bag, vehicles, gangs and the phone. Change this file to use another one.
 --@ Whatever is not running is left out
 
 local WAIT_MS <const> = 10000
@@ -65,6 +65,88 @@ end
 function Config.Escorting.led(playerId)
     local answered, on = Config.Call("raven_hold", "isCarried", playerId)
     return answered == true and on == true
+end
+
+--@ Prisoners are not carried out of jail, and carry nobody
+---@param on boolean
+function Config.Escorting.forbid(playerId, on)
+    Config.Call("raven_hold", "forbid", playerId, on)
+end
+
+--@ A resource that is on the server counts, also while it does not run right now
+---@return boolean
+local function installed(resource)
+    local state = GetResourceState(resource)
+    return state ~= "missing" and state ~= "unknown"
+end
+
+Config.Bills = {}
+
+--@ Whether fines go out as bills. Without it cash is taken
+---@return boolean
+function Config.Bills.here()
+    return installed("raven_billing")
+end
+
+--@ Writes a bill. The same ref again has to write nothing and answer like the first time, that is how a bill is never written twice
+---@param identifier string who has to pay, also when they are not here
+---@param lines table[] { label, amount }
+---@param ref string
+---@return integer|false|nil bill its number, false when there will never be one, nil when nobody knows, then it is asked again
+---@return string|nil why
+function Config.Bills.write(identifier, lines, ref, agency, minutes)
+    local answered, ok, value = Config.Call("raven_billing", "create", identifier, { kind = "fine", agency = agency, reasons = lines, minutes = minutes, ref = ref })
+    if not answered then
+        return nil, ok
+    end
+    if ok then
+        return math.tointeger(tonumber(value)) or 0
+    end
+    if value == "database" or value == "not_ready" or value == "offline" or value == nil then
+        return nil, value
+    end
+    return false, value
+end
+
+--@ How a bill stands
+---@param number integer
+---@return table|nil bill { paid, owed }, nil when nobody knows. A bill that is gone or cancelled owes nothing
+function Config.Bills.look(number)
+    local answered, bill = Config.Call("raven_billing", "getBill", number)
+    if not answered then
+        return nil
+    elseif type(bill) ~= "table" or bill.state == "cancelled" then
+        return { paid = 0, owed = 0 }
+    end
+    return { paid = math.max(0, math.floor(tonumber(bill.paid) or 0)), owed = math.max(0, math.floor(tonumber(bill.owed) or 0)) }
+end
+
+Config.Bank = {}
+
+--@ Puts money into an account. The same ref again has to do nothing and answer like the first time
+---@return boolean|nil ok false when it will never work, nil when nobody knows, then it is asked again
+function Config.Bank.add(account, amount, ref, note)
+    if not installed("raven_banking") then
+        return false
+    end
+    local answered, ok, why = Config.Call("raven_banking", "add", account, amount, { ref = ref, note = note })
+    if not answered or not ok and (why == "database" or why == "not_ready" or why == nil) then
+        return nil
+    end
+    return ok and true or false
+end
+
+Config.Medics = {}
+
+--@ Somebody who died in jail gets up again inside
+---@param place table { x, y, z, w }
+function Config.Medics.revive(playerId, place)
+    Config.Call("raven_ambulance", "revive", playerId, { how = "script", at = { x = place.x, y = place.y, z = place.z, w = place.w } })
+end
+
+---@return boolean
+function Config.Medics.here()
+    return GetResourceState("raven_ambulance") == "started"
 end
 
 --@ The bag, raven_inventory

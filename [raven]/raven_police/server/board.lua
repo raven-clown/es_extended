@@ -2,15 +2,15 @@ PoliceBoard = {}
 
 --@ The window. Whoever has it open gets everything once and then only what changed, all of them the same message
 
-local Board, Officers, People, Cases, History, Wire = PoliceBoard, PoliceOfficers, PolicePeople, PoliceCases, PoliceHistory, PoliceWire
+local Board, Officers, People, Cases, History, Pages, Wire = PoliceBoard, PoliceOfficers, PolicePeople, PoliceCases, PoliceHistory, PolicePages, PoliceWire
 
 local features <const>, settings <const> = Officers.book.features, Officers.book.settings
 
---@ { [playerId] = true } who has it open
+--@ { [playerId] = { key, and a boolean for each of Wire.FLAGS } } who has it open
 local viewers = {}
 --@ What they know: { cases = { [id] = { row, key } }, officers = { [playerId] = { row, key } }, moves = { [playerId] = { x, y, h } }, latest = id }
 local known = nil
-local queued, moving = false, false
+local queued, moving, telling = false, false, false
 
 local function keyOf(row)
     local out = {}
@@ -23,6 +23,9 @@ end
 
 local function look()
     local now = { cases = {}, officers = {}, moves = {} }
+    if not features.board then
+        return now
+    end
     for id, case in pairs(Cases.all()) do
         local crew = {}
         for i, member in ipairs(case.crew) do
@@ -110,8 +113,10 @@ local function push()
         return
     end
     message.now = os.time()
-    for playerId in pairs(viewers) do
-        TriggerClientEvent("raven_police:board", playerId, message)
+    for playerId, viewer in pairs(viewers) do
+        if viewer.board then
+            TriggerClientEvent("raven_police:board", playerId, message)
+        end
     end
 end
 
@@ -158,24 +163,36 @@ local function move()
     end)
 end
 
+---@param flags boolean[] of Wire.FLAGS
+---@return table viewer
+local function viewerOf(flags)
+    local viewer = { key = keyOf(flags) }
+    for i, name in ipairs(Wire.FLAGS) do
+        viewer[name] = flags[i]
+    end
+    return viewer
+end
+
+---@param flags boolean[]
 ---@return boolean
-local function open(playerId)
+local function open(playerId, flags)
     push()
-    viewers[playerId] = true
+    viewers[playerId] = viewerOf(flags)
     known = known or look()
-    local all = { cases = {}, officers = {}, moves = {}, latest = latest(), now = os.time(), full = true }
-    for _, entry in pairs(known.cases) do
+    local sees = viewers[playerId].board
+    local all = { cases = {}, officers = {}, moves = {}, latest = sees and latest() or {}, now = os.time(), full = true }
+    for _, entry in pairs(sees and known.cases or {}) do
         all.cases[#all.cases + 1] = entry.row
     end
-    for id, entry in pairs(known.officers) do
+    for id, entry in pairs(sees and known.officers or {}) do
         all.officers[#all.officers + 1] = entry.row
         local at = known.moves[id]
         for _, value in ipairs(at and { id, at[1], at[2], at[3] } or {}) do
             all.moves[#all.moves + 1] = value
         end
     end
-    --@ Who looks, and whether they go to cases and read old ones
-    all.me = { playerId, Officers.may(playerId, "take") ~= nil, features.history and Officers.may(playerId, "history") ~= nil or false }
+    --@ Who looks, and what they see and may do
+    all.me = { playerId, table.unpack(flags) }
     TriggerClientEvent("raven_police:board", playerId, all)
     move()
     return true
@@ -185,10 +202,14 @@ function Board.close(playerId)
     viewers[playerId] = nil
 end
 
-local function strange(playerId, right, text)
-    if not Officers.could(playerId, right) then
-        Config.FrameworkFlag(playerId, text)
+--@ Whether their job could see any of it
+local function could(playerId)
+    for _, right in ipairs({ "board", "charge", "records", "release" }) do
+        if Officers.could(playerId, right) then
+            return true
+        end
     end
+    return false
 end
 
 --@ Everything an officer does in the window and with the cards
@@ -201,17 +222,23 @@ function Board.run(playerId, code, id, result)
     elseif op == "close" then
         Board.close(playerId)
         return true
-    elseif not features.board then
+    end
+    local flags = Pages.flags(Officers.of(playerId))
+    if op ~= "open" and not features.board then
         return false, "not_now"
-    elseif not Officers.may(playerId, "board") then
-        strange(playerId, "board", "asked for the cases without a job that sees them")
+    elseif not flags or op ~= "open" and not Officers.may(playerId, "board") then
+        if not could(playerId) then
+            Config.FrameworkFlag(playerId, "asked for the window of the police without a job that has it")
+        end
         return false, "no_right"
     elseif RavenHooks.blocks("IsDead", playerId) then
         return false, "you_dead"
     elseif PoliceCuffs.is(playerId) then
         return false, "you_in_cuffs"
+    elseif PoliceJail.is(playerId) then
+        return false, "you_in_jail"
     elseif op == "open" then
-        return open(playerId)
+        return open(playerId, flags)
     elseif op == "take" then
         return Cases.take(playerId, id)
     elseif op == "leave" then
@@ -220,30 +247,33 @@ function Board.run(playerId, code, id, result)
     return Cases.finish(playerId, id, result)
 end
 
---@ What a page of the window shows. Waits for the database
----@return table|nil answer, string|nil why
-function Board.page(playerId, code, options)
-    local page = Wire.PAGES[math.tointeger(code) or 0]
-    if not page or type(options) ~= "table" then
-        Config.FrameworkFlag(playerId, "asked for a page of the board that does not exist")
-        return nil, "not_now"
-    elseif not features.board or not features.history or not Cases.ready() then
-        return nil, "not_now"
-    elseif not Officers.may(playerId, "history") then
-        strange(playerId, "history", "asked for old cases without a job that sees them")
-        return nil, "no_right"
-    end
-    return History.page(playerId, options)
-end
-
 Officers.onChange(function(playerId, who)
-    if not who or not who.rights.board then
+    local viewer, flags = viewers[playerId], Pages.flags(who)
+    if viewer and not flags then
         shut(playerId)
+    elseif viewer and viewer.key ~= keyOf(flags) then
+        open(playerId, flags)
     end
     changed()
 end)
 
 Cases.on(changed)
+
+--@ The page of the prisoners asks again. A minute with many of them is one message
+PoliceJail.on(function()
+    if telling or not next(viewers) then
+        return
+    end
+    telling = true
+    SetTimeout(500, function()
+        telling = false
+        for playerId, viewer in pairs(viewers) do
+            if viewer.prisoners then
+                TriggerClientEvent("raven_police:board", playerId, { jail = true, now = os.time() })
+            end
+        end
+    end)
+end)
 
 --@ Somebody in handcuffs looks at nothing
 AddEventHandler("raven_police:cuffed", function(playerId, on)

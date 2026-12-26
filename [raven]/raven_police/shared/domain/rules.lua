@@ -26,6 +26,23 @@ function Rules.meet(me, other, gap, most)
     end
 end
 
+--@ An officer and somebody who is charged. Both can sit in a vehicle
+---@param cuffed boolean they have to wear handcuffs
+---@return string|nil why
+function Rules.charge(me, other, gap, most, cuffed)
+    if me.dead then
+        return "you_dead"
+    elseif me.cuffed then
+        return "you_in_cuffs"
+    elseif me.bucket ~= other.bucket or not (gap <= most + Rules.SLACK) then
+        return "too_far"
+    elseif other.dead then
+        return "target_dead"
+    elseif cuffed and not other.cuffed then
+        return "no_cuffs"
+    end
+end
+
 --@ Whether they can not run from the handcuffs
 ---@param needs table { hands, fallen, stunned } what is enough
 ---@param state table the same, what is true right now

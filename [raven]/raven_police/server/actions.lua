@@ -77,6 +77,12 @@ local function told(officerId, what, target, title, text)
     Config.FrameworkLog(title, text, officerId)
 end
 
+--@ Whom officers look for shows only to a job with somebody who can look people up. The council checks cards too, and is not told
+---@return table|nil row
+local function badge(officerId, identifier)
+    return features.wanted and features.wanted.badge and Officers.could(officerId, "records") and PoliceWanted.of(identifier) or nil
+end
+
 local RUN = {}
 
 --@ Asks the hook, and looks again when it is done: it may have waited
@@ -127,6 +133,8 @@ function RUN.card(officerId, targetId)
         row.logo = on.logo and list[1] and list[1].logo or nil
         row.groups = #row.groups > 0 and row.groups or nil
     end
+    local wanted = badge(officerId, player.identifier)
+    row.wanted = wanted and wanted.kind or nil
     TriggerClientEvent("raven_police:card", officerId, Wire.card.pack(row))
     told(officerId, "card", targetId, "Identity card", ("%s looked at the card of %s"):format(name(officerId), card.name))
     return true
@@ -369,6 +377,10 @@ function RUN.owner(officerId, _, netId)
     else
         Config.FrameworkNotify(officerId, "owner", "info", car.plate, owner)
     end
+    local wanted = owner and badge(officerId, identifier)
+    if wanted then
+        Config.FrameworkNotify(officerId, wanted.kind == Wire.WANT.warrant and "owner_warrant" or "owner_watch", "error", owner)
+    end
     told(officerId, "owner", car.plate, "Vehicle owner", ("%s asked whose vehicle %s is"):format(name(officerId), car.plate))
     return true
 end
@@ -435,6 +447,8 @@ function Actions.run(officerId, code, target, netId)
             Config.FrameworkFlag(officerId, ("asked for %s without a job that can"):format(what))
         end
         return false, "no_right"
+    elseif PoliceJail.is(officerId) then
+        return false, "you_in_jail"
     end
     local ok, done, why, gap = pcall(RUN[what], officerId, math.tointeger(target), netId)
     if not ok then
