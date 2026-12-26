@@ -91,6 +91,13 @@ local function boot(change)
     GetControlInstructionalButton = function() return "t_" end
     joaat = function() return 7 end
     vector3 = at
+    vector4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end
+    DoScreenFadeOut = function() C.dark = true end
+    DoScreenFadeIn = function() C.dark = false end
+    FreezeEntityPosition = function(_, on) C.frozen = on end
+    SetEntityCoordsNoOffset = function(_, x, y) C.stood = { x, y } end
+    HasCollisionLoadedAroundEntity = function() return C.ground end
+    RequestCollisionAtCoord, ClearPedTasksImmediately = nothing, nothing
     IsPauseMenuActive = function() return C.paused end
     PlayerId = function() return 0 end
     PlayerPedId = function() return 1000 end
@@ -164,6 +171,7 @@ local function boot(change)
         "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua", "raven_police/config/config.general.lua",
         "raven_police/config/config.locale.lua", "raven_police/config/config.events.lua", "raven_police/config/config.features.lua", "raven_police/config/config.jobs.lua",
         "raven_police/config/config.cuffs.lua", "raven_police/config/config.actions.lua", "raven_police/config/config.board.lua",
+        "raven_police/config/config.charges.lua", "raven_police/config/config.jail.lua", "raven_police/config/config.records.lua",
     }) do
         load_module(path)
     end
@@ -185,7 +193,7 @@ local function boot(change)
     load_module("raven_police/config/functions/config.functions.client.lua")
     Config.Hooks.Notify = function(_, _, code) C.told[#C.told + 1] = code end
     C.started.raven_notify = true
-    for _, path in ipairs({ "me", "keys", "screen", "people", "cuffs", "alerts", "window", "card", "actions", "menu", "main" }) do
+    for _, path in ipairs({ "me", "keys", "screen", "people", "cuffs", "alerts", "window", "card", "jail", "actions", "menu", "main" }) do
         load_module(("raven_police/client/%s.lua"):format(path))
     end
     TriggerEvent("onClientResourceStart", "raven_police")
@@ -249,7 +257,7 @@ local function alert(id, n, more)
 end
 
 local function full()
-    return { full = true, now = 1, me = { 10, true, true }, moves = {}, officers = {}, latest = {}, cases = { PoliceWire.case.pack({ id = 1, n = 1, kind = 2, x = 1, y = 2, at = 1, till = 9, count = 1, weapon = 55, crew = {} }) } }
+    return { full = true, now = 1, me = { 10, true, true, true, true, false, true, true, true, false, true, false }, moves = {}, officers = {}, latest = {}, cases = { PoliceWire.case.pack({ id = 1, n = 1, kind = 2, x = 1, y = 2, at = 1, till = 9, count = 1, weapon = 55, crew = {} }) } }
 end
 
 test("getActions has what the job may do, in the order of the menu, and nothing off duty", function()
@@ -265,8 +273,9 @@ end)
 
 test("what is off or needs a resource that is not running is not in the list", function()
     boot(function()
-        Config.Features.owner = false
-        Config.Features.board = false
+        for _, name in ipairs({ "owner", "board", "charge", "jail", "records" }) do
+            Config.Features[name] = false
+        end
     end)
     C.started.raven_hold, C.started.raven_inventory = nil, nil
     eq(ids(exported.getActions()), "card cuff vehicle impound")
@@ -547,6 +556,101 @@ test("the card of somebody goes when they walk away, after its time, and with th
     fire("card", row)
     run(60000)
     eq({ shown("card"), #threads }, { false, 0 })
+end)
+
+test("the window without the board: the same entry has another name, and opens for charges alone", function()
+    boot(function()
+        Config.Features.board = false
+        Config.Jobs.police[0] = { "records" }
+    end)
+    job("police", 0, true)
+    eq(exported.getActions(), { { id = "board", label = Config.Locale.menu_records } })
+    eq(exported.openBoard(), true)
+    fire("board", full())
+    local me = shown("board").me
+    eq({ me.id, me.board, me.change, me.records, me.wanted, C.focus }, { 10, true, false, true, false, true })
+end)
+
+test("who stands close is only looked for on its page, and only told when it changed", function()
+    boot()
+    exported.openBoard()
+    fire("board", full())
+    run(5000)
+    eq(select(2, shown("near")), 0)
+    C.players = { [1] = { x = 1.0 }, [2] = { x = 3.0 }, [3] = { x = 30.0 } }
+    C.nui.near({ on = true }, nothing)
+    eq(shown("near"), "11,12")
+    run(5000)
+    eq(select(2, shown("near")), 1)
+    C.players[2].cuffed = true
+    run(1500)
+    eq(select(2, shown("near")), 2)
+    C.players[1].x = 20.0
+    run(1500)
+    eq(shown("near"), "12")
+    C.nui.near({ on = false }, nothing)
+    run(2000)
+    eq(#threads, 0)
+    C.nui.near({ on = true }, nothing)
+    eq(select(2, shown("near")), 4)
+    exported.openBoard()
+    run(2000)
+    eq(#threads, 0)
+    C.nui.near({ on = true }, nothing)
+    eq(#threads, 0)
+end)
+
+test("stars are kept by the code of the charge", function()
+    boot()
+    C.nui.star({ charge = 4, on = true }, nothing)
+    C.nui.star({ charge = 999, on = true }, nothing)
+    eq({ C.kvp.raven_police_stars, PoliceWindow.stars() }, { "theft", { 4 } })
+    C.nui.star({ charge = 4, on = false }, nothing)
+    eq(PoliceWindow.stars(), {})
+end)
+
+test("the page knows what a charge costs, where to send them, and nothing of the coordinates", function()
+    boot()
+    eq({ C.config.charges[4].fine, C.config.groups[1], C.config.prisons[2].most, C.config.prisons[1].inside, C.config.wanted.watch }, { 10000, "Property", 20, nil, true })
+    boot(function()
+        Config.Features.wanted = false
+    end)
+    eq(C.config.wanted, false)
+end)
+
+test("in jail: a card that counts, everything of the job is closed, and it all ends with the time", function()
+    boot()
+    local told = {}
+    AddEventHandler("raven_police:prisoner", function(on) told[#told + 1] = on end)
+    exported.openBoard()
+    fire("board", full())
+    fire("jail", PoliceWire.jail.pack({ place = 1, left = 600, total = 900, charges = { 4 } }))
+    eq({ shown("jail"), C.focus, exported.isJailed(), exported.getJailTime() }, { { place = "Prison", left = 600, total = 900, charges = { 4 } }, false, true, 600 })
+    eq({ exported.act("card"), exported.openMenu(), exported.openBoard() }, { false, false, false })
+    C.paused = true
+    run(60000)
+    eq({ exported.getJailTime(), shown("jailHidden"), (select(2, shown("jailHidden"))) }, { 540, true, 1 })
+    fire("jail", PoliceWire.jail.pack({ place = 1, left = 300, total = 900, charges = { 4 } }))
+    eq({ exported.getJailTime(), told }, { 300, { true } })
+    fire("jail", false)
+    run(1000)
+    eq({ shown("jail"), shown("jailHidden"), exported.isJailed(), told, #threads }, { false, false, false, { true, false }, 0 })
+end)
+
+test("the server moved the player: dark and still until the ground is there, and never stuck", function()
+    boot()
+    fire("moved", 1690.0, 2565.0, 45.0, 180.0)
+    run(1000)
+    eq({ C.stood, C.dark, C.frozen }, { { 1690.0, 2565.0 }, true, true })
+    C.ground = true
+    run(100)
+    eq({ C.dark, C.frozen, #threads }, { false, false, 0 })
+    C.ground = false
+    fire("moved", 1690.0, 2565.0, 45.0, 180.0)
+    run(1000)
+    fire("moved", 400.0, 0.0, 45.0, 180.0)
+    run(10000)
+    eq({ C.stood, C.dark, C.frozen, #threads }, { { 400.0, 0.0 }, false, false, 0 })
 end)
 
 test("nothing runs for somebody who only walks around", function()

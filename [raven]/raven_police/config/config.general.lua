@@ -27,7 +27,13 @@ Config.Notify = {
     default = { duration = 5000 },
     owner = { duration = 9000 },
     owner_group = { duration = 9000 },
+    owner_warrant = { duration = 9000 },
+    owner_watch = { duration = 9000 },
     you_cuffed = { duration = 7000 },
+    you_jailed = { duration = 9000 },
+    you_fined = { duration = 9000 },
+    fine_cash = { duration = 9000 },
+    jail_city = { duration = 9000 },
 }
 
 --@ Category for raven_logs or the Discord logs of the core, "" turns logs off
@@ -45,4 +51,8 @@ Config.Logs = {
     ["Case opened"] = false,
     ["Case taken"] = "green",
     ["Case closed"] = "green",
+    ["Charge"] = "red",
+    ["Fine"] = "yellow",
+    ["Release"] = "yellow",
+    ["Wanted"] = "red",
 }

@@ -4,7 +4,7 @@ PoliceRights = {}
 
 local Rights = PoliceRights
 
-Rights.NAMES = { "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board", "take", "history" }
+Rights.NAMES = { "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board", "take", "history", "charge", "change", "records", "wanted", "release" }
 
 local KNOWN <const> = {}
 for _, name in ipairs(Rights.NAMES) do

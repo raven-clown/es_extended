@@ -28,7 +28,20 @@ local function config()
             results[#results + 1] = code
         end
     end
+    local groups, charges, prisons = {}, {}, {}
+    for i, group in ipairs(settings.groups) do
+        groups[i] = group.label
+    end
+    for i, charge in ipairs(settings.charges) do
+        charges[i] = { label = charge.label, group = charge.group, fine = charge.fine, minutes = charge.minutes, off = charge.off }
+    end
+    for i, place in ipairs(settings.places) do
+        prisons[i] = { label = place.label, most = place.most, enable = place.enable }
+    end
     return {
+        groups = groups, charges = charges, prisons = prisons, stars = PoliceWindow.stars(), charge = { distance = settings.charge.distance, most = settings.charge.most, fine = settings.charge.fine, change = settings.charge.change },
+        jail = { least = settings.jail.least, most = settings.jail.most, reason = settings.jail.reason, run = settings.jail.offline == "run" },
+        wanted = features.wanted and { days = settings.wanted.days, usual = settings.wanted.usual, reason = settings.wanted.reason, watch = features.wanted.watch } or false,
         locale = Config.Locale.ui, scale = settings.scale, kinds = kinds, results = results, ends = Wire.ENDS, history = features.history ~= false, latest = settings.board.latest,
         cards = features.board and features.board.cards or false, officers = features.board and features.board.officers or false, picture = settings.board.picture or false,
         muted = PoliceAlerts.muted(), hold = Keys.label("hold"), most = settings.alerts.most, side = settings.alerts.side, top = settings.alerts.top, full = settings.board.officers,

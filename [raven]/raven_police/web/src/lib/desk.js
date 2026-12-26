@@ -1,6 +1,9 @@
 // What the window makes of the messages of the server. Rows are named by client/window.lua, moves are id, x, y, heading one after the other
 
-export const EMPTY = { cases: new Map(), officers: new Map(), moves: new Map(), latest: [], me: { id: 0, take: false, history: false } };
+export const EMPTY = { cases: new Map(), officers: new Map(), moves: new Map(), latest: [], me: { id: 0 } };
+
+// The pages in the header, in their order. The names are the flags of the server
+export const VIEWS = ["board", "charge", "prisoners", "records"];
 
 const changed = (before, rows, gone) => {
   if (!rows?.length && !gone?.length) return before;
@@ -23,14 +26,13 @@ function moved(before, list, gone) {
 
 export function merge(before, message) {
   const board = message.full ? EMPTY : before;
-  const { me } = message;
   return {
     cases: changed(board.cases, message.cases, message.over),
     officers: changed(board.officers, message.officers, message.left),
     moves: moved(board.moves, message.moves, message.left),
     // An empty list of the game arrives as an object
     latest: message.latest ? [...(Array.isArray(message.latest) ? message.latest : [])] : board.latest,
-    me: me ? { id: me[0], take: me[1] === true, history: me[2] === true } : board.me,
+    me: message.me ?? board.me,
   };
 }
 

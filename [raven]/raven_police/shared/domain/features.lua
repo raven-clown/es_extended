@@ -9,13 +9,19 @@ local OPTIONS <const> = {
     menu = {},
     card = { "job", "group", "logo", "photo" },
     cuff = { "key", "rejoin" },
-    escort = {}, vehicle = {}, search = {}, owner = {}, impound = {}, agency = {},
+    escort = {}, vehicle = {}, search = {}, owner = {}, impound = {}, agency = {}, match = {},
     board = { "cards", "officers", "merge", "latest" },
     history = {},
+    charge = { "change", "case" },
+    jail = { "card", "clothes", "revive", "announce" },
+    records = {},
+    wanted = { "watch", "badge" },
 }
 
 --@ These are still something when all of their options are off
-local BARE <const> = { card = true, cuff = true, board = true }
+local BARE <const> = { card = true, cuff = true, board = true, charge = true, jail = true, wanted = true }
+--@ Options that have to be asked for
+local QUIET <const> = { ["jail.announce"] = true }
 
 local function has(list, value)
     for _, entry in ipairs(list) do
@@ -64,7 +70,10 @@ function Features.read(raw, say)
                     say("%s.%s has to be true or false, it is turned off", name, option)
                     one = false
                 end
-                entry[option] = one ~= false
+                if one == nil then
+                    one = not QUIET[name .. "." .. option]
+                end
+                entry[option] = one
                 any = any or entry[option]
             end
             out[name] = any and entry

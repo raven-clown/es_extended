@@ -13,6 +13,12 @@
     <path d="M12 5v14M5 12h14" />
   {:else if name === "minus"}
     <path d="M5 12h14" />
+  {:else if name === "search"}
+    <circle cx="10.500" cy="10.500" r="5.800" /><path d="m15 15 5 5" />
+  {:else if name === "check"}
+    <path d="m6 12.500 4 4 8-9" />
+  {:else if name === "star"}
+    <path d="m12 3.900 2.500 5.100 5.600.8-4 4 .9 5.600-5-2.700-5 2.700.9-5.600-4-4 5.600-.8z" />
   {:else if name === "all"}
     <path d="M9 4.500H4.500V9M15 4.500h4.500V9M9 19.500H4.500V15M15 19.500h4.500V15" />
   {/if}

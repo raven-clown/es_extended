@@ -23,6 +23,7 @@ end)
 RegisterNetEvent(Config.EventRoute.playerLogout, function()
     Me.set(nil)
     PoliceCuffsClient.set(false)
+    PoliceJailClient.set(nil)
     PoliceCard.hide()
 end)
 
@@ -61,4 +62,14 @@ end)
 ---@return boolean
 exports("isCuffed", function()
     return PoliceCuffsClient.is()
+end)
+
+---@return boolean
+exports("isJailed", function()
+    return PoliceJailClient.is()
+end)
+
+---@return integer seconds the own player still has, 0 for who is free
+exports("getJailTime", function()
+    return PoliceJailClient.left()
 end)

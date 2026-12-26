@@ -1,7 +1,9 @@
-import { EMPTY, merge } from "./desk.js";
+import { listOf } from "./charge.js";
+import { EMPTY, VIEWS, merge } from "./desk.js";
 import { fetchNui, inGame } from "./nui.js";
 
-export const desk = $state({ open: false, tab: "now", now: 0, selected: null, muted: {} });
+// near = { ids } who stands close, null until it is known. jail goes up with every change of the prisoners
+export const desk = $state({ open: false, view: "board", tab: "now", now: 0, selected: null, near: null, jail: 0, muted: {}, stars: {} });
 
 let board = $state.raw(EMPTY);
 let ahead = 0;
@@ -27,10 +29,12 @@ export function take(message) {
   ahead = message.now - Date.now() / 1000;
   board = merge(board, message);
   tick();
+  if (message.jail) desk.jail += 1;
+  if (!board.me.history) desk.tab = "now";
+  if (!board.me[desk.view]) desk.view = VIEWS.find((name) => board.me[name]) ?? desk.view;
   if (!message.full) return;
   clearInterval(timer);
   timer = setInterval(tick, 1000);
-  if (!board.me.history) desk.tab = "now";
   desk.open = true;
 }
 
@@ -39,15 +43,27 @@ export function op(name, id, result) {
   else mock?.op(name, id, result);
 }
 
+// null when it was refused or never came
 export async function page(name, options = {}) {
   const answer = inGame ? await fetchNui("page", { name, options }) : await mock?.page(name, options);
   if (!answer || answer.failed) return null;
-  return { rows: Array.isArray(answer.rows) ? answer.rows : [], more: answer.more === true };
+  return { ...answer, rows: listOf(answer.rows), more: answer.more === true };
+}
+
+export function watch(on) {
+  if (!on) desk.near = null;
+  if (inGame) fetchNui("near", { on });
+  else mock?.near(on);
 }
 
 export function mute(kind, on) {
   desk.muted[kind] = on;
   fetchNui("mute", { kind, on });
+}
+
+export function star(charge, on) {
+  desk.stars[charge] = on;
+  fetchNui("star", { charge, on });
 }
 
 export function close() {

@@ -181,6 +181,154 @@ local function board(say, raw)
     }
 end
 
+local function text(value, usual)
+    return type(value) == "string" and value ~= "" and value or usual
+end
+
+--@ The groups and the charges. The number of a charge is its place in the list and travels, so one with a mistake keeps its place
+local function charges(say, config)
+    local groups, groupOf = {}, {}
+    for n, entry in ipairs(tableOf(say, "Config.ChargeGroups", config.ChargeGroups)) do
+        entry = tableOf(say, ("Config.ChargeGroups[%d]"):format(n), entry)
+        if type(entry.id) == "string" and not groupOf[entry.id] then
+            groups[#groups + 1] = { id = entry.id, label = text(entry.label, entry.id) }
+            groupOf[entry.id] = #groups
+        else
+            say("Config.ChargeGroups[%d] needs an id of its own, it is left out", n)
+        end
+    end
+    if #groups == 0 then
+        groups[1] = { id = "all", label = "" }
+    end
+    local list, byCode = {}, {}
+    for n, entry in ipairs(tableOf(say, "Config.Charges", config.Charges)) do
+        local at = ("Config.Charges[%d]"):format(n)
+        entry = tableOf(say, at, entry)
+        local code = type(entry.code) == "string" and entry.code:find("^[^,%s]+$") and #entry.code <= 40 and entry.code or nil
+        local charge = {
+            code = code or "", label = text(entry.label, code or "?"), group = groupOf[entry.group] or #groups,
+            fine = whole(say, at .. ".fine", entry.fine, 0, 0, 100000000), minutes = whole(say, at .. ".minutes", entry.minutes, 0, 0, 10000),
+        }
+        list[n] = charge
+        if not code or byCode[code] then
+            charge.off = true
+            say(code and "%s: the code %s is there twice, the first one counts" or "%s needs a code of 40 letters at most, without a comma or a space", at, code)
+        else
+            byCode[code] = n
+            if entry.group ~= nil and not groupOf[entry.group] then
+                say("%s: there is no group %s, it is shown in the last one", at, tostring(entry.group))
+            end
+        end
+    end
+    return groups, list, byCode
+end
+
+local function charge(say, raw)
+    raw = tableOf(say, "Config.Charge", raw)
+    local change = tableOf(say, "Config.Charge.change", raw.change)
+    return {
+        distance = number(say, "Config.Charge.distance", raw.distance, 5, 1, 50), most = whole(say, "Config.Charge.most", raw.most, 5, 1, 10), cuffed = raw.cuffed == true,
+        fine = whole(say, "Config.Charge.fine", raw.fine, 1000000, 0, 1000000000), again = whole(say, "Config.Charge.again", raw.again, 60, 0, 86400),
+        change = {
+            least = number(say, "Config.Charge.change.least", change.least, 50, 0, 100), most = number(say, "Config.Charge.change.most", change.most, 150, 100, 1000),
+        },
+        agency = text(raw.agency, "police"), minutes = tonumber(raw.minutes) or nil, cash = text(raw.cash, "money"), account = text(raw.account, nil),
+    }
+end
+
+--@ A vector may refuse to be asked for a heading it does not have
+local function heading(value)
+    local ok, w = pcall(function()
+        return value.w
+    end)
+    return ok and tonumber(w) or 0.0
+end
+
+---@return table|nil { x, y, z, w }
+local function spot(value)
+    local ok, out = pcall(function()
+        return { x = tonumber(value.x), y = tonumber(value.y), z = tonumber(value.z) }
+    end)
+    if not ok or not out.x or not out.y or not out.z then
+        return nil
+    end
+    out.w = heading(value)
+    return out
+end
+
+--@ Where prisoners go, in their order
+local function places(say, raw)
+    local out, byId = {}, {}
+    for id, entry in pairs(tableOf(say, "Config.Prisons", raw)) do
+        local at = "Config.Prisons." .. tostring(id)
+        entry = tableOf(say, at, entry)
+        local inside, exit, center = spot(entry.inside), spot(entry.out), nil
+        if type(id) ~= "string" or #id > 40 or not inside or not exit then
+            say("%s needs a name of 40 letters at most, inside and out. It is left out", at)
+        else
+            center = entry.center and spot(entry.center) or inside
+            if entry.center and center == inside then
+                say("%s.center can not be read, inside is the center now", at)
+            end
+            local place = {
+                id = id, label = text(entry.label, id), order = tonumber(entry.order) or 100, enable = entry.enable ~= false, inside = inside, out = exit, center = center,
+                radius = number(say, at .. ".radius", entry.radius, 50, 5, 2000), most = whole(say, at .. ".most", entry.most, 0, 0, 100000),
+            }
+            if (inside.x - center.x) ^ 2 + (inside.y - center.y) ^ 2 > place.radius ^ 2 then
+                say("%s: inside is not within radius of center, inside is the center now", at)
+                place.center = inside
+            end
+            if (exit.x - place.center.x) ^ 2 + (exit.y - place.center.y) ^ 2 <= place.radius ^ 2 then
+                say("%s: out is still inside of radius", at)
+            end
+            out[#out + 1] = place
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.order ~= b.order then
+            return a.order < b.order
+        end
+        return a.id < b.id
+    end)
+    for i, place in ipairs(out) do
+        byId[place.id] = i
+    end
+    return out, byId
+end
+
+local function jail(say, raw)
+    raw = tableOf(say, "Config.Jail", raw)
+    local clothes = raw.clothes ~= false and tableOf(say, "Config.Jail.clothes", raw.clothes) or {}
+    local least = whole(say, "Config.Jail.least", raw.least, 5, 1, 10000)
+    return {
+        least = least, most = whole(say, "Config.Jail.most", raw.most, math.max(least, 120), least, 100000), offline = one(say, "Config.Jail.offline", raw.offline, "stop", { "stop", "run" }),
+        save = whole(say, "Config.Jail.save", raw.save, 60, 10, 600), revive = raw.revive ~= false and whole(say, "Config.Jail.revive", raw.revive, 15, 0, 600) or nil,
+        reason = whole(say, "Config.Jail.reason", raw.reason, 3, 0, 50), bucket = whole(say, "Config.Jail.bucket", raw.bucket, 0, 0, 2147483647),
+        clothes = { m = type(clothes.male) == "table" and clothes.male or nil, f = type(clothes.female) == "table" and clothes.female or nil },
+    }
+end
+
+local function wanted(say, raw)
+    raw = tableOf(say, "Config.Wanted", raw)
+    local days = {}
+    for _, value in ipairs(tableOf(say, "Config.Wanted.days", raw.days)) do
+        local count = math.tointeger(tonumber(value))
+        if count and count >= 0 and count <= 3650 and #days < 8 then
+            days[#days + 1] = count
+        else
+            say("Config.Wanted.days: %s is no number of days", tostring(value))
+        end
+    end
+    if #days == 0 then
+        days = { 7 }
+    end
+    local usual = 1
+    for i, count in ipairs(days) do
+        usual = count == raw.usual and i or usual
+    end
+    return { reason = whole(say, "Config.Wanted.reason", raw.reason, 3, 0, 50), days = days, usual = usual, jailed = raw.jailed ~= false }
+end
+
 ---@param config table Config
 ---@param say fun(text: string, ...: any)
 ---@return table
@@ -189,7 +337,19 @@ function Settings.read(config, say)
     local escort, seats, impound = tableOf(say, "Config.Escort", config.Escort), tableOf(say, "Config.Seats", config.Seats), tableOf(say, "Config.Impound", config.Impound)
     local history, menu = tableOf(say, "Config.History", config.History), tableOf(say, "Config.Menu", config.Menu)
     local list, byId = kinds(say, config.Kinds)
+    local groups, crimes, byCode = charges(say, config)
+    local prisons, prisonOf = places(say, config.Prisons)
+    local records = tableOf(say, "Config.Records", config.Records)
     return {
+        groups = groups,
+        charges = crimes,
+        chargeOf = byCode,
+        charge = charge(say, config.Charge),
+        jail = jail(say, config.Jail),
+        places = prisons,
+        placeOf = prisonOf,
+        records = { found = whole(say, "Config.Records.found", records.found, 30, 5, 60), page = whole(say, "Config.Records.page", records.page, 40, 20, 100) },
+        wanted = wanted(say, config.Wanted),
         jobs = Rights.read(config.Jobs, say),
         duty = config.Duty ~= false,
         report = number(say, "Config.Report", config.Report, 40, 0, 100000),

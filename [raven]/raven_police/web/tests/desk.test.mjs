@@ -8,7 +8,7 @@ const L = { you: "You", meters: "{n} m", kilometers: "{n} km", months: "Jan Feb 
 const NOW = 100000;
 const row = (id, n, more) => ({ id, n, kind: 1, x: 0, y: 0, at: NOW - 60, till: NOW + 240, count: 1, crew: [], ...more });
 const full = (more) => merge(EMPTY, {
-  full: true, me: [1, true, true], officers: [{ id: 1, name: "Kim" }, { id: 2, name: "Joel" }], cases: [row(7, 1), row(8, 2, { x: 300, y: 400 }), row(9, 3, { crew: [2] })], moves: [1, 0, 0, 10, 2, 50, 0, 90],
+  full: true, me: { id: 1, board: true, take: true }, officers: [{ id: 1, name: "Kim" }, { id: 2, name: "Joel" }], cases: [row(7, 1), row(8, 2, { x: 300, y: 400 }), row(9, 3, { crew: [2] })], moves: [1, 0, 0, 10, 2, 50, 0, 90],
   latest: [{ id: 5 }], ...more,
 });
 
@@ -56,7 +56,7 @@ test("a case only has the buttons that would work", () => {
   assert.deepEqual([of(first, 8), of(first, 7), of(first, 9)], [["finish", "leave"], [], []]);
   assert.deepEqual(of(merge(full(), { cases: [row(8, 2, { crew: [2, 1] })] }), 8), ["leave"]);
   assert.deepEqual(of(merge(full(), { cases: [row(9, 3, { crew: [2, 3] })] }), 9), []);
-  assert.deepEqual(of(full({ me: [1, false, true] }), 7), []);
+  assert.deepEqual(of(full({ me: { id: 1, board: true, take: false } }), 7), []);
 });
 
 test("the name of a kind: its own title, the one of the config, or what was saved when the kind is gone", () => {

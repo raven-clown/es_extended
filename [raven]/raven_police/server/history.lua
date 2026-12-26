@@ -2,23 +2,11 @@ PoliceHistory = {}
 
 --@ Reading what is over: for the window, for other scripts, and for the pay of raven_agency
 
-local History, Officers, Cases, Wire, Writer = PoliceHistory, PoliceOfficers, PoliceCases, PoliceWire, PoliceWriter
+local History, Officers, Cases, Numbers, Wire, Writer = PoliceHistory, PoliceOfficers, PoliceCases, PoliceNumbers, PoliceWire, PoliceWriter
 
 local settings <const> = Officers.book.settings
 --@ ms that is waited for what still has to be written
 local SETTLE <const> = 10000
-
---@ Numbers for officers in old cases, a page never gets an identifier
-local numbers, people = {}, {}
-
----@return integer
-local function number(identifier)
-    if not numbers[identifier] then
-        people[#people + 1] = identifier
-        numbers[identifier] = #people
-    end
-    return numbers[identifier]
-end
 
 --@ When a span of the page starts: today, this week, this month, or everything
 ---@param code any 1 to 4
@@ -45,7 +33,7 @@ end
 function History.pack(row)
     local names, who = {}, {}
     for i, member in ipairs(row.crew) do
-        names[i], who[i] = member.name, number(member.member)
+        names[i], who[i] = member.name, Numbers.of(member.member)
     end
     return Wire.old.pack({
         id = row.id, at = row.ended, kind = kindAt[row.kind] or row.kind, title = row.title ~= "" and row.title or nil, x = row.x, y = row.y, result = row.result, crew = #names > 0 and names or nil,
@@ -61,7 +49,7 @@ function History.page(playerId, ask)
     local member = ask.mine == true and player.identifier or nil
     if not member and ask.who ~= nil then
         --@ A number of before a restart is nobody
-        member = people[math.tointeger(ask.who) or 0] or "?"
+        member = Numbers.who(ask.who) or "?"
     end
     local rows, more = Config.DatabaseHistory({
         kind = kind and kind.id, member = member, from = History.since(ask.span), ended = math.tointeger(ask.ended), id = math.tointeger(ask.id), limit = settings.history.page + 1,
@@ -107,7 +95,8 @@ function History.work(since, to)
         return nil, "database"
     end
     local ok, rows = pcall(Config.DatabaseWork, since, to)
-    if not ok then
+    local read, charged = pcall(Config.DatabaseCharged, since, to)
+    if not ok or not read then
         return nil, "database"
     end
     local out = {}
@@ -117,6 +106,19 @@ function History.work(since, to)
             crew[n] = { member = member.member, name = member.name, counts = member.counts, seconds = member.seconds }
         end
         out[i] = { id = row.id, at = row.ended, paid = row.paid, about = row.about, crew = crew }
+    end
+    --@ A charge is no case, so it never counts as one. What was paid of its fine belongs to the officers of the case, or to who charged
+    for _, row in ipairs(charged) do
+        local crew = {}
+        for n, member in ipairs(row.crew) do
+            crew[n] = { member = member.member, name = member.name, counts = false }
+        end
+        if #crew == 0 and row.by ~= "" then
+            crew[1] = { member = row.by, name = row.byName, counts = false }
+        end
+        if #crew > 0 then
+            out[#out + 1] = { id = row.id, at = row.at, paid = row.paid, about = row.who, crew = crew }
+        end
     end
     return out
 end

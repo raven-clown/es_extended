@@ -9,7 +9,7 @@ local rule <const> = settings.board
 local pile <const> = PolicePile.new(rule, features.board and features.board.merge or false)
 local CLEAN_EVERY <const> = 43200
 
-local last, ready, ticking = 0, false, false
+local ready, ticking = false, false
 --@ { ["kind identifier"] = os.time } of the last report, and { ["officer reporter"] = os.time } of the last one that counted
 local reported, counted = {}, {}
 --@ The cases that were closed last, the newest first
@@ -206,9 +206,8 @@ function Cases.add(kindId, coords, options)
     end
     local blur, turn = tonumber(options.blur) or kind.blur, math.random() * 2 * math.pi
     local far = math.max(0, math.min(1000, blur)) * math.sqrt(math.random())
-    last = RavenMarks.stamp(last, now)
     local case = pile.add({
-        id = last, kind = kind.index, title = PoliceBook.line(options.title, 40), x = math.floor(x + far * math.cos(turn)), y = math.floor(y + far * math.sin(turn)), z = math.floor(z), rx = x, ry = y,
+        id = PoliceNumbers.next(), kind = kind.index, title = PoliceBook.line(options.title, 40), x = math.floor(x + far * math.cos(turn)), y = math.floor(y + far * math.sin(turn)), z = math.floor(z), rx = x, ry = y,
         by = player and player.identifier or "", byName = PoliceBook.line(options.name or player and player.name() or "", 60), phone = options.phone and PoliceBook.line(options.phone, 24) or nil,
         weapon = math.tointeger(options.weapon), note = PoliceBook.line(options.note, 100),
     }, now)
@@ -321,7 +320,6 @@ Officers.onChange(function(playerId, who, before)
 end)
 
 function Cases.start()
-    last = math.max(last, Config.DatabaseLast())
     if rule.latest > 0 and #latest == 0 then
         latest = Config.DatabaseHistory({ limit = rule.latest })
     end
@@ -346,7 +344,6 @@ function Cases.start()
         while true do
             Wait(600000)
             forgetOld()
-            PoliceCuffs.sweep()
         end
     end)
 end

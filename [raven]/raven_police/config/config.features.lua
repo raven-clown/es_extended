@@ -17,6 +17,8 @@
 --@ owner       whose vehicle this is. Needs raven_garage
 --@ impound     sending a vehicle to the pound of raven_garage. Without raven_garage it is only taken away
 --@ agency      an entry that opens raven_agency
+--@ match       during a match of raven_battleworld nobody in it is handcuffed, walked along, seated, searched or charged, and does it to nobody.
+--@             Handcuffs rest until it is over
 --@
 --@ board       the board of cases
 --@             cards      a small card for a new case
@@ -24,6 +26,19 @@
 --@             merge      the same thing reported again close by is one case
 --@             latest     what was closed last, below the open cases
 --@ history     looking through old cases, for grades with the right "history". They are written down either way
+--@
+--@ charge      charging somebody next to the officer: a fine, or a fine and jail
+--@             change     grades with the right "change" set other numbers
+--@             case       closing the own case with it
+--@ jail        time in jail. Without it there are only fines
+--@             card       the time that is left, on the screen of the prisoner
+--@             clothes    prison clothes over their own ones
+--@             revive     who dies in jail gets up in jail. Needs raven_ambulance
+--@             announce   the whole city reads who went to jail. Off until it is true here
+--@ records     looking people up: charges, unpaid fines and times in jail
+--@ wanted      warrants
+--@             watch      the lighter kind: officers look out for somebody
+--@             badge      it shows on the identity card and with the owner of a vehicle
 
 Config.Features = {
     menu = true,
@@ -36,7 +51,13 @@ Config.Features = {
     owner = true,
     impound = true,
     agency = true,
+    match = true,
 
     board = { cards = true, officers = true, merge = true, latest = true },
     history = true,
+
+    charge = { change = true, case = true },
+    jail = { card = true, clothes = true, revive = true, announce = false },
+    records = true,
+    wanted = { watch = true, badge = true },
 }

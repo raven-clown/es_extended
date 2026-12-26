@@ -37,6 +37,32 @@ end
 Config.Hooks.CaseClosed = function(case)
 end
 
+--@ Before somebody is charged. sentence = { charges = codes, fine, minutes = 0 without jail, place }
+Config.Hooks.WillCharge = function(officerId, targetId, sentence)
+    return true
+end
+
+--@ record is what the export getRecord answers for one of its records. officerId is nil for a script, targetId for somebody who is not here
+Config.Hooks.Charged = function(officerId, targetId, record)
+end
+
+--@ Before somebody goes to jail or gets more time there. officerId is nil for a script
+Config.Hooks.WillJail = function(targetId, minutes, officerId)
+    return true
+end
+
+--@ playerId is nil for somebody who is not here
+Config.Hooks.Jailed = function(identifier, playerId, minutes, officerId)
+end
+
+--@ how is "time", "officer" or "script"
+Config.Hooks.Released = function(identifier, playerId, how, officerId)
+end
+
+--@ Officers look for somebody from now on, or not any more. entry = { kind = "warrant" or "watch", identifier, name, reason, at, till, by, byName }
+Config.Hooks.Wanted = function(entry, on)
+end
+
 --@ True when the player is down
 Config.Hooks.IsDead = function(playerId)
     if GetResourceState("raven_ambulance") == "started" then

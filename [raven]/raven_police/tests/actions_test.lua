@@ -299,7 +299,7 @@ end)
 
 test("every action that is off is refused", function()
     scene(function(config)
-        for _, name in ipairs({ "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board" }) do
+        for _, name in ipairs({ "card", "cuff", "escort", "vehicle", "search", "owner", "impound", "board", "charge", "jail", "records" }) do
             config.Features[name] = false
         end
     end)

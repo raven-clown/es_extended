@@ -10,10 +10,17 @@
 --@   board      seeing the cases
 --@   take       going to a case and closing it. Whoever has it counts as police for countPolice
 --@   history    old cases
+--@   charge     charging somebody, with a fine and jail
+--@   change     setting another fine and another time while charging, as far as Config.Charge.change goes
+--@   records    looking people up
+--@   wanted     warrants and who to look out for
+--@   release    letting prisoners out earlier, or giving them less time
 Config.Jobs = {
     police = {
         [0] = { "board", "take", "cuff", "escort", "vehicle", "search", "card", "owner", "impound" },
-        [4] = { "history" },
+        [2] = { "charge", "records" },
+        [4] = { "history", "wanted", "change" },
+        [6] = { "release" },
     },
     council = {
         [0] = { "card", "search", "escort" },

@@ -1,6 +1,12 @@
 load_module("raven_lib/shared/domain/row.lua")
-for _, name in ipairs({ "features", "rights", "wire", "settings", "book", "rules", "pile" }) do
+for _, name in ipairs({ "features", "rights", "wire", "settings", "book", "rules", "pile", "charges", "term" }) do
     load_module(("raven_police/shared/domain/%s.lua"):format(name))
+end
+vector3 = function(x, y, z)
+    return { x = x, y = y, z = z }
+end
+vector4 = function(x, y, z, w)
+    return { x = x, y = y, z = z, w = w }
 end
 
 local function heard()
@@ -12,7 +18,7 @@ end
 
 local function defaults()
     Config = nil
-    for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuffs", "actions", "board", "charges", "jail", "records" }) do
         load_module(("raven_police/config/config.%s.lua"):format(name))
     end
     return Config
@@ -24,6 +30,18 @@ test("the config it comes with has no mistake", function()
         list[#list + 1] = what .. " " .. text
     end)
     eq(list, {})
+end)
+
+test("places: a center that knows no w is read, and one that is wrong is said", function()
+    local config, list, say = defaults(), heard()
+    config.Prisons.prison.center = setmetatable({ x = 1680.0, y = 2600.0, z = 45.0 }, { __index = function(_, key)
+        error("no field " .. key)
+    end })
+    local settings = PoliceSettings.read(config, say)
+    eq({ settings.places[1].center.y, #list }, { 2600.0, 0 })
+    config.Prisons.prison.center = "there"
+    settings = PoliceSettings.read(config, say)
+    eq({ settings.places[1].center.y, #list >= 1 }, { 2565.6, true })
 end)
 
 test("features: missing ones are on, false and true and a table work, mistakes are said", function()
