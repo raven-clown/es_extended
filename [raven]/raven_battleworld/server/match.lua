@@ -187,7 +187,9 @@ local function arrive(room, now)
     for _, person in ipairs(people) do
         if person.here and running[room.code] == room then
             fresh[person.place] = true
+            BattleGear.give(room, person)
             Live.enter(room, person, now)
+            BattleStands.dress(room, person)
             Buffs.whole(room, person)
             RavenHooks.run("Entered", person.id, State.brief(room), person.side)
             TriggerEvent("raven_battleworld:entered", person.id, room.code, person.side)
@@ -270,7 +272,12 @@ local function conclude(room)
         Live.play(room, finale.play)
     end
     BattleNews.tell(room, finale.mvp and room.byWho[finale.mvp].name or nil)
+    local brief = State.brief(room)
+    local shared = { mode = terms.mode, walkover = flow.walkover, ranked = worth.ranked, winner = flow.winner, played = played, rounds = #flow.rounds, mvp = finale.mvp }
     Records.finish(match, rows, arms, kills, function()
+        match.prizes = BattleRewards.of(shared, rows, brief)
+    end, function()
+        BattleRewards.written(match.prizes)
         for _, who in ipairs(people) do
             Records.forget(who)
         end
@@ -379,6 +386,9 @@ function Match.entered(room, now)
         for _, person in ipairs(State.present(room)) do
             Live.finale(room, person)
         end
+        if room.tape then
+            Live.finale(room, room.tape)
+        end
     elseif phase == PHASE.over then
         return Match.close(room)
     end
@@ -397,6 +407,7 @@ function Match.close(room)
     running[room.code], worlds[room.world] = nil, nil
     BattleChat.close(room.code)
     BattleCouncil.close(room)
+    BattleStands.over(room)
     --@ Nobody comes in any more
     room.viewers = nil
     for _, person in ipairs(room.people) do
@@ -405,6 +416,7 @@ function Match.close(room)
             if here then
                 Match.shut(person)
                 Bodies.free(person)
+                BattleGear.back(playerId)
             end
             State.drop(person)
             Live.leave(playerId)
@@ -451,6 +463,7 @@ function Match.leave(room, person, quit)
     end
     if quit and here then
         Bodies.free(person)
+        BattleGear.back(playerId)
     elseif here then
         Bodies.lose(playerId)
     end
@@ -767,10 +780,11 @@ function Match.begin(room)
         return person and person.side or nil
     end)
     room.limits = BattleLimits.new(terms, settings.weapons, function(code)
-        return Rules.allowed(terms, settings.weapons, code)
+        return Rules.allowed(terms, settings, code)
     end)
     room.saves, room.viewers = {}, {}
     Replay.begin(room)
+    BattleStands.begin(room)
     running[room.code] = room
     for _, person in ipairs(room.people) do
         person.waiting = person.id ~= nil
@@ -815,6 +829,7 @@ function Match.running()
 end
 
 function Match.stop()
+    BattleGear.stop()
     Bodies.stop()
 end
 

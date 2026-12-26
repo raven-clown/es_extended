@@ -119,7 +119,16 @@ function GetGameplayCamRot() return { x = 0, y = 0, z = 0 } end
 function DisableControlAction(_, control) world.off[control] = true end
 function DisableAllControlActions() world.off.all = true end
 function EnableControlAction() end
-function IsDisabledControlJustPressed() return world.jump == true end
+function IsDisabledControlJustPressed(_, control)
+    if world.tapped == control then
+        world.tapped = nil
+        return true
+    end
+    return control == 22 and world.jump == true
+end
+function GetDisabledControlNormal(_, control) return world.mouse and world.mouse[control] or 0 end
+function GetCamCoord() return world.camera end
+function SetCamCoord(_, x, y, z) world.camera = vector3(x, y, z) end
 function IsDisabledControlPressed(_, control) return world.held[control] == true end
 function SetEntityVisible(ped, on) world.peds[ped].hidden = not on end
 function SetEntityCollision(ped, on) world.peds[ped].loose = not on end
@@ -158,7 +167,7 @@ function GetPedheadshotTxdString(handle) return "shot" .. handle end
 function DrawMarker(kind, x, y, _, _, _, _, _, _, _, wide) world.drawn = { kind = kind, x = x, y = y, wide = wide, at = now } end
 for _, name in ipairs({
     "RequestCollisionAtCoord", "ClearPedTasksImmediately", "SetEntityHeading", "SetGameplayCamRelativeHeading", "ClearPedBloodDamage", "ResetPedVisibleDamage", "RequestAnimDict", "RemoveAnimDict",
-    "RenderScriptCams", "SetCamCoord", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible", "GiveWeaponToPed", "NetworkSetEntityInvisibleToNetwork",
+    "RenderScriptCams", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible", "GiveWeaponToPed", "NetworkSetEntityInvisibleToNetwork",
 }) do
     _G[name] = function() end
 end
@@ -174,13 +183,13 @@ local function boot(change)
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen", "council", "history" }) do
+    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "kits", "schedule", "challenge", "spectate", "prizes", "screen", "council", "history" }) do
         load_module("raven_battleworld/config/config." .. file .. ".lua")
     end
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "read", "features", "arena", "weapons", "boards", "play", "settings", "rules", "wire" }) do
+    for _, file in ipairs({ "read", "features", "arena", "weapons", "kits", "calendar", "boards", "play", "tape", "prizes", "settings", "rules", "wire" }) do
         load_module("raven_battleworld/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
@@ -204,10 +213,16 @@ local function boot(change)
     Config.FrameworkLoaded = function() return world.unborn ~= true end
     Config.FrameworkWeaponLabel = function(name) return "The " .. name end
     Config.FrameworkSpawned = function() world.spawns = world.spawns + 1 end
+    Config.FrameworkCopy = function(look, x, y, z)
+        world.clones = world.clones + 1
+        local id = 1000 + world.clones
+        world.peds[id] = { at = vector3(x, y, z), health = 200, look = look }
+        return id
+    end
     Config.Gang.hideBanner = function(on) world.banner[#world.banner + 1] = on end
     Config.Bag.rowKey = function(on) world.row = on end
     Config.Bag.close = function() world.bags = world.bags + 1 end
-    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "copies", "again", "scene", "pages", "council", "chat", "main" }) do
+    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "copies", "lens", "again", "scene", "pages", "council", "stands", "chat", "main" }) do
         load_module("raven_battleworld/client/" .. file .. ".lua")
     end
     world.nui.ready({}, function(value) world.config = value end)
@@ -1000,6 +1015,209 @@ test("a restart in council mode gives the body and the mouse back", function()
     pass(100)
     hear("onResourceStop", "raven_battleworld")
     eq({ world.peds[1].hidden, world.peds[1].loose, world.focus, world.frozen }, { false, false, false, false })
+end)
+
+--@ The player sits in the stands of a match. The server clock is 5000 behind theirs, person 1 walks to the east, 2 lies on the ground
+local T
+local function clock()
+    return now - 5000
+end
+
+local function way(from, places)
+    local row = { 0, T.way }
+    for i = 0, 3 do
+        local frame = { i * 250 }
+        for _, place in ipairs(places or { 1, 2 }) do
+            for _, value in ipairs({ place, place * 1000 + (place == 1 and (from - 95000 + i * 250) // 5 or 0), 0, 0, place == 2 and 1000 or 90 }) do
+                frame[#frame + 1] = value
+            end
+        end
+        row[#row + 1] = frame
+    end
+    return row
+end
+
+local function sit(more)
+    T = BattleWire.TAPE
+    local rows = {}
+    for i = 1, 4 do
+        rows[i] = BattleWire.person.pack({ place = i, id = 9 + i, side = (i - 1) % 2 + 1, name = "P" .. i, out = i == 2 or nil })
+    end
+    local data = {
+        code = "K7QF2", place = 0, side = 1, arena = 1, size = 2, need = 3, time = 300, locker = 4, revives = 1, limits = {}, people = rows,
+        a = BattleWire.side.pack({ id = 1, name = "North" }), b = BattleWire.side.pack({ id = 2, name = "South" }), phase = phase("fight", 100000),
+    }
+    local list = { { 4000, T.watch, data }, { 0, T.hands, { BattleWire.hand(1, 1) } }, way(clock()) }
+    for _, row in ipairs(more or {}) do
+        list[#list + 1] = row
+    end
+    hear("raven_battleworld:seat", list, { 0, 0, 0 }, 30, clock())
+end
+
+--@ Lets time pass, and the server sends on
+local function watchOn(seconds, places, rows)
+    for i = 1, seconds do
+        local list = i == 1 and rows or {}
+        list[#list + 1] = way(clock(), places)
+        hear("raven_battleworld:tape", list, clock())
+        pass(1000)
+    end
+end
+
+local function copies()
+    local n = 0
+    for id in pairs(world.peds) do
+        n = n + (id > 1000 and 1 or 0)
+    end
+    return n
+end
+
+test("watching from outside: the body stays, copies walk, and the clocks are as late as the match", function()
+    boot()
+    local at = world.peds[1].at
+    sit()
+    eq({ told("enter").stands, told("enter").watched, told("enter").phase.left, told("seat").delay }, { true, false, 96000, 30 })
+    eq({ world.dark, world.out.isInMatch(), world.out.getSpectated(), world.row, world.banner[1] }, { true, false, "K7QF2", false, true })
+    watchOn(3)
+    eq({ copies(), world.dark, world.cam, world.frozen, world.off.all }, { 2, false, true, true, true })
+    eq({ world.peds[1].at, told("follow") }, { at, 1 })
+    local first
+    for id, ped in pairs(world.peds) do
+        first = id > 1000 and ped.hand and ped or first
+    end
+    --@ Two meters a second, 400 ms later than it arrived
+    local where = first.at.x
+    eq(math.abs(where - (10 + (clock() - 400 - 95000) / 500)) < 0.2, true)
+    watchOn(1)
+    eq(math.abs(first.at.x - where - 2) < 0.2, true)
+    eq(#world.points, 0)
+end)
+
+test("nothing of the match comes to whoever watches any other way, and old rows after the end do nothing", function()
+    boot()
+    sit()
+    watchOn(1)
+    local before = count("phase")
+    to("result", 3000)
+    eq(count("phase"), before)
+    hear("raven_battleworld:unseat")
+    pass(1000)
+    eq({ world.out.getSpectated(), copies(), world.cam, world.frozen, world.dark, world.row, told("leave") }, { nil, 0, false, false, false, true, nil })
+    hear("raven_battleworld:tape", { way(clock()) }, clock())
+    hear("raven_battleworld:looks", { { 1, { sex = 1 } } })
+    pass(1000)
+    eq(copies(), 0)
+end)
+
+test("the mouse goes on to the next one who stands, and the keys do the rest", function()
+    boot()
+    sit()
+    watchOn(2, { 1, 2, 3, 4 })
+    eq(copies(), 4)
+    local from = told("follow")
+    eq(from ~= 2, true)
+    local seen = {}
+    for _ = 1, 3 do
+        world.tapped = 24
+        pass(100)
+        seen[told("follow")] = true
+    end
+    eq(seen, { [1] = true, [3] = true, [4] = true })
+    eq(told("follow"), from)
+    world.tapped = 25
+    pass(100)
+    eq(told("follow") ~= from, true)
+    eq(#told("names") > 0, true)
+    world.tapped = 74
+    pass(100)
+    eq(#told("names"), 0)
+    world.tapped = 73
+    pass(100)
+    world.tapped = 73
+    pass(100)
+    eq(asked("rise"), 1)
+    --@ Not while the pause menu is open
+    world.paused, world.tapped = true, 24
+    from = told("follow")
+    pass(100)
+    eq(told("follow"), from)
+end)
+
+test("when the one who is followed falls the camera goes on to who did it", function()
+    boot()
+    sit()
+    watchOn(2, { 1, 2, 3, 4 })
+    while told("follow") ~= 1 do
+        world.tapped = 24
+        pass(100)
+    end
+    watchOn(1, { 1, 2, 3, 4 }, { { 0, T.kill, { 4, 1, 1, false, false } } })
+    eq({ told("follow"), told("kill").victim, told("kill").old }, { 1, 1, false })
+    watchOn(3, { 1, 2, 3, 4 })
+    eq(told("follow"), 4)
+end)
+
+test("a kill from before is not news", function()
+    boot()
+    sit({ { 3900, T.kill, { 1, 4, 1, false, false } } })
+    eq({ told("kill").old, BattleHere.stands().people[4].out }, { true, true })
+end)
+
+test("a look that comes later changes the copy", function()
+    boot()
+    sit()
+    watchOn(1)
+    hear("raven_battleworld:looks", { { 1, { torso_1 = 5 } } })
+    watchOn(1)
+    local looks = 0
+    for _, ped in pairs(world.peds) do
+        looks = looks + (ped.look and 1 or 0)
+    end
+    eq({ copies(), looks }, { 2, 1 })
+end)
+
+test("whoever is hurt while watching asks to go back to the body, once", function()
+    boot()
+    sit()
+    watchOn(1)
+    world.peds[1].health = 150
+    pass(500)
+    world.peds[1].health = 120
+    pass(500)
+    eq(asked("rise"), 1)
+end)
+
+test("the table works while watching without asking the server, the window does not open", function()
+    boot()
+    sit()
+    key("table")
+    eq({ told("table"), asked("table") }, { true, 0 })
+    key("table", true)
+    eq(told("table"), false)
+    eq(world.out.open(), false)
+    hear("raven_battleworld:window", { rooms = {}, gangs = {} })
+    eq(world.focus, nil)
+end)
+
+test("without the feature there is nothing to sit on, and a restart lets the player go", function()
+    boot(function(config)
+        config.Features.spectate = false
+    end)
+    eq({ world.handlers["raven_battleworld:seat"], BattleHere.stands() }, { nil, nil })
+    boot()
+    sit()
+    watchOn(1)
+    hear("onResourceStop", "raven_battleworld")
+    eq({ copies(), world.cam, world.frozen, world.dark, world.row }, { 0, false, false, false, true })
+end)
+
+test("the plans reach the page while the window is open", function()
+    boot()
+    hear("raven_battleworld:plans", {}, 1, 2, true)
+    eq(told("plans"), nil)
+    hear("raven_battleworld:window", { rooms = {}, gangs = {} })
+    hear("raven_battleworld:plans", {}, 1, 2, true)
+    eq(told("plans") ~= nil, true)
 end)
 
 test("a restart during the slow moment gives the usual speed back", function()

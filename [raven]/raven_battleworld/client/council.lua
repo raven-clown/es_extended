@@ -3,7 +3,7 @@ BattleWatch = {}
 --@ Council mode on the own screen: flying through the match without a body, following somebody, and where every name is on the screen.
 --@ The server decides who gets here, and what may be put right
 
-local Watch, Here, Screen, Window, Wire = BattleWatch, BattleHere, BattleScreen, BattleWindow, BattleWire
+local Watch, Here, Screen, Window, Lens, Wire = BattleWatch, BattleHere, BattleScreen, BattleWindow, BattleLens, BattleWire
 
 local features <const>, settings <const> = Screen.features, Screen.settings.watch
 --@ ms between two looks at the names
@@ -103,7 +103,6 @@ local function move()
     end)
 end
 
---@ Small numbers for the page: place, then the point on the screen and the size in parts of a thousand
 local function names()
     CreateThread(function()
         local mine, sent = fly, false
@@ -113,15 +112,8 @@ local function names()
                 local eye = GetGameplayCamCoord()
                 for place, person in pairs(Here.seen().people) do
                     local ped = pedOf(person)
-                    local at = ped and GetEntityCoords(ped)
-                    local far = at and #(at - eye)
-                    if far and far <= settings.names then
-                        local seen, x, y = GetScreenCoordFromWorldCoord(at.x, at.y, at.z + 1.15)
-                        if seen then
-                            local n = #out
-                            out[n + 1], out[n + 2], out[n + 3] = place, math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5)
-                            out[n + 4] = math.floor(math.max(0.82, math.min(1.0, 1.05 - far / settings.names * 0.3)) * 1000)
-                        end
+                    if ped then
+                        Lens.name(out, place, GetEntityCoords(ped), eye, settings.names)
                     end
                 end
             end

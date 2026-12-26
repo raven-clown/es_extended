@@ -2,7 +2,9 @@ BattleSides = {}
 
 --@ Who belongs to which side, and who belongs to the council
 
-local Sides, Rules, State = BattleSides, BattleRules, BattleState
+local Sides, Book, Rules, State = BattleSides, BattleBook, BattleRules, BattleState
+
+local POLICE <const> = "raven_police"
 
 local council <const> = type(Config.Council) == "table" and Config.Council or {}
 
@@ -92,6 +94,32 @@ function Sides.of(playerId, terms, wish)
     return Rules.side(terms, who, wish)
 end
 
+--@ Whoever an officer holds does not get away into a match. Here and not in the hook, so it also counts with a hook file from before
+---@return string|nil why
+local function custody(playerId)
+    if not Book.features.custody then
+        return nil
+    end
+    local answered, held = Config.Call(POLICE, "isCuffed", playerId)
+    if answered and held == true then
+        return "is_cuffed"
+    end
+    --@ A raven_police from before 1.1.0 has no jail and does not answer
+    answered, held = Config.Call(POLICE, "isJailed", playerId)
+    return answered and held == true and "is_jailed" or nil
+end
+
+--@ Whether anything outside of the match keeps somebody out. Can take a moment
+---@return boolean allowed, string|nil why
+function Sides.allowed(room, playerId, side)
+    local allowed, why = RavenHooks.allow("CanJoin", playerId, State.brief(room), side)
+    if not allowed then
+        return false, why
+    end
+    why = custody(playerId)
+    return why == nil, why
+end
+
 --@ Whether somebody still belongs where they joined, asked again when it is their turn
 ---@return boolean|nil fits nil when nobody can say it right now
 ---@return string|nil why
@@ -103,7 +131,7 @@ function Sides.fits(room, playerId, side)
         return false, why
     end
     local allowed
-    allowed, why = RavenHooks.allow("CanJoin", playerId, State.brief(room), side)
+    allowed, why = Sides.allowed(room, playerId, side)
     if not allowed then
         return false, why
     elseif Config.FrameworkVitals(playerId) <= 0 then

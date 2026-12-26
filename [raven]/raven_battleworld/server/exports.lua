@@ -7,6 +7,10 @@ local function id(playerId)
     return math.tointeger(tonumber(playerId))
 end
 
+local function maker(name)
+    return { identifier = "", name = type(name) == "string" and name:sub(1, 100) or GetInvokingResource() or GetCurrentResourceName() }
+end
+
 ---@return boolean true while a match has them, not in a room that still waits
 exports("isInMatch", function(playerId)
     return State.inside(id(playerId)) ~= nil
@@ -44,32 +48,38 @@ exports("getRooms", function()
 end)
 
 --@ The same options as the page: { mode, a, b, arena, size, need, time, field, base, final, weapons, locker, revives, auto, call, friendly, limits, password }.
---@ mode is "gangs", "citizens" or "open", arena a name of Config.Arenas, limits { [weapon name] = most }
+--@ mode is "gangs", "citizens" or "open", arena a name of Config.Arenas, limits { [weapon name] = most }, weapons "melee", "all" or "kit"
+--@ with kit as a name of Config.Kits
 ---@param name string|nil who does it, for the history
 ---@return string|false code, string|nil why
 exports("createRoom", function(options, name)
     if type(options) ~= "table" then
         return false, "bad_room"
     end
-    local raw = {}
-    for key, value in pairs(options) do
-        raw[key] = value
-    end
-    for i, mode in ipairs(BattleRules.MODES) do
-        raw.mode = raw.mode == mode and i or raw.mode
-    end
-    for i, arena in ipairs(BattleBook.settings.arenas) do
-        raw.arena = raw.arena == arena.name and i or raw.arena
-    end
-    if type(raw.limits) == "table" then
-        local limits = {}
-        for i, weapon in ipairs(BattleBook.settings.weapons.list) do
-            limits[i] = raw.limits[weapon.name]
-        end
-        raw.limits = limits
-    end
-    local code, why = Rooms.create(raw, { identifier = "", name = type(name) == "string" and name:sub(1, 100) or GetInvokingResource() or GetCurrentResourceName() })
+    local code, why = Rooms.create(BattleRules.raw(options, Book.settings), maker(name))
     return code or false, why
+end)
+
+--@ A match for later, with the options of createRoom
+---@param at integer seconds since 1970, os.time() is now
+---@param note string|nil shown next to it
+---@return integer|false id, string|nil why
+exports("addSchedule", function(options, at, note, name)
+    if type(options) ~= "table" then
+        return false, "bad_room"
+    end
+    local plan, why = BattleSchedule.add(BattleRules.raw(options, Book.settings), id(at), note, maker(name))
+    return plan or false, why
+end)
+
+---@return boolean ok, string|nil why
+exports("removeSchedule", function(plan)
+    return BattleSchedule.drop(id(plan), maker())
+end)
+
+---@return table[] { id, at, mode, arena, size, a, b, note, code, every }, the next one first
+exports("getSchedule", function()
+    return BattleSchedule.all()
 end)
 
 ---@param side integer|nil only open rooms need it
@@ -118,6 +128,68 @@ end)
 exports("getCouncil", function(playerId)
     local room = Council.of(id(playerId))
     return room and room.code or nil
+end)
+
+--@ Somebody watches a match from where they are, later than it happens. They have to be allowed to, the same as in the page
+---@return boolean ok, string|nil why
+exports("spectate", function(playerId, code)
+    local ok, why = BattleStands.enter(id(playerId), BattleCode.read(code))
+    return ok, why
+end)
+
+---@return boolean ok, string|nil why
+exports("stopSpectating", function(playerId)
+    return BattleStands.exit(id(playerId))
+end)
+
+--@ The leader of a gang challenges another one, with the options of createRoom. a can be left out by whoever leads only one gang
+---@return integer|false id, string|nil why
+exports("sendChallenge", function(playerId, options)
+    if type(options) ~= "table" then
+        return false, "bad_room"
+    end
+    local sent, why = BattleChallenge.send(id(playerId), BattleRules.raw(options, Book.settings))
+    return sent or false, why
+end)
+
+---@return string|false code of the room that opened, string|nil why
+exports("acceptChallenge", function(playerId, challenge)
+    local code, why = BattleChallenge.accept(id(playerId), id(challenge))
+    return code or false, why
+end)
+
+---@return boolean ok, string|nil why
+exports("declineChallenge", function(playerId, challenge)
+    return BattleChallenge.decline(id(playerId), id(challenge))
+end)
+
+---@return boolean ok, string|nil why
+exports("withdrawChallenge", function(playerId, challenge)
+    return BattleChallenge.withdraw(id(playerId), id(challenge))
+end)
+
+---@param gang integer|nil only the ones of this gang
+---@return table[] { id, a, b, mode, arena, size, need, by, left }, left in seconds
+exports("getChallenges", function(gang)
+    return BattleChallenge.all(id(gang))
+end)
+
+--@ Prizes somebody won and does not have yet
+---@param identifier string
+---@return table[] { code, things = { { kind = 1 for an item and 2 for money, name, count }, ... }, made }
+exports("getPrizes", function(identifier)
+    return type(identifier) == "string" and BattleRewards.waits(identifier) or {}
+end)
+
+---@return string|nil code of the match somebody watches
+exports("getSpectated", function(playerId)
+    local show = BattleStands.of(id(playerId))
+    return show and show.code or nil
+end)
+
+---@return integer[] player ids of everybody who watches a match
+exports("getSpectators", function(code)
+    return BattleStands.viewers(BattleCode.read(code))
 end)
 
 --@ What the council can put right in a match that runs. raise, spawn, arm, remove, swap and bring are about a person,

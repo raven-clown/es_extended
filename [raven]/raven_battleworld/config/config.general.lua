@@ -46,8 +46,13 @@ Config.LogCategory = "battleworld"
 --@ Each kind of log on its own: false leaves it out, a color name is used by the logs of the core
 Config.Logs = {
     ["Room"] = "blue",
+    ["Challenge"] = "blue",
+    ["Schedule"] = "blue",
+    ["Schedule missed"] = "orange",
+    ["Kit weapon gone"] = "orange",
     ["Match started"] = "blue",
     ["Match over"] = "green",
+    ["Prize"] = "green",
     ["Match cancelled"] = "yellow",
     ["Match paused"] = "yellow",
     ["Match corrected"] = "orange",

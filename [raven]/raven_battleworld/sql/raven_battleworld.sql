@@ -225,6 +225,18 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_sums` (
     KEY `person` (`identifier`, `day`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_battleworld_schedule` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `at` INT UNSIGNED NOT NULL,
+    `terms` TEXT NOT NULL,
+    `names` TEXT NOT NULL,
+    `note` VARCHAR(100) NOT NULL DEFAULT '',
+    `by` VARCHAR(64) NOT NULL DEFAULT '',
+    `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `made` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS `raven_battleworld_fixes` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `match` INT UNSIGNED NOT NULL,
@@ -247,4 +259,19 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_fixes` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `match` (`match`, `turn`),
     KEY `step` (`step`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_battleworld_prizes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `match` INT UNSIGNED NOT NULL,
+    `code` CHAR(5) NOT NULL,
+    `identifier` VARCHAR(64) NOT NULL,
+    `things` TEXT NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    `made` INT UNSIGNED NOT NULL,
+    `given` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `match` (`match`, `identifier`),
+    KEY `person` (`identifier`, `made`),
+    KEY `state` (`state`, `made`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

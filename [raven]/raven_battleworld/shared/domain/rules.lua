@@ -99,12 +99,19 @@ function Rules.read(raw, settings, features)
         end
     end
     terms.revives = features.revive and terms.revives or 0
-    terms.weapons = raw.weapons == nil and room.weapons or within(raw.weapons, { least = 1, most = 2 })
+    terms.weapons = raw.weapons == nil and room.weapons or within(raw.weapons, { least = 1, most = #settings.kits > 0 and 3 or 2 })
+    if terms.weapons == 3 then
+        terms.kit = raw.kit == nil and 1 or within(raw.kit, { least = 1, most = #settings.kits })
+        if not terms.kit then
+            return nil, "bad_room"
+        end
+    end
     terms.locker = raw.locker == nil and room.locker or within(raw.locker, { least = 1, most = 4 })
     if not terms.weapons or not terms.locker then
         return nil, "bad_room"
     end
-    if not features.locker then
+    if not features.locker or terms.kit then
+        --@ Nothing of a kit goes into a vault
         terms.locker = 1
     elseif mode == Rules.MODE.open and terms.locker > 2 then
         --@ Nobody there stands for a gang
@@ -112,6 +119,7 @@ function Rules.read(raw, settings, features)
     end
     terms.auto, terms.call = flag(raw.auto, room.auto), features.call and mode ~= Rules.MODE.open and flag(raw.call, room.call) or false
     terms.friendly = features.friendly and flag(raw.friendly, room.friendly) or false
+    terms.spectate = features.spectate and flag(raw.spectate, settings.spectate.usual) or false
     terms.story = features.story and settings.story and mode == Rules.MODE.gangs and flag(raw.story, true) or false
 
     local points = settings.points.modes[mode]
@@ -132,7 +140,7 @@ function Rules.read(raw, settings, features)
     if not terms.limits then
         return nil, "bad_room"
     end
-    if not features.lock then
+    if not features.lock or terms.kit then
         for i in ipairs(terms.limits) do
             terms.limits[i] = Rules.FREE
         end
@@ -148,6 +156,52 @@ function Rules.read(raw, settings, features)
     return terms
 end
 
+local function place(list, value)
+    for i, entry in ipairs(list) do
+        if entry == value or type(entry) == "table" and entry.name == value then
+            return i
+        end
+    end
+    return value
+end
+
+--@ Names of a script or of the database become the numbers Rules.read takes
+---@param options table mode, arena, weapons, kit as names or numbers, limits { [weapon name] = most }
+---@return table
+function Rules.raw(options, settings)
+    local raw = {}
+    for key, value in pairs(options) do
+        raw[key] = value
+    end
+    raw.mode, raw.arena = place(Rules.MODES, raw.mode), place(settings.arenas, raw.arena)
+    raw.weapons, raw.kit = place(BattleSettings.WEAPONS, raw.weapons), place(settings.kits, raw.kit)
+    if type(raw.limits) == "table" then
+        local limits = {}
+        for i, weapon in ipairs(settings.weapons.list) do
+            limits[i] = raw.limits[weapon.name]
+        end
+        raw.limits = limits
+    end
+    return raw
+end
+
+--@ The other way round, so another order in the config changes nothing that was written down
+---@param terms table from Rules.read
+---@return table options
+function Rules.named(terms, settings)
+    local out = {}
+    for key, value in pairs(terms) do
+        out[key] = value
+    end
+    out.mode, out.arena = Rules.MODES[terms.mode], settings.arenas[terms.arena].name
+    out.weapons, out.kit = BattleSettings.WEAPONS[terms.weapons], terms.kit and settings.kits[terms.kit].name
+    out.limits = {}
+    for i, weapon in ipairs(settings.weapons.list) do
+        out.limits[weapon.name] = terms.limits[i]
+    end
+    return out
+end
+
 --@ Whether a match is worth other points than the config says
 function Rules.priced(terms, settings)
     local usual = settings.points.modes[terms.mode]
@@ -155,12 +209,15 @@ function Rules.priced(terms, settings)
 end
 
 --@ Whether a weapon is allowed at all
-function Rules.allowed(terms, weapons, code)
+function Rules.allowed(terms, settings, code)
+    if terms.kit then
+        return settings.kits[terms.kit].codes[code] == true
+    end
     local limit = terms.limits[code]
     if limit == 0 then
         return false
     end
-    return terms.weapons == 2 or weapons.kind(code) == BattleWeapons.KIND.melee
+    return terms.weapons == 2 or settings.weapons.kind(code) == BattleWeapons.KIND.melee
 end
 
 --@ The side somebody belongs to

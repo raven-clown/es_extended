@@ -82,7 +82,7 @@
     {/if}
     <footer>
       <Points {match} {L} />
-      <span class="keys">{#if match.phase === PHASE.final}{fill(L.back_in, clock(Math.ceil(left(match, time.now))))}{/if}<kbd>Space</kbd><b>{L.close_summary}</b></span>
+      <span class="keys">{#if match.phase === PHASE.final && match.place > 0}{fill(L.back_in, clock(Math.ceil(left(match, time.now))))}{/if}<kbd>Space</kbd><b>{L.close_summary}</b></span>
     </footer>
   </div>
 </div>
