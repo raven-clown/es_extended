@@ -16,7 +16,12 @@ Fights between two sides that run by themselves: a room, two bases, rounds with 
 - Council mode: flying through a match unseen, and putting it right while it runs, from health to the score
 - A chat for the own side and one for the council, which takes reports, answers and goes there
 - The best player and small awards, rank points and points of a story in raven_gangsystem
-- Every match, kill and weapon is in the database, also what each player did on each day
+- The best moment of a match, played again with copies of the people who were there
+- A history of every match with its rounds, its people and what they fought with. The council can put a result right afterwards
+- Rankings of gangs, players and weapons, for a day, a month, a season or for ever, for each kind of match and each arena
+- A page for each player: how they compare with everybody else, a line of their last matches, each weapon, whom they meet most
+- One line about the result for the members of both gangs, or for everybody
+- Other scripts read all of these numbers and add points and numbers of their own
 - Every part can be turned off
 - Exports, events and hooks for other scripts, and logs
 
@@ -101,6 +106,16 @@ A weapon counts as lost when it goes missing during a round, whatever is put awa
 
 The score, a round again, a substitute, taking somebody out and cancelling need a reason. Both sides read what was done, and the match keeps it with the name.
 
+## Afterwards
+
+The window has a page for the rankings, one for the history and one for the own numbers. A click on somebody opens their page, a click on a match all of it.
+
+Every match is added to the sums of its day, its month and for ever while it is written, so a ranking never has to go through old matches. A ranking is asked for once and then remembered for a minute, however many people look at it. Somebody is in the ranking of players after five matches.
+
+A result can be put right in the history, with a reason, by the council and by nobody who played in it. Winner, rank points, the story, and the numbers of everybody move by the difference. That difference is written down before it is paid, so it is paid once, also after a crash. The page of the match keeps the old score, the reason and the name.
+
+The best moment is the most that somebody did within eight seconds: kills, getting people up, the kill that ended a round, being the last one of a side. The server writes down where people were while they fight, and only people near that moment are in it. `Config.Play.again = false` shows the player in a pose with the order of what they did.
+
 ## Config
 
 | File | What is in it |
@@ -110,11 +125,12 @@ The score, a round again, a substitute, taking somebody out and cancelling need 
 | `config.room.lua` | What a new room starts with and how far it can be changed, the breaks, points and stories |
 | `config.match.lua` | Rounds, the ring, what counts as a kill, getting up, the locker, the best player, awards, buffs, what is seen of the other side |
 | `config.council.lua` | Council mode, putting a match right, the chat and reports |
+| `config.history.lua` | The history, the rankings, the page of a player, the best moment, the line about the result, what other scripts add |
 | `config.weapons.lua` | The weapons with their limits |
 | `config.arenas.lua` | The arenas |
 | `config.screen.lua` | The look, sizes, places, keys, colours, sounds |
 | `config.locale.lua` | Every text |
-| `config.database.lua` | Every query |
+| `config.database.lua`, `config.database.history.lua` | Every query |
 | `config.events.lua` | Event names of your framework, and the events for other scripts |
 | `functions/` | Hooks, notifications, and how the framework, the gangs, the medics, the bag and the vaults are asked |
 
@@ -153,11 +169,38 @@ On the server. What changes something answers `false` and why when it did not wo
 | `setBuff(player, name, seconds)` | A name of `Config.Buffs` |
 | `clearBuff(player, name)` | |
 
+These read what is written down. `player` is a player id or an identifier, so nobody has to be online. `period` is `"day"`, `"month"`, `"season"` or `"ever"`, and for ever without one. They answer `nil` when the database does not.
+
+| Export | |
+| --- | --- |
+| `getStats(player, period)` | `{ matches, wins, losses, rate, kills, deaths, assists, kda, revives, revived, damage, rounds, first, clutch, mvps, best, heads, points, extra }` |
+| `getAverages(player, period)` | For one round `{ kills, damage, assists, revives, survived, first }` |
+| `getWeapon(player, weapon, period)` | `{ weapon, kills, rounds, deaths, damage, heads, matches, share }`, or a list of all without a weapon |
+| `getWeaponRanking(weapon, period, limit)` | Who kills most with it |
+| `getRanking(kind, period, limit)` | `"gangs"`, or players by `"points"`, `"kda"`, `"kills"`, `"rate"`, `"revives"`, `"mvps"` or a number of your own |
+| `getMatch(code)` | One match that is over, with its rounds and people |
+| `getMatches(player, limit)` | Their last matches, 50 at most |
+| `amendMatch(code, scoreA, scoreB, reason)` | Puts a result right that is over |
+
+And these add something. Give a `ref` that is different for each thing you count: the same one again answers `true, "counted"` and adds nothing.
+
+| Export | |
+| --- | --- |
+| `addPoints(player, amount, reason, ref)`, `removePoints(...)` | Points of your script. They are kept apart from those of matches, and count in the ranking by points unless `Config.Ranking.extra` is off |
+| `addGangPoints(gangId, amount, reason, ref)` | Rank points in raven_gangsystem |
+| `registerStat(name, label)` | A number of your own on the page of every player, and one more way to sort them. Call it each time your script starts |
+| `addStat(player, name, amount, ref)` | Adds to it, below 0 takes away |
+
+```lua
+exports.raven_battleworld:registerStat("flags", "Flags")
+exports.raven_battleworld:addStat(source, "flags", 1, "flags:" .. eventId .. ":" .. source)
+```
+
 ```lua
 local code, why = exports.raven_battleworld:createRoom({ mode = "gangs", a = 3, b = 7, arena = "airport", size = 10, limits = { WEAPON_WRENCH = 3, WEAPON_BAT = 5 } })
 ```
 
-On the client: `isInMatch()`, `getMatch()`, `getCouncil()`, `open()`, `close()` and `setLook(look)`.
+On the client: `isInMatch()`, `getMatch()`, `getCouncil()`, `open(view)`, `close()` and `setLook(look)`. `view` is `"rooms"`, `"ranking"`, `"history"` or `"person"`.
 
 ### Events
 
@@ -176,12 +219,13 @@ On the server. `side` is 1 or 2, 0 is nobody.
 | `raven_battleworld:council` | `playerId, code, on` |
 | `raven_battleworld:reported` | `playerId, code, id, text` |
 | `raven_battleworld:corrected` | `code, name, by, playerId, reason` |
+| `raven_battleworld:amended` | `code, scoreA, scoreB, by, reason`, a match that is over |
 | `raven_battleworld:entered` | `playerId, code, side` |
 | `raven_battleworld:left` | `playerId, code` |
 
 ### Hooks
 
-In `config/functions/`. On the server `CanOpen`, `WillCreate` and `CanJoin` can refuse and say why, `IsCouncil` answers who belongs to the council, and `Created`, `Entered`, `Left`, `Started`, `Died`, `RoundOver`, `Over`, `Cancelled`, `Watching`, `Reported` and `Corrected` tell what happened. On the client `CanOpen` can refuse, `Entered`, `Left`, `BigScreen` and `RoundOver` tell what happened, and `Notify`, `ShowText` and `HideText` do the work.
+In `config/functions/`. On the server `CanOpen`, `WillCreate`, `CanJoin` and `WillAmend` can refuse and say why, `IsCouncil` answers who belongs to the council, and `Created`, `Entered`, `Left`, `Started`, `Died`, `RoundOver`, `Over`, `Cancelled`, `Watching`, `Reported`, `Corrected` and `Amended` tell what happened. On the client `CanOpen` can refuse, `Entered`, `Left`, `BigScreen` and `RoundOver` tell what happened, and `Notify`, `ShowText` and `HideText` do the work.
 
 ## Tests
 
@@ -191,4 +235,4 @@ node ../unit/run.js "[raven]/raven_battleworld/tests/match_test.lua"
 cd "../../[raven]/raven_battleworld/web" && npm install && node --test
 ```
 
-`load_test.lua` has 60 people in one match while 2,000 are on the server. `npm run dev` in `web/` shows the page in a browser with made up data: `?screen=base`, `round`, `fight`, `field`, `win`, `lose`, `draw`, `winner`, `victory` or `summary` with `&size=30` and `&look=slant`, `?screen=fight&watch` for council mode, `&chat=council` for the chat, and `?window=rooms`, `create`, `limits` or `lobby`. `npm run build` writes `html/`.
+`load_test.lua` has 60 people in one match while 2,000 are on the server. `npm run dev` in `web/` shows the page in a browser with made up data: `?screen=base`, `round`, `fight`, `field`, `win`, `lose`, `draw`, `winner`, `victory` or `summary` with `&size=30` and `&look=slant`, `?screen=fight&watch` for council mode, `&chat=council` for the chat, `?screen=play&play` for the best moment, and `?window=rooms`, `create`, `limits`, `lobby`, `ranking`, `history` or `person`. `npm run build` writes `html/`.

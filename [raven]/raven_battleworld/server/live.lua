@@ -7,6 +7,9 @@ local Live, Book, State, Wire = BattleLive, BattleBook, BattleState, BattleWire
 local features <const>, settings <const> = Book.features, Book.settings
 local enemies <const> = settings.enemies
 
+--@ Bytes a second
+local LATENT <const> = 40000
+
 --@ { [playerId] = { [place] = version } } of everybody who holds the key of the table
 local lookers = {}
 
@@ -244,7 +247,16 @@ function Live.finale(room, person)
     TriggerClientEvent("raven_battleworld:final", person.id, {
         winner = room.flow.winner, walkover = room.flow.walkover, a = room.flow.score[1], b = room.flow.score[2], people = rows, rounds = rounds, ranked = worth.ranked, pointsA = worth.a,
         pointsB = worth.b, story = worth.story > 0 and { story.name, story.scoreA, story.scoreB, worth.storyA, worth.storyB } or nil, seconds = finale.seconds,
+        play = finale.play and finale.play.seconds or nil,
     })
+end
+
+--@ The best moment is a few kilobytes and has time until the big screens are over, so it does not go all at once
+---@param play table from BattleReplay.best
+function Live.play(room, play)
+    for _, person in ipairs(State.present(room)) do
+        TriggerLatentClientEvent("raven_battleworld:play", person.id, LATENT, play)
+    end
 end
 
 function Live.leave(playerId)

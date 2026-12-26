@@ -48,6 +48,16 @@
 --@ story       points of a story the two gangs have in raven_gangsystem
 --@ mvp         the best player of a match
 --@ awards      small awards in the summary
+--@ play        the best moment of a match, played again before the summary
+--@ announce    one line about the result for people who were not in it
+--@
+--@ What stays
+--@ history     every match that was played, with its rounds and people
+--@             results is on its own: the council puts the result of a match right. Needs history
+--@ ranking     rankings in the window
+--@             gangs, players, weapons     each one on its own
+--@ stats       a page with the numbers of one person
+--@ extra       other scripts add points and numbers of their own
 
 Config.Features = {
     gangs = true,
@@ -92,4 +102,12 @@ Config.Features = {
     story = true,
     mvp = true,
     awards = true,
+    play = true,
+    announce = true,
+
+    history = true,
+    results = true,
+    ranking = { gangs = true, players = true, weapons = true },
+    stats = true,
+    extra = true,
 }

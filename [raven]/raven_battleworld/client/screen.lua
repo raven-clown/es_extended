@@ -2,7 +2,7 @@ BattleScreen = {}
 
 --@ The page. It gets everything it can not know by itself once, when it is ready, and only changes afterwards. Its clocks run by themselves
 
-local Screen, Wire = BattleScreen, BattleWire
+local Screen, Wire, Boards = BattleScreen, BattleWire, BattleBoards
 
 local function quiet()
 end
@@ -98,6 +98,7 @@ function Screen.config()
         bar = part(Config.Bar, { top = 16, scale = 1.0, hurry = 10 }), feed = part(Config.Feed, { side = "right", top = 112, edge = 30, scale = 1.0, rows = 4, seconds = 6 }),
         reports = settings.reports, correct = settings.correct, logs = Wire.LOG, to = Wire.TO,
         buffBar = part(Config.BuffBar, { bottom = 44, scale = 1.0 }), actions = Wire.DO, keys = BattleKeys.labels(),
+        memory = { period = Boards.PERIODS[settings.memory.ranking.period], sort = Boards.SORTS[settings.memory.ranking.sort] },
     }
 end
 

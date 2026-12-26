@@ -48,7 +48,7 @@ Wire.HAND = { most = 1, banned = 2 }
 --@ What a line of the log is about. From raise on it is what the council put right, and what raven_battleworld:fix asks for
 Wire.LOG = {
     weapon = 1, pause = 2, resume = 3, cancel = 4, enter = 5, exit = 6, stuck = 7, raise = 8, spawn = 9, arm = 10, remove = 11, swap = 12, bring = 13, time = 14, score = 15, replay = 16,
-    limits = 17,
+    limits = 17, amend = 18,
 }
 Wire.LOGS = {}
 for name, code in pairs(Wire.LOG) do
@@ -60,6 +60,34 @@ Wire.TO = { side = 1, council = 2 }
 
 --@ What somebody asked the council. age in ms, by is who took it, mine is true for that one, here while the one who asked is in the match
 Wire.report = RavenRow.new({ "id", "code", "place", "side", "name", "round", "text", "age", "by", "mine", "here" })
+
+--@ What the window asks for with raven_battleworld:find
+Wire.FIND = { history = 1, match = 2, gangs = 3, players = 4, weapons = 5, weapon = 6, person = 7 }
+Wire.FINDS = {}
+for name, code in pairs(Wire.FIND) do
+    Wire.FINDS[code] = name
+end
+
+--@ A match that is over. a and b are Wire.side, side is the own one in the list of a person
+Wire.past = RavenRow.new({ "code", "mode", "arena", "size", "a", "b", "scoreA", "scoreB", "winner", "ended", "side", "id" })
+
+--@ Somebody in the detail of a match. arms are { weapon, kills }
+Wire.played = RavenRow.new({ "number", "side", "name", "kills", "deaths", "assists", "revives", "mvp", "arms" })
+
+--@ A line of the ranking of players. number is who it is, more what other scripts added, value the number the ranking is sorted by when it is one of theirs
+Wire.ranked = RavenRow.new({ "number", "name", "gang", "matches", "wins", "losses", "kills", "deaths", "assists", "revives", "mvps", "points", "more", "weapon", "value" })
+
+--@ A line of the ranking of gangs
+Wire.gang = RavenRow.new({ "gang", "matches", "wins", "losses", "points" })
+
+--@ Who kills most with a weapon. all are the kills with every weapon
+Wire.user = RavenRow.new({ "number", "name", "gang", "kills", "all", "rounds", "deaths" })
+
+--@ A match in the line of a person
+Wire.point = RavenRow.new({ "code", "arena", "other", "won", "scoreA", "scoreB", "kills", "deaths", "assists", "damage", "mvp", "ended", "arms" })
+
+--@ A weapon of a person
+Wire.arm = RavenRow.new({ "weapon", "kills", "rounds", "damage", "deaths", "heads" })
 
 --@ The weapon in a hand together with the place of its owner, 0 is none
 function Wire.hand(place, code)

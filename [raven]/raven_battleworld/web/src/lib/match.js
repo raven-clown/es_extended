@@ -122,6 +122,7 @@ export function steps(final, features, finale) {
   if (!final.walkover) {
     if (features.winner && finale.winner > 0) out.push(["winner", finale.winner]);
     if (features.victory && finale.victory > 0) out.push(["victory", finale.victory]);
+    if (features.play && final.play > 0) out.push(["play", final.play]);
   }
   if (features.summary) out.push(["summary", 0]);
   return out;

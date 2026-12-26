@@ -8,6 +8,9 @@ local Window, Screen, Keys, Wire = BattleWindow, BattleScreen, BattleKeys, Battl
 local open, asked = false, false
 --@ { code } of the card, and report when somebody needs the council
 local offer = nil
+--@ The page an export asked for
+local wanted = nil
+local VIEWS <const> = { rooms = true, ranking = Screen.features.ranking, history = Screen.features.history, person = Screen.features.stats }
 
 local function ask(name, ...)
     TriggerServerEvent("raven_battleworld:do", Wire.DO[name], ...)
@@ -20,8 +23,12 @@ function Window.isOpen()
     return open
 end
 
+---@param view string|nil "rooms", "ranking", "history" or "person" for the own page
 ---@return boolean asked the server has the last word
-function Window.open()
+function Window.open(view)
+    if view ~= nil and not VIEWS[view] then
+        return false
+    end
     if open or asked or BattleHere.seen() or IsPauseMenuActive() or not Config.FrameworkLoaded() then
         return false
     end
@@ -32,7 +39,7 @@ function Window.open()
         end
         return false
     end
-    asked = true
+    asked, wanted = true, view
     SetTimeout(3000, function()
         asked = false
     end)
@@ -71,8 +78,8 @@ RegisterNetEvent("raven_battleworld:window", function(data)
         TriggerServerEvent("raven_battleworld:shut")
         return
     end
-    data.rooms = roomsOf(data.rooms)
-    open = true
+    data.rooms, data.view = roomsOf(data.rooms), wanted
+    open, wanted = true, nil
     SetNuiFocus(true, true)
     Screen.send("window", data)
 end)

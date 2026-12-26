@@ -11,7 +11,7 @@
   const id = `badge${(next += 1)}`;
   let broken = $state(null);
   const logo = $derived(side.logo && side.logo !== broken ? logoOf(side.logo) : null);
-  const text = $derived(lettersOf(side));
+  const text = $derived(side.bare ? "" : lettersOf(side));
   const color = $derived(tone ?? side.color ?? "#7d879c");
 </script>
 
