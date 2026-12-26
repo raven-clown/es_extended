@@ -21,6 +21,7 @@ local LINES <const> = { scripts = number(cfg.Scripts, 60, 5, 500), names = numbe
 local PEOPLE <const> = number(cfg.People, 25, 5, 200)
 local TOP <const> = number(counting.Top, 20, 1, 200)
 local PAGE <const> = number(counting.PageRows, 200, 10, 1000)
+local STEP <const> = 50
 local HOUR <const> = 3600
 local DAY <const> = 86400
 local KEEP_MS <const> = 20000
@@ -113,6 +114,9 @@ function Economy.count()
                 after = r.key
                 found:add(place.name, keyOf(place, r),
                     { items = decode(r.items), accounts = place.as and { [place.as] = tonumber(r.money) } or decode(r.accounts), weapons = decode(r.weapons) })
+                if i % STEP == 0 then
+                    Wait(0)
+                end
             end
             if #(rows or {}) < PAGE then
                 break

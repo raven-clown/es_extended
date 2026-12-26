@@ -793,6 +793,39 @@ test("an_invitation_needs_a_yes_and_is_checked_again", function()
     eq({ act(4, "invite", id, 3) }, { nil, "no_gang" })
 end)
 
+test("a_no_is_forgotten_once_it_does_not_count_any_more", function()
+    boot(PEOPLE())
+    local id = found(1)
+    act(1, "invite", id, 3)
+    act(3, "answer", false)
+    world.ms = world.ms + 60000
+    eq({ act(1, "invite", id, 2) }, { true })
+    act(2, "answer", false)
+    local kept, seen = nil, {}
+    local function dig(value)
+        if seen[value] then return end
+        seen[value] = true
+        if type(value) == "table" then
+            for _, inner in pairs(value) do
+                if type(inner) == "function" or type(inner) == "table" then dig(inner) end
+            end
+            return
+        end
+        for i = 1, debug.getinfo(value, "u").nups do
+            local name, inner = debug.getupvalue(value, i)
+            if name == "refused" then
+                kept = inner
+            elseif type(inner) == "function" or type(inner) == "table" and name == "ACT" or name == "list" then
+                dig(inner)
+            end
+        end
+    end
+    dig(world.events["raven_gangsystem:act"])
+    local count = 0
+    for _ in pairs(kept) do count = count + 1 end
+    eq(count, 1)
+end)
+
 test("an_invitation_dies_with_the_right_of_who_sent_it", function()
     boot(PEOPLE())
     local id = found(1)

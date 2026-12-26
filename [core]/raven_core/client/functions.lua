@@ -518,6 +518,16 @@ function ESX.UI.ShowInventoryItemNotification(add, item, count, name)
     })
 end
 
+local WAIT_MS <const> = 10000
+
+--@ Far away or deleted, there is never any
+local function awaitCollision(entity)
+    local till = GetGameTimer() + WAIT_MS
+    while DoesEntityExist(entity) and not HasCollisionLoadedAroundEntity(entity) and GetGameTimer() < till do
+        Wait(0)
+    end
+end
+
 ---@param ped integer The ped to get the mugshot of
 ---@param transparent? boolean Whether the mugshot should be transparent
 function ESX.Game.GetPedMugshot(ped, transparent)
@@ -526,7 +536,13 @@ function ESX.Game.GetPedMugshot(ped, transparent)
     end
     local mugshot = transparent and RegisterPedheadshotTransparent(ped) or RegisterPedheadshot(ped)
 
+    --@ The game has 32 places for them. Without a free one it is never ready
+    local till = GetGameTimer() + WAIT_MS
     while not IsPedheadshotReady(mugshot) do
+        if GetGameTimer() > till then
+            UnregisterPedheadshot(mugshot)
+            return
+        end
         Wait(0)
     end
 
@@ -540,9 +556,7 @@ function ESX.Game.Teleport(entity, coords, cb)
 
     if DoesEntityExist(entity) then
         RequestCollisionAtCoord(coords.x, coords.y, coords.z)
-        while not HasCollisionLoadedAroundEntity(entity) do
-            Wait(0)
-        end
+        awaitCollision(entity)
 
         SetEntityCoords(entity, coords.x, coords.y, coords.z, false, false, false, false)
         SetEntityHeading(entity, coords.w or coords.heading or 0.0)
@@ -561,7 +575,9 @@ end
 function ESX.Game.SpawnObject(object, coords, cb, networked)
     local model = type(object) == "number" and object or joaat(object)
 
-    ESX.Streaming.RequestModel(model)
+    if not ESX.Streaming.RequestModel(model) then
+        return
+    end
 
 	local obj = CreateObject(model, coords.x, coords.y, coords.z, networked == nil or networked, false, true)
 	return cb and cb(obj) or obj
@@ -639,8 +655,13 @@ function ESX.Game.SpawnVehicle(vehicleModel, coords, heading, cb, networked)
         SetVehRadioStation(vehicle, "OFF")
 
         RequestCollisionAtCoord(vector.x, vector.y, vector.z)
-        while not HasCollisionLoadedAroundEntity(vehicle) do
-            Wait(0)
+        awaitCollision(vehicle)
+        if not DoesEntityExist(vehicle) then
+            local why = ("The vehicle ^5%s^7 was gone before it was ready"):format(model)
+            if promise then
+                return promise:reject(why)
+            end
+            error(why)
         end
 
         if promise then
