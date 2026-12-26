@@ -136,7 +136,7 @@ end
 
 function W.fresh()
     W.users, W.downs, W.cases, W.bills, W.bank, W.refs = {}, {}, {}, {}, {}, {}
-    W.crew, W.days, W.marked = {}, {}, {}
+    W.crew, W.days, W.marked, W.kvp = {}, {}, {}, {}
     W.steps, W.crashAt, W.failAt, W.failHow, W.down, W.dead = 0, nil, nil, nil, nil, nil
     W.errors, W.players, W.leaving, W.gangs, W.gone = {}, {}, {}, {}, {}
     W.state = { raven_billing = "started", raven_banking = "started", raven_gangsystem = "started" }
@@ -374,7 +374,10 @@ function Billing:create(target, options)
         if W.noAgency then
             return false
         end
-        W.bills[#W.bills + 1] = { to = target, amount = options.amount, ref = options.ref, agency = options.agency, reason = options.reason }
+        W.bills[#W.bills + 1] = { to = target, amount = options.amount, ref = options.ref, agency = options.agency, reason = options.reason, paid = 0, state = "open" }
+        if W.written then
+            W.written(#W.bills)
+        end
         return #W.bills
     end)
     if not ok then
@@ -383,6 +386,46 @@ function Billing:create(target, options)
         return false, "no_agency"
     end
     return true, number
+end
+
+function Billing:getBill(number)
+    W.asked = (W.asked or 0) + 1
+    Wait(1)
+    if W.billsAway then
+        return false, "not_ready"
+    end
+    local bill = W.bills[number]
+    local shown = bill and { id = number, agency = bill.agency, amount = bill.amount, paid = bill.paid, state = bill.state } or nil
+    Wait(W.slow or 0)
+    return shown
+end
+
+--@ Something happens to a bill in raven_billing. quiet means raven_ambulance does not hear of it
+function W.bill(number, paid, state, quiet)
+    local bill = W.bills[number]
+    bill.paid, bill.state = paid, state or bill.state
+    if not quiet then
+        W.fire("raven_billing:" .. (bill.state == "cancelled" and "cancelled" or "paid"), { id = number, agency = bill.agency, amount = bill.amount, paid = paid, state = bill.state })
+    end
+end
+
+function SetResourceKvp(key, value)
+    W.kvp[key] = value
+end
+function DeleteResourceKvp(key)
+    W.kvp[key] = nil
+end
+function StartFindKvp(prefix)
+    local keys = {}
+    for key in pairs(W.kvp) do
+        keys[#keys + 1] = key:sub(1, #prefix) == prefix and key or nil
+    end
+    return keys
+end
+function FindKvp(keys)
+    return table.remove(keys)
+end
+function EndFindKvp()
 end
 
 function Banking:add(account, amount, options)
@@ -637,7 +680,7 @@ local function database()
                     row[key] = value
                 end
             end
-            row.paid, row.bill, row.crew = 0, 0, nil
+            row.paid, row.bill, row.crew, row.changed = 0, 0, nil, case.changed or case.ended
             W.cases[case.id], W.crew[case.id] = row, {}
             for i, member in ipairs(case.crew or {}) do
                 W.crew[case.id][i] = { medic = member.medic, name = member.name, role = member.role, taken = member.taken, arrived = member.arrived, counts = member.counts }
@@ -732,6 +775,30 @@ local function database()
             return rows
         end)
     end
+    function Config.DatabaseWork(since, to)
+        return step(function()
+            local rows = {}
+            for id, case in pairs(W.cases) do
+                for _, member in ipairs(case.changed >= since and case.changed < to and W.crew[id] or {}) do
+                    if member.medic ~= case.patient and (member.arrived > 0 or member.medic == case.medic) then
+                        rows[#rows + 1] = {
+                            id = id, about = case.patient, at = case.ended, paid = case.step == 0 and case.paid or 0, member = member.medic, name = member.name, counts = member.counts and true or false,
+                            taken = member.taken, arrived = member.arrived, role = member.role,
+                        }
+                    end
+                end
+            end
+            table.sort(rows, function(a, b)
+                for _, field in ipairs({ "id", "role", "taken", "member" }) do
+                    if a[field] ~= b[field] then
+                        return a[field] < b[field]
+                    end
+                end
+                return false
+            end)
+            return rows
+        end)
+    end
     function Config.DatabaseDuty(day, medic)
         local row = step(function()
             return copy(W.days[day .. " " .. medic]) or { duty = 0, skips = 0 }
@@ -778,19 +845,26 @@ local function database()
             insert(case, again)
         end)
     end
-    function Config.DatabaseFee(id, from, to, paid, bill)
+    function Config.DatabaseFee(id, from, to, paid, bill, now)
         return step(function()
             local row = W.cases[id]
             if not row or row.step ~= from then
                 return false
             end
-            row.step, row.paid, row.bill = to, paid, bill
+            row.step, row.paid, row.bill, row.changed = to, paid, bill, math.max(row.changed, now or 0)
             return true
         end)
     end
     function Config.DatabaseFeeOf(id)
         return step(function()
             return copy(W.cases[id])
+        end)
+    end
+    function Config.DatabaseTouch(id, now)
+        step(function()
+            if W.cases[id] then
+                W.cases[id].changed = math.max(W.cases[id].changed, now)
+            end
         end)
     end
     function Config.DatabaseFeesOpen()
@@ -804,12 +878,28 @@ local function database()
             return out
         end)
     end
-    function Config.DatabaseBill(bill, fee, paid)
-        for _, row in pairs(W.cases) do
-            if row.bill == bill then
-                row.fee, row.paid = fee, paid
+    function Config.DatabaseBill(bill, fee, paid, now)
+        step(function()
+            for _, row in pairs(W.cases) do
+                if row.bill == bill then
+                    row.fee, row.paid, row.changed = fee, paid, math.max(row.changed, now or 0)
+                end
             end
-        end
+        end)
+    end
+    function Config.DatabaseBills(after, since, limit)
+        return step(function()
+            local rows = {}
+            for id, row in pairs(W.cases) do
+                if id > after and row.bill > 0 and (row.ended >= since or row.paid < row.fee) then
+                    rows[#rows + 1] = { id = id, bill = row.bill, fee = row.fee, paid = row.paid }
+                end
+            end
+            table.sort(rows, function(a, b)
+                return a.id < b.id
+            end)
+            return table.move(rows, 1, math.min(#rows, limit), 1, {})
+        end)
     end
     function Config.DatabaseClean()
         W.cleaned = (W.cleaned or 0) + 1
