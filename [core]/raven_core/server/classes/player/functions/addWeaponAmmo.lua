@@ -7,6 +7,7 @@ return function(self, weaponName, ammoCount)
     end
 
     weapon.ammo = math.min((tonumber(weapon.ammo) or 0) + ammoCount, Config.MaxAmmo or 9999)
+    Core.MarkPlayerDirty(self.source)
     SetPedAmmo(GetPlayerPed(self.source), joaat(weaponName), weapon.ammo)
 
     return true

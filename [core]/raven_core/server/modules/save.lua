@@ -1,6 +1,8 @@
 local SAVE_QUERY <const> = "UPDATE `users` SET `accounts` = ?, `job` = ?, `job_grade` = ?, `group` = ?, `position` = ?, `inventory` = ?, `loadout` = ?, `metadata` = ? WHERE `identifier` = ?"
 local BATCH_SIZE <const> = 25
 local BATCH_INTERVAL <const> = 50
+--@ So many players are saved together at most. The rest of a long chain is saved in its own time
+local TOGETHER <const> = 16
 
 local lastSaved = setmetatable({}, { __mode = "k" })
 local saving = setmetatable({}, { __mode = "k" })
@@ -124,8 +126,8 @@ local function buildParameters(xPlayer)
     return parameters, fingerprint
 end
 
----Something went from one player to the other: whoever is saved first takes the other one along,
----so the database never has it with both of them for longer than one write takes.
+---Something went from one player to the other: whoever is saved first takes the other one along.
+---Both writes are sent at the same time. They are two writes, one of them can still fail and is tried again.
 ---@param playerId number
 ---@param otherId number
 function Core.SaveTogether(playerId, otherId)
@@ -138,6 +140,42 @@ function Core.SaveTogether(playerId, otherId)
     linked[one] = linked[one] or {}
     linked[other] = linked[other] or {}
     linked[one][other], linked[other][one] = true, true
+end
+
+---@return table[] group the player, and who has to be saved with them
+local function takeGroup(xPlayer)
+    local group, inside = { xPlayer }, { [xPlayer] = true }
+    local i = 1
+
+    while group[i] do
+        for other in pairs(linked[group[i]] or {}) do
+            if not inside[other] and #group < TOGETHER and isCurrent(other) and dirty[other.source] then
+                group[#group + 1], inside[other] = other, true
+            end
+        end
+
+        i = i + 1
+    end
+
+    for _, member in ipairs(group) do
+        local others = linked[member] or {}
+
+        for other in pairs(others) do
+            if inside[other] or not isCurrent(other) or not dirty[other.source] then
+                others[other] = nil
+
+                if linked[other] then
+                    linked[other][member] = nil
+                end
+            end
+        end
+
+        if not next(others) then
+            linked[member] = nil
+        end
+    end
+
+    return group
 end
 
 local function savePlayer(xPlayer, cb, force)
@@ -215,32 +253,61 @@ end
 ---@param xPlayer table
 ---@param cb? fun(success: boolean)
 ---@param force? boolean write even when nothing changed since the last save
+---@return number players how many were saved with this call
 function Core.SavePlayer(xPlayer, cb, force)
     if not xPlayer then
-        return cb and cb(true)
-    end
-
-    local others = not saving[xPlayer] and linked[xPlayer]
-
-    if not others then
-        return savePlayer(xPlayer, cb, force)
-    end
-
-    linked[xPlayer] = nil
-
-    for other in pairs(others) do
-        if linked[other] then
-            linked[other][xPlayer] = nil
+        if cb then
+            cb(true)
         end
+
+        return 0
     end
+
+    if saving[xPlayer] or not linked[xPlayer] then
+        savePlayer(xPlayer, cb, force)
+        return 1
+    end
+
+    local group <const> = takeGroup(xPlayer)
 
     savePlayer(xPlayer, cb, force)
 
-    for other in pairs(others) do
-        if isCurrent(other) and dirty[other.source] then
-            Core.SavePlayer(other)
+    for i = 2, #group do
+        local ok, err = pcall(savePlayer, group[i])
+
+        if not ok then
+            Console.each("error", "character", "could not save %s: %s", group[i].identifier, tostring(err))
         end
     end
+
+    return #group
+end
+
+---@return table[] players everybody, those who have to be saved together next to each other
+local function everybody()
+    local players, listed = {}, {}
+    local i = 1
+
+    local function add(xPlayer)
+        if not listed[xPlayer] and isCurrent(xPlayer) then
+            players[#players + 1], listed[xPlayer] = xPlayer, true
+        end
+    end
+
+    for _, xPlayer in pairs(ESX.Players) do
+        add(xPlayer)
+
+        while players[i] do
+            for other in pairs(linked[players[i]] or {}) do
+                add(other)
+            end
+
+            linked[players[i]] = nil
+            i = i + 1
+        end
+    end
+
+    return players
 end
 
 ---@param cb? fun(success: boolean)
@@ -250,11 +317,7 @@ function Core.SavePlayers(cb, force)
         return cb and cb(false)
     end
 
-    local players = {}
-    for _, xPlayer in pairs(ESX.Players) do
-        players[#players + 1] = xPlayer
-    end
-
+    local players <const> = everybody()
     local total <const> = #players
     if total == 0 then
         return cb and cb(true)
@@ -360,8 +423,13 @@ if quickEnabled then
                     local xPlayer = ESX.Players[playerId]
 
                     if xPlayer and not xPlayer.dropping then
-                        Core.SavePlayer(xPlayer)
-                        written = written + 1
+                        local ok, saved = pcall(Core.SavePlayer, xPlayer)
+
+                        if not ok then
+                            Console.each("error", "character", "could not save %s: %s", xPlayer.identifier, tostring(saved))
+                        end
+
+                        written = written + (ok and saved or 1)
                     else
                         dirty[playerId] = nil
                     end

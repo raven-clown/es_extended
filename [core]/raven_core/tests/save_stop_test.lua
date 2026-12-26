@@ -122,3 +122,71 @@ test("somebody_who_left_or_was_saved_already_is_not_saved_again", function()
     Core.SavePlayer(ESX.Players[1], nil, true)
     eq(#sent, 2)
 end)
+
+test("a_long_chain_of_gives_is_not_one_big_write", function()
+    local pass = quick()
+    for id = 1, 1000 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    for id = 1, 999 do
+        Core.SaveTogether(id, id + 1)
+    end
+    pass(5000)
+    eq(#sent >= 100 and #sent < 120, true)
+    for _ = 1, 10 do
+        pass(5000)
+    end
+    eq(#sent, 1000)
+end)
+
+test("an_error_of_the_other_one_is_not_told_as_an_error_of_the_first", function()
+    quick()
+    local errors, answers = {}, {}
+    Console = setmetatable({ each = function(_, _, _, identifier) errors[#errors + 1] = identifier end }, { __index = function() return function() end end })
+    for id = 1, 3 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    ESX.Players[2].getInventory = function() error("odd", 0) end
+    Core.SaveTogether(1, 2)
+    Core.SavePlayer(ESX.Players[1], function(ok) answers[#answers + 1] = ok end, true)
+    eq({ answers, errors, sent }, { { true }, { "char1:2" }, { "char1:1" } })
+    Core.SaveTogether(1, 2)
+    Core.SaveTogether(2, 3)
+    local done = 0
+    Core.SavePlayers(function() done = done + 1 end, true)
+    eq({ done, #sent }, { 1, 3 })
+end)
+
+test("one_player_who_can_not_be_saved_does_not_stop_the_others", function()
+    local pass = quick()
+    for id = 1, 2 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    ESX.Players[1].getInventory = function() error("odd", 0) end
+    pass(5000)
+    eq(sent, { "char1:2" })
+end)
+
+test("when_everybody_is_saved_those_who_belong_together_go_in_the_same_batch", function()
+    quick()
+    for id = 1, 200 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    for id = 1, 100 do
+        Core.SaveTogether(id, id + 100)
+    end
+    Core.SavePlayers(nil, true)
+    eq(#sent, 25)
+    local seen, apart = {}, 0
+    for _, identifier in ipairs(sent) do
+        seen[tonumber(identifier:match("%d+$"))] = true
+    end
+    for id = 1, 100 do
+        apart = apart + ((seen[id] or false) ~= (seen[id + 100] or false) and 1 or 0)
+    end
+    eq(apart <= 1, true)
+end)

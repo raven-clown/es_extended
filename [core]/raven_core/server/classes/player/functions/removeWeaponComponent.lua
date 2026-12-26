@@ -13,6 +13,7 @@ return function(self, weaponName, weaponComponent)
                     end
                 end
 
+                Core.MarkPlayerDirty(self.source)
                 self.triggerEvent("esx:removeWeaponComponent", weaponName, weaponComponent)
                 self.triggerEvent("esx:removeInventoryItem", component.label, false, true)
             end

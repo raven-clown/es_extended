@@ -4,15 +4,19 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 
 ## [3.17.0] - 2026-12-26
 
+Your own migrations: the numbers below 1001 belong to this core from now on. When you already have one with the number 7, the new index is not added and the console says so. [Installation](docs/installation.md#migrations) has the line to run
+
 ### Added
 - Export `SaveTogether(playerId, otherId)` for scripts that move something from one player to the other
 - An index on the names of characters, migration `007_name_search.sql`. Searches by name read it instead of every row
 
 ### Changed
 - Two players who give each other something are saved at the same time
+- Ammo, tints and components of a weapon are saved within seconds, as weapons are. They waited for the save of everybody
 
 ### Fixed
 - Questions to a client that left before it answered no longer stay in memory
+- One character that can not be saved no longer stops the quick saves of the others
 
 ### Removed
 - The event `esx:ReturnVehicleType`, which nothing used
