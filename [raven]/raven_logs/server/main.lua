@@ -129,6 +129,15 @@ local function data(input)
     return input
 end
 
+local function about(name, input)
+    local target, found = LogAbout.read(Config.About and Config.About[name], input.data, input.actor)
+    local refs = type(input.refs) == "string" and { input.refs } or type(input.refs) == "table" and { table.unpack(input.refs, 1, 32) } or {}
+    for i = 1, #found do
+        refs[#refs + 1] = found[i]
+    end
+    return input.target ~= nil and input.target or target, LogLinks.clean(refs)
+end
+
 local function normalize(input)
     if type(input) ~= "table" then
         return nil
@@ -139,13 +148,19 @@ local function normalize(input)
     local slug = tostring(input.event or title or name):lower():gsub(":%s+", ":"):gsub("[^%w_:%.%-\128-\255]+", "_")
     local event = LogText.cut(slug, 64)
     local message = input.message ~= nil and LogText.cut(input.message, MAX_MESSAGE) or nil
+    local actor = People.resolve(input.actor)
+    local target, refs = about(name, input)
+    target = People.resolve(target)
+    if target and actor and input.target == nil and target.identifier == actor.identifier then
+        target = nil
+    end
     return {
         category = name,
         event = event,
         title = title or event,
         message = message,
-        actor = People.resolve(input.actor),
-        target = People.resolve(input.target),
+        actor = actor,
+        target = target,
         fields = fields(input.fields),
         data = data(input.data),
         color = type(input.color) == "string" and input.color or cat.color or "default",
@@ -155,7 +170,7 @@ local function normalize(input)
         coalesce = input.coalesce,
         public = input.public == true or nil,
         image = type(input.image) == "string" and #input.image <= 1024 and input.image:match("^https://%S+$") or nil,
-        refs = LogLinks.clean(input.refs),
+        refs = refs,
         quiet = input.discord == false or nil,
     }, cat
 end

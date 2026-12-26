@@ -142,3 +142,13 @@ test("the_days_of_the_overview_stop_at_the_most", function()
     eq(History.person({ player = "char9:z", days = "5000" }).days, 90)
     eq(History.person({ player = "char9:z", days = "x" }).days, 7)
 end)
+
+test("much money out of an own account is not money from one other player", function()
+    local o = { peers = { { kind = "account", peer = "account:1000001", got = 5000000 }, { kind = "account", peer = "raven_vault:gang:7", got = 5000000 }, { kind = "account", peer = "char1:a", got = 5000000, char = "A" } } }
+    eq(Watch.look(o, { MoneyFromOne = 1000000 }), { { code = "from", n = 5000000, who = "char1:a", char = "A" } })
+end)
+
+test("nobody_walks_the_list_of_everyone_to_find_the_same_person", function()
+    local sql = LogHistorySql.sameAs({ license = "license:a", steam = "steam:1" })
+    eq(sql:find("ORDER BY `last_seen` + 0 DESC", 1, true) ~= nil, true)
+end)

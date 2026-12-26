@@ -454,6 +454,9 @@ function W.framework()
     function Config.FrameworkNotify(id, key, kind, ...)
         W.said[#W.said + 1] = { to = id, key = key, kind = kind, args = { ... } }
     end
+    function Config.FrameworkTrace(number, cash, amount)
+        W.traced[#W.traced + 1] = { number, cash, amount }
+    end
     function Config.FrameworkLog(title)
         W.logs[#W.logs + 1] = title
     end
@@ -1816,7 +1819,7 @@ local SERVER <const> = { "locks", "people", "accounts", "history", "members", "c
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
-    W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces = {}, {}, {}, {}, {}, {}, {}, {}, {}
+    W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces, W.traced = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
     W.heard, W.cancels, W.usable, W.noItem, W.full = {}, nil, {}, nil, nil
     W.running = { raven_phone = true }
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0

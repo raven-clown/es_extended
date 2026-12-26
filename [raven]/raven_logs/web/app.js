@@ -8,7 +8,9 @@
 
   var COLORS = {
     anticheat: "var(--danger)", death: "var(--faint)", useractions: "#f48fb1", paycheck: "var(--ok)",
-    connection: "var(--accent)", garage: "var(--accent)", expire: "var(--warn)"
+    connection: "var(--accent)", garage: "var(--accent)", expire: "var(--warn)",
+    banking: "var(--ok)", billing: "var(--ok)", market: "var(--ok)", police: "var(--accent)", council: "var(--accent)", agency: "var(--accent)",
+    ambulance: "var(--accent)", gang: "var(--warn)", battleworld: "var(--warn)"
   };
 
   function el(tag, cls, text) {
@@ -128,7 +130,12 @@
     return b;
   }
 
-  var REF = { raven_vault: "Vault", raven_trunk: "Trunk", plate: "Plate", job: "Job", group: "Group", rank: "Rank", command: "Command", dimension: "Dimension" };
+  var REF = { raven_vault: "Vault", raven_trunk: "Trunk", plate: "Plate", job: "Job", group: "Group", rank: "Rank", command: "Command", dimension: "Dimension",
+    account: "Bank account", bill: "Bill", police_case: "Police case", charge: "Charge", curfew: "Curfew", service: "Community service", payroll: "Payroll",
+    medic_case: "Medic case", match: "Match", gang: "Gang", order: "Order", itemset: "Item set", phone_shop: "Phone shop", post: "Post", story: "Story", chat: "Chat" };
+  // A vault or an account on the other side of an item record, and not a player
+  function isPlace(peer) { return /^[\w-]+:/.test(peer) && !/^(char\d+|license2?|steam|discord|fivem|live|xbl|ip):/.test(peer); }
+
   function refText(ref) {
     var i = ref.indexOf(":");
     var kind = ref.slice(0, i);
@@ -1852,8 +1859,9 @@
       if (x.kind === "account") { q.got += x.got; q.gave += x.gave; }
     });
     order.sort(function (a, b) { return b.got + b.gave - a.got - a.gave || b.n - a.n; });
-    box.appendChild(factCard("People they traded with", "Nobody in these days.", order, function (x) {
-      return factRow((x.char || x.peer) + ", " + x.n + (x.n === 1 ? " time" : " times"), inOut(x), function () { openPlayer(x.peer); });
+    box.appendChild(factCard("Who and what they traded with", "Nobody in these days.", order, function (x) {
+      var place = isPlace(x.peer);
+      return factRow((place ? refText(x.peer) : x.char || x.peer) + ", " + x.n + (x.n === 1 ? " time" : " times"), inOut(x), function () { (place ? openLink : openPlayer)(x.peer); });
     }));
     box.appendChild(factCard("Busiest hours for money", "No money came in.", o.hours || [], function (h) {
       return factRow(when(h.time).slice(0, 16), [["+" + num(h.got), "plus"]], function () { show("money", "", "", h.time, h.time + 3599); });
@@ -1892,7 +1900,7 @@
 
   // What the Economy view needs of this page
   var eco = {
-    on: false, api: api, go: go, toast: toast, save: saveAs, openLink: openLink, openPlayer: openPlayer,
+    on: false, api: api, go: go, toast: toast, save: saveAs, openLink: openLink, openPlayer: openPlayer, refText: refText,
     history: function () { return hist.on; },
     showTime: function (from, to) { show("money", "", "", from, to); },
     showItems: function (f) {

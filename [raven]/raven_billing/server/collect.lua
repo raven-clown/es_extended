@@ -36,9 +36,10 @@ end
 
 --@ A payment that was finished after everybody stopped waiting for it
 Payments.told = function(person, payment)
-    local list, sum = {}, 0
+    local list, sum, numbers = {}, 0, {}
     for i, part in ipairs(Config.DatabasePartsOf(payment.id)) do
         local bill = Config.DatabaseBill(part.bill)
+        numbers[i] = part.bill
         list[i], sum = { bill = bill, owner = bill and bill.uid ~= person.uid and People.of(bill.uid), amount = part.amount }, sum + part.amount
     end
     for _, entry in ipairs(list) do
@@ -48,12 +49,12 @@ Payments.told = function(person, payment)
     end
     Config.FrameworkLog("Payment finished later", ("%s, %s"):format(person.name, person.identifier), nil, {
         { name = "Amount", value = Config.Currency .. sum },
-    }, { amount = sum, payment = payment.id, player = person.identifier })
+    }, { amount = sum, payment = payment.id, player = person.identifier, bills = numbers })
 end
 
 --@ What follows when money arrived on bills: the ones that are paid go, and everybody hears about it
 local function settled(debtor, results, how)
-    local sums = { money = 0, bank = 0, other = 0 }
+    local sums, numbers = { money = 0, bank = 0, other = 0 }, {}
     local byItself = how == Bill.AUTO
     for _, result in ipairs(results) do
         --@ Without an answer of the bank nobody knows yet, see Payments.told
@@ -66,6 +67,7 @@ local function settled(debtor, results, how)
         for _, part in ipairs(result.done and result.parts or {}) do
             local bill = debtor.bills[part.bill]
             if bill then
+                numbers[#numbers + 1] = part.bill
                 bill.how = how
                 if bill.paid >= bill.amount and Bill.isOpen(bill) then
                     bill.state, bill.closed = Bill.PAID, os.time()
@@ -82,7 +84,7 @@ local function settled(debtor, results, how)
             { name = "Bank", value = Config.Currency .. sums.bank },
             { name = "Other accounts", value = Config.Currency .. sums.other },
             { name = "Still owed", value = Config.Currency .. Debtors.debt(debtor) },
-        }, { amount = total, owed = Debtors.debt(debtor) })
+        }, { amount = total, owed = Debtors.debt(debtor), bills = numbers })
     end
     if Debtors.show then
         Debtors.show(debtor.playerId)
@@ -471,7 +473,7 @@ function Collect.plan(playerId, id, count, from)
             { name = "First", value = Config.Currency .. result.total },
             { name = "Still owed", value = Config.Currency .. Split.total(rest) },
             { name = "Left", value = tostring(left) },
-        }, { amount = result.total, owed = Split.total(rest), left = left })
+        }, { amount = result.total, owed = Split.total(rest), left = left, bills = ids })
         return true, result.total
     end)
 end

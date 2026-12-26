@@ -28,7 +28,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
 - Player history. The Players view opens one player and shows everything they did in one list, newest first: logs, items, money, weapons and cars together, with filters for each, a search and a time range. See [Player history](#player-history)
 - Economy. Charts of the money, items and weapons of the whole city or of one player: how much came in and went out, from which script, when, and who has the most. See [Economy](#economy)
-- Everything around one thing. Click a vault, trunk, plate, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
+- Everything around one thing. Click a vault, trunk, plate, bank account, bill, case, match, gang, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
 - Records by itself, with raven_core: characters coming in and leaving with the money, items and weapons they hold, new jobs and grades, duty, groups, ranks, staff commands and on whom they were used, and rolled weapon skins (`Config.Record`)
 - Deaths are checked on the server: killer, weapon and distance
 - Joins and leaves, txAdmin warns, bans, kicks, revokes and announcements
@@ -123,6 +123,8 @@ exports.raven_logs:log({
 })
 ```
 
+`Config.About` does the same for resources that already send `data` with their logs: it names what in the data is the player it happened to and what is a link. That is how a fine shows up on the page of who got it. A list in the data is a link for each entry. What a resource does not send can not be linked. Add a line for a category of your own, `false` turns one off.
+
 `plate:ABC 123` and `raven_trunk:ABC 123` are shown together. The `place` of an item record counts as such a name too.
 
 ## Economy
@@ -130,10 +132,10 @@ exports.raven_logs:log({
 Open **Economy** on the page and pick money, items or weapons, a time, and if you like a player, a script or one item or account. Every chart and list follows what you picked, and a click on a bar, a script, an item or a player goes closer. The address keeps all of it, so a link opens the same view and the Back button goes one step back.
 
 - **Came in** is what scripts gave out: pay, sales, crafting, rewards. **Went out** is what scripts took: shops, fees, items used, sold or thrown away
-- **Between players** is what one player handed to another, **Into vaults** what was put into vaults and trunks. Both stay in the city and count as neither in nor out. Money a player moves between cash and bank is left out
+- **Between players** is what one player handed to another, **Into vaults** or **Put away** what was put into vaults, trunks and the bank accounts of raven_banking 1.7.2 or newer. Both stay in the city and count as neither in nor out. Money a player moves between cash and bank is left out
 - Up to `HoursUpTo` days there is a bar for every hour, above it one for every day. Hours are kept for `HourDays`, older days have one bar. The numbers are compared with the same length of time before when all of it is kept
 - Where it comes from and where it goes, by script, by item or account and by player, and the busiest hours of the week
-- What the city has now and who has the most, counted from the saved players, vaults and trunks. The line over time begins with the first count after the update
+- What the city has now and who has the most, counted from the saved players, vaults, trunks and the shared, savings, job and gang accounts of raven_banking. The line over time begins with the first count after the update
 - One table with every number, which can be sorted and saved as a file
 
 The page of a player under **Players** has charts of the money of that player, **More charts** opens the rest. The numbers of single players go back `PeopleDays`.

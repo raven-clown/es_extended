@@ -317,7 +317,7 @@ end
 --@ Letters the history keeps of a note. The log of the points has all of it
 local NOTE <const> = 80
 
----@param entry table { target, thing, note, before, after, title, log, reason, second } second is the other gang of the same deed. thing
+---@param entry table { player = identifier of who it happened to, for the logs, target, thing, note, before, after, title, log, reason, second } second is the other gang of the same deed. thing
 --- from GangGoods.pack or a note stand where the name of a player is otherwise
 function State.write(what, gang, actor, entry)
     entry = entry or {}
@@ -345,7 +345,7 @@ function State.write(what, gang, actor, entry)
         fields[#fields + 1] = { name = "Reason", value = entry.reason }
     end
     Config.FrameworkLog(entry.log or "changed", entry.title or what, ("%s: %s"):format(actor.name or actor.script or "Server", what), actor.identifier, fields,
-        { gang = gang.id, tag = gang.tag, what = what, council = actor.council == true })
+        { gang = gang.id, tag = gang.tag, what = what, council = actor.council == true, player = entry.player })
 end
 
 return State
