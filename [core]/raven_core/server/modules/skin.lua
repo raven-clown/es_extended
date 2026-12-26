@@ -204,6 +204,25 @@ function Core.SetPlayerSkin(playerId, skin, save, merge)
     return true
 end
 
+--@ Writes the saved skin of a player now, for scripts that changed it with save = false and have to know that it is written
+---@param playerId number
+---@param cb fun(saved: boolean)
+function Core.SavePlayerSkin(playerId, cb)
+    local xPlayer = ESX.Players[playerId]
+
+    if not xPlayer or not base[playerId] then
+        return cb(false)
+    end
+
+    local values <const> = { json.encode(base[playerId]), xPlayer.identifier }
+
+    CreateThread(function()
+        local ok, rows = pcall(MySQL.update.await, "UPDATE users SET skin = ? WHERE identifier = ?", values)
+
+        cb(ok and rows ~= nil)
+    end)
+end
+
 ---@param playerId number
 ---@param name string layer name, a layer set again replaces itself and moves on top
 ---@param data table? skin keys to override, nil removes the layer
@@ -257,7 +276,7 @@ function Core.ClearPlayerOutfits(playerId)
 end
 
 ---@param playerId number
----@param options? { keys?: 'all'|'clothes'|'face'|string[], time?: number, menu?: boolean, save?: boolean }
+---@param options? { keys?: 'all'|'clothes'|'face'|string[], time?: number, menu?: boolean, save?: boolean, submit?: boolean } submit = false only lets the client look, the resource that opened it saves
 ---@return boolean
 function Core.OpenSkinSession(playerId, options)
     if not base[playerId] then
@@ -266,16 +285,19 @@ function Core.OpenSkinSession(playerId, options)
 
     options = options or {}
 
+    local submits <const> = options.submit ~= false
+
     sessions[playerId] = {
         expires = os.time() + (options.time or edit.Time or 600),
         allowed = ESX.Skin.ResolveKeys(options.keys),
         keys = options.keys,
         save = options.save ~= false,
+        submits = submits,
         baseline = effective(playerId),
     }
 
     publish(playerId)
-    TriggerClientEvent("esx:skin:session", playerId, true, options.keys or "all", options.menu == true)
+    TriggerClientEvent("esx:skin:session", playerId, true, options.keys or "all", options.menu == true and submits)
 
     return true
 end
@@ -339,7 +361,14 @@ function Core.InitPlayerSkin(xPlayer, saved)
 
     if isNew and edit.NewCharacter ~= false then
         SetTimeout(3000, function()
-            if ESX.Players[playerId] == xPlayer then
+            if ESX.Players[playerId] ~= xPlayer then
+                return
+            end
+
+            --@ A resource with a character creator of its own cancels this event and opens the session itself
+            TriggerEvent("esx:skin:newCharacter", playerId)
+
+            if not WasEventCanceled() then
                 Core.OpenSkinSession(playerId, { keys = "all", menu = edit.NewCharacterMenu ~= false })
             end
         end)
@@ -402,6 +431,7 @@ end)
 exports("updatePlayerSkin", function(playerId, skin, save)
     return Core.SetPlayerSkin(playerId, skin, save, true)
 end)
+exports("savePlayerSkin", Core.SavePlayerSkin)
 exports("setPlayerOutfit", Core.SetPlayerOutfit)
 exports("removePlayerOutfit", function(playerId, name)
     return Core.SetPlayerOutfit(playerId, name, nil)
@@ -444,7 +474,9 @@ RegisterNetEvent("esx:skin:request", function(menu)
     end
 
     if Core.IsSkinSessionOpen(playerId) then
-        return TriggerClientEvent("esx:skin:session", playerId, true, sessions[playerId].keys or "all", menu == true)
+        local session = sessions[playerId]
+
+        return TriggerClientEvent("esx:skin:session", playerId, true, session.keys or "all", menu == true and session.submits)
     end
 
     local zone = inEditZone(playerId)
@@ -492,6 +524,8 @@ local function submit(playerId, skin, legacy)
 
         session = { allowed = allowed, baseline = effective(playerId, true), save = true }
         single = true
+    elseif not session.submits then
+        return
     end
 
     local clean = ESX.Skin.Sanitize(skin, session.allowed)
@@ -593,7 +627,7 @@ RegisterNetEvent("esx:skin:outfit", function(data)
     end
 
     push(playerId)
-    TriggerEvent("esx:skin:changed", playerId, "clientOutfit")
+    TriggerEvent("esx:skin:changed", playerId, "clientOutfit", nil, clean)
 end)
 
 RegisterNetEvent("esx:skin:report", function(target)
