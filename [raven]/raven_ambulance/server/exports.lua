@@ -1,6 +1,6 @@
 --@ What other scripts on the server can use, see README
 
-local Down, Medics, Modes, Calls, Cases, Records, Dispatch = MedicDown, MedicMedics, MedicModes, MedicCalls, MedicCases, MedicRecords, MedicDispatch
+local Down, Medics, Modes, Calls, Cases, Records, Dispatch, Fees = MedicDown, MedicMedics, MedicModes, MedicCalls, MedicCases, MedicRecords, MedicDispatch, MedicFees
 
 local settings <const>, features <const> = Medics.book.settings, Medics.book.features
 --@ How a script may bring somebody back, everything else is a script
@@ -154,6 +154,30 @@ exports("countCases", function(from, to, medic)
         return nil, "database"
     end
     return rows
+end)
+
+--@ The cases that ended, or whose payment changed, between two moments, with everybody who worked on them. A wage needs no more than this: paid
+--@ is all that was paid so far, so whoever asks again takes off what they counted before. Waits for the database
+---@param since integer os.time, this moment counts
+---@param to integer os.time, this one does not. Not later than now
+---@return table[]|nil { id, at, paid, about = the patient, crew = { { member, name, counts, seconds }, ... } } nil when it is not sure, ask again
+---@return string|nil why
+exports("getWork", function(since, to)
+    since, to = math.tointeger(tonumber(since)), math.tointeger(tonumber(to))
+    if not since or not to then
+        return nil, "since and to have to be moments"
+    elseif to > os.time() then
+        return nil, "to is not over yet"
+    end
+    Fees.heard(to)
+    if not Cases.ready() or not Cases.written(to) or not Fees.written(to) then
+        return nil, "database"
+    end
+    local ok, rows = pcall(Config.DatabaseWork, since, to)
+    if not ok then
+        return nil, "database"
+    end
+    return MedicCrew.work(rows)
 end)
 
 --@ What a medic did between two moments, whole days. Waits for the database

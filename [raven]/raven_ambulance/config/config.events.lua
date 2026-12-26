@@ -17,6 +17,7 @@ Config.EventRoute = {
     billPaid = "raven_billing:paid",
     billCancelled = "raven_billing:cancelled",
     billChanged = "raven_billing:changed",
+    billJudged = "raven_billing:judged",
 }
 
 --@ What raven_ambulance tells other scripts on the server:

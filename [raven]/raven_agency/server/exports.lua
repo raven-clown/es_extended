@@ -1,7 +1,7 @@
 --@ What other scripts on the server can use, see README. Everything that changes a member waits until it is done, so call it in a thread
 
 local People, Shifts, Roster, Jobs, Duty, Invites, History = AgencyPeople, AgencyShifts, AgencyRoster, AgencyJobs, AgencyDuty, AgencyInvites, AgencyHistory
-local Wire = AgencyWire
+local Payroll, Wire = AgencyPayroll, AgencyWire
 
 local function id(value)
     return math.tointeger(tonumber(value))
@@ -157,14 +157,14 @@ exports("getHours", function(target, from, to, agency)
 end)
 
 --@ Whether a player may do something in their agency
----@param right string "see", "hours", "invite", "rank", "kick", "money" or "log"
+---@param right string "see", "hours", "invite", "rank", "kick", "money", "log" or "pay"
 ---@return boolean
 exports("hasRight", function(playerId, right)
     return People.may(id(playerId), right)
 end)
 
 --@ The history, the newest first. Waits for the database
----@param filter table|nil { member = identifier, kind = "people" or "duty", before = id of the last line that was seen }
+---@param filter table|nil { member = identifier, kind = "people", "duty" or "pay", before = id of the last line that was seen }
 ---@return table[]|nil { { id, at, kind, by, byName, about, aboutName, a, b, reason }, ... } kind is a word, see shared/domain/wire.lua
 exports("getHistory", function(agency, filter)
     filter = type(filter) == "table" and filter or {}
@@ -178,8 +178,79 @@ exports("getHistory", function(agency, filter)
     return rows
 end)
 
+--@ What everybody would get if it was paid now, or what they got in the last run. Waits for the database
+---@param last boolean|nil
+---@return table|nil { from, till, income, cases, need = what all of them should get, lines = { { identifier, name, cases, share, bonus, seconds, salary,
+--- extra, carried, cut, total, pay, paid = the money is in the bank, only in the last run }, ... } } nil when nobody knows, or without a run
+exports("getPay", function(agency, last)
+    local run = Payroll.on(agency) and Payroll.look(agency, last == true) or nil
+    if not run then
+        return nil
+    end
+    local lines = {}
+    for i, line in ipairs(run.lines) do
+        lines[i] = {
+            identifier = line.member, name = line.name, cases = line.cases, share = line.share, bonus = line.bonus, seconds = line.seconds, salary = line.salary, extra = line.extra,
+            carried = line.carried, cut = line.cut, total = line.total, pay = line.pay,
+        }
+        if last == true then
+            lines[i].paid = line.state == AgencyPay.PAID
+        end
+    end
+    return { from = run.started, till = run.ended, income = run.income, cases = run.cases, need = run.need, lines = lines }
+end)
+
+--@ Pays an agency up to now. The money goes out after the answer, raven_agency:paid tells who has it
+---@param options table|nil { by = the player who does it, held to the same rules as in the window }
+---@return boolean done, string|nil why
+exports("payNow", function(agency, options)
+    local ok, by = doer(type(options) == "table" and options or {})
+    if not ok then
+        return false, "nobody"
+    end
+    local done, why = Payroll.now(by, agency)
+    return done, why
+end)
+
+--@ A bonus in the next pay of a member, or a deduction below 0
+---@param target integer|string a player id or an identifier
+---@param options table|nil { by, reason } a reason is needed with by
+---@return boolean done, string|nil why
+exports("addPay", function(target, amount, options)
+    options = type(options) == "table" and options or {}
+    local identifier = identifierOf(target)
+    local ok, by = doer(options)
+    if not identifier or not ok then
+        return false, "nobody"
+    end
+    return Payroll.extra(by, agencyOf(identifier), identifier, amount, options.reason)
+end)
+
+--@ Other rules from the next run on
+---@param changes table { share, perCase, bonus, fund, salary = { [grade] = amount } } only what is another one
+---@param options table|nil { by }
+---@return boolean done, string|nil why
+exports("setPayRules", function(agency, changes, options)
+    local ok, by = doer(type(options) == "table" and options or {})
+    if not ok then
+        return false, "nobody"
+    elseif type(changes) ~= "table" then
+        return false, "bad_rules"
+    end
+    local parts = {}
+    for key, value in pairs(changes) do
+        if key ~= "salary" then
+            parts[#parts + 1] = ("%s %s"):format(key, math.tointeger(tonumber(value)) or "")
+        end
+    end
+    for grade, value in pairs(type(changes.salary) == "table" and changes.salary or {}) do
+        parts[#parts + 1] = ("s%s %s"):format(grade, math.tointeger(tonumber(value)) or "")
+    end
+    return Payroll.change(by, agency, table.concat(parts, ","))
+end)
+
 --@ Opens the window for a player. Does nothing without an agency
----@param page string|nil "overview", "members" or "history"
+---@param page string|nil "overview", "members", "pay" or "history"
 ---@return boolean
 exports("open", function(playerId, page)
     playerId = id(playerId)

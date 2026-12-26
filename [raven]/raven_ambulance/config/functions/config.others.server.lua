@@ -65,6 +65,29 @@ function Config.Bills.write(identifier, amount, reason, ref, agency, minutes)
     return false, value
 end
 
+--@ What a bill costs and what was paid of it, both 0 when it was cancelled or declined
+---@param bill table as raven_billing shows it, in its events and in getBill
+---@return { fee: integer, paid: integer }
+function Config.Bills.sums(bill)
+    if bill.state == "cancelled" or bill.state == "declined" then
+        return { fee = 0, paid = 0 }
+    end
+    return { fee = math.max(0, math.floor(tonumber(bill.amount) or 0)), paid = math.max(0, math.floor(tonumber(bill.paid) or 0)) }
+end
+
+--@ The same for the number of a bill, as it is now
+---@param bill integer
+---@return { fee: integer, paid: integer }|false|nil bill false when there is no such bill any more, nil when nobody knows, then it is asked again
+function Config.Bills.of(bill)
+    local answered, found = Config.Call("raven_billing", "getBill", bill)
+    if not answered or found == false then
+        return nil
+    elseif type(found) ~= "table" then
+        return false
+    end
+    return Config.Bills.sums(found)
+end
+
 Config.Bank = {}
 
 --@ Puts money into an account. The same ref again has to do nothing and answer like the first time

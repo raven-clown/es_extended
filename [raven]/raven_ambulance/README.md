@@ -75,6 +75,12 @@ ambulance = { webhook = "raven_logs_ambulance", color = "red", discord = false, 
 
 The tables are made on the first start, or run `sql/raven_ambulance.sql` yourself.
 
+### From 1.1.0
+
+Replace the files and restart. The first start adds the column `changed` to the cases.
+
+Who keeps their own `config` folder has to replace `config/config.database.lua` and `config/functions/config.others.server.lua`, and to put their own changes into the new files again. `billJudged` is new in `config/config.events.lua`.
+
 ### From 1.0.0
 
 Replace the files and restart. The first start adds what the tables are missing and takes over the cases that are there. Nothing new is on: turn on `dispatch`, `zones`, `history`, `stats`, `blacklist` and `calm` in `config/config.features.lua`.
@@ -136,6 +142,7 @@ On the server. What changes something answers `true`, or `false` and why. Call `
 | `getHistory(filter)` | Old cases, the newest first. `filter`: `medic`, `patient`, `zone`, `from`, `to`, `how`, `failed`, `limit` |
 | `getMedicStats(medic, from, to)` | What a medic did between two days: `{ cases, arrive, finish, skips, duty, fees }`. `medic` is a player id or an identifier |
 | `countCases(from, to, medic)` | How many cases count for each medic, for a bonus or a wage: a list of `{ medic, name, cases, treated }`, the most cases first. See below |
+| `getWork(since, to)` | Each case with its crew and what was paid for it, for a script that pays wages. See below |
 
 ```lua
 exports.raven_ambulance:revive(source, { how = "script", health = 100, at = vector4(298.6, -584.6, 43.2, 70.0) })
@@ -150,6 +157,27 @@ exports.raven_ambulance:closeCase(id, medicId)
 local week = 7 * 86400
 local rows, why = exports.raven_ambulance:countCases(start, start + week)
 ```
+
+`getWork` answers the cases that ended, or whose payment changed, from `since` up to `to`. `since` counts and `to` does not, and `to` can not be later than now.
+
+```lua
+{
+    id = 4182,              -- the case, never used again for another one
+    at = 1798218089,        -- when it ended
+    paid = 2000,            -- all that was paid for it so far, 0 after a cancelled bill
+    about = "char1:abc",    -- the patient, "" for a case of a script
+    crew = {                -- the one who took it first
+        { member = "char1:def", name = "Kit Arden", counts = true, seconds = 95 },
+    },
+}
+```
+
+- A case comes again when its bill is paid later, costs something else or is cancelled. `paid` is the whole sum each time, so write down how much of each `id` you have counted and take the difference
+- Ask from the `to` of the last answer on, then nothing is missed. After `nil, "database"` it is not sure what is in the table: pay nothing and ask again later with the same `since`
+- `counts` is false for the same medic and patient again within `Config.Cases.again` minutes. `seconds` is the time from taking the case to arriving, nil when nobody measured it
+- Who never arrived and who treated themself is not in the crew. A case without a crew is not in the list
+- What was paid while raven_ambulance or the database was away is caught up afterwards. Those cases come in the answer for the time in which that happened. After a start every bill that is not paid yet is compared with raven_billing, and the paid ones of the last `Config.Settle.days` days. An older one that was cancelled while raven_ambulance was not running stays as it was
+- A case is deleted after `Config.Cases.days` days. Whatever is paid for it later is not in any answer
 
 On the client: `isDown()`, `openMenu()` and `openDispatch()`. The state bag `isDead` of a player can be read everywhere.
 

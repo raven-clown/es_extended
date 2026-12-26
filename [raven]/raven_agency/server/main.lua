@@ -1,7 +1,7 @@
 --@ Starts everything, and listens to the framework and to the players
 
 local People, Shifts, History, Writer = AgencyPeople, AgencyShifts, AgencyHistory, AgencyWriter
-local Gear, Idle, Duty, Invites, Board = AgencyGear, AgencyIdle, AgencyDuty, AgencyInvites, AgencyBoard
+local Gear, Idle, Duty, Invites, Payroll, Board = AgencyGear, AgencyIdle, AgencyDuty, AgencyInvites, AgencyPayroll, AgencyBoard
 
 local features <const>, settings <const> = People.book.features, People.book.settings
 local RETRY <const> = 5000
@@ -14,6 +14,8 @@ end
 
 --@ The jobs of the framework are known
 local ready = false
+--@ The pay was read out of its tables
+local paying = false
 
 local function join(playerId)
     playerId = tonumber(playerId)
@@ -50,7 +52,18 @@ for _, name in ipairs(Config.EventRoute.jobsChanged) do
             for playerId in pairs(People.all()) do
                 People.look(playerId)
             end
+            if paying then
+                CreateThread(function()
+                    pcall(Payroll.start)
+                end)
+            end
         end
+    end)
+end
+
+if features.pay then
+    AddEventHandler(Config.EventRoute.serverPaycheck, function(_, money, job)
+        Payroll.twice(job, money)
     end)
 end
 
@@ -63,7 +76,7 @@ Config.FrameworkEvent("raven_agency:ask", function(playerId, token, code, option
     end
     answer(playerId, page ~= nil, why or "not_now", value)
     TriggerClientEvent("raven_agency:answer", playerId, math.tointeger(token) or 0, page or false)
-end, false, math.max(200, settings.kick.most * 4))
+end, false, 1000)
 
 Config.FrameworkEvent("raven_agency:close", function(playerId)
     Board.close(playerId)
@@ -94,6 +107,7 @@ local function prepare()
         local ok, shift, line = pcall(function()
             Config.DatabaseCreate()
             Config.DatabaseShiftsClose()
+            Payroll.start()
             return Config.DatabaseLast()
         end)
         if ok then
@@ -128,6 +142,10 @@ CreateThread(function()
         end
         if features.idle then
             CreateThread(Idle.start)
+        end
+        if features.pay then
+            paying = true
+            CreateThread(Payroll.loop)
         end
         TriggerEvent("raven_agency:ready")
     end)

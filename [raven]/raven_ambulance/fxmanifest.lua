@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_ambulance"
 description "Being down and getting up again: the server confirms a death and keeps its time, a screen with real choices also inside of events, medics who treat for a bill, and every case written down"
 author "raven-clown"
-version "1.1.0"
+version "1.2.0"
 
 dependencies {
     "raven_core",

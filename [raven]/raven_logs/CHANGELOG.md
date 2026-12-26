@@ -10,6 +10,14 @@ In a config you already changed:
 ### Added
 - Category `police` for raven_police
 
+## [1.17.0] - 2026-12-26
+
+In a config you already changed:
+- Copy the line `council` of `Config.Categories` from `config/config.general.lua` when you use raven_council
+
+### Added
+- Category `council` for raven_council
+
 ## [1.16.0] - 2026-12-26
 
 In a config you already changed:
