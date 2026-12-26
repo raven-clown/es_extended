@@ -12,7 +12,7 @@ Config.FrameworkEvent("raven_hold:carry", function(playerId, targetId, index)
     local pose = isId(index) and poses.byIndex[index]
     if not isId(targetId) or not isId(index) then
         return Config.FrameworkFlag(playerId, ("asked for player %s in pose %s"):format(tostring(targetId), tostring(index)))
-    elseif not pose then
+    elseif not pose or pose.cuffed then
         return Config.FrameworkNotify(playerId, "off", "error")
     end
     local done, why, gap = Desk.start(playerId, targetId, pose, {})

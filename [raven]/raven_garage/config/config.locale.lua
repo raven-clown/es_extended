@@ -5,6 +5,7 @@ Config.Locale = {
     input = "Use garage",
     too_far = "You are too far away",
     no_access = "You cannot use this",
+    off_duty = "You have to be on duty for this",
     not_owner = "This is not your vehicle",
     wrong_type = "This vehicle cannot be stored here",
     not_here = "This vehicle is not in this garage",

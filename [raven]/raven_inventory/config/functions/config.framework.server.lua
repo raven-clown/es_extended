@@ -3,7 +3,7 @@ local ESX = exports.raven_core:getSharedObject()
 local function read(xPlayer)
     return {
         source = xPlayer.source,
-        job = xPlayer.job and { name = xPlayer.job.name, grade = xPlayer.job.grade } or nil,
+        job = xPlayer.job and { name = xPlayer.job.name, grade = xPlayer.job.grade, onDuty = xPlayer.job.onDuty } or nil,
         name = function()
             return xPlayer.getName()
         end,

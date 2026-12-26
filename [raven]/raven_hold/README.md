@@ -17,6 +17,7 @@ ensure raven_hold
 | A resource with the menu `default` of ESX, such as `raven_menu` | The list of poses. Without it `/carry` takes the name of a pose |
 | `raven_notify` | The question with its two keys on the screen. Without it the question is a message, the keys work the same |
 | `raven_ambulance` | Who is down comes from its export `isDown` and its state `isDead`, another one goes into `Config.DeadState`. Without it the health the server sees decides |
+| `raven_police` | Who is in handcuffs, and officers who walk them along with the pose `escort` |
 | `raven_logs` | Who carried whom. A category it does not know goes to its default one, so add `hold = { webhook = "raven_logs_hold", color = "blue", discord = false, keep = 30 }` to `Config.Categories` there to keep these lines out of Discord |
 
 Take out any other script for carrying players.
@@ -38,6 +39,7 @@ Players change the keys in the settings of the game. `raven_playersname` had `F9
 | Carry in your arms | `arms` | The living |
 | Piggyback | `piggyback` | The living |
 | Over the shoulder | `shoulder` | The living |
+| none, it is not in the list | `escort` | Somebody in handcuffs. Only a script begins it. It ends when the handcuffs come off, and who is walked along can not get off |
 
 ## Rules
 
@@ -94,7 +96,8 @@ The server reads distance, death, vehicle, dimension, job and duty on its own, o
 | `hands` | `true`: no weapons, punching or cover for the carrier |
 | `blocked` | More controls that do nothing for the carrier |
 | `vehicle` | `true`: a body goes along in a vehicle. `{ bone, pos, rot }` puts it in another place in there |
-| `carrier`, `carried` | The animations, and where the carried player is. `bone` is a bone id of the carrier, without it the middle of the carrier |
+| `cuffed` | `true`: only for somebody in handcuffs, begun by the export of the server alone |
+| `carrier`, `carried` | The animations, and where the carried player is. `bone` is a bone id of the carrier, without it the middle of the carrier. `carried.walk = { dict, clip, flag }` is played while the carrier moves |
 | `enabled` | `false` leaves the pose out |
 
 A mistake in a config file is told in the console on start, and that entry is left out or takes its default.
@@ -132,7 +135,7 @@ A script that moves a player who is carried calls `release` first. Who was carri
 | `WillCarry(playerId, targetId, what)` | Before the question and again before it begins, also for scripts. Return `false`, and a text or a key of the locale that says why |
 | `Carried(playerId, targetId, what)` | Somebody is carried now |
 | `Released(playerId, targetId, what)` | It is over, `what.reason` says why |
-| `IsDead(playerId)`, `IsCuffed(playerId)`, `Name(playerId, person)` | Where the server finds these. Connect your cuffs in `IsCuffed` |
+| `IsDead(playerId)`, `IsCuffed(playerId)`, `Name(playerId, person)` | Where the server finds these. `IsCuffed` asks `raven_police`, connect other cuffs there |
 
 `config/functions/config.functions.client.lua` has `WillCarry`, `Carried`, `Released`, `IsDead`, `Notify`, `ShowQuestion` and `HideQuestion`. For another framework change the `config.framework` files and `config.events.lua`.
 

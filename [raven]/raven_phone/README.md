@@ -334,6 +334,8 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `removeShop(id, by)` | Takes a shop away |
 | `sendBill(playerId, bill, chat)` | Sends a bill of a player to a chat, by the number of the chat or the phone number of somebody, with every rule of the phone |
 
+The server event `raven_phone:serviceCalled` has `(playerId, service, call)` when somebody calls a service of `Config.Calls.services`, with `call = { number, hidden, rings }`. `number` is the one of the caller, `hidden` says that they do not want to show it, and `rings` is at how many phones it rings, 0 when nobody is there.
+
 ### Client
 
 | Export | What it does |

@@ -81,6 +81,13 @@ test("features take poses away, a pose for both keeps the other half", function(
     eq(poses({ pose({ vehicle = true }) }).byKey.arms.vehicle, false, "the living never go along")
 end)
 
+test("a pose for handcuffs is never the first one that fits, and only for the living", function()
+    local out = poses({ pose({ key = "a", cuffed = true }), pose({ key = "b" }) })
+    eq({ HoldPoses.find(out, nil, false).key, HoldPoses.find(out, "a", false).key }, { "b", "a" })
+    eq(poses({ pose({ key = "a", cuffed = true }), pose({ key = "b" }) }, features({ living = false })).byKey.a.alive, true)
+    eq({ #poses({ pose({ cuffed = true, who = "any" }) }).list, #said }, { 0, 1 })
+end)
+
 test("a pose is found by key, by number or by who it is for", function()
     local out = poses({ pose({ key = "a", who = "dead" }), pose({ key = "b" }) })
     eq(HoldPoses.find(out, "b", true).key, "b")
@@ -176,7 +183,7 @@ test("every code of the rules has a text", function()
         local code = __read("raven_hold/" .. file)
         for _, pattern in ipairs({ 'return "([%w_]+)"', 'return false, "([%w_]+)"', 'return true, "([%w_]+)"', 'say%("([%w_]+)"', 'Notify%([%w_%.]+, "([%w_]+)"' }) do
             for key in code:gmatch(pattern) do
-                local reason = key == "carrier_dead" or key == "vehicle" or key == "apart" or key == "woke_up" or key == "died"
+                local reason = key == "uncuffed" or key == "carrier_dead" or key == "vehicle" or key == "apart" or key == "woke_up" or key == "died"
                 assert(texts[key] or reason, ("%s uses %s"):format(file, key))
             end
         end

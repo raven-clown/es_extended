@@ -48,10 +48,16 @@ Config.Hooks.PoliceCount = function(jobs, count)
 end
 
 --@ Tells the police. moment is "start", "success", "failed" or "stop". Return true when your own dispatch did it, then the officers
---@ get no message and no blip from here.
+--@ get no message and no blip from here. While raven_police runs it is a case on its board.
 --@ Example: exports.my_dispatch:send({ code = "10-31", coords = coords, text = theft.label }) return true
 Config.Hooks.Alert = function(playerId, theft, coords, moment)
-    return false
+    if GetResourceState("raven_police") ~= "started" then
+        return false
+    end
+    local ok, id = pcall(function()
+        return exports.raven_police:addCase("steal", coords, { title = theft.label })
+    end)
+    return ok and id ~= nil and id ~= false
 end
 
 --@ True when the player is dead and can not steal

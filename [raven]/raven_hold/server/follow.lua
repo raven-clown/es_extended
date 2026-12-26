@@ -18,7 +18,7 @@ local SCREEN <const> = 5000
 --@ Being attached proves that they are together only after the game had time for it, in ms
 local SETTLED <const> = 4000
 --@ After these who was carried belongs to where the carrier is now. After any other end they go back
-local WITH <const> = { put_down = true, freed = true, vehicle = true, zone = true, cuffed = true, carrier_dead = true, died = true }
+local WITH <const> = { put_down = true, freed = true, vehicle = true, zone = true, cuffed = true, uncuffed = true, carrier_dead = true, died = true }
 
 --@ The game of who comes along has to put them on their carrier again. Once, until both were seen in one place
 ---@return boolean

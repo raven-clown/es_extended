@@ -73,6 +73,7 @@ Config.FreePounds = {
 Config.Impound = {
     command = "impound",
     jobs = { police = 0 },
+    duty = true,        --@ only on duty
     distance = 5.0,
     reason = "police",
 }

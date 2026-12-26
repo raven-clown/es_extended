@@ -1647,7 +1647,7 @@ test("bodies off", function()
     send(1, "carry", 2, BODY)
     eq(said(1), "off")
     eq({ world.api.carry(1, 2, nil, { force = true }) }, { false, "no_pose" })
-    eq(world.loaded, 3)
+    eq(world.loaded, 4)
 end)
 
 test("living off", function()
@@ -1707,5 +1707,78 @@ end)
 test("the config as it comes has no complaint", function()
     load()
     eq(world.warnings, {})
-    eq(world.loaded, 4)
+    eq(world.loaded, 5)
+end)
+
+local ESCORT <const> = 5
+
+--@ Player 2 is in handcuffs
+local function cuffs(tweak)
+    local worn = { [2] = true }
+    load(function(config)
+        config.Hooks.IsCuffed = function(playerId) return worn[playerId] == true end
+        if tweak then
+            tweak(config)
+        end
+    end)
+    return worn
+end
+
+test("a pose for handcuffs begins only through the export, and only for somebody who has them", function()
+    cuffs()
+    send(1, "carry", 2, ESCORT)
+    eq({ said(1), last("question", 2) }, { "off", nil })
+    eq({ world.api.carry(1, 3, "escort", { force = true }) }, { false, "not_cuffed" })
+    eq({ world.api.carry(2, 1, "escort", { force = true }) }, { false, "cuffed" })
+    eq({ world.api.carry(1, 2, "escort", { force = true }) }, { true })
+    eq({ world.api.getCarried(1) }, { 2, "escort" })
+    eq(last("state", 2), { 2, 1, ESCORT })
+end)
+
+test("who is walked along can not get off, the officer lets go", function()
+    cuffs()
+    world.api.carry(1, 2, "escort", { force = true })
+    send(2, "release")
+    eq(said(2), "cannot_free")
+    carries(1, 2)
+    send(1, "release")
+    carries(1, nil)
+end)
+
+test("it ends when the handcuffs come off, in a vehicle and when they die", function()
+    local why
+    for reason, change in pairs({
+        uncuffed = function(worn) worn[2] = nil end,
+        vehicle = function() world.players[1].vehicle = 9 end,
+        died = function() die(2) end,
+    }) do
+        local worn = cuffs(function(config)
+            config.Hooks.Released = function(_, _, what) why = what.reason end
+        end)
+        world.api.carry(1, 2, "escort", { force = true })
+        pass(3000)
+        carries(1, 2)
+        change(worn)
+        pass(1200)
+        carries(1, nil)
+        eq(why, reason)
+    end
+end)
+
+test("walking somebody along does not need the switch for carrying the living", function()
+    cuffs(function(config) config.Features.living = false end)
+    eq({ world.api.carry(1, 2, "escort", { force = true }) }, { true })
+end)
+
+test("raven_police is asked who is in handcuffs, without it nobody is", function()
+    load()
+    local asked = {}
+    rawset(exports, "raven_police", { isCuffed = function(_, id)
+        asked[#asked + 1] = id
+        return id == 2
+    end })
+    eq({ Config.Hooks.IsCuffed(2), #asked }, { false, 0 })
+    world.running.raven_police = true
+    eq({ Config.Hooks.IsCuffed(2), Config.Hooks.IsCuffed(1), asked }, { true, false, { 2, 1 } })
+    exports.raven_police = nil
 end)

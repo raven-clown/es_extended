@@ -39,6 +39,8 @@ function Rules.start(pose, me, other, gap, room)
         return "target_vehicle"
     elseif not Poses.fits(pose, other.dead) then
         return other.dead and "is_dead" or "not_dead"
+    elseif pose.cuffed and not other.cuffed then
+        return "not_cuffed"
     end
 end
 
@@ -77,6 +79,8 @@ function Rules.over(hold, me, other, together, gap, most, now, zone)
         return "died"
     elseif me.cuffed then
         return "cuffed"
+    elseif hold.pose.cuffed and not other.cuffed then
+        return "uncuffed"
     elseif me.vehicle and not (hold.pose.vehicle and other.dead) then
         return "vehicle"
     elseif zone then
