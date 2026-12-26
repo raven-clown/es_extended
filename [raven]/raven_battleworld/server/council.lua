@@ -9,7 +9,6 @@ local Buffs, Records, Rules, Wire = BattleBuffs, BattleRecords, BattleRules, Bat
 local features <const>, settings <const> = Book.features, Book.settings
 --@ What the anti-cheat would say about somebody who flies around unseen
 local EXEMPT <const> = { "movement", "invisible", "godmode", "camera", "abilities" }
---@ Letters of a reason
 --@ ms between two looks whether they still may
 local LOOK <const> = 5000
 
@@ -82,6 +81,7 @@ function Council.enter(playerId, code)
         return true
     end
     Council.exit(playerId)
+    BattleStands.exit(playerId)
     moving[playerId] = room
     local viewer = { id = playerId, who = player.identifier, name = player.name(), all = true }
     local taken = Bodies.take(room, { viewer })

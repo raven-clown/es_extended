@@ -19,13 +19,18 @@ function Copies.of(match, place, x, y, z, h)
         return nil
     end
     local ped = ClonePed(source, false, false, true)
+    Copies.still(ped, x, y, z, h)
+    ClearPedBloodDamage(ped)
+    return ped
+end
+
+--@ It stands where it is put and nothing happens to it
+function Copies.still(ped, x, y, z, h)
     SetEntityCoordsNoOffset(ped, x, y, z, false, false, false)
     SetEntityHeading(ped, h)
     FreezeEntityPosition(ped, true)
     SetEntityInvincible(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
-    ClearPedBloodDamage(ped)
-    return ped
 end
 
 ---@param clip table|nil { dict, clip }
@@ -40,6 +45,20 @@ function Copies.load(clip)
         Wait(20)
     end
     return HasAnimDictLoaded(clip.dict)
+end
+
+--@ Everything a copy can do, see Config.Play.anims
+---@param loaded string[] gets the names to give back with RemoveAnimDict
+---@return table { [name] = clip }
+function Copies.clips(loaded)
+    local raw, out = type(Config.Play) == "table" and Config.Play.anims or nil, {}
+    for _, name in ipairs({ "idle", "walk", "run", "swing", "aim", "help", "down" }) do
+        local clip = type(raw) == "table" and raw[name] or nil
+        if Copies.load(clip) then
+            out[name], loaded[#loaded + 1] = clip, clip.dict
+        end
+    end
+    return out
 end
 
 function Copies.pose(ped, clip)

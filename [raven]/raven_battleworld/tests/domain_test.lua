@@ -23,7 +23,7 @@ end
 
 local function load_config()
     Config = {}
-    for _, name in ipairs({ "general", "features", "room", "match", "history", "weapons", "arenas", "kits", "schedule", "screen" }) do
+    for _, name in ipairs({ "general", "features", "room", "match", "history", "weapons", "arenas", "kits", "schedule", "spectate", "screen" }) do
         load_module(BASE .. "config/config." .. name .. ".lua")
     end
 end

@@ -64,6 +64,15 @@ end
 Config.Hooks.Watching = function(playerId, match, on)
 end
 
+--@ Before somebody watches a match from outside. match = { code, mode, arena, size, a, b }, a and b are gang ids
+Config.Hooks.CanSpectate = function(playerId, match)
+    return true
+end
+
+--@ Somebody watches, or does not any more
+Config.Hooks.Spectating = function(playerId, match, on)
+end
+
 --@ Somebody asked the council
 Config.Hooks.Reported = function(playerId, match, text)
 end

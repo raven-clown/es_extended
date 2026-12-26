@@ -96,11 +96,20 @@ local function part(raw, usual)
     return out
 end
 
+local function room()
+    local out = {}
+    for key, value in pairs(settings.room) do
+        out[key] = value
+    end
+    out.spectate = settings.spectate.usual
+    return out
+end
+
 function Screen.config()
     return {
         locale = Config.Locale.ui, scale = tonumber(Config.Scale) or 1, look = Screen.look(), choice = Config.LookChoice ~= false, features = features,
         weapons = weapons(), arenas = arenas(), buffs = buffs(), kits = kits(), awards = awards(), pictures = Config.Bag.pictures(), extension = Config.Bag.extension, fists = Config.FrameworkWeaponLabel("WEAPON_UNARMED"),
-        room = settings.room, breaks = settings.breaks, points = { on = settings.points.on and features.points ~= false, change = settings.points.change, most = settings.points.most, modes = settings.points.modes },
+        room = room(), breaks = settings.breaks, points = { on = settings.points.on and features.points ~= false, change = settings.points.change, most = settings.points.most, modes = settings.points.modes },
         lock = settings.lock, story = features.story ~= false and settings.story ~= false, finale = { winner = settings.finale.winner, victory = settings.finale.victory, most = part(Config.Victory, { most = 5 }).most }, resume = settings.round.resume, intro = settings.round.intro,
         result = settings.round.result, revive = settings.revive.seconds, colors = part(Config.Colors, { "#0aaffb", "#f0924a" }),
         bar = part(Config.Bar, { top = 16, scale = 1.0, hurry = 10 }), feed = part(Config.Feed, { side = "right", top = 112, edge = 30, scale = 1.0, rows = 4, seconds = 6 }),

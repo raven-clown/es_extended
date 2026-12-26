@@ -1,5 +1,5 @@
 <script>
-  // Rank points of the own person and where the story of both gangs stands
+  // Rank points of the own person, not for whoever watches, and where the story of both gangs stands
   let { match, L } = $props();
 
   const final = $derived(match.final);
@@ -8,8 +8,8 @@
 </script>
 
 <span class="points">
-  {#if final.ranked}<span>{L.points_rank} <b class:good={own > 0}>{own > 0 ? `+${own}` : own}</b></span>{:else}<span>{L.points_none}</span>{/if}
-  {#if story}<span>{final.story.name} <b class:good={story.plus > 0}>{story.score}</b></span>{/if}
+  {#if match.place === 0}{""}{:else if final.ranked}<span>{L.points_rank} <b class:good={own > 0}>{own > 0 ? `+${own}` : own}</b></span>{:else}<span>{L.points_none}</span>{/if}
+  {#if story}<span>{final.story.name} <b class:good={story.plus > 0 && match.place > 0}>{story.score}</b></span>{/if}
 </span>
 
 <style>

@@ -422,6 +422,9 @@ end
 function NetworkGetEntityOwner(ped)
     return ped - 1000
 end
+function GetVehiclePedIsIn(ped)
+    return W.players[ped - 1000].vehicle or 0
+end
 function GetPlayerRoutingBucket(id)
     return W.players[tonumber(id)].bucket
 end
@@ -439,8 +442,12 @@ end
 
 local Core, Gangs, Medics, Vault, Hold, Bag = {}, {}, {}, {}, {}, {}
 
+function Core:getPlayerAppearance()
+    return { sex = 1, mom = 0, helmet_1 = 0, ears_1 = -1, torso_1 = 12, torso_2 = 0 }
+end
 function Core:getSharedObject()
     return {
+        Skin = { Slots = { { id = 0, drawable = "helmet_1", texture = "helmet_2", prop = true }, { id = 2, drawable = "ears_1", texture = "ears_2", prop = true }, { id = 11, drawable = "torso_1", texture = "torso_2" } } },
         GetPlayerFromId = function(id)
             local live = W.players[id]
             if not live then
@@ -949,7 +956,7 @@ function W.boot(change)
     for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "spectate", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -965,11 +972,11 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "calendar", "boards", "play", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
+    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "calendar", "boards", "play", "tape", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
     for _, name in ipairs({
-        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "rooms", "schedule", "ranking", "archive", "window", "pages",
+        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "stands", "rooms", "schedule", "ranking", "archive", "window", "pages",
         "exports", "main",
     }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))

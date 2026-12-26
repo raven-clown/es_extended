@@ -6,7 +6,7 @@ local Wire = BattleWire
 
 --@ What a player asks for with raven_battleworld:do
 Wire.DO = { join = 1, leave = 2, look = 3, ready = 4, base = 5, stop = 6, go = 7, cancel = 8, pause = 9, resume = 10, locker = 11, revive = 12, let = 13, table = 14, gangs = 15, lock = 16, dropset = 17, story = 18,
-    watch = 19, unwatch = 20, claim = 21, done = 22, deaf = 23, stuck = 24, agree = 25, plans = 26, unplan = 27 }
+    watch = 19, unwatch = 20, claim = 21, done = 22, deaf = 23, stuck = 24, agree = 25, plans = 26, unplan = 27, sit = 28, rise = 29 }
 Wire.DOES = {}
 for name, code in pairs(Wire.DO) do
     Wire.DOES[code] = name
@@ -18,6 +18,7 @@ Wire.STATE = { lobby = 1, running = 2 }
 Wire.room = RavenRow.new({
     "code", "state", "mode", "arena", "size", "need", "a", "b", "countA", "countB", "scoreA", "scoreB", "round", "password", "left", "counting",
     "time", "field", "base", "final", "weapons", "locker", "revives", "friendly", "story", "win", "draw", "lose", "rank", "enough", "paused", "kit", "planned",
+    "stands",
 })
 
 --@ A match for later. left are seconds, win is nil without rank points, every is 1 each day and 2 on some days, code is its room
@@ -43,6 +44,13 @@ end
 ---@return integer place, integer health, integer armour in percent
 function Wire.readVitals(value)
     return value >> 10, (value >> 5 & 31) * 5, (value & 31) * 5
+end
+
+--@ What is on the tape of a match, for everybody who watches it from outside
+Wire.TAPE = { watch = 1, phase = 2, people = 3, kill = 4, upright = 5, live = 6, stats = 7, hands = 8, limits = 9, ready = 10, buff = 11, final = 12, way = 13, look = 14, hit = 15 }
+Wire.TAPES, Wire.TAPED = {}, {}
+for name, code in pairs(Wire.TAPE) do
+    Wire.TAPES[code], Wire.TAPED["raven_battleworld:" .. name] = name, code
 end
 
 --@ Why a hand was emptied

@@ -119,6 +119,7 @@ function Rules.read(raw, settings, features)
     end
     terms.auto, terms.call = flag(raw.auto, room.auto), features.call and mode ~= Rules.MODE.open and flag(raw.call, room.call) or false
     terms.friendly = features.friendly and flag(raw.friendly, room.friendly) or false
+    terms.spectate = features.spectate and flag(raw.spectate, settings.spectate.usual) or false
     terms.story = features.story and settings.story and mode == Rules.MODE.gangs and flag(raw.story, true) or false
 
     local points = settings.points.modes[mode]

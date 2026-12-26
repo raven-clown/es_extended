@@ -4,9 +4,10 @@ local Book, State, Rooms, Match, Fight, Live, Buffs, Bodies = BattleBook, Battle
 local Window, Sides, Points, Records, Wire = BattleWindow, BattleSides, BattlePoints, BattleRecords, BattleWire
 local Council, Chat, Pages = BattleCouncil, BattleChat, BattlePages
 
-local function answer(playerId, ok, why)
+---@param ... any for the text
+local function answer(playerId, ok, why, ...)
     if not ok and why and Config.FrameworkPlayer(playerId) then
-        Config.FrameworkNotify(playerId, why, "error")
+        Config.FrameworkNotify(playerId, why, "error", ...)
     end
 end
 
@@ -109,6 +110,10 @@ local DO <const> = {
     deaf = Chat.deaf,
     stuck = playing(Chat.stuck),
     agree = playing(Chat.agree),
+    sit = BattleStands.enter,
+    rise = function(playerId)
+        return BattleStands.exit(playerId)
+    end,
     plans = Window.plans,
     unplan = function(playerId, id)
         if not Sides.council(playerId) then
@@ -283,6 +288,7 @@ local function leave(playerId)
     Window.close(playerId)
     Pages.leave(playerId)
     Council.exit(playerId, true)
+    BattleStands.exit(playerId, true)
     Chat.leave(playerId)
     if State.of(playerId) then
         Rooms.leave(playerId, false)
@@ -300,6 +306,7 @@ AddEventHandler(Config.EventRoute.playerDropped, leave)
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         Council.stop()
+        BattleStands.stop()
         Match.stop()
     else
         BattleExtra.gone(name)

@@ -69,7 +69,7 @@ function Buffs.whole(room, viewer)
         if person.here and (viewer.all or person.side == viewer.side or settings.enemies.buffs) then
             for place, till in pairs(person.buffs) do
                 if till > now then
-                    TriggerClientEvent("raven_battleworld:buff", viewer.id, person.place, place, (till - now) / 1000)
+                    State.send(viewer, "raven_battleworld:buff", person.place, place, (till - now) / 1000)
                 else
                     person.buffs[place] = nil
                 end

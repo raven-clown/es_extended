@@ -102,7 +102,7 @@ end
 function Window.open(playerId)
     if not Book.ready then
         return false, "not_ready"
-    elseif BattleCouncil.of(playerId) then
+    elseif BattleCouncil.of(playerId) or BattleStands.of(playerId) then
         return false
     end
     local ok, why = RavenHooks.allow("CanOpen", playerId)

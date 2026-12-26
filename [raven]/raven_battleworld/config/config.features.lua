@@ -11,6 +11,7 @@
 --@ schedule    matches for later, see config.schedule.lua
 --@ rates       how often somebody won, next to their name in the room, and the last meetings of both sides
 --@ council     pausing and cancelling a match
+--@ spectate    watching a match from outside, later than it happens, see config.spectate.lua
 --@
 --@ Match
 --@ locker      a locker in the middle of each base while nobody fights. Needs raven_vault
@@ -70,6 +71,7 @@ Config.Features = {
     schedule = true,
     rates = true,
     council = true,
+    spectate = true,
 
     locker = true,
     lock = { sets = true },

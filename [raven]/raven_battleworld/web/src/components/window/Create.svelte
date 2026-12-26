@@ -140,6 +140,7 @@
       {#if !desk.later}<div class="option"><span>{L.auto}</span><Switch on={draft.auto} label={L.auto} onchange={(on) => (draft.auto = on)} /></div>{/if}
       {#if features.call && draft.mode !== MODE.open}<div class="option"><span>{L.call}</span><Switch on={draft.call} label={L.call} onchange={(on) => (draft.call = on)} /></div>{/if}
       {#if features.friendly}<div class="option"><span>{L.friendly}</span><Switch on={draft.friendly} label={L.friendly} onchange={(on) => (draft.friendly = on)} /></div>{/if}
+      {#if features.spectate}<div class="option"><span>{L.spectate}</span><Switch on={draft.spectate} label={L.spectate} onchange={(on) => (draft.spectate = on)} /></div>{/if}
       {#if features.password && draft.mode === MODE.open}<div class="option"><span>{L.password}</span><input class="field" bind:value={draft.password} placeholder={L.password_hint} maxlength="24" /></div>{/if}
       {#if config.story && draft.mode === MODE.gangs}
         <div class="option high"><span>{L.story}<small>{story ? `${story.name} ${story.a} : ${story.b}` : L.no_story}</small></span><Switch on={draft.story && Boolean(story)} disabled={!story} label={L.story} onchange={(on) => (draft.story = on)} /></div>

@@ -174,6 +174,23 @@ local function plans(say, raw)
     }
 end
 
+--@ Watching from outside
+local function spectate(say, raw)
+    raw = Read.table(say, "Config.Spectate", raw)
+    local camera = Read.table(say, "Config.Spectate.camera", raw.camera)
+    local near = Read.number(say, "Config.Spectate.camera.near", camera.near, 1.6, 0.5, 20)
+    local far = Read.number(say, "Config.Spectate.camera.far", camera.far, math.max(12, near), near, 60)
+    return {
+        delay = math.floor(Read.number(say, "Config.Spectate.delay", raw.delay, 30, 5, 600) * 1000), usual = raw.usual ~= false, most = Read.whole(say, "Config.Spectate.most", raw.most, 50, 1, 500),
+        steps = Read.whole(say, "Config.Spectate.steps", raw.steps, 4, 2, 10), names = Read.number(say, "Config.Spectate.names", raw.names, 60, 0, 400),
+        on = raw.on ~= false and math.floor(Read.number(say, "Config.Spectate.on", raw.on, 2.5, 0, 60) * 1000) or false,
+        camera = {
+            near = near, far = far, usual = Read.number(say, "Config.Spectate.camera.usual", camera.usual, math.max(near, math.min(far, 4)), near, far),
+            up = Read.number(say, "Config.Spectate.camera.up", camera.up, 0.6, -2, 5),
+        },
+    }
+end
+
 ---@param config table
 ---@param features table from BattleFeatures.read
 ---@param hashOf fun(name: string): integer
@@ -241,6 +258,7 @@ function Settings.read(config, features, hashOf, say)
     out.reports, out.watch, out.correct = council(say, config)
     out.memory = memory(say, config, features)
     out.schedule = plans(say, config.Schedule)
+    out.spectate = spectate(say, config.Spectate)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")
     end

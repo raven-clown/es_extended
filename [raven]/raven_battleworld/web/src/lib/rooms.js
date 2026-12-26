@@ -27,6 +27,12 @@ export function entry(room, me, substitutes = true) {
   return free.length > 0 ? { sides: free, why: null } : { sides: [], why: "full" };
 }
 
+// Whether the match can be watched from outside. Nobody watches the own gang
+export function watchable(room, me) {
+  if (!room.stands || room.state === LOBBY || me.inside) return false;
+  return room.mode === MODE.open || ![room.a, room.b].some((side) => belongs(me, side.id));
+}
+
 // The room the page starts with: the one somebody is in, or the first one that waits for their gang
 export function heroOf(rooms, me) {
   const inside = rooms.find((room) => room.code === me.inside);
@@ -54,13 +60,13 @@ export function draftOf(config, kept, gangs = true) {
     revives: within(kept?.revives, room.revives) ?? room.revives.usual,
     field: within(kept?.field, breaks.limits) ?? breaks.field, base: within(kept?.base, breaks.limits) ?? breaks.base, final: within(kept?.final, breaks.limits) ?? breaks.final,
     weapons: within(kept?.weapons, { least: 1, most: config.kits?.length > 0 ? 3 : 2 }) ?? room.weapons, kit: within(kept?.kit, { least: 1, most: config.kits?.length ?? 0 }) ?? 1, locker: within(kept?.locker, { least: 1, most: 4 }) ?? room.locker,
-    auto: flag("auto", room.auto), call: flag("call", room.call), friendly: flag("friendly", room.friendly), story: flag("story", story), rank: flag("rank", points.on),
+    auto: flag("auto", room.auto), call: flag("call", room.call), friendly: flag("friendly", room.friendly), spectate: flag("spectate", room.spectate), story: flag("story", story), rank: flag("rank", points.on),
     win: worth.win, draw: worth.draw, lose: worth.lose, tell: flag("tell", config.lock.tell), free: flag("free", config.lock.free), password: "",
     limits: config.weapons.map((weapon, i) => within(kept?.limits?.[i], { least: NO_LIMIT, most: 30 }) ?? weapon.most),
   };
 }
 
-const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "kit", "locker", "auto", "call", "friendly", "story", "rank", "tell", "free", "limits"];
+const KEEP = ["mode", "arena", "size", "need", "time", "revives", "field", "base", "final", "weapons", "kit", "locker", "auto", "call", "friendly", "spectate", "story", "rank", "tell", "free", "limits"];
 export const keepOf = (draft) => Object.fromEntries(KEEP.map((name) => [name, draft[name]]));
 
 export function termsOf(draft) {

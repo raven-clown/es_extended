@@ -64,9 +64,11 @@ end
 --@ The same for council mode, which sees both sides
 ---@param viewer table { id, all = true }
 function Live.watch(room, viewer, now)
-    TriggerClientEvent("raven_battleworld:watch", viewer.id, whole(room, now, 0, 1))
+    State.send(viewer, "raven_battleworld:watch", whole(room, now, 0, 1))
     Live.whole(room, viewer)
-    lookers[viewer.id] = { all = true, hands = {} }
+    if not viewer.note then
+        lookers[viewer.id] = { all = true, hands = {} }
+    end
     Live.stats(room, viewer)
 end
 
@@ -87,7 +89,7 @@ function Live.whole(room, viewer)
         end
     end
     if #list > 0 then
-        TriggerClientEvent("raven_battleworld:live", viewer.id, list)
+        State.send(viewer, "raven_battleworld:live", list)
     end
 end
 
@@ -116,7 +118,7 @@ function Live.vitals(room)
             State.tell(room, 3 - side, "raven_battleworld:live", other[side])
         end
     end
-    if room.viewers and next(room.viewers) and #own[1] + #own[2] > 0 then
+    if (room.tape or room.viewers and next(room.viewers)) and #own[1] + #own[2] > 0 then
         local all = table.move(own[1], 1, #own[1], 1, {})
         State.show(room, "raven_battleworld:live", table.move(own[2], 1, #own[2], #all + 1, all))
     end
@@ -195,7 +197,7 @@ local function hands(room, viewer, seen)
         end
     end
     if #out > 0 then
-        TriggerClientEvent("raven_battleworld:hands", viewer.id, out)
+        State.send(viewer, "raven_battleworld:hands", out)
     end
 end
 
@@ -206,8 +208,12 @@ function Live.stats(room, only)
     for _, viewer in pairs(not only and room.viewers or {}) do
         viewers[#viewers + 1] = viewer
     end
+    if not only and room.tape then
+        viewers[#viewers + 1] = room.tape
+    end
     for _, viewer in ipairs(viewers) do
-        local seen = lookers[viewer.id]
+        --@ The tape remembers by itself what is on it
+        local seen = viewer.note and viewer.seen or not viewer.note and lookers[viewer.id]
         if seen then
             local out = {}
             for _, person in ipairs(room.people) do
@@ -219,7 +225,7 @@ function Live.stats(room, only)
                 end
             end
             if #out > 0 then
-                TriggerClientEvent("raven_battleworld:stats", viewer.id, out)
+                State.send(viewer, "raven_battleworld:stats", out)
             end
             if viewer.all then
                 hands(room, viewer, seen.hands)
@@ -244,7 +250,7 @@ function Live.finale(room, person)
         rounds[i] = { round.winner, round.how, round.seconds }
     end
     local worth, story = finale.worth, room.story
-    TriggerClientEvent("raven_battleworld:final", person.id, {
+    State.send(person, "raven_battleworld:final", {
         winner = room.flow.winner, walkover = room.flow.walkover, a = room.flow.score[1], b = room.flow.score[2], people = rows, rounds = rounds, ranked = worth.ranked, pointsA = worth.a,
         pointsB = worth.b, story = worth.story > 0 and { story.name, story.scoreA, story.scoreB, worth.storyA, worth.storyB } or nil, seconds = finale.seconds,
         play = finale.play and finale.play.seconds or nil,

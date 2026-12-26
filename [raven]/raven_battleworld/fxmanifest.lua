@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_battleworld"
 description "Fights between two sides that run by themselves: rooms, arenas, a limit for each weapon, breaks for buffs, a score bar and a table in two looks, a winner in 3D, and every match and every kill written down"
 author "raven-clown"
-version "1.2.0"
+version "1.3.0"
 
 dependencies {
     "raven_core",
@@ -29,6 +29,7 @@ shared_scripts {
     "config/config.arenas.lua",
     "config/config.kits.lua",
     "config/config.schedule.lua",
+    "config/config.spectate.lua",
     "config/config.screen.lua",
     "shared/domain/read.lua",
     "shared/domain/features.lua",
@@ -38,6 +39,7 @@ shared_scripts {
     "shared/domain/calendar.lua",
     "shared/domain/boards.lua",
     "shared/domain/play.lua",
+    "shared/domain/tape.lua",
     "shared/domain/settings.lua",
     "shared/domain/rules.lua",
     "shared/domain/wire.lua",
@@ -59,10 +61,12 @@ client_scripts {
     "client/hand.lua",
     "client/faces.lua",
     "client/copies.lua",
+    "client/lens.lua",
     "client/again.lua",
     "client/scene.lua",
     "client/pages.lua",
     "client/council.lua",
+    "client/stands.lua",
     "client/chat.lua",
     "client/main.lua",
 }
@@ -97,6 +101,7 @@ server_scripts {
     "server/fight.lua",
     "server/council.lua",
     "server/chat.lua",
+    "server/stands.lua",
     "server/rooms.lua",
     "server/ranking.lua",
     "server/archive.lua",

@@ -130,6 +130,29 @@ exports("getCouncil", function(playerId)
     return room and room.code or nil
 end)
 
+--@ Somebody watches a match from where they are, later than it happens. They have to be allowed to, the same as in the page
+---@return boolean ok, string|nil why
+exports("spectate", function(playerId, code)
+    local ok, why = BattleStands.enter(id(playerId), BattleCode.read(code))
+    return ok, why
+end)
+
+---@return boolean ok, string|nil why
+exports("stopSpectating", function(playerId)
+    return BattleStands.exit(id(playerId))
+end)
+
+---@return string|nil code of the match somebody watches
+exports("getSpectated", function(playerId)
+    local show = BattleStands.of(id(playerId))
+    return show and show.code or nil
+end)
+
+---@return integer[] player ids of everybody who watches a match
+exports("getSpectators", function(code)
+    return BattleStands.viewers(BattleCode.read(code))
+end)
+
 --@ What the council can put right in a match that runs. raise, spawn, arm, remove, swap and bring are about a person,
 --@ time takes seconds, score "2:1", limits { [weapon name] = most }. remove, score, replay and cancel need a reason
 ---@param who number|string|nil a player id, or the identifier of somebody who was in the match

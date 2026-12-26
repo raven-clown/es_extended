@@ -306,6 +306,38 @@ function Config.FrameworkMoved(run)
     end)
 end
 
+---@return boolean
+function Config.FrameworkSeated(playerId)
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0
+end
+
+local props = nil
+
+--@ How somebody looks, for a copy of them on another screen. What is as usual is left out, it is a lot otherwise
+---@return table|nil
+function Config.FrameworkLook(playerId)
+    if not props then
+        props = {}
+        for _, slot in ipairs(ESX.Skin and ESX.Skin.Slots or {}) do
+            props[slot.drawable] = slot.prop and true or nil
+        end
+    end
+    local ok, skin = pcall(function()
+        return exports.raven_core:getPlayerAppearance(playerId)
+    end)
+    if not ok or type(skin) ~= "table" then
+        return nil
+    end
+    local out = {}
+    for key, value in pairs(skin) do
+        if key == "mom" or key == "dad" or value ~= (props[key] and -1 or 0) then
+            out[key] = value
+        end
+    end
+    return out
+end
+
 ---@return table|nil { x, y, z, h }
 function Config.FrameworkPlace(playerId)
     local ped = GetPlayerPed(playerId)

@@ -2,7 +2,7 @@ BattleAgain = {}
 
 --@ The best moment of a match, played again with copies of the people. The server sends where everybody was, the page shows the bar around it
 
-local Again, Here, Screen, Copies, Play = BattleAgain, BattleHere, BattleScreen, BattleCopies, BattlePlay
+local Again, Here, Screen, Copies, Lens, Play = BattleAgain, BattleHere, BattleScreen, BattleCopies, BattleLens, BattlePlay
 
 local settings <const> = Screen.settings.memory.play
 --@ ms the way of everybody can take to arrive
@@ -43,17 +43,6 @@ function Again.stop()
         DeleteEntity(actor.ped)
     end
     actors = {}
-end
-
-local function clips()
-    local raw, out = type(Config.Play) == "table" and Config.Play.anims or nil, {}
-    for _, name in ipairs({ "idle", "walk", "run", "swing", "aim", "help", "down" }) do
-        local clip = type(raw) == "table" and raw[name] or nil
-        if Copies.load(clip) then
-            out[name], loaded[#loaded + 1] = clip, clip.dict
-        end
-    end
-    return out
 end
 
 --@ Whether somebody lies on the ground at a time
@@ -121,17 +110,6 @@ local function move(play, actor, clip, ms)
     end
 end
 
---@ How much of the way to the camera is free of walls, 0 to 1
-local function free(x, y, z, toX, toY, toZ)
-    local probe = StartExpensiveSynchronousShapeTestLosProbe(x, y, z, toX, toY, toZ, 1, 0, 4)
-    local _, hit, at = GetShapeTestResult(probe)
-    if hit ~= 1 and hit ~= true then
-        return 1.0
-    end
-    local long = math.sqrt((toX - x) ^ 2 + (toY - y) ^ 2 + (toZ - z) ^ 2)
-    return math.max(0.15, math.sqrt((at.x - x) ^ 2 + (at.y - y) ^ 2 + (at.z - z) ^ 2) / math.max(0.1, long) - 0.08)
-end
-
 local function open(fov)
     cam = CreateCam("DEFAULT_SCRIPTED_CAMERA", true)
     SetCamFov(cam, fov)
@@ -142,7 +120,7 @@ end
 local function stand(play, mine)
     local turn, best = 0, 0
     for h = 0, 270, 90 do
-        local way = free(play.x, play.y, play.z + 0.4, play.x - math.sin(math.rad(h)) * 3.2, play.y + math.cos(math.rad(h)) * 3.2, play.z + 0.5)
+        local way = Lens.free(play.x, play.y, play.z + 0.4, play.x - math.sin(math.rad(h)) * 3.2, play.y + math.cos(math.rad(h)) * 3.2, play.z + 0.5)
         if way > best then
             turn, best = h, way
         end
@@ -168,7 +146,7 @@ local function follow(state, hero, now)
     state.h = state.h + ((hero.h - state.h + 540) % 360 - 180) * part
     local turn, z = math.rad(state.h), hero.z + 0.6
     local x, y = hero.x + math.sin(turn) * settings.back, hero.y - math.cos(turn) * settings.back
-    local way = free(hero.x, hero.y, z, x, y, hero.z + settings.up)
+    local way = Lens.free(hero.x, hero.y, z, x, y, hero.z + settings.up)
     state.way = way < state.way and way or state.way + (way - state.way) * part
     SetCamCoord(cam, hero.x + (x - hero.x) * state.way, hero.y + (y - hero.y) * state.way, z + (hero.z + settings.up - z) * state.way)
     PointCamAtCoord(cam, hero.x, hero.y, z)
@@ -196,7 +174,7 @@ function Again.begin(alive)
         end
         return
     end
-    local clip = clips()
+    local clip = Copies.clips(loaded)
     if not alive() then
         Again.stop()
         return

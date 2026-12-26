@@ -29,7 +29,7 @@ function Window.open(view)
     if view ~= nil and not VIEWS[view] then
         return false
     end
-    if open or asked or BattleHere.seen() or IsPauseMenuActive() or not Config.FrameworkLoaded() then
+    if open or asked or BattleHere.seen() or BattleHere.stands() or IsPauseMenuActive() or not Config.FrameworkLoaded() then
         return false
     end
     local ok, why = RavenHooks.allow("CanOpen")
@@ -74,7 +74,7 @@ end
 RegisterNetEvent("raven_battleworld:window", function(data)
     asked = false
     --@ A match or council mode began while it was on its way, and has the screen now
-    if BattleHere.seen() then
+    if BattleHere.seen() or BattleHere.stands() then
         TriggerServerEvent("raven_battleworld:shut")
         return
     end

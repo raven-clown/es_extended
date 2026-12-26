@@ -258,6 +258,8 @@ function Rooms.join(playerId, code, wish, password, force)
         local free = called or features.substitutes or before and features.back or side and (invited[side] or 0) > 0
         if room.decided or not free then
             return nil, "running"
+        elseif BattleStands.knows(code, player.identifier) then
+            return nil, "has_watched"
         end
     end
     if not side then
@@ -283,6 +285,7 @@ function Rooms.join(playerId, code, wish, password, force)
     if health <= 0 then
         return nil, "is_down"
     end
+    BattleStands.exit(playerId)
     local person = State.add(room, playerId, player.identifier, player.name(), side)
     if called then
         invited[player.identifier] = nil
@@ -455,6 +458,7 @@ function Rooms.row(room, now)
         base = terms.base, final = terms.final, weapons = terms.weapons, locker = terms.locker, revives = terms.revives, friendly = terms.friendly,
         story = room.story and { room.story.name, room.story.scoreA, room.story.scoreB } or nil, win = terms.win, draw = terms.draw, lose = terms.lose, rank = terms.rank,
         enough = Rules.enough(terms, room_.enough), paused = flow and flow.paused or nil, kit = terms.kit, planned = lobby and room.due and select(2, BattleCalendar.parts(room.planned)) or nil,
+        stands = not lobby and BattleStands.open(room.code) or nil,
     })
 end
 

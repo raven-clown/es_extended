@@ -8,7 +8,7 @@
   import { app, setLook } from "../../lib/store.svelte.js";
   import { pair } from "../../lib/shade.js";
   import { hhmm } from "../../lib/plans.js";
-  import { LOBBY, entry, heroOf, sorted } from "../../lib/rooms.js";
+  import { LOBBY, entry, heroOf, sorted, watchable } from "../../lib/rooms.js";
   import { dissolve, glideOut, reduced } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
   import { clock, fill } from "../../lib/text.js";
@@ -90,6 +90,7 @@
     {#each others as room (room.code)}
       {@const shade = tones(room)}
       {@const can = entry(room, desk.me, substitutes)}
+      {@const eyes = watchable(room, desk.me)}
       <div class="row" animate:flip={{ duration: reduced() ? 0 : 250, easing: glideOut }} in:dissolve={{ duration: 200 }}>
         <div class="versus"><Badge side={room.a} size={48} tone={shade[0].main} /><b>{room.a.name}</b><small>{L.vs}</small><b class="other">{room.b.name}</b><Badge side={room.b} size={48} tone={shade[1].main} /></div>
         <span>{arena(room)}, {fill(L.size_of, room.size, room.size)}</span>
@@ -97,7 +98,8 @@
         <span class:fight={room.state !== LOBBY}>{status(room)}</span>
         <span class="end">
           {#if room.password}<Icon name="lock" size={17} />{/if}
-          {#if can.sides.length > 0}<button type="button" class="act" disabled={desk.busy} onclick={() => enter(room)}>{L.join_room}</button>{:else if can.why && !desk.council}<em>{L[can.why]}</em>{/if}
+          {#if can.sides.length > 0}<button type="button" class="act" disabled={desk.busy} onclick={() => enter(room)}>{L.join_room}</button>{:else if can.why && !desk.council && !eyes}<em>{L[can.why]}</em>{/if}
+          {#if eyes}<button type="button" class="act" onclick={() => ask("sit", room.code)}>{L.stands}</button>{/if}
           {#if desk.council}<button type="button" class="act" onclick={() => open(room)}>{L.manage}</button>{/if}
         </span>
       </div>

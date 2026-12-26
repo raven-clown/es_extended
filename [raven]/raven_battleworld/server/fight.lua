@@ -224,6 +224,7 @@ function Fight.hit(attacker, victim, hash, head)
     local health, armour = Config.FrameworkVitals(victim)
     settle(person, health, armour, now, room.tally)
     person.hits, person.fought, by.fought = person.hits or {}, now, now
+    BattleStands.hit(room, by, now)
     if #person.hits < 32 then
         person.hits[#person.hits + 1] = { by = by, code = code or 0, at = now, head = head, far = far }
     end

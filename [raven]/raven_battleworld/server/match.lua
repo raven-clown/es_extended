@@ -189,6 +189,7 @@ local function arrive(room, now)
             fresh[person.place] = true
             BattleGear.give(room, person)
             Live.enter(room, person, now)
+            BattleStands.dress(room, person)
             Buffs.whole(room, person)
             RavenHooks.run("Entered", person.id, State.brief(room), person.side)
             TriggerEvent("raven_battleworld:entered", person.id, room.code, person.side)
@@ -380,6 +381,9 @@ function Match.entered(room, now)
         for _, person in ipairs(State.present(room)) do
             Live.finale(room, person)
         end
+        if room.tape then
+            Live.finale(room, room.tape)
+        end
     elseif phase == PHASE.over then
         return Match.close(room)
     end
@@ -398,6 +402,7 @@ function Match.close(room)
     running[room.code], worlds[room.world] = nil, nil
     BattleChat.close(room.code)
     BattleCouncil.close(room)
+    BattleStands.over(room)
     --@ Nobody comes in any more
     room.viewers = nil
     for _, person in ipairs(room.people) do
@@ -774,6 +779,7 @@ function Match.begin(room)
     end)
     room.saves, room.viewers = {}, {}
     Replay.begin(room)
+    BattleStands.begin(room)
     running[room.code] = room
     for _, person in ipairs(room.people) do
         person.waiting = person.id ~= nil

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOBBY, MODE, NO_LIMIT, draftOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn } from "../src/lib/rooms.js";
+import { LOBBY, MODE, NO_LIMIT, draftOf, entry, heroOf, keepOf, plan, problem, sorted, termsOf, turn, watchable } from "../src/lib/rooms.js";
 
 const room = (more) => ({ code: "AAAAA", mode: MODE.gangs, state: LOBBY, size: 5, a: { id: 1 }, b: { id: 2 }, countA: 0, countB: 0, ...more });
 const me = (more) => ({ gangs: [], citizen: false, inside: null, ...more });
@@ -33,6 +33,17 @@ test("the page starts with the own room, then with one for the own gang", () => 
   assert.equal(heroOf(rooms, me()), null);
   // Without a gang there is no room that is theirs
   assert.equal(heroOf([room({ mode: MODE.citizens, b: { id: 0 } })], me({ citizen: true })), null);
+});
+
+test("a match can be watched from outside, but never the one of the own gang", () => {
+  const own = me({ gangs: [1] });
+  const runs = { state: 2, stands: true, a: { id: 2, name: "B" }, b: { id: 3, name: "C" } };
+  assert.equal(watchable(room({ ...runs }), own), true);
+  assert.equal(watchable(room({ ...runs, stands: undefined }), own), false);
+  assert.equal(watchable(room({ ...runs, state: 1 }), own), false);
+  assert.equal(watchable(room({ ...runs, b: { id: 1, name: "A" } }), own), false);
+  assert.equal(watchable(room({ ...runs }), { ...own, inside: "ABCDE" }), false);
+  assert.equal(watchable(room({ ...runs, mode: MODE.open, a: { id: 0 }, b: { id: 0 } }), own), true);
 });
 
 test("waiting rooms come first, then the fuller ones", () => {
