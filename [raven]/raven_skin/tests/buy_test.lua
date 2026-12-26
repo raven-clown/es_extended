@@ -287,6 +287,54 @@ test("the creator does not go away before it is done", function()
     eq(W.core[1], { sliders = true })
 end)
 
+local function newcomer()
+    W.fresh()
+    W.character(ANNA)
+    W.users[ANNA].skin = false
+    W.boot()
+    local anna = W.enter(1, ANNA)
+    W.fire("esx:skin:newCharacter", 1)
+    W.run(500)
+    return anna
+end
+
+test("closing while the first look is written leaves no second creator", function()
+    for at = 1, 6 do
+        newcomer()
+        W.during = { W.steps + at, function()
+            W.events["raven_skin:close"](1)
+        end }
+        W.events["raven_skin:do"](1, 700 + at, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 3 }), 1)
+        W.run(20000)
+        W.during = nil
+        eq({ W.out.isOpen(1), W.core[1], W.users[ANNA].skin.hair_1 }, { false, nil, 3 }, "closed at " .. at)
+    end
+end)
+
+test("closing while a first look could not be written opens the creator again", function()
+    newcomer()
+    Config.FrameworkWear = function()
+        Wait(200)
+        return false
+    end
+    W.events["raven_skin:do"](1, 800, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 3 }), 1)
+    W.run(100)
+    W.events["raven_skin:close"](1)
+    W.run(5000)
+    eq({ W.out.isOpen(1), W.core[1].sliders }, { "creation" })
+end)
+
+test("whoever dies in the creator gets it back alive, never the sliders", function()
+    local anna = newcomer()
+    anna.dead = true
+    W.events["raven_skin:close"](1)
+    W.run(60000)
+    eq({ W.out.isOpen(1), W.core[1] }, { false })
+    anna.dead = nil
+    W.run(3000)
+    eq({ W.out.isOpen(1), W.core[1].sliders }, { "creation" })
+end)
+
 test("a first look that a crash kept in the note is not made twice", function()
     W.fresh()
     W.character(ANNA)

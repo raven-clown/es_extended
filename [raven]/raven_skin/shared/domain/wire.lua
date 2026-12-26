@@ -10,6 +10,9 @@ for i, name in ipairs(Wire.NAMES) do
 end
 
 Wire.CASH, Wire.BANK = 1, 2
+--@ Players a client can name when it looks who stands around
+Wire.NEAR = 32
+Wire.RIGHTS = { "open", "lock", "unlock", "copy", "put", "give", "store", "text" }
 
 --@ data are the clothes as SkinParts.pack writes them
 Wire.outfit = RavenRow.new({ "id", "name", "sex", "data" })

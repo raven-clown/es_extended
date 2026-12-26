@@ -138,6 +138,12 @@ function Config.FrameworkSkin(playerId)
     return exports.raven_core:getPlayerSkin(playerId)
 end
 
+--@ What everybody sees now, with uniforms and other outfits on top
+---@return table<string, integer>|nil
+function Config.FrameworkAppearance(playerId)
+    return exports.raven_core:getPlayerAppearance(playerId)
+end
+
 --@ Puts something on for good, still without writing it to the database
 ---@param changes table<string, integer>
 ---@return boolean

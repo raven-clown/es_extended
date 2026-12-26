@@ -61,13 +61,7 @@ if book.creation then
             making[playerId] = nil
             return
         end
-        CreateThread(function()
-            local ok, done, why = pcall(Desk.create, playerId)
-            if (not ok or not done) and Config.FrameworkPlayer(playerId) then
-                Console.error("creation", "the panel did not open for %d, the sliders of raven_core do it: %s", playerId, tostring(ok and why or done))
-                Config.FrameworkEditor(playerId)
-            end
-        end)
+        Desk.begin(playerId)
     end)
 end
 

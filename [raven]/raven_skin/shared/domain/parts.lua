@@ -98,6 +98,9 @@ end
 ---@return integer
 function Parts.empty(key)
     local entry = Parts.byKey[key]
+    if entry and entry.row.how == PERCENT then
+        return 50
+    end
     return entry and entry.part.prop and entry.part.piece == key and -1 or 0
 end
 

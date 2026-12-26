@@ -12,6 +12,8 @@ local MAKING <const> = math.max(300, tonumber(Config.Creation and Config.Creatio
 --@ The session of raven_core ends a little later, so this one always ends first
 local SPARE <const> = 60
 local TICK <const> = 10000
+--@ ms between two tries to open the creator, and how many of them wait for the locks
+local AGAIN <const>, LOADING <const> = 2000, 8
 --@ Answers that are kept, so a request that is sent twice is not done twice
 local ANSWERS <const> = 8
 
@@ -214,11 +216,36 @@ function Desk.close(playerId, tell)
     return true
 end
 
+--@ Nobody goes into the city without a character. Whoever is down waits for the panel, the sliders of raven_core only come when it
+--@ really can not open
+function Desk.begin(playerId)
+    CreateThread(function()
+        local tries, ok, done, why = 0, nil, nil, nil
+        repeat
+            if tries > 0 then
+                Wait(AGAIN)
+            end
+            tries = tries + 1
+            if sessions[playerId] or not Config.FrameworkPlayer(playerId) then
+                return
+            end
+            ok, done, why = pcall(Desk.create, playerId)
+            if ok and done then
+                return
+            end
+        until not ok or why ~= "dead" and (why ~= "not_ready" or tries > LOADING)
+        if Config.FrameworkPlayer(playerId) then
+            Console.error("creation", "the panel did not open for %d, the sliders of raven_core do it: %s", playerId, tostring(ok and why or done))
+            Config.FrameworkEditor(playerId)
+        end
+    end)
+end
+
 tick = function()
     ticking = false
     local now, late = GetGameTimer(), {}
     for playerId, session in pairs(sessions) do
-        if now >= session.ends then
+        if now >= session.ends and not session.busy then
             late[#late + 1] = playerId
         end
     end
@@ -226,9 +253,7 @@ tick = function()
         local creating = sessions[playerId].shop == book.creation
         Desk.close(playerId, not creating and "time_over" or nil)
         if creating then
-            CreateThread(function()
-                Desk.create(playerId)
-            end)
+            Desk.begin(playerId)
         end
     end
     if next(sessions) then
@@ -333,7 +358,8 @@ end
 --@ The last word about an outfit an old script or the client put on for a while
 function Desk.guard(playerId, clothes)
     local player = Config.FrameworkPlayer(playerId)
-    local skin = player and Config.FrameworkSkin(playerId)
+    --@ Only a colour can have come, on a piece of an outfit before it
+    local skin = player and Config.FrameworkAppearance(playerId)
     if not skin or type(clothes) ~= "table" then
         return
     end
@@ -510,13 +536,14 @@ Config.FrameworkEvent("raven_skin:close", function(playerId)
     end
     --@ Nobody goes into the city without a character, whatever closed it
     if session.shop == book.creation then
+        if session.busy or session.over then
+            --@ The first look is being written right now. Only when that fails there is something to open again
+            session.left = true
+            return
+        end
         sessions[playerId] = nil
         Config.FrameworkCloseSkin(playerId)
-        local ok, done = pcall(Desk.create, playerId)
-        if not ok or not done then
-            Config.FrameworkEditor(playerId)
-        end
-        return
+        return Desk.begin(playerId)
     end
     sessions[playerId] = nil
     Config.FrameworkCloseSkin(playerId)
@@ -560,6 +587,10 @@ Config.FrameworkEvent("raven_skin:do", function(playerId, request, what, ...)
         reply(playerId, "answer", request, table.unpack(answer, 1, answer.n))
         if session.over then
             Desk.close(playerId)
+        elseif session.left then
+            sessions[playerId] = nil
+            Config.FrameworkCloseSkin(playerId)
+            Desk.begin(playerId)
         end
         return
     end

@@ -175,8 +175,8 @@ test("a locked piece an old script puts on comes off again, a free one stays", f
     eq(W.tookOff, {})
     W.fire("esx:skin:changed", 1, "clientOutfit", nil, { torso_1 = 5, torso_2 = 2 })
     eq({ W.tookOff, W.said[#W.said].args }, { { 1 }, { "torso" } })
-    --@ Only the colour changes on a piece that is worn already
-    anna.skin.torso_1 = 5
+    --@ Only the colour changes, on a piece the client put on before
+    anna.top = { torso_1 = 5, torso_2 = 2 }
     W.fire("esx:skin:changed", 1, "clientOutfit", nil, { torso_2 = 2 })
     eq(#W.tookOff, 2)
     anna.job = "police"

@@ -5,8 +5,6 @@ SkinStaff = {}
 local Staff, Parts, Locks, Who, Stock, Closet, Wardrobe, Wire = SkinStaff, SkinParts, SkinLocks, SkinWho, SkinStock, SkinCloset, SkinWardrobe, SkinWire
 local locks <const> = Stock.locks
 
-Staff.RIGHTS = { "open", "lock", "unlock", "copy", "put", "give", "store", "text" }
-
 local LABEL_MOST <const>, FOUND_MOST <const>, UNDO_MOST <const> = 60, 30, 10
 
 --@ desk.lua fills this in: tells every open panel that a lock changed
@@ -17,10 +15,10 @@ function Staff.can(playerId, right, target)
     return Stock.book.features.staff ~= false and Config.FrameworkCan(playerId, right, target) == true
 end
 
----@return boolean[] rights in the order of Staff.RIGHTS
+---@return boolean[] rights in the order of Wire.RIGHTS
 function Staff.rights(playerId)
     local out = {}
-    for i, right in ipairs(Staff.RIGHTS) do
+    for i, right in ipairs(Wire.RIGHTS) do
         out[i] = Staff.can(playerId, right)
     end
     return out

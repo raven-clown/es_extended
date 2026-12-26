@@ -4,7 +4,7 @@ SkinWardrobe = {}
 
 local Wardrobe, Parts, Stock, Closet, Wire = SkinWardrobe, SkinParts, SkinStock, SkinCloset, SkinWire
 local rules <const> = Stock.book.wardrobe
-local NAME_MOST <const>, NEAR_MOST <const> = 30, 32
+local NAME_MOST <const> = 30
 local accounts <const> = { [Wire.CASH] = Config.Pay.cash, [Wire.BANK] = Config.Pay.bank }
 
 --@ { [identifier] = { outfit, ... } }, read once while the player is here
@@ -204,6 +204,9 @@ function Wardrobe.buySlot(playerId, way, pay)
         if not player then
             return false, "offline"
         end
+        if Config.FrameworkLocked(playerId) then
+            return false, "locked"
+        end
         slots = Wardrobe.slots(player)
         if slots >= rules.most then
             return false, "most_slots"
@@ -244,7 +247,7 @@ end
 ---@return table[] people { { id, name }, ... }, the nearest first
 function Wardrobe.near(playerId, ids)
     local out = {}
-    for i = 1, math.min(#ids, NEAR_MOST) do
+    for i = 1, math.min(#ids, Wire.NEAR) do
         local other = ids[i]
         local far = math.type(other) == "integer" and other ~= playerId and apart(playerId, other) or math.huge
         if far <= rules.distance then

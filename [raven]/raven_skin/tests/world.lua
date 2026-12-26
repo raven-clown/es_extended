@@ -359,6 +359,13 @@ local function framework()
     function Config.FrameworkSkin(id)
         return W.players[id] and copy(W.players[id].skin)
     end
+    function Config.FrameworkAppearance(id)
+        local skin = W.players[id] and copy(W.players[id].skin)
+        for key, value in pairs(skin and W.players[id].top or {}) do
+            skin[key] = value
+        end
+        return skin
+    end
     function Config.FrameworkWear(id, changes)
         local live = W.players[id]
         if not live or W.refuse == "wear" then

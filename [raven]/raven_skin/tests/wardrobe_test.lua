@@ -84,6 +84,14 @@ test("a slot is paid and there, or none of it", function()
     eq(ben.money.money, 1000)
 end)
 
+test("no slot while somebody has their hands in the bag", function()
+    local anna = start()
+    W.open(1, "clothes")
+    W.locked = true
+    eq({ W.click(1, "slot", 1) }, { false, "locked", "error" })
+    eq(anna.money.money, 20000)
+end)
+
 test("a purchase keeps the slots, and a slot keeps a purchase that is on its way", function()
     local anna = start()
     W.open(1, "clothes")
