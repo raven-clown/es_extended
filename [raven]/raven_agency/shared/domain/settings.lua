@@ -5,7 +5,7 @@ AgencySettings = {}
 local Settings = AgencySettings
 
 --@ The order is what is sent to the window, only add new ones at the end
-Settings.RIGHTS = { "see", "hours", "invite", "rank", "kick", "money", "log" }
+Settings.RIGHTS = { "see", "hours", "invite", "rank", "kick", "money", "log", "pay" }
 
 local KNOWN <const> = {}
 for _, right in ipairs(Settings.RIGHTS) do
@@ -14,7 +14,11 @@ end
 
 local FIELDS <const> = {
     most = true, start = true, rights = true, points = true, anywhere = true, leaveAnywhere = true, account = true, gear = true, leave = true, label = true,
+    pay = true, work = true,
 }
+local PAY <const> = { every = true, day = true, at = true, share = true, taker = true, perCase = true, helpers = true, fast = true, salary = true, fund = true, from = true, most = true, keep = true }
+--@ Amounts in the table and in the game stay far below what a number there can hold
+local MONEY <const> = 100000000
 
 local function number(say, where, value, usual, least, most)
     local got = tonumber(value)
@@ -110,7 +114,81 @@ local function home(say, where, raw, usual)
     return { job = raw.job, grade = whole(say, where .. ".grade", raw.grade, 0, 0, 1000) }
 end
 
-local function agency(say, name, raw, everyone, away)
+--@ When and what is paid. raw is Config.Pay with what an agency says itself on top of it
+local function pay(say, where, raw)
+    for field in pairs(raw) do
+        if not PAY[field] then
+            say("%s does not know %s", where, tostring(field))
+        end
+    end
+    local out = { every = "week", from = {}, limits = {} }
+    if raw.every == false or raw.every == "day" or raw.every == "week" or raw.every == "month" then
+        out.every = raw.every
+    elseif raw.every ~= nil then
+        say("%s.every has to be \"day\", \"week\", \"month\" or false, \"week\" is used", where)
+    end
+    out.day = whole(say, where .. ".day", raw.day, out.every == "month" and 1 or 7, 1, out.every == "month" and 31 or 7)
+    local hour, min = tostring(raw.at or "23:59"):match("^(%d%d?):(%d%d)$")
+    out.hour, out.min = tonumber(hour), tonumber(min)
+    if not out.hour or out.hour > 23 or out.min > 59 then
+        say("%s.at has to be a time like \"23:59\"", where)
+        out.hour, out.min = 23, 59
+    end
+    for _, entry in ipairs({ { "share", 60, 100 }, { "taker", 60, 100 }, { "perCase", 200, MONEY }, { "fund", 10, 100 } }) do
+        out[entry[1]] = whole(say, where .. "." .. entry[1], raw[entry[1]], entry[2], 0, entry[3])
+    end
+    out.helpers = raw.helpers ~= false
+    local fast = raw.fast == false and { within = 0, bonus = 0 } or tableOf(say, where .. ".fast", raw.fast)
+    out.within, out.bonus = whole(say, where .. ".fast.within", fast.within, 180, 0, 86400), whole(say, where .. ".fast.bonus", fast.bonus, 150, 0, MONEY)
+    out.salary = {}
+    for grade, amount in pairs(tableOf(say, where .. ".salary", raw.salary or nil)) do
+        local number = math.tointeger(tonumber(grade))
+        if number then
+            out.salary[number] = whole(say, ("%s.salary[%d]"):format(where, number), amount, 0, 0, MONEY)
+        else
+            say("%s.salary: %s is no grade", where, tostring(grade))
+        end
+    end
+    local from, most = tableOf(say, where .. ".from", raw.from), tableOf(say, where .. ".most", raw.most)
+    for _, part in ipairs({ "share", "bonus", "salary" }) do
+        out.from[part] = from[part] ~= false
+    end
+    for key, usual in pairs({ share = 100, perCase = 2000, bonus = 2000, salary = 5000, fund = 100, extra = 50000 }) do
+        out.limits[key] = whole(say, ("%s.most.%s"):format(where, key), most[key], usual, 0, (key == "share" or key == "fund") and 100 or MONEY)
+    end
+    out.keep = whole(say, where .. ".keep", raw.keep, 180, 60, 36500)
+    return out
+end
+
+--@ The export that tells what the members did
+local function work(say, where, raw)
+    if raw == nil or raw == false then
+        return nil
+    end
+    raw = tableOf(say, where, raw)
+    if not text(raw.resource) or not text(raw.export) then
+        say("%s needs a resource and an export", where)
+        return nil
+    end
+    return { resource = raw.resource, export = raw.export }
+end
+
+--@ One table on top of another. Lists in it, such as the salary, are taken as a whole
+local function over(base, own)
+    local out = {}
+    for key, value in pairs(base) do
+        out[key] = value
+    end
+    for key, value in pairs(own) do
+        if type(value) == "table" and key ~= "salary" and type(base[key]) == "table" then
+            value = over(base[key], value)
+        end
+        out[key] = value
+    end
+    return out
+end
+
+local function agency(say, name, raw, everyone, away, wages, usual)
     local at = "Config.Agencies." .. name
     raw = tableOf(say, at, raw)
     for field in pairs(raw) do
@@ -160,6 +238,15 @@ local function agency(say, name, raw, everyone, away)
         out.leave = away
     end
     out.label = text((own("label")))
+    list, where = own("pay")
+    if list ~= false then
+        list = tableOf(say, where, list)
+        --@ Its own mistakes only, the ones of Config.Pay were said already
+        pay(say, where, over({ every = usual.every }, list))
+        out.pay = pay(function() end, where, over(wages, list))
+    end
+    list, where = own("work")
+    out.work = work(say, where, list)
     return out
 end
 
@@ -184,13 +271,16 @@ function Settings.read(config, say)
             say("Config.Everyone does not know %s", tostring(field))
         end
     end
+    --@ Read once for its own mistakes, so they are not said again for every agency
+    local wages = tableOf(say, "Config.Pay", config.Pay)
+    out.pay = pay(say, "Config.Pay", wages)
     for name, raw in pairs(tableOf(say, "Config.Agencies", config.Agencies)) do
         if not text(name) then
             say("an agency in Config.Agencies has no name")
         elseif name == out.home.job then
             say("%s is the job of whoever is in no agency, it can not be one", name)
         else
-            out.agencies[name] = agency(say, name, raw, everyone, out.home)
+            out.agencies[name] = agency(say, name, raw, everyone, out.home, wages, out.pay)
             out.order[#out.order + 1] = name
         end
     end

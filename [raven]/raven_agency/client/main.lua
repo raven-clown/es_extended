@@ -46,7 +46,7 @@ AddEventHandler("onClientResourceStart", function(name)
 end)
 
 --@ Opens the window, or closes it when it is open
----@param page string|nil "overview", "members" or "history"
+---@param page string|nil "overview", "members", "pay" or "history"
 ---@return boolean opened
 exports("open", function(page)
     return Window.open(page)

@@ -2,7 +2,7 @@
   import { ask, read } from "../lib/agency.svelte.js";
   import { fill } from "../lib/format.js";
 
-  // sure = { kind = "kick" or "quit", row }, null closes it
+  // sure = { kind = "kick" or "quit", row } or { kind = "pay", title, text, yes, done }, null closes it
   let { config, sure, onclose } = $props();
 
   const L = $derived(config.locale);
@@ -42,6 +42,11 @@
   });
 
   const kick = $derived(shown?.kind === "kick");
+  const words = $derived.by(() => {
+    if (shown?.kind === "pay") return shown;
+    if (kick) return { title: fill(L.kick_title, { name: shown.row.name }), text: L.kick_text, yes: L.kick };
+    return { title: fill(L.quit_title, { agency: read.board.setup?.label ?? "" }), text: L.quit_text, yes: L.quit };
+  });
   const enough = $derived(!kick || [...reason.trim()].length >= config.least);
 
   async function go(e) {
@@ -49,11 +54,13 @@
     if (busy || !enough || !sure) return;
     busy = true;
     const about = sure;
-    const done = await (kick ? ask("kick", { n: shown.row.n, reason: reason.trim() }) : ask("quit"));
+    const done = await (kick ? ask("kick", { n: shown.row.n, reason: reason.trim() }) : ask(about.kind === "pay" ? "paynow" : "quit"));
     // It was closed meanwhile, and maybe opened again for somebody else
     if (sure !== about) return;
     busy = false;
-    if (done) onclose();
+    if (!done) return;
+    onclose();
+    about.done?.();
   }
 
   function key(e) {
@@ -72,12 +79,12 @@
   <div class="layer">
     <button type="button" class="scrim" class:on={phase === "is-open"} tabindex="-1" aria-label={L.back} onclick={onclose}></button>
     <form class="t-modal {phase}" role="dialog" onsubmit={go}>
-      <b>{kick ? fill(L.kick_title, { name: shown.row.name }) : fill(L.quit_title, { agency: read.board.setup?.label ?? "" })}</b>
-      <p>{kick ? L.kick_text : L.quit_text}</p>
+      <b>{words.title}</b>
+      <p>{words.text}</p>
       {#if kick}<input class="field" type="text" maxlength={config.most} placeholder={L.reason} bind:value={reason} bind:this={field} />{/if}
       <div>
         <button type="button" class="act" onclick={onclose}><span>{L.back}</span></button>
-        <button type="submit" class="act bad" disabled={busy || !enough}><span>{kick ? L.kick : L.quit}</span></button>
+        <button type="submit" class="act {shown.kind === 'pay' ? 'go' : 'bad'}" disabled={busy || !enough}><span>{words.yes}</span></button>
       </div>
     </form>
   </div>
