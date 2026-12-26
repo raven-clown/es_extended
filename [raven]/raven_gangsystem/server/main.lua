@@ -516,7 +516,13 @@ function ACT.answer(person, yes)
     local from = open.actor.source
     local there = from and State.person(from) and State.person(from).identifier == open.actor.identifier
     if yes ~= true then
-        refused[person.identifier .. ":" .. open.gang.id] = GetGameTimer()
+        local now = GetGameTimer()
+        for key, at in pairs(refused) do
+            if now - at >= AGAIN_MS then
+                refused[key] = nil
+            end
+        end
+        refused[person.identifier .. ":" .. open.gang.id] = now
         if there then
             Config.FrameworkNotify(from, "invite_no", "info", person.name)
         end

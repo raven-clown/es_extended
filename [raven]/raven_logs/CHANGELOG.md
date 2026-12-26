@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.20.1] - 2026-12-26
+
+### Fixed
+- The hourly count of all money and items stops for a moment after every 50 rows, before it did a page of 200 in one go
+
 ## [1.20.0] - 2026-12-26
 
 In a config you already changed:

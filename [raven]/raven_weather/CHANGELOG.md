@@ -2,6 +2,11 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.1] - 2026-12-26
+
+### Fixed
+- An error in the console when the real weather could not be fetched. Now it is a warning that says why, and the last forecast stays as before
+
 ## [1.6.0] - 2026-12-24
 
 ### Added
