@@ -216,7 +216,7 @@ export function start(receive, mock, asked) {
       idle: null, look: { side: asked.get("side") ?? "right", scale: Number(asked.get("scale")) || 1 }, pictures: has("pictures") ? { path: "/none", ext: ".png" } : null, search: true, first: mode === "staff" ? "torso" : undefined, parts, once: null, pay: has("cash") ? { cash: true } : { cash: true, bank: true },
       ...wallet, skin: { ...owned }, limits: limits(), palettes: PALETTES, pieces: names, locks: mode === "staff" ? [] : locks, showLocked: !has("hide"), canLock: true, view: { turn: true, zoom: true, light: true, people: true, bright: 4, hide: true },
       closet: ["creation"].includes(mode) ? null : closet, rules: { save: true, buy: true, send: true, most: 15, price: 5000 },
-      staff: mode === "staff" ? { rights, locks: staffLocks.map((lock) => ({ ...lock })), jobs, gangs: [{ name: 7, label: pick("Harbour Hawks", "เหยี่ยวท่าเรือ") }], ranks: [{ name: "vip", label: "VIP", most: 3 }], target: has("target") ? 4 : null } : null,
+      staff: mode === "staff" ? { rights, locks: staffLocks.map((lock) => ({ ...lock })), fixed: has("empty") ? [] : [{ id: "c1", part: "torso", pieces: [55, 60, 61, 62], why: police }, { id: "c2", part: "mask", sex: 1, pieces: [52], colours: [0, 2], why: "VIP" }], jobs, gangs: [{ name: 7, label: pick("Harbour Hawks", "เหยี่ยวท่าเรือ") }], ranks: [{ name: "vip", label: "VIP", most: 3 }], target: has("target") ? 4 : null } : null,
     });
   window.reopen = open;
   window.shut = () => receive({ action: "close" });

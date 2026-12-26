@@ -89,6 +89,10 @@ local function lockView(row, full)
     return out
 end
 
+local function configLock(lock)
+    return { part = lock.part, sex = lock.sex, pieces = lock.pieces, colours = lock.colours, why = Pieces.who(lock.who) }
+end
+
 --@ Both bodies in one list, a lock of the config that is for both stands in it once
 local function locksView(raw)
     local out, seen = {}, {}
@@ -98,7 +102,7 @@ local function locksView(raw)
             for _, lock in ipairs(Window.book.locks) do
                 if lock.at == at and not seen[at] then
                     seen[at] = true
-                    out[#out + 1] = { part = lock.part, sex = lock.sex, pieces = lock.pieces, colours = lock.colours, why = Pieces.who(lock.who) }
+                    out[#out + 1] = configLock(lock)
                 end
             end
         end
@@ -149,7 +153,12 @@ local function staffView(raw)
     for i, job in ipairs(raw[3] or {}) do
         jobs[i] = { name = job[1], label = job[2], grades = choices(job[3]) }
     end
-    return { rights = rights, locks = locks, jobs = jobs, gangs = choices(raw[4]), ranks = choices(raw[5], "most"), target = raw[6] }
+    local fixed = {}
+    for i, lock in ipairs(Window.book.locks) do
+        fixed[i] = configLock(lock)
+        fixed[i].id = "c" .. lock.at
+    end
+    return { rights = rights, locks = locks, fixed = fixed, jobs = jobs, gangs = choices(raw[4]), ranks = choices(raw[5], "most"), target = raw[6] }
 end
 
 local function partsOf(shop)

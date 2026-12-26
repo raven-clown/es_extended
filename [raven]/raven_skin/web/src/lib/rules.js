@@ -38,6 +38,21 @@ export function lockOf(index, sex, part, piece, colour) {
   return list.find((lock) => (lock.sex == null || lock.sex === sex) && (!lock.colours || (colour != null && lock.colours.has(colour)))) ?? null;
 }
 
+// For staff: the lock on every colour, or with a colour the one on just that colour
+export const lockAt = (list, sex, part, piece, colour) =>
+  list.find((lock) => (lock.sex == null || lock.sex === sex) && lock.part === part && lock.pieces.includes(piece) && (colour == null ? !lock.colours : (lock.colours?.includes(colour) ?? false))) ?? null;
+
+export function spans(numbers) {
+  const out = [];
+  for (let i = 0; i < numbers.length; i += 1) {
+    const from = i;
+    while (numbers[i + 1] === numbers[i] + 1) i += 1;
+    if (i - from > 1) out.push(`${numbers[from]}-${numbers[i]}`);
+    else out.push(...numbers.slice(from, i + 1));
+  }
+  return out.join(", ");
+}
+
 // The rows of a part belong together: a style with how strong it is and its colours
 export function strengthOf(part, row) {
   const at = part.rows.indexOf(row);
@@ -100,8 +115,8 @@ export const wears = (skin, clothes) => Object.entries(clothes).every(([key, val
 export function findLocks(list, { text = "", sex = null, label }) {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return list.filter((lock) => {
-    if (sex !== null && lock.sex !== sex) return false;
-    const line = `${label(lock.part)} ${lock.pieces[0]} ${lock.why} ${lock.by ?? ""}`.toLowerCase();
+    if (sex !== null && lock.sex != null && lock.sex !== sex) return false;
+    const line = `${label(lock.part)} ${lock.pieces.join(" ")} ${lock.why} ${lock.by ?? ""}`.toLowerCase();
     return words.every((word) => line.includes(word));
   });
 }

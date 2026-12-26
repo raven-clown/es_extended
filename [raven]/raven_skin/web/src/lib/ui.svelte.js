@@ -1,6 +1,6 @@
 import { fetchNui, inGame } from "./nui.js";
 import { fill, num } from "./format.js";
-import { differs, lockIndex, lockOf, priceOf, touched } from "./rules.js";
+import { differs, lockAt, lockIndex, lockOf, priceOf, touched } from "./rules.js";
 
 export const ui = $state({
   shown: false,
@@ -195,7 +195,7 @@ export function load(msg) {
     view: map(msg.view),
     closet: closetOf(msg.closet),
     rules: msg.rules ?? null,
-    staff: msg.staff ? { ...msg.staff, locks: list(msg.staff.locks), jobs: list(msg.staff.jobs), gangs: list(msg.staff.gangs), ranks: list(msg.staff.ranks) } : null,
+    staff: msg.staff ? { ...msg.staff, locks: list(msg.staff.locks), fixed: list(msg.staff.fixed), jobs: list(msg.staff.jobs), gangs: list(msg.staff.gangs), ranks: list(msg.staff.ranks) } : null,
     tab: msg.mode === "staff" ? (msg.staff?.target ? "copy" : "try") : msg.mode === "closet" ? "closet" : "shop",
     part: parts.find((part) => part.name === msg.first)?.name ?? parts[0]?.name ?? "",
     busy: "",
@@ -240,8 +240,8 @@ export function setLock(msg) {
   else ui.staff.locks.push(msg.lock);
 }
 
-export const lockThere = (sex, part, piece, colour) =>
-  ui.staff?.locks.find((lock) => lock.sex === sex && lock.part === part && lock.pieces[0] === piece && (colour == null ? !lock.colours : lock.colours?.[0] === colour)) ?? null;
+export const lockThere = (...at) => lockAt(ui.staff?.locks ?? [], ...at);
+export const lockFixed = (...at) => lockAt(ui.staff?.fixed ?? [], ...at);
 
 export function pictureOf(part, number) {
   if (!ui.pictures || number < 0) return null;

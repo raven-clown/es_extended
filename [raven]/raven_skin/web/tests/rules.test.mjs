@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { differs, findLocks, lockIndex, lockOf, luaText, near, pace, pickPiece, pickStyle, pieces, priceOf, strengthOf, touched, wears, windowOf } from "../src/lib/rules.js";
+import { differs, findLocks, lockAt, lockIndex, lockOf, luaText, near, pace, pickPiece, pickStyle, pieces, priceOf, spans, strengthOf, touched, wears, windowOf } from "../src/lib/rules.js";
 
 const torso = { name: "torso", piece: "torso_1", colour: "torso_2", price: 100, rows: [{ key: "torso_1", how: "piece" }, { key: "torso_2", how: "colour" }] };
 const beard = { name: "beard", piece: "beard_1", price: 40, rows: [{ key: "beard_1", how: "style" }, { key: "beard_2", how: "opacity" }, { key: "beard_3", how: "tint" }] };
@@ -82,6 +82,21 @@ test("locks are found by every word", () => {
   assert.equal(findLocks(list, { text: "48", label }).length, 1);
   assert.equal(findLocks(list, { sex: 1, label }).length, 1);
   assert.equal(findLocks(list, { text: "", label }).length, 2);
+});
+
+test("a lock of the config can be for both bodies and for many pieces", () => {
+  const list = [
+    { id: "c1", part: "torso", pieces: [55, 60, 61, 62], why: "Police" },
+    { id: "c2", part: "torso", sex: 1, pieces: [9], colours: [2, 3], why: "VIP" },
+  ];
+  const label = () => "Top";
+  assert.deepEqual([findLocks(list, { sex: 0, label }), findLocks(list, { sex: 1, label }), findLocks(list, { text: "61", label })].map((found) => found.length), [1, 2, 1]);
+  assert.equal(lockAt(list, 0, "torso", 61)?.id, "c1");
+  assert.equal(lockAt(list, 0, "torso", 61, 2), null);
+  assert.equal(lockAt(list, 1, "torso", 9), null);
+  assert.equal(lockAt(list, 1, "torso", 9, 3)?.id, "c2");
+  assert.equal(lockAt(list, 0, "torso", 9, 3), null);
+  assert.deepEqual([[5], [55, 60, 61, 62], [3, 4], []].map(spans), ["5", "55, 60-62", "3, 4", ""]);
 });
 
 test("a held button gets faster", () => {

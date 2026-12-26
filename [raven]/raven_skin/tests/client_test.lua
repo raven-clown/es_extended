@@ -407,6 +407,7 @@ test("staff get every part that can be locked, and names for the lists", functio
     local page = last("open")
     eq({ page.mode, page.parts[1].name, page.staff.rights.unlock, page.staff.rights.lock, page.staff.target }, { "staff", "sex", false, true, 44 })
     eq(page.staff.locks[1], { id = 4, part = "mask", sex = 1, pieces = { 30 }, why = "Police from grade 2", who = { { 1, "police", 2, "Police" } }, by = "Ann", at = 5 })
+    eq({ #page.staff.fixed, page.staff.fixed[1].id, page.staff.fixed[1].part, page.staff.fixed[1].sex, page.staff.fixed[1].pieces }, { 1, "c1", "torso", nil, { 5, 8, 9 } })
     eq({ page.staff.jobs, page.staff.gangs, page.staff.ranks }, { { { name = "police", label = "Police", grades = { { name = 0, label = "Cadet" } } } }, { { name = 7, label = "Hawks" } }, { { name = "vip", label = "VIP", most = 3 } } })
     world.nui.lock({ sex = 0, part = "torso", piece = 5, who = { { 1, "police", 2, "Police" }, { 2, 7, 1, "Hawks" } } })
     local _, message = sent("do")

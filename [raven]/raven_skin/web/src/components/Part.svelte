@@ -8,7 +8,7 @@
   import Tints from "./Tints.svelte";
   import { more } from "../lib/scroll.js";
   import { lockOf, near, pickPiece, pickStyle, pieces, strengthOf, styleShown } from "../lib/rules.js";
-  import { lockThere, money, nameOf, partName, pick, rowName, sexNow, t, ui, undo, value } from "../lib/ui.svelte.js";
+  import { lockFixed, lockThere, money, nameOf, partName, pick, rowName, sexNow, t, ui, undo, value } from "../lib/ui.svelte.js";
 
   let { part, live } = $props();
 
@@ -30,7 +30,7 @@
 
   const shut = (piece, shade) => (ui.staff ? null : lockOf(ui.locks, sexNow(), part.name, piece, shade));
   // Staff see every lock there is, players only the ones that keep them out
-  const mark = (piece, shade) => (ui.staff ? lockThere(sexNow(), part.name, piece, shade) : shut(piece, shade));
+  const mark = (piece, shade) => (ui.staff ? (lockThere(sexNow(), part.name, piece, shade) ?? lockFixed(sexNow(), part.name, piece, shade)) : shut(piece, shade));
   const list = $derived(main ? pieces({ least, most, text, names: (n) => nameOf(part.name, n), hidden: ui.showLocked || ui.staff ? null : (n) => n !== owned && shut(n) !== null }) : []);
   const colourMost = $derived(colour ? Math.max(0, ui.limits[colour.key] ?? 0) : 0);
 

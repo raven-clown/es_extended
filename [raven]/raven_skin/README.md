@@ -126,7 +126,7 @@ One of them is enough, with `all = true` every one has to be right. An item has 
 | Page | What it does |
 | --- | --- |
 | Try and lock | Every piece of every part. Lock the piece or only its colour, choose who may wear it, unlock |
-| Locks | All of them, with a search. Look at one, change who it is for, unlock it |
+| Locks | All of them, with a search. Look at one, change who it is for, unlock it. Those out of `config.locks.lua` say so and can only be looked at |
 | Copy | The outfit of a player: wear it, give it to somebody, keep it in your wardrobe, or take it as a text for a config |
 
 Each button has a right of its own in `config.staff.lua`. With raven_admin nobody copies or changes a player who is ranked as high as they are or higher. What staff put on themself or give to others does not ask for locks and costs nothing, and an outfit is only given to somebody with the same body. What was given can be taken back while the menu is open. Everything is written to the logs with who did it to whom.

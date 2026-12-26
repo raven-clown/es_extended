@@ -204,6 +204,7 @@ Config.Locale = {
         no_locks = "Nothing is locked yet",
         no_locks_hint = "Try a piece on and lock it there",
         lock_by = "by %s",
+        from_config = "in the config",
         look = "Look at it",
         men = "Men",
         women = "Women",

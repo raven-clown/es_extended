@@ -4,7 +4,7 @@
   import Sure from "./Sure.svelte";
   import Tabs from "./Tabs.svelte";
   import { more } from "../lib/scroll.js";
-  import { findLocks, windowOf } from "../lib/rules.js";
+  import { findLocks, spans, windowOf } from "../lib/rules.js";
   import { go, nameOf, partName, pick, say, sexNow, t, ui, value } from "../lib/ui.svelte.js";
 
   let { edit, unlock, note } = $props();
@@ -16,7 +16,8 @@
   let top = $state(0);
   let u = $state(1);
 
-  const list = $derived(findLocks(ui.staff.locks, { text, sex: who === "all" ? null : who === "men" ? 0 : 1, label: partName }));
+  const all = $derived([...ui.staff.locks, ...ui.staff.fixed]);
+  const list = $derived(findLocks(all, { text, sex: who === "all" ? null : who === "men" ? 0 : 1, label: partName }));
   const row = $derived(66 * u);
   const seen = $derived(windowOf({ top, height: high, rowHeight: row || 1, rows: list.length }));
 
@@ -34,11 +35,11 @@
     const part = ui.parts.find((one) => one.name === lock.part);
     if (!part) return;
     go(lock.part);
-    pick({ ...(sexNow() === lock.sex ? {} : { sex: lock.sex }), [part.piece]: lock.pieces[0], ...(part.colour ? { [part.colour]: lock.colours?.[0] ?? 0 } : {}) });
+    pick({ ...(lock.sex == null || sexNow() === lock.sex ? {} : { sex: lock.sex }), [part.piece]: lock.pieces[0], ...(part.colour ? { [part.colour]: lock.colours?.[0] ?? 0 } : {}) });
   }
   function on(lock) {
     const part = ui.parts.find((one) => one.name === lock.part);
-    return part && sexNow() === lock.sex && value(part.piece) === lock.pieces[0] && (!lock.colours || value(part.colour) === lock.colours[0]);
+    return part && (lock.sex == null || sexNow() === lock.sex) && lock.pieces.includes(value(part.piece)) && (!lock.colours || lock.colours.includes(value(part.colour)));
   }
   const day = (at) => (at ? new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "numeric", year: "2-digit" }) : "");
 </script>
@@ -49,7 +50,7 @@
   <Tabs items={[{ name: "all", label: t("everything") }, { name: "men", label: t("men"), icon: "man" }, { name: "women", label: t("women"), icon: "woman" }]} value={who} onchange={(name) => (who = name)} />
   <div class="list fade" bind:this={box} bind:clientHeight={high} onscroll={() => (top = box.scrollTop)} use:more>
     {#if list.length === 0}
-      <div class="empty"><Icon name="open" size={50} /><b>{ui.staff.locks.length ? t("nothing_found") : t("no_locks")}</b><span>{ui.staff.locks.length ? "" : t("no_locks_hint")}</span></div>
+      <div class="empty"><Icon name="open" size={50} /><b>{all.length ? t("nothing_found") : t("no_locks")}</b><span>{all.length ? "" : t("no_locks_hint")}</span></div>
     {/if}
     <div style="height:{list.length * row}px;position:relative">
       {#each list.slice(seen.first, seen.last) as lock, i (lock.id)}
@@ -57,13 +58,13 @@
           <button type="button" class="look" onclick={() => look(lock)} title={t("look")}>
             <span class="icon"><Icon name={lock.part} size={22} /></span>
             <span class="text">
-              <b class="cut">{partName(lock.part)} {lock.pieces[0]}{#if lock.colours}, {t("colour")} {lock.colours[0]}{/if}{#if nameOf(lock.part, lock.pieces[0]) && lock.sex === sexNow()} {nameOf(lock.part, lock.pieces[0])}{/if}</b>
-              <small class="cut" title="{say('lock_by', lock.by ?? '')} {day(lock.at)}">{lock.why}</small>
+              <b class="cut">{partName(lock.part)} {spans(lock.pieces)}{#if lock.colours}, {t("colour")} {spans(lock.colours)}{/if}{#if lock.pieces.length === 1 && lock.sex === sexNow() && nameOf(lock.part, lock.pieces[0])} {nameOf(lock.part, lock.pieces[0])}{/if}</b>
+              <small class="cut" title={lock.at ? `${say("lock_by", lock.by ?? "")} ${day(lock.at)}` : lock.why}>{lock.why}</small>
             </span>
-            <span class="who"><Icon name={lock.sex === 1 ? "woman" : "man"} size={19} /></span>
+            <span class="who">{#if lock.sex !== 1}<Icon name="man" size={19} />{/if}{#if lock.sex !== 0}<Icon name="woman" size={19} />{/if}</span>
           </button>
-          <button type="button" class="act" disabled={!ui.staff.rights.lock || ui.busy !== ""} onclick={() => edit({ sex: lock.sex, part: lock.part, piece: lock.pieces[0], colour: lock.colours?.[0] ?? null, who: lock.who ?? [], id: lock.id })} aria-label={t("who")} title={t("who")}><Icon name="pen" /></button>
-          <Sure icon="open" label="" ask={t("unlock")} disabled={!ui.staff.rights.unlock || ui.busy !== ""} onclick={() => unlock(lock)} />
+          {#if typeof lock.id === "string"}<span class="fixed">{t("from_config")}</span>{:else}<button type="button" class="act" disabled={!ui.staff.rights.lock || ui.busy !== ""} onclick={() => edit({ sex: lock.sex, part: lock.part, piece: lock.pieces[0], colour: lock.colours?.[0] ?? null, who: lock.who ?? [], id: lock.id })} aria-label={t("who")} title={t("who")}><Icon name="pen" /></button>
+          <Sure icon="open" label="" ask={t("unlock")} disabled={!ui.staff.rights.unlock || ui.busy !== ""} onclick={() => unlock(lock)} />{/if}
         </article>
       {/each}
     </div>
@@ -156,6 +157,13 @@
     color: #ffd694;
   }
   .who {
+    display: flex;
+    color: var(--muted);
+  }
+  .fixed {
+    grid-column: 2 / -1;
+    font-size: calc(14 * var(--u));
+    text-align: center;
     color: var(--muted);
   }
   article :global(.act) {
