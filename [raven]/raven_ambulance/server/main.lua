@@ -162,12 +162,15 @@ if features.desk then
     end)
 end
 
-for name, stands in pairs({ billPaid = true, billChanged = true, billCancelled = false }) do
-    AddEventHandler(Config.EventRoute[name], function(bill)
-        if type(bill) == "table" and bill.agency == Medics.book.settings.money.agency then
-            Fees.billed(bill, stands)
-        end
-    end)
+for _, name in ipairs({ "billPaid", "billChanged", "billCancelled", "billJudged" }) do
+    --@ A config folder of an older version does not have all of them
+    if Config.EventRoute[name] then
+        AddEventHandler(Config.EventRoute[name], function(bill)
+            if type(bill) == "table" and bill.agency == Medics.book.settings.money.agency then
+                Fees.billed(bill, name == "billCancelled")
+            end
+        end)
+    end
 end
 
 AddEventHandler("onResourceStop", function(name)

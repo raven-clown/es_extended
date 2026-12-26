@@ -176,6 +176,7 @@ function Cases.close(identifier, down, case)
         MedicCrew.fill(case, members(case), treated and function(medic)
             return Cases.fresh(medic, case.patient)
         end or nil)
+        case.changed = math.max(case.ended, Fees.moment())
         pending[case.id] = case.ended
         for _, run in ipairs(listeners) do
             run(case)
