@@ -7,6 +7,7 @@
   import { ask, desk, join, look, to } from "../../lib/desk.svelte.js";
   import { app, setLook } from "../../lib/store.svelte.js";
   import { pair } from "../../lib/shade.js";
+  import { hhmm } from "../../lib/plans.js";
   import { LOBBY, entry, heroOf, sorted } from "../../lib/rooms.js";
   import { dissolve, glideOut, reduced } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
@@ -29,7 +30,7 @@
   function status(room) {
     if (room.state !== LOBBY) return room.paused ? L.paused : fill(L.fighting, room.scoreA, room.scoreB);
     if (room.counting === true) return `${L.starts_soon} ${wait(room)}`;
-    return L.waiting;
+    return room.planned ? fill(L.starts_at, hhmm(room.planned)) : L.waiting;
   }
 
   // One press when nothing is left to choose
@@ -65,7 +66,7 @@
           <div class="middle">
             <b>{hero.code === desk.me.inside ? L.your_room : L.your_match}</b>
             <span>{arena(hero)}, {fill(L.size_of, hero.size, hero.size)}, {fill(L.first_to, hero.need)}</span>
-            <small>{hero.state !== LOBBY ? L.running_now : hero.counting === 2 ? L.stopped : hero.counting ? L.starts_in : L.starts_or}</small>
+            <small>{hero.state !== LOBBY ? L.running_now : hero.counting === 2 ? L.stopped : hero.counting ? L.starts_in : hero.planned ? fill(L.starts_plan, hhmm(hero.planned)) : L.starts_or}</small>
             <strong>{hero.state === LOBBY ? wait(hero) : `${hero.scoreA} : ${hero.scoreB}`}</strong>
             {#if can.why === "your_room" || (can.sides.length === 0 && desk.council)}
               <button type="button" class="act big" onclick={() => open(hero)}>{can.why === "your_room" ? L.open_room : L.manage}</button>
@@ -101,7 +102,7 @@
         </span>
       </div>
     {:else}
-      <div class="none" in:dissolve={{ duration: 200 }}><span><b>{L.no_rooms}</b>{L.no_rooms_hint}</span>{#if desk.council}<button type="button" class="act" onclick={() => to("create")}>{L.create}</button>{/if}</div>
+      <div class="none" in:dissolve={{ duration: 200 }}><span><b>{L.no_rooms}</b>{L.no_rooms_hint}</span>{#if desk.council}<button type="button" class="act" onclick={() => to("create", false)}>{L.create}</button>{/if}</div>
     {/each}
   </div>
 

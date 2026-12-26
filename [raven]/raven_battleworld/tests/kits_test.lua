@@ -249,6 +249,81 @@ test("an own weapon that went somewhere unseen is not given back twice, and it i
     calm()
 end)
 
+--@ What the core does when somebody gives a weapon away
+local function give(name)
+    for i, weapon in ipairs(W.players[1].arms) do
+        if weapon.name == name then
+            table.insert(W.players[500].arms, table.remove(W.players[1].arms, i))
+            W.fire("esx:onGiveInventoryItem", 1, 500, "item_weapon", name, 0)
+            return true
+        end
+    end
+    return false
+end
+
+test("nothing of a kit goes to a friend on the way out", function()
+    fresh()
+    begin()
+    W.seconds(2)
+    W.enter(500, "friend")
+    W.act(1, "leave")
+    --@ What was lent is gone at once, what is theirs comes back to them as it was
+    eq(W.weapon(1, "WEAPON_KNIFE"), nil)
+    eq(give("WEAPON_KNIFE"), false)
+    eq(give("WEAPON_PISTOL"), true)
+    eq(W.players[500].arms, {})
+    W.seconds(3)
+    eq(names(1), { "WEAPON_PISTOL", "WEAPON_WRENCH" })
+    local pistol = W.weapon(1, "WEAPON_PISTOL")
+    eq({ pistol.ammo, pistol.tintIndex, pistol.components, W.players[1].meta }, { 7, 3, { "scope" }, {} })
+    --@ From then on it is theirs to give
+    eq(give("WEAPON_PISTOL"), true)
+    eq(#W.players[500].arms, 1)
+    calm()
+end)
+
+test("whoever comes back never has the kit, however long their game takes to land", function()
+    fresh()
+    local code = begin()
+    W.till(code, BattleFlow.PHASE.fight)
+    W.quit(1)
+    W.enter(500, "friend")
+    W.enter(1, "char1", { login = 50000 })
+    mine()
+    eq(give("WEAPON_KNIFE"), false)
+    eq(give("WEAPON_PISTOL"), true)
+    eq({ #W.players[500].arms, names(1) }, { 1, { "WEAPON_WRENCH" } })
+    calm()
+end)
+
+test("a weapon given away does not bring back another one that is gone", function()
+    fresh()
+    local code = begin()
+    W.till(code, BattleFlow.PHASE.fight)
+    W.enter(500, "friend")
+    W.players[1].arms = { W.weapon(1, "WEAPON_KNIFE"), W.weapon(1, "WEAPON_WRENCH") }
+    eq(give("WEAPON_KNIFE"), true)
+    eq(names(1), { "WEAPON_KNIFE", "WEAPON_PISTOL", "WEAPON_WRENCH" })
+    W.act(1, "leave")
+    W.seconds(3)
+    eq(names(1), { "WEAPON_WRENCH" })
+    calm()
+end)
+
+test("a kit from before is taken back when the feature is off now", function()
+    fresh()
+    begin()
+    W.seconds(2)
+    W.save(1)
+    W.change = function(config)
+        config.Features.kits = false
+    end
+    W.crash()
+    W.enter(1, "char1")
+    mine()
+    calm()
+end)
+
 test("things to throw that were used up come back as they were", function()
     fresh(function(config)
         config.Weapons[#config.Weapons + 1] = { name = "WEAPON_GRENADE", kind = "gun" }

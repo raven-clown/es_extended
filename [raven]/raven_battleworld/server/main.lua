@@ -109,6 +109,13 @@ local DO <const> = {
     deaf = Chat.deaf,
     stuck = playing(Chat.stuck),
     agree = playing(Chat.agree),
+    plans = Window.plans,
+    unplan = function(playerId, id)
+        if not Sides.council(playerId) then
+            return false, "no_right"
+        end
+        return BattleSchedule.drop(math.tointeger(id), actor(playerId))
+    end,
 }
 
 Config.FrameworkEvent("raven_battleworld:do", function(playerId, code, a, b, c)
@@ -148,10 +155,15 @@ Config.FrameworkEvent("raven_battleworld:create", function(playerId, raw)
         Config.FrameworkFlag(playerId, "tried to create a room without the right")
         return answer(playerId, false, "no_right")
     end
+    if type(raw) == "table" and raw.day ~= nil then
+        local id, reason = BattleSchedule.add(raw, BattleCalendar.at(raw.day, raw.minute), raw.note, actor(playerId))
+        TriggerClientEvent("raven_battleworld:planned", playerId, id ~= nil)
+        return answer(playerId, id ~= nil, reason)
+    end
     local code, why = Rooms.create(raw, actor(playerId))
     TriggerClientEvent("raven_battleworld:created", playerId, code or false)
     answer(playerId, code ~= nil, why)
-end, { args = 1, depth = 2, entries = 220 })
+end, { args = 1, depth = 2, entries = 220, string = 240 })
 
 if Book.features.lock and Book.features.lock.sets then
     Config.FrameworkEvent("raven_battleworld:save", function(playerId, name, limits)
@@ -182,10 +194,9 @@ end)
 
 Config.FrameworkHits(Fight.hit)
 
-if Book.features.kits then
-    Config.FrameworkMoved(BattleGear.moved)
-    BattleGear.check()
-end
+--@ Also without the feature: somebody can still have a kit from before
+Config.FrameworkMoved(BattleGear.moved)
+BattleGear.check()
 
 AddEventHandler(Config.EventRoute.downed, function(playerId)
     Fight.down(tonumber(playerId))
@@ -256,6 +267,7 @@ local function join(playerId, fresh)
 end
 
 AddEventHandler(Config.EventRoute.serverPlayerLoaded, function(playerId)
+    BattleGear.load(tonumber(playerId))
     join(playerId, true)
 end)
 
@@ -301,6 +313,7 @@ Config.DatabaseReady(function()
             Window.start()
             Rooms.start()
             Book.ready = true
+            BattleSchedule.start()
             for _, playerId in ipairs(Config.FrameworkPlayers()) do
                 join(playerId, false)
             end

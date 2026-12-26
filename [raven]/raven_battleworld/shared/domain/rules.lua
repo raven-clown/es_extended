@@ -155,6 +155,52 @@ function Rules.read(raw, settings, features)
     return terms
 end
 
+local function place(list, value)
+    for i, entry in ipairs(list) do
+        if entry == value or type(entry) == "table" and entry.name == value then
+            return i
+        end
+    end
+    return value
+end
+
+--@ Names of a script or of the database become the numbers Rules.read takes
+---@param options table mode, arena, weapons, kit as names or numbers, limits { [weapon name] = most }
+---@return table
+function Rules.raw(options, settings)
+    local raw = {}
+    for key, value in pairs(options) do
+        raw[key] = value
+    end
+    raw.mode, raw.arena = place(Rules.MODES, raw.mode), place(settings.arenas, raw.arena)
+    raw.weapons, raw.kit = place(BattleSettings.WEAPONS, raw.weapons), place(settings.kits, raw.kit)
+    if type(raw.limits) == "table" then
+        local limits = {}
+        for i, weapon in ipairs(settings.weapons.list) do
+            limits[i] = raw.limits[weapon.name]
+        end
+        raw.limits = limits
+    end
+    return raw
+end
+
+--@ The other way round, so another order in the config changes nothing that was written down
+---@param terms table from Rules.read
+---@return table options
+function Rules.named(terms, settings)
+    local out = {}
+    for key, value in pairs(terms) do
+        out[key] = value
+    end
+    out.mode, out.arena = Rules.MODES[terms.mode], settings.arenas[terms.arena].name
+    out.weapons, out.kit = BattleSettings.WEAPONS[terms.weapons], terms.kit and settings.kits[terms.kit].name
+    out.limits = {}
+    for i, weapon in ipairs(settings.weapons.list) do
+        out.limits[weapon.name] = terms.limits[i]
+    end
+    return out
+end
+
 --@ Whether a match is worth other points than the config says
 function Rules.priced(terms, settings)
     local usual = settings.points.modes[terms.mode]

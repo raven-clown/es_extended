@@ -3,7 +3,7 @@ local MATCHES <const>, PEOPLE <const>, KILLS <const>, ARMS <const> = "raven_batt
 local DAYS <const>, WEAPONS <const> = "raven_battleworld_days", "raven_battleworld_weapons"
 local INSIDE <const>, SETS <const>, LOG <const> = "raven_battleworld_inside", "raven_battleworld_sets", "raven_battleworld_log"
 local REPORTS <const>, GANGS <const>, EXTRA <const> = "raven_battleworld_reports", "raven_battleworld_gangs", "raven_battleworld_extra"
-local SUMS <const>, FIXES <const> = "raven_battleworld_sums", "raven_battleworld_fixes"
+local SUMS <const>, FIXES <const>, PLANS <const> = "raven_battleworld_sums", "raven_battleworld_fixes", "raven_battleworld_schedule"
 
 --@ How long an answer is waited for, in ms. Without a connection there would never be one
 local PATIENCE <const> = 20000
@@ -402,6 +402,19 @@ function Config.DatabaseCreate()
             KEY `step` (`step`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(FIXES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `at` INT UNSIGNED NOT NULL,
+            `terms` TEXT NOT NULL,
+            `names` TEXT NOT NULL,
+            `note` VARCHAR(100) NOT NULL DEFAULT '',
+            `by` VARCHAR(64) NOT NULL DEFAULT '',
+            `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `made` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(PLANS))
     upgrade()
     months()
 end
@@ -650,6 +663,31 @@ end
 
 function Config.DatabaseSetDrop(id)
     ask("update", ("DELETE FROM `%s` WHERE `id` = ?"):format(SETS), { id })
+end
+
+--@ Matches for later
+---@return table[] { id, at, terms, names, note, by, name }
+function Config.DatabasePlans()
+    local out = {}
+    for _, row in ipairs(ask("query", ("SELECT `id`, `at`, `terms`, `names`, `note`, `by`, `name` FROM `%s` ORDER BY `at`, `id`"):format(PLANS), {}) or {}) do
+        local terms, names = json.decode(row.terms), json.decode(row.names)
+        if type(terms) == "table" and type(names) == "table" then
+            out[#out + 1] = { id = int(row.id), at = int(row.at), terms = terms, names = names, note = row.note, by = row.by, name = row.name }
+        end
+    end
+    return out
+end
+
+---@param row table { at, terms, names, note, by, name, made }
+---@return integer id
+function Config.DatabasePlanSave(row)
+    return int(ask("insert", ("INSERT INTO `%s` (`at`, `terms`, `names`, `note`, `by`, `name`, `made`) VALUES (?, ?, ?, ?, ?, ?, ?)"):format(PLANS), {
+        row.at, json.encode(row.terms), json.encode(row.names), row.note, row.by, row.name, row.made,
+    }))
+end
+
+function Config.DatabasePlanDrop(id)
+    ask("update", ("DELETE FROM `%s` WHERE `id` = ?"):format(PLANS), { id })
 end
 
 ---@param rows table[] { code, at, round, kind, identifier, name, what, count, whom }

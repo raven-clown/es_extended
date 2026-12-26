@@ -11,8 +11,6 @@ local EMPTY <const> = 1500
 
 --@ { [playerId] = {} } the last thing that was asked for, only that one still counts
 local turns = {}
---@ { [playerId] = true } of everybody with a kit
-local carrying = {}
 
 ---@return table|nil kit
 function Gear.of(room)
@@ -28,15 +26,18 @@ local function vanished(playerId, code, names)
     end
 end
 
+local function noteOf(playerId)
+    return Kits.note(Config.FrameworkKitNote(playerId))
+end
+
 local function restore(playerId, note)
     local change, gone = Kits.back(Config.FrameworkArms(playerId), note, Config.FrameworkUsedUp)
     Config.FrameworkArmsChange(playerId, change, false)
-    carrying[playerId] = nil
     vanished(playerId, nil, gone)
 end
 
 local function fill(playerId, room, keep)
-    local kit, note = Gear.of(room), Kits.note(Config.FrameworkKitNote(playerId))
+    local kit, note = Gear.of(room), noteOf(playerId)
     if note and note.kit ~= kit.name then
         restore(playerId, note)
         note = nil
@@ -44,7 +45,6 @@ local function fill(playerId, room, keep)
     local change, gone
     note, change, gone = Kits.fill(kit, Config.FrameworkArms(playerId), note, Config.FrameworkUsedUp, keep)
     Config.FrameworkArmsChange(playerId, change, note)
-    carrying[playerId] = true
     vanished(playerId, room.code, gone)
 end
 
@@ -66,7 +66,7 @@ end
 ---@return boolean
 function Gear.wants(room, person)
     local kit = Gear.of(room)
-    return kit ~= nil and (Kits.note(Config.FrameworkKitNote(person.id)) == nil or Kits.wants(kit, Config.FrameworkArms(person.id)))
+    return kit ~= nil and (noteOf(person.id) == nil or Kits.wants(kit, Config.FrameworkArms(person.id)))
 end
 
 ---@return boolean
@@ -95,9 +95,13 @@ end
 
 --@ They are out of the match, and have again what they came with
 function Gear.back(playerId)
-    if Config.FrameworkPlayer(playerId) and Kits.note(Config.FrameworkKitNote(playerId)) then
+    local kept = Config.FrameworkPlayer(playerId) and noteOf(playerId)
+    if kept then
+        local note, change, gone = Kits.release(Config.FrameworkArms(playerId), kept, Config.FrameworkUsedUp)
+        Config.FrameworkArmsChange(playerId, change, note)
+        vanished(playerId, nil, gone)
         later(playerId, function()
-            local note = Kits.note(Config.FrameworkKitNote(playerId))
+            note = noteOf(playerId)
             if note then
                 restore(playerId, note)
             end
@@ -107,12 +111,26 @@ function Gear.back(playerId)
     end
 end
 
---@ Somebody gave a weapon of the kit away, or threw it away. It does not leave the match
+--@ They come to the server with a kit in their row. Their game does not know its weapons yet, so nothing has to wait
+function Gear.load(playerId)
+    local note = noteOf(playerId)
+    if note then
+        local change, gone = Kits.back(Config.FrameworkArms(playerId), note, Config.FrameworkUsedUp)
+        Config.FrameworkArmsLoad(playerId, change)
+        vanished(playerId, nil, gone)
+    end
+end
+
+--@ Somebody gave a weapon of the kit away, or threw it away. As long as the note is there it stays with them
 ---@param target integer|nil
 ---@param ammo boolean only bullets for it, count of them
 function Gear.moved(playerId, target, name, ammo, count)
-    local room = State.inside(playerId)
-    if not room or not carrying[playerId] or not Gear.has(room, name) then
+    local note = noteOf(playerId)
+    local own, lent = false, false
+    if note then
+        own, lent = Kits.holds(note, name)
+    end
+    if not own and not lent then
         return
     end
     if target and ammo then
@@ -121,13 +139,22 @@ function Gear.moved(playerId, target, name, ammo, count)
         Config.FrameworkArmsChange(target, { take = { name } })
     end
     Config.FrameworkNotify(playerId, "kit_stays", "error")
-    if not ammo then
-        fill(playerId, room, true)
+    if ammo then
+        return
+    end
+    local room = State.inside(playerId)
+    if room and Gear.has(room, name) then
+        fill(playerId, room, name)
+    else
+        --@ They are on their way out
+        turns[playerId] = nil
+        Config.FrameworkArmsChange(playerId, { give = { name } })
+        restore(playerId, note)
     end
 end
 
 function Gear.leave(playerId)
-    turns[playerId], carrying[playerId] = nil, nil
+    turns[playerId] = nil
 end
 
 --@ Says which weapons nobody will get
@@ -143,8 +170,8 @@ end
 
 --@ No thread runs any more
 function Gear.stop()
-    for playerId in pairs(carrying) do
-        local note = Kits.note(Config.FrameworkKitNote(playerId))
+    for _, playerId in ipairs(Config.FrameworkPlayers()) do
+        local note = noteOf(playerId)
         if note then
             restore(playerId, note)
         end

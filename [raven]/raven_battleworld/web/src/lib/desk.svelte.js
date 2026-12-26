@@ -1,15 +1,19 @@
 import * as books from "./books.svelte.js";
 import { app } from "./store.svelte.js";
 import { fetchNui } from "./nui.js";
+import { over, soon } from "./plans.js";
 import { draftOf, keepOf, termsOf } from "./rooms.js";
 
 // The window. rooms is { [code]: room }, view is the page in front
 export const desk = $state({
   open: false, council: false, deaf: false, gangsHere: true, me: { gangs: [], citizen: false, inside: null }, rooms: {}, view: "rooms", from: "ranking", seen: null, crew: {}, gangs: null, stories: {}, sets: [], log: null, draft: null, busy: false, now: 0,
+  // later is whether the create page plans a match, when is its day, minute and note
+  plans: null, plansFailed: false, later: false, when: null,
 });
 
 const KEPT = "raven_battleworld_room";
 let ticker = 0;
+let silence = 0;
 
 export const ask = (name, ...values) => fetchNui("do", [app.config.actions[name], ...values]);
 
@@ -34,7 +38,26 @@ export function look(code) {
 
 const COUNCIL = ["create", "limits"];
 
-export function to(view) {
+export function plans() {
+  desk.plansFailed = false;
+  clearTimeout(silence);
+  silence = setTimeout(() => (desk.plansFailed = true), 6000);
+  ask("plans");
+}
+
+// The clock of the server
+export function clockNow() {
+  const past = Math.floor((desk.now - desk.plans.at) / 60000);
+  return { today: desk.plans.today, minute: desk.plans.minute + past };
+}
+
+export function to(view, later) {
+  if (view === "create" && later !== undefined) {
+    desk.later = later;
+    const { today, minute } = later ? clockNow() : {};
+    if (later && (!desk.when || over(desk.when, today, minute))) desk.when = { ...soon(today, minute), note: desk.when?.note ?? "" };
+  }
+  if (view === "schedule") plans();
   if (view === "create" && !desk.draft) desk.draft = draftOf(app.config, kept(), desk.gangsHere);
   if (view === "create" && !desk.gangs && desk.gangsHere) ask("gangs");
   if (view === "limits") ask("lock");
@@ -74,7 +97,7 @@ export function create() {
   } catch {
     // Only this one time then
   }
-  fetchNui("create", termsOf($state.snapshot(desk.draft)));
+  fetchNui("create", { ...termsOf($state.snapshot(desk.draft)), ...(desk.later ? $state.snapshot(desk.when) : {}) });
 }
 
 export function close() {
@@ -119,6 +142,17 @@ const TAKE = {
       if (desk.seen === code && desk.view === "lobby") desk.view = "rooms";
     }
     desk.rooms = rooms;
+  },
+  plans(value, now) {
+    clearTimeout(silence);
+    desk.plansFailed = false;
+    desk.plans = { ...value, at: now };
+  },
+  planned(ok) {
+    desk.busy = false;
+    if (!ok) return;
+    desk.when = null;
+    if (desk.view === "create") desk.view = "schedule";
   },
   deaf: (value) => (desk.deaf = value),
   crew: (value) => (desk.crew = { ...desk.crew, [value.code]: { people: value.people, meetings: value.meetings } }),

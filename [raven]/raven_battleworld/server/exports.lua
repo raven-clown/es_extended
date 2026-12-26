@@ -7,6 +7,10 @@ local function id(playerId)
     return math.tointeger(tonumber(playerId))
 end
 
+local function maker(name)
+    return { identifier = "", name = type(name) == "string" and name:sub(1, 100) or GetInvokingResource() or GetCurrentResourceName() }
+end
+
 ---@return boolean true while a match has them, not in a room that still waits
 exports("isInMatch", function(playerId)
     return State.inside(id(playerId)) ~= nil
@@ -52,31 +56,30 @@ exports("createRoom", function(options, name)
     if type(options) ~= "table" then
         return false, "bad_room"
     end
-    local raw = {}
-    for key, value in pairs(options) do
-        raw[key] = value
-    end
-    for i, mode in ipairs(BattleRules.MODES) do
-        raw.mode = raw.mode == mode and i or raw.mode
-    end
-    for i, arena in ipairs(BattleBook.settings.arenas) do
-        raw.arena = raw.arena == arena.name and i or raw.arena
-    end
-    for i, kind in ipairs(BattleSettings.WEAPONS) do
-        raw.weapons = raw.weapons == kind and i or raw.weapons
-    end
-    for i, kit in ipairs(BattleBook.settings.kits) do
-        raw.kit = raw.kit == kit.name and i or raw.kit
-    end
-    if type(raw.limits) == "table" then
-        local limits = {}
-        for i, weapon in ipairs(BattleBook.settings.weapons.list) do
-            limits[i] = raw.limits[weapon.name]
-        end
-        raw.limits = limits
-    end
-    local code, why = Rooms.create(raw, { identifier = "", name = type(name) == "string" and name:sub(1, 100) or GetInvokingResource() or GetCurrentResourceName() })
+    local code, why = Rooms.create(BattleRules.raw(options, Book.settings), maker(name))
     return code or false, why
+end)
+
+--@ A match for later, with the options of createRoom
+---@param at integer seconds since 1970, os.time() is now
+---@param note string|nil shown next to it
+---@return integer|false id, string|nil why
+exports("addSchedule", function(options, at, note, name)
+    if type(options) ~= "table" then
+        return false, "bad_room"
+    end
+    local plan, why = BattleSchedule.add(BattleRules.raw(options, Book.settings), id(at), note, maker(name))
+    return plan or false, why
+end)
+
+---@return boolean ok, string|nil why
+exports("removeSchedule", function(plan)
+    return BattleSchedule.drop(id(plan), maker())
+end)
+
+---@return table[] { id, at, mode, arena, size, a, b, note, code, every }, the next one first
+exports("getSchedule", function()
+    return BattleSchedule.all()
 end)
 
 ---@param side integer|nil only open rooms need it

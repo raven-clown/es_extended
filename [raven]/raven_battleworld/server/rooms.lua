@@ -111,8 +111,9 @@ end
 --@ name is nil for a script
 ---@param raw table see BattleRules.read
 ---@param creator table { identifier, name, id }
+---@param plan table|nil { at, wait, remind } in seconds, a room of the schedule does not start before its time
 ---@return string|nil code, string|nil why
-function Rooms.create(raw, creator)
+function Rooms.create(raw, creator, plan)
     if not Book.ready then
         return nil, "not_ready"
     end
@@ -171,6 +172,10 @@ function Rooms.create(raw, creator)
     why = crowded(creator)
     if why or State.rooms[code] then
         return nil, why or "not_now"
+    end
+    if plan then
+        room.planned, room.due, room.patience = plan.at, GetGameTimer() + math.max(0, plan.at - os.time()) * 1000, plan.wait * 1000
+        room.till, room.remind = room.due, plan.remind and room.due - plan.remind * 1000 > GetGameTimer() and room.due - plan.remind * 1000 or nil
     end
     State.rooms[code] = room
     changed(room)
@@ -286,7 +291,7 @@ function Rooms.join(playerId, code, wish, password, force)
     end
     if room.state == Wire.STATE.running then
         Match.welcome(room, person)
-    elseif terms.auto and full(room) and not room.counting and not room.stopped then
+    elseif terms.auto and full(room) and not room.due and not room.counting and not room.stopped then
         room.counting = GetGameTimer() + room_.countdown * 1000
     end
     changed(room)
@@ -352,7 +357,7 @@ local function start(room)
         room.counting, room.forced = nil, nil
         if not Match.room() then
             --@ Every world is taken, it waits for the next free one
-            room.till = math.max(room.till, GetGameTimer() + 30000)
+            room.till, room.again = math.max(room.till, GetGameTimer() + 30000), GetGameTimer() + 30000
         end
         changed(room)
     end)
@@ -384,6 +389,18 @@ local function step(room, now)
         if now >= room.counting then
             start(room)
         end
+    elseif room.due then
+        if room.remind and now >= room.remind then
+            room.remind = nil
+            ask(room)
+        end
+        if now >= room.due then
+            room.due, room.late, room.till = nil, true, now + room.patience
+            changed(room)
+        end
+    elseif room.late and room.terms.auto and not room.stopped and enough(room) and now >= (room.again or 0) then
+        room.counting = now + room_.countdown * 1000
+        changed(room)
     elseif now >= room.till then
         if room.terms.auto and not room.stopped and enough(room) then
             room.counting = now + room_.countdown * 1000
@@ -437,7 +454,7 @@ function Rooms.row(room, now)
         left = lobby and math.max(0, (room.counting or room.till) - now) or nil, counting = lobby and (room.counting ~= nil or room.stopped and 2) or nil, time = terms.time, field = terms.field,
         base = terms.base, final = terms.final, weapons = terms.weapons, locker = terms.locker, revives = terms.revives, friendly = terms.friendly,
         story = room.story and { room.story.name, room.story.scoreA, room.story.scoreB } or nil, win = terms.win, draw = terms.draw, lose = terms.lose, rank = terms.rank,
-        enough = Rules.enough(terms, room_.enough), paused = flow and flow.paused or nil, kit = terms.kit,
+        enough = Rules.enough(terms, room_.enough), paused = flow and flow.paused or nil, kit = terms.kit, planned = lobby and room.due and select(2, BattleCalendar.parts(room.planned)) or nil,
     })
 end
 

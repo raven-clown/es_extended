@@ -1,13 +1,13 @@
 <script>
   import Icon from "../Icon.svelte";
 
-  // text is what stands between both buttons
-  let { text, less, more, onless, onmore, label = "", width = 96 } = $props();
+  // text is what stands between both buttons, with onedit it can be typed as well
+  let { text, less, more, onless, onmore, onedit, label = "", width = 96 } = $props();
 </script>
 
 <span class="stepper">
   <button type="button" disabled={!less} onclick={onless} aria-label="{label} -"><Icon name="minus" size={15} width={2.2} /></button>
-  <b style="--w:{width}">{text}</b>
+  {#if onedit}<input style="--w:{width}" value={text} maxlength="5" aria-label={label} onfocus={(e) => e.target.select()} onblur={(e) => (onedit(e.target.value), (e.target.value = text))} onkeydown={(e) => e.key === "Enter" && e.target.blur()} />{:else}<b style="--w:{width}">{text}</b>{/if}
   <button type="button" disabled={!more} onclick={onmore} aria-label="{label} +"><Icon name="plus" size={15} width={2.2} /></button>
 </span>
 
@@ -37,7 +37,21 @@
     opacity: 0.35;
     cursor: default;
   }
-  b {
+  input {
+    height: calc(30 * var(--u));
+    margin: 0 calc(6 * var(--u));
+    padding: 0;
+    border: 0;
+    border-radius: calc(7 * var(--u));
+    outline: none;
+    background: rgba(0, 0, 0, 0.24);
+    color: var(--text);
+  }
+  input:focus {
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  b,
+  input {
     width: calc(var(--w) * var(--u));
     text-align: center;
     font: 600 calc(16 * var(--u)) / 1.5 var(--font-head);

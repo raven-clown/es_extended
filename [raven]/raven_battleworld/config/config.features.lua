@@ -8,6 +8,7 @@
 --@ password    open rooms can have a password
 --@ call        members of both sides are asked to join with one key when a room is made
 --@             citizens   people without a gang are asked as well
+--@ schedule    matches for later, see config.schedule.lua
 --@ rates       how often somebody won, next to their name in the room, and the last meetings of both sides
 --@ council     pausing and cancelling a match
 --@
@@ -66,6 +67,7 @@ Config.Features = {
     open = true,
     password = true,
     call = { citizens = true },
+    schedule = true,
     rates = true,
     council = true,
 

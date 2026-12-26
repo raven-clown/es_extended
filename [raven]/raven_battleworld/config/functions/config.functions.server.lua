@@ -22,6 +22,14 @@ end
 Config.Hooks.Created = function(playerId, match)
 end
 
+--@ Before the council plans a match for later. plan = { at, mode, arena, size, a, b, note }, at is seconds since 1970, a and b are gang ids
+Config.Hooks.WillPlan = function(playerId, plan)
+    return true
+end
+
+Config.Hooks.Planned = function(playerId, plan)
+end
+
 --@ Before somebody joins a room, and again before the match takes them. The place to keep somebody out who is in jail
 Config.Hooks.CanJoin = function(playerId, match, side)
     return true

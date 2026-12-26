@@ -273,6 +273,39 @@ function Config.FrameworkArmsChange(playerId, change, note)
     end
 end
 
+--@ The same for somebody who comes to the server just now, before their game gets its weapons. The note is taken away
+function Config.FrameworkArmsLoad(playerId, change)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer then
+        return
+    end
+    local gone, set = {}, {}
+    for _, name in ipairs(change.take) do
+        gone[name] = true
+    end
+    for _, weapon in ipairs(change.set) do
+        set[weapon.name] = weapon
+    end
+    for i = #xPlayer.loadout, 1, -1 do
+        if gone[xPlayer.loadout[i].name] then
+            table.remove(xPlayer.loadout, i)
+        end
+    end
+    for _, name in ipairs(change.give) do
+        local _, weapon = ESX.GetWeapon(name)
+        if weapon then
+            xPlayer.loadout[#xPlayer.loadout + 1] = { name = name, label = weapon.label, ammo = 0, tintIndex = 0, components = {} }
+        end
+    end
+    for _, own in ipairs(xPlayer.loadout) do
+        local weapon = set[own.name]
+        if weapon then
+            own.ammo, own.tintIndex, own.components = weapon.ammo, weapon.tint, weapon.components
+        end
+    end
+    xPlayer.clearMeta(KIT)
+end
+
 --@ Bullets for one weapon, below zero takes them
 function Config.FrameworkBullets(playerId, name, count)
     for _, weapon in ipairs(Config.FrameworkArms(playerId)) do

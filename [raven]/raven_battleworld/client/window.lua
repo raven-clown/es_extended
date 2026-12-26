@@ -10,7 +10,7 @@ local open, asked = false, false
 local offer = nil
 --@ The page an export asked for
 local wanted = nil
-local VIEWS <const> = { rooms = true, ranking = Screen.features.ranking, history = Screen.features.history, person = Screen.features.stats }
+local VIEWS <const> = { rooms = true, schedule = Screen.features.schedule, ranking = Screen.features.ranking, history = Screen.features.history, person = Screen.features.stats }
 
 local function ask(name, ...)
     TriggerServerEvent("raven_battleworld:do", Wire.DO[name], ...)
@@ -23,7 +23,7 @@ function Window.isOpen()
     return open
 end
 
----@param view string|nil "rooms", "ranking", "history" or "person" for the own page
+---@param view string|nil "rooms", "schedule", "ranking", "history" or "person" for the own page
 ---@return boolean asked the server has the last word
 function Window.open(view)
     if view ~= nil and not VIEWS[view] then
@@ -133,6 +133,21 @@ end)
 
 RegisterNetEvent("raven_battleworld:created", function(code)
     Screen.send("created", code or false)
+end)
+
+RegisterNetEvent("raven_battleworld:plans", function(rows, today, minute, may)
+    if not open then
+        return
+    end
+    local out = Wire.plan.unpackAll(rows)
+    for _, plan in ipairs(out) do
+        plan.a, plan.b = Wire.side.unpack(plan.a), Wire.side.unpack(plan.b)
+    end
+    Screen.send("plans", { rows = out, today = today, minute = minute, may = may or {} })
+end)
+
+RegisterNetEvent("raven_battleworld:planned", function(ok)
+    Screen.send("planned", ok == true)
 end)
 
 local function drop()

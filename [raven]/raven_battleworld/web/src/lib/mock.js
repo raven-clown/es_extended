@@ -62,7 +62,7 @@ const names = pairs(section("arenas = {").split("\n    },")[0]);
 const kitNames = pairs(section("kits = {").split("\n    },")[0]);
 const buffNames = pairs(section("buffs = {").split("\n    },")[0]);
 
-const on = Object.fromEntries(["gangs", "citizens", "open", "password", "call", "rates", "council", "locker", "revive", "friendly", "surrender", "ring", "back", "substitutes", "ready", "table", "feed", "buffs", "round", "result", "winner", "victory", "summary", "points", "story", "mvp", "awards", "watch", "correct", "chat", "reports", "unstuck", "agree", "lock", "history", "results", "ranking", "stats", "play", "kits"].map((name) => [name, true]));
+const on = Object.fromEntries(["gangs", "citizens", "open", "password", "call", "rates", "council", "locker", "revive", "friendly", "surrender", "ring", "back", "substitutes", "ready", "table", "feed", "buffs", "round", "result", "winner", "victory", "summary", "points", "story", "mvp", "awards", "watch", "correct", "chat", "reports", "unstuck", "agree", "lock", "history", "results", "ranking", "stats", "play", "kits", "schedule"].map((name) => [name, true]));
 for (const name of (query.get("off") ?? "").split(",")) if (name) on[name] = false;
 
 export const config = {
@@ -76,7 +76,8 @@ export const config = {
   room: { size: range(5, 1, 30), need: range(3, 1, 10), time: range(300, 60, 900, 30), revives: range(1, 0, 5), sizes: [5, 10, 15, 20, 25, 30], weapons: 1, locker: 4, auto: true, call: true, friendly: false },
   breaks: { field: 60, base: 60, final: 60, limits: range(60, 0, 300, 15) }, points: { on: true, change: true, most: 20, modes: [worth, worth, worth] }, lock: { tell: true, free: true }, story: "match",
   finale: { winner: 5.2, victory: 7, most: 5 }, resume: 3, intro: 4, result: 3, revive: 5, colors: ["#0aaffb", "#f0924a"], bar: { top: 16, scale: 1, hurry: 10 }, feed: { side: "right", top: 112, edge: 30, scale: 1, rows: 4, seconds: has("feed") ? 9999 : 6 }, buffBar: { bottom: 44, scale: 1 },
-  actions: { join: 1, leave: 2, look: 3, ready: 4, base: 5, stop: 6, go: 7, cancel: 8, pause: 9, resume: 10, locker: 11, revive: 12, let: 13, table: 14, gangs: 15, lock: 16, dropset: 17, story: 18, watch: 19, unwatch: 20, claim: 21, done: 22, deaf: 23, stuck: 24, agree: 25 }, keys: { table: "TAB", join: "Y", base: "G", ready: "F5", use: "E", gang: "G", chat: "U" },
+  actions: { join: 1, leave: 2, look: 3, ready: 4, base: 5, stop: 6, go: 7, cancel: 8, pause: 9, resume: 10, locker: 11, revive: 12, let: 13, table: 14, gangs: 15, lock: 16, dropset: 17, story: 18, watch: 19, unwatch: 20, claim: 21, done: 22, deaf: 23, stuck: 24, agree: 25, plans: 26, unplan: 27 }, keys: { table: "TAB", join: "Y", base: "G", ready: "F5", use: "E", gang: "G", chat: "U" },
+  schedule: { days: 14, note: 40 },
   reports: { length: 160, shown: has("chat") ? 9999 : 10, pause: 120 }, correct: { step: 30, most: 600 }, to: { side: 1, council: 2 }, logs: { pause: 2, resume: 3, cancel: 4, raise: 8, spawn: 9, arm: 10, remove: 11, swap: 12, bring: 13, time: 14, score: 15, replay: 16, limits: 17, amend: 18 },
 };
 
@@ -176,6 +177,19 @@ function playMatch(take, skip) {
   Object.assign(window.mock, { send, phase, finalOf });
 }
 
+function planned() {
+  const open = (n) => ({ id: 0, name: pick(`Side ${n}`, `ฝั่ง ${n}`), tag: String(n) });
+  const none = { id: 0, name: section("side_citizens").match(/"([^"]*)"/)[1], tag: "?" };
+  const row = (id, day, minute, left, a, b, more) => ({ id, day, minute, left, mode: a.id ? (b.id ? 1 : 2) : 3, arena: 1, size: 5, a, b, ...more });
+  const rows = [
+    row(1, 20261225, 1290, 2880, GANGS[0], GANGS[1], { story: pick("Dock war", "ศึกท่าเรือ"), win: 3 }), row(2, 20261225, 1335, 5580, GANGS[2], GANGS[3], { arena: 4, size: 10, win: 5, note: long ? LONG : undefined }),
+    row(0, 20261226, 1200, 83880, open(1), open(2), { arena: 5, size: 3, every: 1 }), row(3, 20261226, 1260, 87480, GANGS[4], none, { arena: 2, win: 3 }), row(4, 20261227, 1260, 173880, GANGS[0], GANGS[2], { arena: 3, size: 15, win: 10, note: pick("Match of the month", "คู่ใหญ่ประจำเดือน") }),
+  ];
+  if (has("soon")) Object.assign(rows[0], { code: "K7QF2", left: 400 });
+  if (has("many")) for (let i = 0; i < 24; i += 1) rows.push(row(10 + i, 20261228 + (i >> 3), 600 + (i % 8) * 90, 200000 + i * 5000, GANGS[i % 7], GANGS[(i + 3) % 7], { arena: 1 + (i % 5), size: 5 + (i % 4) * 5, win: 3 }));
+  return has("none") ? [] : rows;
+}
+
 const CRIES = [
   pick("I fell through the floor next to the plane, I can not get up", "ตกลงไปใต้พื้นข้างเครื่องบิน ขึ้นมาไม่ได้"), pick("My bat is gone since I came back", "กลับเข้ามาแล้วไม้เบสบอลหาย"), pick("Two of them hit me while I was still loading", "โดนรุมตอนยังโหลดไม่เสร็จ"),
 ];
@@ -222,7 +236,7 @@ function playWindow(take) {
   const open = (n) => ({ id: 0, name: pick(`Side ${n}`, `ฝั่ง ${n}`), tag: String(n) });
   const count = Math.max(0, size - (has("count") || has("full") ? 0 : 1));
   const rooms = [
-    room("K7QF2", GANGS[0], GANGS[1], { size, countA: size, countB: count, counting: has("count") ? true : false, left: has("count") ? 8400 : 84000, state: has("running") ? 2 : 1, scoreA: has("running") ? 1 : 0, paused: has("paused") }),
+    room("K7QF2", GANGS[0], GANGS[1], { size, countA: size, countB: count, counting: has("count") ? true : false, left: has("count") ? 8400 : 84000, state: has("running") ? 2 : 1, scoreA: has("running") ? 1 : 0, paused: has("paused"), planned: has("planned") ? 1290 : undefined }),
     room("P3XWA", GANGS[2], none, { mode: 2, arena: 4, size: 10, countA: 6, countB: 8, left: 212000 }), room("M9TQB", open(1), open(2), { mode: 3, arena: 2, size: 15, countA: 9, countB: 7, password: true, left: 122000 }),
     room("Z2KDE", GANGS[3], GANGS[4], { state: 2, arena: 5, size: 5, countA: 5, countB: 5, scoreA: 2, scoreB: 1 }),
   ];
@@ -242,7 +256,7 @@ function playWindow(take) {
     if (view === "limits") to("limits");
   } else setTimeout(answer, 60);
   if (query.get("part")) book.part = query.get("part");
-  if (["ranking", "history"].includes(view)) to(view);
+  if (["ranking", "history", "schedule"].includes(view)) to(view);
   if (view === "person") toPerson({ number: value("who", 1) });
   if (query.get("lens")) setTimeout(() => (book.lens = query.get("lens")), 400);
   if (view === "lobby") Object.assign(desk, { seen: "K7QF2", view: "lobby" });
@@ -255,7 +269,19 @@ export function play(take, skip) {
     if (name === "find" && !has("silent")) setTimeout(() => take({ action: "found", value: { kind: body.kind, number: body.number, data: has("broken") ? false : answer(body.kind, body.args, 1) } }), value("wait", 60));
     if (name === "amend") setTimeout(() => take({ action: "amended", value: { code: body.code, ok: true } }), 60);
   };
-  window.mock = { take, app, here, desk, book, asked };
+  let rows = planned();
+  const plans = () => take({ action: "plans", value: { rows, today: 20261225, minute: 1242, may: has("council") ? rows.filter((row) => row.id && !row.code && row.id !== 1).map((row) => row.id) : [] } });
+  const doing = asked;
+  const all = (name, body) => {
+    doing(name, body);
+    if (name === "do" && body[0] === 26 && !has("silent")) setTimeout(plans, value("wait", 60));
+    if (name === "do" && body[0] === 27) (rows = rows.filter((row) => row.id !== body[1]), setTimeout(plans, 60));
+    if (name === "create" && body.day) {
+      rows = [...rows, { id: 99, left: 90000, arena: body.arena, size: body.size, mode: body.mode, a: desk.draft.a, b: desk.draft.b, day: body.day, minute: body.minute, note: body.note }].sort((a, b) => a.day - b.day || a.minute - b.minute);
+      setTimeout(() => (take({ action: "planned", value: true }), plans()), 60);
+    }
+  };
+  window.mock = { take, app, here, desk, book, asked: all };
   if (has("screen")) playMatch(take, skip);
   if (has("window")) playWindow(take);
   if (has("report")) take({ action: "ask", value: { report: 1, code: "K7QF2", name: nameOf(0), text: CRIES[0], round: 3, seconds: 60, key: "Y" } });

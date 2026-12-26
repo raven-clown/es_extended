@@ -225,6 +225,18 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_sums` (
     KEY `person` (`identifier`, `day`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_battleworld_schedule` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `at` INT UNSIGNED NOT NULL,
+    `terms` TEXT NOT NULL,
+    `names` TEXT NOT NULL,
+    `note` VARCHAR(100) NOT NULL DEFAULT '',
+    `by` VARCHAR(64) NOT NULL DEFAULT '',
+    `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `made` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS `raven_battleworld_fixes` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `match` INT UNSIGNED NOT NULL,

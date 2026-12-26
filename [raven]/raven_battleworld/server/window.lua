@@ -130,6 +130,33 @@ function Window.open(playerId)
     return true
 end
 
+--@ The schedule, and again when something on it changed
+function Window.plans(playerId)
+    local viewer = viewers[playerId]
+    if not features.schedule or not viewer then
+        return false
+    end
+    viewer.plans = true
+    TriggerClientEvent("raven_battleworld:plans", playerId, table.unpack(BattleSchedule.page(playerId, viewer.council), 1, 4))
+    return true
+end
+
+local told = false
+BattleSchedule.whenChanged(function()
+    if told then
+        return
+    end
+    told = true
+    SetTimeout(COLLECT, function()
+        told = false
+        for playerId, viewer in pairs(viewers) do
+            if viewer.plans then
+                Window.plans(playerId)
+            end
+        end
+    end)
+end)
+
 ---@return boolean
 function Window.isOpen(playerId)
     return viewers[playerId] ~= nil

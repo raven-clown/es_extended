@@ -84,7 +84,7 @@ end
 ---@param arms table[] what they have now
 ---@param note table|nil from the last time
 ---@param used fun(name: string): boolean whether a weapon is gone once it is used up, like something to throw
----@param keep boolean|nil an own weapon that is gone comes back in the end as well
+---@param keep boolean|string|nil an own weapon that is gone comes back in the end as well, true for all of them or the name of one
 ---@return table note, table change { give = names, set = weapons }, string[] gone own weapons that went somewhere else
 function Kits.fill(kit, arms, note, used, keep)
     local has, change, gone = byName(arms), { give = {}, set = {} }, {}
@@ -102,7 +102,7 @@ function Kits.fill(kit, arms, note, used, keep)
         local name = weapon.name
         if not own[name] and not lent[name] then
             own[name], lent[name] = has[name] and weaponOf(has[name]) or nil, not has[name] or nil
-        elseif own[name] and not has[name] and not keep and not used(name) then
+        elseif own[name] and not has[name] and keep ~= true and keep ~= name and not used(name) then
             own[name], lent[name] = nil, true
             gone[#gone + 1] = name
         end
@@ -117,6 +117,25 @@ function Kits.fill(kit, arms, note, used, keep)
         change.set[#change.set + 1] = weapon
     end
     return out, change, gone
+end
+
+--@ What was only lent goes at once, the rest when their game does not count bullets any more
+---@return table note, table change, string[] gone
+function Kits.release(arms, note, used)
+    local change, gone = Kits.back(arms, { own = {}, lent = note.lent }, used)
+    return { kit = note.kit, own = note.own, lent = {} }, change, gone
+end
+
+---@return boolean own, boolean lent
+function Kits.holds(note, name)
+    local own, lent = false, false
+    for _, weapon in ipairs(note.own) do
+        own = own or weapon.name == name
+    end
+    for _, one in ipairs(note.lent) do
+        lent = lent or one == name
+    end
+    return own, lent
 end
 
 --@ Takes the kit away again. What they had is as it was

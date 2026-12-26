@@ -104,6 +104,7 @@ function Screen.config()
         lock = settings.lock, story = features.story ~= false and settings.story ~= false, finale = { winner = settings.finale.winner, victory = settings.finale.victory, most = part(Config.Victory, { most = 5 }).most }, resume = settings.round.resume, intro = settings.round.intro,
         result = settings.round.result, revive = settings.revive.seconds, colors = part(Config.Colors, { "#0aaffb", "#f0924a" }),
         bar = part(Config.Bar, { top = 16, scale = 1.0, hurry = 10 }), feed = part(Config.Feed, { side = "right", top = 112, edge = 30, scale = 1.0, rows = 4, seconds = 6 }),
+        schedule = { days = settings.schedule.days, note = settings.schedule.note },
         reports = settings.reports, correct = settings.correct, logs = Wire.LOG, to = Wire.TO,
         buffBar = part(Config.BuffBar, { bottom = 44, scale = 1.0 }), actions = Wire.DO, keys = BattleKeys.labels(),
         memory = { period = Boards.PERIODS[settings.memory.ranking.period], sort = Boards.SORTS[settings.memory.ranking.sort] },

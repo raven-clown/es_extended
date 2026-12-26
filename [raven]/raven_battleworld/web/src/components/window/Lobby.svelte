@@ -1,4 +1,5 @@
 <script>
+  import { hhmm } from "../../lib/plans.js";
   import Badge from "../Badge.svelte";
   import Icon from "../Icon.svelte";
   import { ask, desk, leaveRoom } from "../../lib/desk.svelte.js";
@@ -27,7 +28,7 @@
   const many = $derived(room.size > 6);
   const rates = $derived(Boolean(app.config.features.rates));
 
-  const status = $derived(!lobby ? (room.paused ? L.paused : L.running_now) : room.counting === 2 ? L.stopped : room.counting ? L.starts_in : L.starts_or);
+  const status = $derived(!lobby ? (room.paused ? L.paused : L.running_now) : room.counting === 2 ? L.stopped : room.counting ? L.starts_in : room.planned ? fill(L.starts_plan, hhmm(room.planned)) : L.starts_or);
   const rules = $derived(
     [
       `${app.config.arenas[room.arena - 1]?.name}, ${fill(L.size_of, room.size, room.size)}`,

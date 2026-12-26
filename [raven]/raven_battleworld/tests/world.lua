@@ -140,7 +140,7 @@ end }
 function W.fresh()
     W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log, W.reports = {}, {}, {}, {}, {}, {}, {}, {}
     W.errors, W.players, W.gangs, W.stories, W.points, W.refs, W.scores = {}, {}, {}, {}, {}, {}, {}
-    W.fixes, W.extra, W.asked, W.rows = {}, {}, 0, {}
+    W.fixes, W.extra, W.asked, W.rows, W.plans, W.planned = {}, {}, 0, {}, {}, 0
     W.state = { raven_gangsystem = "started", raven_ambulance = "started", raven_vault = "started", raven_hold = "started", raven_inventory = "started" }
     W.dead, W.change, W.hooks, W.refuse, W.lag, W.apart, W.loading, W.slow = nil, nil, nil, nil, nil, nil, nil, nil
     threads = {}
@@ -465,6 +465,7 @@ function Core:getSharedObject()
                     end
                     return false
                 end,
+                loadout = live.arms,
                 addWeapon = function(name, ammo)
                     assert(not W.weapon(id, name), "they have it already")
                     live.arms[#live.arms + 1] = { name = name, ammo = ammo, tintIndex = 0, components = {} }
@@ -882,6 +883,29 @@ local function database()
             end
         end)
     end
+    function Config.DatabasePlans()
+        return step(function()
+            return copy(W.plans)
+        end)
+    end
+    function Config.DatabasePlanSave(row)
+        return step(function()
+            W.planned = (W.planned or 0) + 1
+            local kept = copy(row)
+            kept.id = W.planned
+            W.plans[#W.plans + 1] = kept
+            return kept.id
+        end)
+    end
+    function Config.DatabasePlanDrop(id)
+        step(function()
+            for i = #W.plans, 1, -1 do
+                if W.plans[i].id == id then
+                    table.remove(W.plans, i)
+                end
+            end
+        end)
+    end
     function Config.DatabaseLog(rows)
         step(function()
             for _, row in ipairs(rows) do
@@ -924,7 +948,7 @@ function W.boot(change)
     for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -940,11 +964,11 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "boards", "play", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
+    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "calendar", "boards", "play", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
     for _, name in ipairs({
-        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "rooms", "ranking", "archive", "window", "pages",
+        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "rooms", "schedule", "ranking", "archive", "window", "pages",
         "exports", "main",
     }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))

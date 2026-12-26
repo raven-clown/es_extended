@@ -3,8 +3,9 @@
   import GangPick from "./GangPick.svelte";
   import Stepper from "./Stepper.svelte";
   import Switch from "../Switch.svelte";
-  import { ask, create, desk, to } from "../../lib/desk.svelte.js";
+  import { ask, clockNow, create, desk, to } from "../../lib/desk.svelte.js";
   import { app } from "../../lib/store.svelte.js";
+  import { between, dayText, hhmm, minuteOf, over, shift, step } from "../../lib/plans.js";
   import { pair } from "../../lib/shade.js";
   import { KIT, MODE, plan, problem } from "../../lib/rooms.js";
   import { more } from "../../lib/scroll.js";
@@ -19,7 +20,12 @@
   const sides = $derived([draft.mode === MODE.open ? { name: L.side_1, tag: "1" } : draft.a, draft.mode === MODE.gangs ? draft.b : draft.mode === MODE.citizens ? nobody : { name: L.side_2, tag: "2" }]);
   const shades = $derived(pair(sides[0]?.color, sides[1]?.color, config.colors));
   const story = $derived(draft.mode === MODE.gangs && draft.a && draft.b ? desk.stories[`${draft.a.id}:${draft.b.id}`] : undefined);
-  const wrong = $derived(problem(draft));
+  // Kept while the page fades, once it is planned there is none
+  const when = $derived(desk.later ? desk.when : null);
+  const clock = $derived(when ? clockNow() : null);
+  const wrong = $derived(problem(draft) ?? (when && over(when, clock.today, clock.minute) ? "plan_over" : null));
+  const last = $derived(when ? shift(clock.today, config.schedule.days) : 0);
+  const near = (next) => between(clock.today, next.day) >= 0 && next.day <= last && !over(next, clock.today, clock.minute);
   const TEXT = { [MODE.gangs]: "mode_gangs", [MODE.citizens]: "mode_citizens", [MODE.open]: "mode_open" };
   let other = $state(false);
 
@@ -120,13 +126,18 @@
   <div class="rules">
     <b class="title">{L.rules}</b>
     <div class="options" use:more>
+      {#if when}
+        <div class="option"><span>{L.plan_day}</span><Stepper width={150} text={dayText(when.day, clock.today, L)} label={L.plan_day} less={when.day > clock.today} more={when.day < last} onless={() => (desk.when.day = shift(when.day, -1))} onmore={() => (desk.when.day = shift(when.day, 1))} /></div>
+        <div class="option"><span>{L.plan_time}</span><Stepper width={74} text={hhmm(when.minute)} label={L.plan_time} less={near(step(when, -1))} more={near(step(when, 1))} onless={() => (desk.when = step(when, -1))} onmore={() => (desk.when = step(when, 1))} onedit={(text) => (desk.when.minute = minuteOf(text) ?? when.minute)} /></div>
+        {#if config.schedule.note > 0}<div class="option last"><span>{L.plan_note}</span><input class="field" bind:value={desk.when.note} placeholder={L.plan_note_hint} maxlength={config.schedule.note} /></div>{/if}
+      {/if}
       {#each steps as step (step.name)}
         <div class="option"><span>{step.label}</span><Stepper text={step.text} label={step.label} less={draft[step.name] > step.range.least} more={draft[step.name] < step.range.most} onless={() => move(step, -1)} onmore={() => move(step, 1)} /></div>
       {/each}
       {#if features.locker}
         <div class="option"><span>{L.locker}</span><Stepper text={L[`locker_${draft.weapons === KIT ? 1 : draft.locker}`]} label={L.locker} less={draft.weapons !== KIT && draft.locker > 1} more={draft.weapons !== KIT && draft.locker < lockers} onless={() => (draft.locker -= 1)} onmore={() => (draft.locker += 1)} /></div>
       {/if}
-      <div class="option"><span>{L.auto}</span><Switch on={draft.auto} label={L.auto} onchange={(on) => (draft.auto = on)} /></div>
+      {#if !desk.later}<div class="option"><span>{L.auto}</span><Switch on={draft.auto} label={L.auto} onchange={(on) => (draft.auto = on)} /></div>{/if}
       {#if features.call && draft.mode !== MODE.open}<div class="option"><span>{L.call}</span><Switch on={draft.call} label={L.call} onchange={(on) => (draft.call = on)} /></div>{/if}
       {#if features.friendly}<div class="option"><span>{L.friendly}</span><Switch on={draft.friendly} label={L.friendly} onchange={(on) => (draft.friendly = on)} /></div>{/if}
       {#if features.password && draft.mode === MODE.open}<div class="option"><span>{L.password}</span><input class="field" bind:value={draft.password} placeholder={L.password_hint} maxlength="24" /></div>{/if}
@@ -144,7 +155,7 @@
         {/if}
       {/if}
     </div>
-    <button type="button" class="act go big" disabled={Boolean(wrong) || desk.busy} onclick={create}>{wrong ? L[wrong] : L.create_now}</button>
+    <button type="button" class="act go big" disabled={Boolean(wrong) || desk.busy} onclick={create}>{wrong ? L[wrong] : desk.later ? L.add_plan : L.create_now}</button>
   </div>
 </div>
 
@@ -393,8 +404,14 @@
     font-size: calc(14 * var(--u));
     color: var(--muted);
   }
+  .last {
+    height: calc(50 * var(--u));
+  }
   .high {
     height: calc(56 * var(--u));
+  }
+  .last .field.field {
+    width: calc(250 * var(--u));
   }
   .option .field {
     width: calc(180 * var(--u));

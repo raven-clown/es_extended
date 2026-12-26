@@ -162,6 +162,18 @@ local function memory(say, config, features)
     }
 end
 
+--@ Matches for later
+local function plans(say, raw)
+    raw = Read.table(say, "Config.Schedule", raw)
+    local ahead = Read.number(say, "Config.Schedule.ahead", raw.ahead, 10, 0, 720) * 60
+    return {
+        ahead = ahead, wait = Read.number(say, "Config.Schedule.wait", raw.wait, 10, 0, 240) * 60,
+        remind = raw.remind ~= false and math.min(ahead, Read.number(say, "Config.Schedule.remind", raw.remind, 1, 0, 720) * 60) or false,
+        days = Read.whole(say, "Config.Schedule.days", raw.days, 14, 1, 366), most = Read.whole(say, "Config.Schedule.most", raw.most, 30, 1, 200),
+        note = Read.whole(say, "Config.Schedule.note", raw.note, 40, 0, 60), every = BattleCalendar.read(say, raw.every),
+    }
+end
+
 ---@param config table
 ---@param features table from BattleFeatures.read
 ---@param hashOf fun(name: string): integer
@@ -228,6 +240,7 @@ function Settings.read(config, features, hashOf, say)
     out.buffs, out.buffOf = buffs(say, config.Buffs)
     out.reports, out.watch, out.correct = council(say, config)
     out.memory = memory(say, config, features)
+    out.schedule = plans(say, config.Schedule)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")
     end
