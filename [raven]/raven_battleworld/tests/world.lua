@@ -131,6 +131,9 @@ function joaat(name)
     return hash >= 0x80000000 and hash - 0x100000000 or hash
 end
 
+--@ { [item] = weight }
+W.items = { bread = 1, anvil = 60 }
+
 json = { encode = function(value)
     return value
 end, decode = function(value)
@@ -140,7 +143,8 @@ end }
 function W.fresh()
     W.matches, W.people, W.kills, W.arms, W.inside, W.sets, W.log, W.reports = {}, {}, {}, {}, {}, {}, {}, {}
     W.errors, W.players, W.gangs, W.stories, W.points, W.refs, W.scores = {}, {}, {}, {}, {}, {}, {}
-    W.fixes, W.extra, W.asked, W.rows, W.plans, W.planned = {}, {}, 0, {}, {}, 0
+    W.fixes, W.extra, W.asked, W.rows, W.plans, W.planned, W.prizes = {}, {}, 0, {}, {}, 0, {}
+    W.unsaved, W.greedy, W.deaf = nil, nil, nil
     W.state = { raven_gangsystem = "started", raven_ambulance = "started", raven_vault = "started", raven_hold = "started", raven_inventory = "started" }
     W.dead, W.change, W.hooks, W.refuse, W.lag, W.apart, W.loading, W.slow = nil, nil, nil, nil, nil, nil, nil, nil
     threads = {}
@@ -211,13 +215,14 @@ function W.enter(id, identifier, options)
     local at = options.at or { 100.0 + id, 200.0, 30.0 }
     W.players[id] = {
         source = id, identifier = identifier or "char" .. id, coords = vector3(at[1], at[2], at[3]), heading = 90.0, health = options.health or 200, armour = options.armour or 0, bucket = 0,
-        hand = joaat("WEAPON_UNARMED"), job = options.job or "none", grade = options.grade or 0, group = options.group or "user", admin = options.admin, gang = options.gang, down = false,
+        money = {}, bag = {}, room = options.room or 100, hand = joaat("WEAPON_UNARMED"), job = options.job or "none", grade = options.grade or 0, group = options.group or "user", admin = options.admin, gang = options.gang, down = false,
         mode = nil, held = {}, locks = {}, arms = options.arms or {}, leader = options.leader, meta = {}, shots = {},
     }
     --@ What was saved of them counts, not what a test starts them with
     local row = W.rows[W.players[id].identifier]
     if row then
         W.players[id].arms, W.players[id].meta = copy(row.arms), copy(row.meta)
+        W.players[id].money, W.players[id].bag = copy(row.money or {}), copy(row.bag or {})
     end
     W.fire("esx:playerLoaded", id, {}, false)
     local live = W.players[id]
@@ -236,7 +241,7 @@ end
 
 --@ The core saves weapons and metadata of somebody in one row
 function W.save(id)
-    W.rows[W.players[id].identifier] = copy({ arms = W.players[id].arms, meta = W.players[id].meta })
+    W.rows[W.players[id].identifier] = copy({ arms = W.players[id].arms, meta = W.players[id].meta, money = W.players[id].money, bag = W.players[id].bag })
 end
 
 function W.quit(id)
@@ -502,6 +507,35 @@ function Core:getSharedObject()
                         end
                     end
                 end,
+                getAccount = function(name)
+                    return (name == "money" or name == "bank") and { money = live.money[name] or 0 } or nil
+                end,
+                addAccountMoney = function(name, count)
+                    live.money[name] = (live.money[name] or 0) + count
+                end,
+                removeAccountMoney = function(name, count)
+                    live.money[name] = (live.money[name] or 0) - count
+                end,
+                getInventoryItem = function(name)
+                    return W.items[name] and { count = live.bag[name] or 0, weight = W.items[name], limit = -1 } or nil
+                end,
+                --@ W.greedy: the framework takes only one of it
+                addInventoryItem = function(name, count)
+                    live.bag[name] = (live.bag[name] or 0) + (W.greedy == name and 1 or count)
+                end,
+                removeInventoryItem = function(name, count)
+                    live.bag[name] = (live.bag[name] or 0) - count
+                end,
+                getWeight = function()
+                    local sum = 0
+                    for name, count in pairs(live.bag) do
+                        sum = sum + W.items[name] * count
+                    end
+                    return sum
+                end,
+                getMaxWeight = function()
+                    return live.room
+                end,
                 getMeta = function()
                     return copy(live.meta)
                 end,
@@ -512,6 +546,12 @@ function Core:getSharedObject()
                     live.meta[key] = nil
                 end,
             }
+        end,
+        GetItems = function()
+            return W.items
+        end,
+        GetConfig = function()
+            return { { name = "money" }, { name = "bank" } }
         end,
         GetWeapon = function(name)
             return 1, { throwable = name == "WEAPON_GRENADE" }
@@ -527,6 +567,18 @@ function Core:getSharedObject()
             W.logs[#W.logs + 1] = title
         end,
     }
+end
+function Core:isReady()
+    return true
+end
+--@ W.unsaved: the row does not arrive in the database
+function Core:SavePlayer(id, done)
+    SetTimeout(20, function()
+        if W.players[id] and not W.unsaved and not W.dead then
+            W.save(id)
+        end
+        done(true)
+    end)
 end
 function Core:isAdmin(id)
     return W.players[id] ~= nil and W.players[id].admin == true
@@ -803,7 +855,51 @@ local function database()
             for key, value in pairs(match) do
                 row[key] = copy(value)
             end
+            row.prizes = nil
+            for _, prize in ipairs(match.prizes and match.prizes.rows or {}) do
+                local count = 0
+                for _, other in ipairs(W.prizes) do
+                    count = count + (other.identifier == prize.identifier and other.made >= match.prizes.since and 1 or 0)
+                end
+                if match.prizes.most == 0 or count < match.prizes.most then
+                    W.prizes[#W.prizes + 1] = { id = #W.prizes + 1, match = match.id, code = match.code, identifier = prize.identifier, things = copy(prize.things), state = 2, made = match.ended, given = 0 }
+                end
+            end
             row.state, W.people[match.id], W.arms[match.id], W.kills[match.id] = 2, copy(people), copy(arms), copy(kills)
+        end)
+    end
+    function Config.DatabasePrizes(identifier)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.prizes) do
+                if row.identifier == identifier and row.state == 2 then
+                    out[#out + 1] = { id = row.id, code = row.code, things = BattlePrizes.things(copy(row.things)), made = row.made }
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabasePrizesLeft()
+        return step(function()
+            for _, row in ipairs(W.prizes) do
+                if row.state == 2 then
+                    return true
+                end
+            end
+            return false
+        end)
+    end
+    function Config.DatabasePrizeGiven(id, now)
+        step(function()
+            if W.prizes[id].state == 2 then
+                W.prizes[id].state, W.prizes[id].given = 3, now
+            end
+        end)
+    end
+    function Config.DatabaseMarks(identifier)
+        return step(function()
+            local row = W.rows[identifier]
+            return row and RavenMarks.read(row.meta.raven_battleworld) or nil
         end)
     end
     function Config.DatabaseOwed()
@@ -953,10 +1049,10 @@ function W.boot(change)
         W.console[#W.console + 1] = select("#", ...) > 0 and text:format(...) or text
     end
     Console = { error = say, warning = say, cheat = say, loaded = function() end }
-    for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
+    for _, name in ipairs({ "shared/domain/notice", "shared/domain/row", "shared/domain/marks", "adapters/hooks", "adapters/wallet" }) do
         load_module("raven_lib/" .. name .. ".lua")
     end
-    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "spectate", "screen" }) do
+    for _, name in ipairs({ "general", "locale", "events", "features", "room", "match", "council", "history", "weapons", "arenas", "kits", "schedule", "spectate", "prizes", "screen" }) do
         load_module(("raven_battleworld/config/config.%s.lua"):format(name))
     end
     for _, buff in pairs(Config.Buffs) do
@@ -972,11 +1068,11 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "calendar", "boards", "play", "tape", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
+    for _, name in ipairs({ "read", "features", "arena", "weapons", "kits", "calendar", "boards", "play", "tape", "prizes", "settings", "rules", "wire", "code", "flow", "limits", "tally", "reports" }) do
         load_module(("raven_battleworld/shared/domain/%s.lua"):format(name))
     end
     for _, name in ipairs({
-        "book", "records", "points", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "stands", "rooms", "schedule", "ranking", "archive", "window", "pages",
+        "book", "records", "points", "rewards", "lookup", "extra", "state", "sides", "bodies", "live", "gear", "buffs", "replay", "news", "match", "fight", "council", "chat", "stands", "rooms", "schedule", "ranking", "archive", "window", "pages",
         "exports", "main",
     }) do
         load_module(("raven_battleworld/server/%s.lua"):format(name))

@@ -266,6 +266,7 @@ local function join(playerId, fresh)
         local still = Config.FrameworkPlayer(playerId)
         if still and still.identifier == player.identifier then
             BattleGear.back(playerId)
+            BattleRewards.join(player.identifier)
             Rooms.back(playerId, player.identifier)
         end
     end)
@@ -317,6 +318,7 @@ Config.DatabaseReady(function()
     CreateThread(function()
         while not Records.try("the tables could not be read", Records.start, function()
             Points.start()
+            BattleRewards.start()
             Window.start()
             Rooms.start()
             Book.ready = true

@@ -317,6 +317,34 @@ test("whoever watched a match does not come into it", function()
     calm()
 end)
 
+test("whoever starts to watch while a hook thinks about it does not come into the match", function()
+    fresh(nil, function(hooks)
+        hooks.CanJoin = function(playerId)
+            if playerId == 700 then
+                Wait(500)
+            end
+            return true
+        end
+    end)
+    for id = 1, 4 do
+        W.enter(id, "char" .. id)
+    end
+    W.enter(700, "visitor")
+    local code = W.room(3, { need = 5 })
+    for id = 1, 4 do
+        W.act(id, "join", code, id % 2 + 1)
+    end
+    W.act(900, "go", code)
+    W.till(code, PHASE.base)
+    W.seconds(DELAY + 5)
+    W.act(700, "join", code, 1)
+    W.act(700, "sit", code)
+    eq(W.call(W.out.getSpectated, 700), code)
+    W.run(1000)
+    eq({ W.said(700), BattleState.of(700) }, { "has_watched", nil })
+    calm()
+end)
+
 test("the end is seen as well, then everybody is let go and nothing is left", function()
     fresh()
     local code = begin({ need = 1 })

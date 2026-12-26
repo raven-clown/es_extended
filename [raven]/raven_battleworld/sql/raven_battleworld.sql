@@ -260,3 +260,18 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_fixes` (
     UNIQUE KEY `match` (`match`, `turn`),
     KEY `step` (`step`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_battleworld_prizes` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `match` INT UNSIGNED NOT NULL,
+    `code` CHAR(5) NOT NULL,
+    `identifier` VARCHAR(64) NOT NULL,
+    `things` TEXT NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    `made` INT UNSIGNED NOT NULL,
+    `given` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `match` (`match`, `identifier`),
+    KEY `person` (`identifier`, `made`),
+    KEY `state` (`state`, `made`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

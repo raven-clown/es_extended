@@ -142,6 +142,13 @@ exports("stopSpectating", function(playerId)
     return BattleStands.exit(id(playerId))
 end)
 
+--@ Prizes somebody won and does not have yet
+---@param identifier string
+---@return table[] { code, things = { { kind = 1 for an item and 2 for money, name, count }, ... }, made }
+exports("getPrizes", function(identifier)
+    return type(identifier) == "string" and BattleRewards.waits(identifier) or {}
+end)
+
 ---@return string|nil code of the match somebody watches
 exports("getSpectated", function(playerId)
     local show = BattleStands.of(id(playerId))

@@ -259,6 +259,7 @@ function Settings.read(config, features, hashOf, say)
     out.memory = memory(say, config, features)
     out.schedule = plans(say, config.Schedule)
     out.spectate = spectate(say, config.Spectate)
+    out.prizes = BattlePrizes.read(say, config.Prizes, features)
     if #out.arenas == 0 then
         say("Config.Arenas has no arena, no room can be created")
     end

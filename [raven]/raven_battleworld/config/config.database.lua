@@ -4,6 +4,11 @@ local DAYS <const>, WEAPONS <const> = "raven_battleworld_days", "raven_battlewor
 local INSIDE <const>, SETS <const>, LOG <const> = "raven_battleworld_inside", "raven_battleworld_sets", "raven_battleworld_log"
 local REPORTS <const>, GANGS <const>, EXTRA <const> = "raven_battleworld_reports", "raven_battleworld_gangs", "raven_battleworld_extra"
 local SUMS <const>, FIXES <const>, PLANS <const> = "raven_battleworld_sums", "raven_battleworld_fixes", "raven_battleworld_schedule"
+local PRIZES <const> = "raven_battleworld_prizes"
+
+--@ Where the framework keeps its characters. Marks of prizes are in their metadata under this name, see config.framework.server.lua
+local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata" }
+local MARKS <const> = "raven_battleworld"
 
 --@ How long an answer is waited for, in ms. Without a connection there would never be one
 local PATIENCE <const> = 20000
@@ -415,6 +420,22 @@ function Config.DatabaseCreate()
             PRIMARY KEY (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(PLANS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `match` INT UNSIGNED NOT NULL,
+            `code` CHAR(5) NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `things` TEXT NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+            `made` INT UNSIGNED NOT NULL,
+            `given` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `match` (`match`, `identifier`),
+            KEY `person` (`identifier`, `made`),
+            KEY `state` (`state`, `made`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(PRIZES))
     upgrade()
     months()
 end
@@ -453,7 +474,8 @@ function Config.DatabaseState(id)
 end
 
 --@ Writes a match that is over: all of it or nothing
----@param match table { id, days = numbers the sums are kept under, mode, arena, a, b, nameA, nameB, ended, scoreA, scoreB, winner, walkover, rounds, pointsA, pointsB, ranked, story, storyA, storyB, worth, step }
+---@param match table { id, days = numbers the sums are kept under, mode, arena, a, b, nameA, nameB, ended, scoreA, scoreB, winner, walkover, rounds, pointsA, pointsB, ranked, story, storyA, storyB, worth, step,
+---  prizes = nil or { rows = { { identifier, things }, ... }, most = matches with a prize one person can have since the second since, 0 is without a limit } }
 ---@param people table[] { identifier, name, side, rounds, kills, deaths, assists, revives, revived, damage, first, clutch, best, heads, mvp, award, points, won, lost }
 ---@param arms table[] { identifier, weapon, rounds, kills, deaths, damage, heads }
 ---@param kills table[] { round, at, killer, victim, weapon, head, far }
@@ -535,9 +557,53 @@ function Config.DatabaseFinish(match, people, arms, kills)
         lines[i] = { match.id, i, k.round, k.at, k.killer or "", k.victim, k.weapon or "", k.head and 1 or 0, k.far }
     end
     add(("INSERT INTO `%s` (`match`, `nr`, `round`, `at`, `killer`, `victim`, `weapon`, `head`, `far`) VALUES %%s"):format(KILLS), lines, 9)
+    for _, prize in ipairs(match.prizes and match.prizes.rows or {}) do
+        local limit = match.prizes.most > 0
+        local query = ("INSERT INTO `%s` (`match`, `code`, `identifier`, `things`, `state`, `made`) SELECT ?, ?, ?, ?, ?, ?"):format(PRIZES)
+        local values = { match.id, match.code, prize.identifier, json.encode(prize.things), RavenMarks.OWED, match.ended }
+        if limit then
+            query = query .. (" FROM DUAL WHERE (SELECT COUNT(*) FROM `%s` p WHERE p.`identifier` = ? AND p.`made` >= ?) < ?"):format(PRIZES)
+            values[7], values[8], values[9] = prize.identifier, match.prizes.since, match.prizes.most
+        end
+        queries[#queries + 1] = { query = query, values = values }
+    end
     if ask("transaction", queries) ~= true then
         error("the match could not be written", 0)
     end
+end
+
+--@ Prizes somebody still gets
+---@return table[] { id, code, things, made }
+function Config.DatabasePrizes(identifier)
+    local out = {}
+    for i, row in ipairs(ask("query", ("SELECT `id`, `code`, `things`, `made` FROM `%s` WHERE `identifier` = ? AND `state` = ? ORDER BY `id`"):format(PRIZES), { identifier, RavenMarks.OWED }) or {}) do
+        local ok, things = pcall(json.decode, row.things)
+        out[i] = { id = int(row.id), code = row.code, things = BattlePrizes.things(ok and things or nil), made = int(row.made) }
+    end
+    return out
+end
+
+---@return boolean whether anybody still gets one
+function Config.DatabasePrizesLeft()
+    return ask("scalar", ("SELECT 1 FROM `%s` WHERE `state` = ? LIMIT 1"):format(PRIZES), { RavenMarks.OWED }) ~= nil
+end
+
+function Config.DatabasePrizeGiven(id, now)
+    ask("update", ("UPDATE `%s` SET `state` = ?, `given` = ? WHERE `id` = ? AND `state` = ?"):format(PRIZES), { RavenMarks.DONE, now, id, RavenMarks.OWED })
+end
+
+--@ The marks in the saved row of a player, nil without a row. The only proof that a prize was saved
+---@return integer[]|nil
+function Config.DatabaseMarks(identifier)
+    local text = ask("scalar", ("SELECT COALESCE(`%s`, '') FROM `%s` WHERE `%s` = ?"):format(USERS.metadata, USERS.table, USERS.identifier), { identifier })
+    if text == nil then
+        return nil
+    end
+    local ok, data = pcall(json.decode, text == "" and "{}" or text)
+    if not ok then
+        error(("the metadata of %s can not be read"):format(identifier), 0)
+    end
+    return RavenMarks.read(type(data) == "table" and data[MARKS] or nil)
 end
 
 --@ Matches with points nobody got yet
@@ -729,6 +795,7 @@ end
 --@ yet waits
 ---@return boolean more
 function Config.DatabaseClean(before)
+    ask("update", ("DELETE FROM `%s` WHERE `state` = ? AND `made` < ? LIMIT 1000"):format(PRIZES), { RavenMarks.DONE, before })
     local settled = ("NOT EXISTS (SELECT 1 FROM `%s` f WHERE f.`match` = `%s`.`id` AND f.`step` = 1)"):format(FIXES, MATCHES)
     local rows = ask("query", ("SELECT `id`, `code` FROM `%s` WHERE `state` <> 1 AND `step` = 0 AND `ended` < ? AND %s ORDER BY `id` LIMIT 50"):format(MATCHES, settled), { before }) or {}
     if #rows == 0 then

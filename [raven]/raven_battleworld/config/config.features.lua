@@ -50,6 +50,7 @@
 --@ points      rank points of raven_gangsystem
 --@ story       points of a story the two gangs have in raven_gangsystem
 --@ mvp         the best player of a match
+--@ prizes      money or items for the winners and the best player, see config.prizes.lua. Off until you want it
 --@ awards      small awards in the summary
 --@ play        the best moment of a match, played again before the summary
 --@ announce    one line about the result for people who were not in it
@@ -107,6 +108,7 @@ Config.Features = {
     points = true,
     story = true,
     mvp = true,
+    prizes = false,
     awards = true,
     play = true,
     announce = true,

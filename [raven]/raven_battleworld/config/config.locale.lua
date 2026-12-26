@@ -66,6 +66,9 @@ Config.Locale = {
     has_watched = "You watched this match, so you can not come into it",
 
     --@ What happened
+    prize = "You won a prize in the match %s",
+    prize_space = "You won a prize, but you have no room for it. Make some, then it comes by itself",
+    prize_failed = "You won a prize, but it can not be given right now. It comes later",
     room_closed = "The room was closed",
     room_empty = "Not enough people came, the room was closed",
     not_taken = "The match started without you",

@@ -272,7 +272,12 @@ local function conclude(room)
         Live.play(room, finale.play)
     end
     BattleNews.tell(room, finale.mvp and room.byWho[finale.mvp].name or nil)
+    local brief = State.brief(room)
+    local shared = { mode = terms.mode, walkover = flow.walkover, ranked = worth.ranked, winner = flow.winner, played = played, rounds = #flow.rounds, mvp = finale.mvp }
     Records.finish(match, rows, arms, kills, function()
+        match.prizes = BattleRewards.of(shared, rows, brief)
+    end, function()
+        BattleRewards.written(match.prizes)
         for _, who in ipairs(people) do
             Records.forget(who)
         end

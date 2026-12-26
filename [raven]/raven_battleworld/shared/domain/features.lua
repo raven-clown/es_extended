@@ -12,11 +12,11 @@ local OPTIONS <const> = {
     points = {}, story = {}, mvp = {}, awards = {},
     watch = {}, correct = {}, chat = {}, reports = {}, unstuck = {}, agree = {},
     history = {}, ranking = { "gangs", "players", "weapons" }, stats = {}, results = {}, play = {}, announce = {}, extra = {},
-    kits = {}, schedule = {}, spectate = {},
+    kits = {}, schedule = {}, spectate = {}, prizes = {},
 }
 
 --@ Off until somebody turns them on
-local OFF <const> = { shrink = true }
+local OFF <const> = { shrink = true, prizes = true }
 
 local function has(list, value)
     for _, entry in ipairs(list) do

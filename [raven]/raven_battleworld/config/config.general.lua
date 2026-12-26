@@ -51,6 +51,7 @@ Config.Logs = {
     ["Kit weapon gone"] = "orange",
     ["Match started"] = "blue",
     ["Match over"] = "green",
+    ["Prize"] = "green",
     ["Match cancelled"] = "yellow",
     ["Match paused"] = "yellow",
     ["Match corrected"] = "orange",

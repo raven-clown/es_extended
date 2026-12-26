@@ -98,9 +98,11 @@ end
 
 --@ A match that is over. It is tried until the database takes it
 ---@param match table, people table[], arms table[], kills table[] see Config.DatabaseFinish
+---@param before fun() what still has to be found out for it, and can take a moment
 ---@param done fun() once it is written
-function Records.finish(match, people, arms, kills, done)
+function Records.finish(match, people, arms, kills, before, done)
     CreateThread(function()
+        try("the match could not be prepared", before)
         for i = 1, TRIES do
             if try(("the match %s could not be written"):format(match.code), Config.DatabaseFinish, match, people, arms, kills) then
                 return done()

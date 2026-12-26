@@ -22,6 +22,126 @@ function Config.FrameworkPlayer(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
+local MARKS <const> = "raven_battleworld"
+local SAVE_MOST <const> = 15000
+
+--@ Money and bag of somebody, for prizes. hand, unhand and mark change the player in memory, and Config.FrameworkSave writes all of it
+--@ in one command. That is how a prize survives a crash. A thing is { kind, name, count }, see shared/domain/prizes.lua
+---@param identifier string
+---@return table|nil
+function Config.FrameworkPlayerOf(identifier)
+    local xPlayer = ESX.GetPlayerFromId(Config.FrameworkByIdentifier(identifier))
+    if not xPlayer or xPlayer.dropping then
+        return nil
+    end
+    local self, MONEY = { source = xPlayer.source, identifier = identifier }, BattlePrizes.MONEY
+
+    function self.count(thing)
+        if thing.kind == MONEY then
+            local account = xPlayer.getAccount(thing.name)
+            return account and math.floor(tonumber(account.money) or 0) or 0
+        end
+        local held = xPlayer.getInventoryItem(thing.name)
+        return held and tonumber(held.count) or 0
+    end
+
+    --@ Whether all of them fit together
+    ---@return string|nil why
+    function self.fits(things)
+        local weight, most = xPlayer.getWeight(), xPlayer.getMaxWeight()
+        for _, thing in ipairs(things) do
+            if thing.kind == MONEY then
+                if not xPlayer.getAccount(thing.name) then
+                    return "failed"
+                end
+            else
+                local item = xPlayer.getInventoryItem(thing.name)
+                if not item then
+                    return "failed"
+                end
+                local limit = tonumber(item.limit) or -1
+                weight = weight + (tonumber(item.weight) or 0) * thing.count
+                if weight > most or limit >= 0 and (tonumber(item.count) or 0) + thing.count > limit then
+                    return "no_space"
+                end
+            end
+        end
+    end
+
+    function self.hand(thing, count, reason)
+        if thing.kind == MONEY then
+            xPlayer.addAccountMoney(thing.name, count, reason)
+        else
+            xPlayer.addInventoryItem(thing.name, count, reason)
+        end
+    end
+
+    function self.unhand(thing, count, reason)
+        if thing.kind == MONEY then
+            xPlayer.removeAccountMoney(thing.name, count, reason)
+        else
+            xPlayer.removeInventoryItem(thing.name, count, reason)
+        end
+    end
+
+    --@ Numbers of prizes, saved in the same row as the bag, see shared/domain/marks.lua of raven_lib
+    ---@return integer[]
+    function self.marks()
+        return RavenMarks.read(xPlayer.getMeta()[MARKS])
+    end
+
+    ---@param marks integer[]
+    function self.mark(marks)
+        if #marks > 0 then
+            xPlayer.setMeta(MARKS, marks)
+        elseif xPlayer.getMeta()[MARKS] ~= nil then
+            xPlayer.clearMeta(MARKS)
+        end
+    end
+
+    return self
+end
+
+--@ Saves the player now and waits for it. What it answers is no proof, the marks are read from the database afterwards
+function Config.FrameworkSave(playerId)
+    local done, over = promise.new(), false
+    local function finish()
+        if not over then
+            over = true
+            done:resolve(true)
+        end
+    end
+    exports.raven_core:SavePlayer(playerId, finish)
+    SetTimeout(SAVE_MOST, finish)
+    Citizen.Await(done)
+end
+
+--@ Runs once the items of the server are loaded
+function Config.FrameworkOnItems(run)
+    CreateThread(function()
+        while not exports.raven_core:isReady() do
+            Wait(500)
+        end
+        run()
+    end)
+end
+
+--@ Which of these the server does not have
+---@param things table[]
+---@return table<table, boolean>
+function Config.FrameworkUnknown(things)
+    local items, accounts, out = ESX.GetItems() or {}, {}, {}
+    for _, account in ipairs(ESX.GetConfig("Accounts") or {}) do
+        accounts[account.name] = true
+    end
+    for _, thing in ipairs(things) do
+        if not (thing.kind == BattlePrizes.MONEY and accounts or items)[thing.name] then
+            out[thing] = true
+        end
+    end
+    return out
+end
+
 ---@return integer|nil server id of somebody who is here
 function Config.FrameworkByIdentifier(identifier)
     local xPlayer = ESX.GetPlayerFromIdentifier(identifier)

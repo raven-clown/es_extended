@@ -272,14 +272,16 @@ function Rooms.join(playerId, code, wish, password, force)
     if room.creator.identifier == player.identifier and Rules.priced(terms, settings) and not Sides.above(playerId) then
         return nil, "own_points"
     end
-    local allowed
+    local allowed, state = nil, room.state
     allowed, why = RavenHooks.allow("CanJoin", playerId, State.brief(room), side)
     if not allowed then
         return nil, why or "not_now"
     end
     --@ Asking a hook or the gangs can take a moment
-    if State.rooms[code] ~= room or room.starting or State.of(playerId) or BattleCouncil.of(playerId) or State.count(room, side) >= terms.size then
+    if State.rooms[code] ~= room or room.state ~= state or room.starting or room.decided or State.of(playerId) or BattleCouncil.of(playerId) or State.count(room, side) >= terms.size then
         return nil, "not_now"
+    elseif state == Wire.STATE.running and BattleStands.knows(code, player.identifier) then
+        return nil, "has_watched"
     end
     local health = Config.FrameworkVitals(playerId)
     if health <= 0 then

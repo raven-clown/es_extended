@@ -57,6 +57,15 @@ end
 Config.Hooks.Over = function(match, winner, people)
 end
 
+--@ Before somebody wins a prize. things = { { kind = 1 for an item and 2 for money, name, count }, ... }
+Config.Hooks.WillPrize = function(identifier, match, things)
+    return true
+end
+
+--@ Somebody got a prize of the match with that code
+Config.Hooks.Prized = function(identifier, code, things)
+end
+
 Config.Hooks.Cancelled = function(match)
 end
 
