@@ -21,7 +21,7 @@ local function look(officerId, targetId)
         return nil, "nobody"
     end
     local gap = #(me.at - other.at)
-    local why = Rules.charge(me, other, gap, rule.distance, rule.cuffed)
+    local why = Rules.charge(me, other, gap, rule.distance, rule.cuffed) or PoliceBans.why(officerId, targetId)
     return not why and other or nil, why, gap
 end
 

@@ -41,6 +41,16 @@ exports("setCuffed", function(playerId, on, options)
     return Cuffs.free(playerId, id(options.by), "script")
 end)
 
+--@ For a match or an event: no officer handcuffs, walks along, seats, searches or charges this player until the same resource says false, and
+--@ they do it to nobody. Handcuffs rest until then
+---@param on boolean
+---@return boolean done false when there is no such player
+exports("forbidPolice", function(playerId, on)
+    local by = GetInvokingResource() or GetCurrentResourceName()
+    playerId = id(playerId)
+    return playerId ~= nil and PoliceGuard.set(by, playerId, on == true)
+end)
+
 --@ Somebody by their player id or by their identifier
 ---@return table|nil person { identifier, name, id = player id or nil }
 local function personOf(player)

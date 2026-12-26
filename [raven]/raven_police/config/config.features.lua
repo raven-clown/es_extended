@@ -17,6 +17,8 @@
 --@ owner       whose vehicle this is. Needs raven_garage
 --@ impound     sending a vehicle to the pound of raven_garage. Without raven_garage it is only taken away
 --@ agency      an entry that opens raven_agency
+--@ match       during a match of raven_battleworld nobody in it is handcuffed, walked along, seated, searched or charged, and does it to nobody.
+--@             Handcuffs rest until it is over
 --@
 --@ board       the board of cases
 --@             cards      a small card for a new case
@@ -49,6 +51,7 @@ Config.Features = {
     owner = true,
     impound = true,
     agency = true,
+    match = true,
 
     board = { cards = true, officers = true, merge = true, latest = true },
     history = true,

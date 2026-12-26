@@ -2,7 +2,7 @@ PoliceCuffs = {}
 
 --@ Who is in handcuffs. Only the server knows it: the state "cuffed" of a player is for reading, whatever a client writes there is put back
 
-local Cuffs, Officers, Rules, Writer = PoliceCuffs, PoliceOfficers, PoliceRules, PoliceWriter
+local Cuffs, Officers, Rules, Writer, Bans = PoliceCuffs, PoliceOfficers, PoliceRules, PoliceWriter, PoliceBans
 
 local features <const>, rule <const> = Officers.book.features, Officers.book.settings.cuffs
 local STATE <const> = "cuffed"
@@ -14,6 +14,8 @@ local NEAR <const> = 60.0
 
 --@ { [playerId] = { identifier, since, till, away, by, wheel, dead } }
 local worn = {}
+--@ { [playerId] = the same } off until a match or an event is over. The table still has them
+local resting = {}
 --@ { [identifier] = the same } of who is not here right now
 local gone = {}
 --@ { [playerId] = GetGameTimer } until when they count as stunned
@@ -151,6 +153,8 @@ function Cuffs.put(playerId, officerId, minutes)
     local player = Config.FrameworkPlayer(playerId)
     if not player then
         return false, "nobody"
+    elseif Bans.has(playerId) then
+        return false, "target_in_event"
     elseif worn[playerId] then
         return false, "has_cuffs"
     end
@@ -168,10 +172,48 @@ end
 
 ---@return boolean done, string|nil why
 function Cuffs.free(playerId, officerId, how)
-    if not off(playerId, officerId, how) then
+    local row = resting[playerId]
+    if row then
+        resting[playerId] = nil
+        forget(row.identifier)
+        return true
+    elseif not off(playerId, officerId, how) then
         return false, "no_cuffs"
     end
     return true
+end
+
+--@ A match or an event begins: they come off, and are not forgotten
+---@return boolean rested false without handcuffs
+function Cuffs.rest(playerId)
+    local row = worn[playerId]
+    if not row then
+        return false
+    end
+    worn[playerId], resting[playerId] = nil, row
+    row.wheel, row.dead = nil, nil
+    sees(playerId, false)
+    Config.FrameworkNotify(playerId, "cuffs_rest", "info")
+    TriggerEvent("raven_police:cuffed", playerId, false, nil)
+    RavenHooks.run("Cuffed", playerId, false, nil)
+    return true
+end
+
+--@ It is over. Their time went on in the meantime
+function Cuffs.wake(playerId)
+    local row = resting[playerId]
+    if not row then
+        return
+    end
+    resting[playerId] = nil
+    if not Rules.still(row, os.time(), rule.rejoin) then
+        return forget(row.identifier)
+    end
+    on(playerId, row)
+    Config.FrameworkNotify(playerId, "you_cuffed", "info")
+    CreateThread(function()
+        Config.Bag.lower(playerId)
+    end)
 end
 
 --@ Whether somebody can not run from the handcuffs, see Config.Cuffs.needs
@@ -211,13 +253,19 @@ function Cuffs.join(playerId, player)
     end
     local row = gone[player.identifier]
     gone[player.identifier] = nil
-    if not row or worn[playerId] then
+    if not row or worn[playerId] or resting[playerId] then
         show(playerId)
         return
     end
     if features.cuff and (features.cuff.rejoin or row.away == 0) and Rules.still(row, os.time(), rule.rejoin) then
         row.away = 0
-        on(playerId, row)
+        if Bans.has(playerId) then
+            resting[playerId] = row
+            save(row)
+            show(playerId)
+        else
+            on(playerId, row)
+        end
     else
         forget(row.identifier)
         show(playerId)
@@ -226,11 +274,11 @@ end
 
 function Cuffs.leave(playerId)
     stunned[playerId] = nil
-    local row = worn[playerId]
+    local row = worn[playerId] or resting[playerId]
     if not row then
         return
     end
-    worn[playerId] = nil
+    worn[playerId], resting[playerId] = nil, nil
     if features.cuff and features.cuff.rejoin and rule.rejoin > 0 then
         row.away, row.wheel, row.dead = os.time(), nil, nil
         gone[row.identifier] = row

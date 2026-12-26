@@ -16,6 +16,8 @@ Config.Locale = {
     target_vehicle = "They are in a vehicle",
     target_dead = "They are down, call a medic",
     target_moved = "They got away",
+    you_in_event = "Not while you are in a match or an event",
+    target_in_event = "They are in a match or an event",
     cancelled = "Cancelled",
     busy = "Somebody is busy with that already",
 
@@ -27,6 +29,7 @@ Config.Locale = {
     uncuffed = "%s is free",
     you_cuffed = "You are in handcuffs",
     you_uncuffed = "Your handcuffs are off",
+    cuffs_rest = "Your handcuffs are off until this is over",
 
     --@ Escorting. The first ones are the answers of raven_hold
     taken = "Somebody is walking them already",

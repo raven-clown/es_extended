@@ -15,6 +15,7 @@ All notable changes to raven_police. Versions follow [semantic versioning](https
 - The window has pages: cases, charge, prisoners and records. Everybody sees the ones their grade may use
 - Exports `jail`, `release`, `isJailed`, `getJailTime`, `isWanted` and `getRecord`, events and hooks for all of it
 - `getWork` also has the fines that were paid
+- During a match of raven_battleworld nobody in it is handcuffed, walked along, seated, searched or charged, and does it to nobody. Handcuffs rest until it is over. `Config.Features.match` turns it off, and the export `forbidPolice` does the same for other scripts
 
 ### Changed
 - `Config.Jobs` knows the rights `charge`, `change`, `records`, `wanted` and `release`. Add them to your own table, nobody has them by themselves

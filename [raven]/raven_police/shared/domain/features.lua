@@ -9,7 +9,7 @@ local OPTIONS <const> = {
     menu = {},
     card = { "job", "group", "logo", "photo" },
     cuff = { "key", "rejoin" },
-    escort = {}, vehicle = {}, search = {}, owner = {}, impound = {}, agency = {},
+    escort = {}, vehicle = {}, search = {}, owner = {}, impound = {}, agency = {}, match = {},
     board = { "cards", "officers", "merge", "latest" },
     history = {},
     charge = { "change", "case" },

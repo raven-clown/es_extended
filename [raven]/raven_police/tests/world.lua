@@ -147,6 +147,8 @@ function W.fresh()
         raven_billing = "started", raven_banking = "started",
     }
     W.carried, W.garage, W.gangs, W.refuse = {}, {}, {}, nil
+    --@ Who is in a match of raven_battleworld, and which resource calls an export
+    W.matches, W.caller = {}, nil
     W.impounded, W.searched, W.kicked, W.garageFails, W.names = nil, nil, nil, nil, nil
     threads, nowMs = {}, 0
 end
@@ -406,6 +408,9 @@ end
 function GetCurrentResourceName()
     return "raven_police"
 end
+function GetInvokingResource()
+    return W.caller
+end
 function GetResourceState(name)
     return W.state[name] or "missing"
 end
@@ -499,7 +504,19 @@ function Hold:forbid(id, on)
     W.forbidden[id] = on or nil
 end
 
-local Billing, Banking = {}, {}
+local Billing, Banking, Matches = {}, {}, {}
+
+function Matches:isInMatch(id)
+    return W.matches[id] == true
+end
+
+--@ Somebody goes into a match or comes out of it
+function W.match(id, on)
+    W.state.raven_battleworld = "started"
+    W.matches[id] = on or nil
+    W.fire("raven_battleworld:" .. (on and "entered" or "left"), id, "ABCD", on and 1 or nil)
+    W.run(50)
+end
 
 --@ W.billFails is what it answers instead, or "throw"
 function Billing:create(target, options)
@@ -560,6 +577,7 @@ end
 
 exports = setmetatable({
     raven_hold = Hold, raven_garage = Garage, raven_inventory = Bag, raven_phone = Phone, raven_gangsystem = Gangs, raven_ambulance = Medics, raven_billing = Billing, raven_banking = Banking,
+    raven_battleworld = Matches,
 }, { __call = function(_, name, fn)
     W.out[name] = fn
 end })
@@ -964,7 +982,7 @@ for _, name in ipairs({ "general", "locale", "events", "features", "jobs", "cuff
 end
 local DOMAIN <const> = { "features", "rights", "wire", "settings", "book" }
 local SERVER <const> = {
-    "writer", "numbers", "officers", "people", "cuffs", "wanted", "actions", "cases", "history", "fees", "jail", "charge", "records", "pages", "board", "exports", "main",
+    "writer", "numbers", "officers", "people", "cuffs", "guard", "wanted", "actions", "cases", "history", "fees", "jail", "charge", "records", "pages", "board", "exports", "main",
 }
 
 ---@param change nil|fun(config: table)
@@ -994,7 +1012,7 @@ function W.boot(change)
     load_module("raven_lib/adapters/wallet.lua")
     load_module("raven_police/config/functions/config.others.server.lua")
     load_module("raven_police/config/functions/config.functions.server.lua")
-    for _, name in ipairs({ "rules", "pile", "charges", "term" }) do
+    for _, name in ipairs({ "rules", "pile", "charges", "term", "bans" }) do
         load_module(("raven_police/shared/domain/%s.lua"):format(name))
     end
     framework()

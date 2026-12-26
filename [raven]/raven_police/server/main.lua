@@ -43,6 +43,7 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     Actions.leave(playerId)
     Jail.leave(playerId)
     Cuffs.leave(playerId)
+    PoliceBans.leave(playerId)
     Officers.leave(playerId)
     Board.close(playerId)
 end)
@@ -116,6 +117,8 @@ AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         Cuffs.stop()
         Jail.stop()
+    else
+        PoliceGuard.stopped(name)
     end
 end)
 

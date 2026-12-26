@@ -174,6 +174,15 @@ function Config.Bag.lower(playerId)
     Config.Call("raven_inventory", "setHandsUp", playerId, false)
 end
 
+--@ Matches nobody should win with handcuffs. Who goes in and out comes with matchEntered and matchLeft of config.events.lua
+Config.Matches = { resource = "raven_battleworld" }
+
+---@return boolean
+function Config.Matches.inside(playerId)
+    local answered, on = Config.Call(Config.Matches.resource, "isInMatch", playerId)
+    return answered == true and on == true
+end
+
 Config.Vehicles = {}
 
 --@ Whose vehicle a plate is. Waits for the database
