@@ -165,7 +165,7 @@ Config.Locale = {
         player = "Player %s",
 
         --@ the question to the other player
-        offer = "%s wants to give you an outfit",
+        offer = "Outfit from %s",
         take = "Take it",
         turn_down = "No",
 

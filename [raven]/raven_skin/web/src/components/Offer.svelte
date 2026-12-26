@@ -1,13 +1,13 @@
 <script>
   import Icon from "./Icon.svelte";
   import { fill } from "../lib/format.js";
-  import { call } from "../lib/ui.svelte.js";
+  import { call, ui } from "../lib/ui.svelte.js";
 
   // Somebody sends an outfit. The keys work without the mouse, with a panel open the buttons do
   let { offer, words } = $props();
 </script>
 
-<div class="offer" class:on={offer.on}>
+<div class="offer" class:on={offer.on} data-panel={ui.visible ? ui.side : ""}>
   <span class="chip"><Icon name="hanger" size={24} /></span>
   <div class="text">
     <span class="cut">{fill(words.offer, offer.name)}</span>
@@ -35,14 +35,20 @@
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--frame-ring);
     overflow: hidden;
     opacity: 0;
-    transform: translateY(calc(-12 * var(--u)));
+    transform: translate(var(--free, 0px), calc(-12 * var(--u)));
     transition:
       opacity var(--dur-fast) var(--ease),
       transform var(--dur) var(--ease);
   }
+  .offer[data-panel="right"] {
+    --free: calc(-370 * var(--u));
+  }
+  .offer[data-panel="left"] {
+    --free: calc(370 * var(--u));
+  }
   .on {
     opacity: 1;
-    transform: none;
+    transform: translate(var(--free, 0px), 0);
   }
   .chip {
     display: grid;
