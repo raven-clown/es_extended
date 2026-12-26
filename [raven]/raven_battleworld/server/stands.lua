@@ -95,6 +95,10 @@ local function forget(show)
     if shows[show.code] == show then
         shows[show.code] = nil
     end
+    --@ Nobody would empty the tape of a match that still runs
+    if show.room then
+        show.room.tape = nil
+    end
     local list = {}
     for playerId in pairs(show.seats) do
         list[#list + 1] = playerId

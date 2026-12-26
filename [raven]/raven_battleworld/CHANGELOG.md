@@ -16,6 +16,7 @@ All notable changes to raven_battleworld. Versions follow [semantic versioning](
 ### Changed
 - Two new tables, one for the schedule and one for prizes. Both are made at the start
 - A room that is gone from the list fades out
+- The big word on the screen with the best players stands above their heads
 
 ### Fixed
 - Whoever joins is checked once more after the hook `CanJoin`, so nothing that changed meanwhile is missed

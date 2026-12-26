@@ -86,7 +86,8 @@ local function look()
         local now = os.time()
         if plan.code then
             local room = State.rooms[plan.code]
-            if not room or room.state ~= Wire.STATE.lobby then
+            --@ A match that could not be written goes back to waiting, so running alone is not enough
+            if not room or room.flow then
                 finish(plan)
             end
         elseif not plan.over and now > plan.at + schedule.wait then

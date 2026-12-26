@@ -25,7 +25,7 @@
 <div class="victory {kind}" in:dissolve={{ duration: 400 }} out:dissolve={{ duration: 300 }}>
   <div class="ground"></div>
   <div class="canvas">
-    <div class="word"><Word text={L[kind]} size={250} y={330} from={LOOK[kind][0]} middle={LOOK[kind][1]} to={LOOK[kind][2]} back={LOOK[kind][3]} /></div>
+    <div class="word"><Word text={L[kind]} size={150} y={162} from={LOOK[kind][0]} middle={LOOK[kind][1]} to={LOOK[kind][2]} back={LOOK[kind][3]} /></div>
     <div class="who"><Badge {side} size={88} tone={tones[first].main} /><b>{side.name}</b></div>
     <div class="score"><strong>{first === 1 ? final.a : final.b} : {first === 1 ? final.b : final.a}</strong><span>{L.vs} {other.name}</span></div>
   </div>
@@ -57,7 +57,9 @@
   .drawn {
     --edge: rgba(12, 16, 25, 0.86);
   }
+  /* Above the heads. The best one in the middle is what this screen is for */
   .word {
+    transform-origin: 50% 11%;
     animation: land 500ms var(--ease) both;
   }
   .who {
@@ -67,7 +69,13 @@
     display: flex;
     align-items: center;
     gap: calc(20 * var(--u));
+    max-width: calc(480 * var(--u));
     font: 600 calc(34 * var(--u)) / 1.4 var(--font-head);
+  }
+  .who b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .score {
     position: absolute;
@@ -131,7 +139,7 @@
   }
   @keyframes land {
     from {
-      transform: scale(1.1);
+      transform: scale(1.3);
       opacity: 0;
     }
   }

@@ -12,8 +12,8 @@ local wallet <const> = RavenWallet.new({ player = Config.FrameworkPlayerOf, save
 local AGAIN <const> = 60000
 
 --@ { [identifier] = true } of those who may still get something, of those it is looked at right now, and of those who know that they
---@ have no room
-local waiting, busy, told = {}, {}, {}
+--@ have no room. again is for whoever won something while it was looked at
+local waiting, busy, told, again = {}, {}, {}, {}
 --@ Whether anybody can have a prize at all
 local active, looping = false, false
 
@@ -116,15 +116,20 @@ local function settle(identifier)
     return done
 end
 
-local function look(identifier)
+local look
+function look(identifier)
     if busy[identifier] or not waiting[identifier] then
         return
     end
-    busy[identifier] = true
+    busy[identifier], again[identifier] = true, nil
     local ok, done = Records.try("a prize could not be given", settle, identifier)
     busy[identifier] = nil
-    if ok and done or not Config.FrameworkPlayerOf(identifier) then
+    if not Config.FrameworkPlayerOf(identifier) then
         --@ Whoever is gone is asked for again when they come back
+        waiting[identifier], told[identifier], again[identifier] = nil, nil, nil
+    elseif again[identifier] then
+        look(identifier)
+    elseif ok and done then
         waiting[identifier] = nil
     end
 end
@@ -152,7 +157,7 @@ end
 ---@param identifiers string[]
 local function owe(identifiers)
     for _, identifier in ipairs(identifiers) do
-        waiting[identifier] = true
+        waiting[identifier], again[identifier] = true, busy[identifier]
         CreateThread(function()
             look(identifier)
         end)

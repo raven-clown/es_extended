@@ -190,6 +190,29 @@ test("a database that fails for a while loses nothing", function()
     eq({ #all(), #W.plans }, { 1, 1 })
 end)
 
+test("a match that could not be written is still planned", function()
+    fresh()
+    plan(780)
+    for id, gang in pairs({ [1] = 1, [2] = 1, [101] = 2, [102] = 2 }) do
+        W.enter(id, "char" .. id, { gang = gang })
+    end
+    till(771)
+    local room, begin = rooms()[1], Config.DatabaseBegin
+    for _, id in ipairs({ 1, 2, 101, 102 }) do
+        W.act(id, "join", room.code)
+    end
+    Config.DatabaseBegin = function()
+        Wait(12000)
+        error("the database is away", 0)
+    end
+    till(781)
+    eq({ #W.plans, #W.matches, room.flow }, { 1, 0, nil })
+    Config.DatabaseBegin = begin
+    W.seconds(60)
+    eq({ #W.plans, #W.matches, room.flow ~= nil }, { 0, 1, true })
+    calm()
+end)
+
 test("only the council plans, and not the past, too far or too much", function()
     fresh(function(config)
         config.Schedule.most = 2

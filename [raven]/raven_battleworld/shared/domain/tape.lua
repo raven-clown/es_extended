@@ -106,7 +106,7 @@ function Tape.new(delay, every)
         return out
     end
 
-    --@ ms until there is something to see
+    --@ ms until there is something to see, 0 only once start has it
     ---@return integer
     function self.left(now)
         if base then
@@ -114,7 +114,7 @@ function Tape.new(delay, every)
         end
         for i = head, tail do
             if list[i].whole then
-                return math.max(0, list[i].at + delay - now)
+                return math.max(1, list[i].at + delay - now)
             end
         end
         return delay

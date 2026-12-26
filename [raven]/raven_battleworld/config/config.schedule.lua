@@ -12,7 +12,7 @@ Config.Schedule = {
     most = 30,
     note = 40,
 
-    --@ Matches that open by themselves:
+    --@ Matches that open by themselves. A server that starts again before wait is over opens them again:
     --@   at      "20:00"
     --@   days    { "sun", "mon", "tue", "wed", "thu", "fri", "sat" }, every day when it is left out
     --@   note    shown next to it

@@ -216,7 +216,9 @@ end
 ---@param side string "a" or "b"
 ---@return table|nil one, string|nil why
 local function of(playerId, id, side)
-    local one, who = find(id), Config.Gang.of(playerId)
+    --@ The gangs can take a moment, so the challenge is looked up after them
+    local who = Config.Gang.of(playerId)
+    local one = find(id)
     if not one or one.busy then
         return nil, "no_challenge"
     elseif who.unknown then
@@ -243,14 +245,21 @@ function Challenge.accept(playerId, id)
         drop(one)
         return nil, "no_challenge"
     end
+    if find(id) ~= one or one.busy then
+        return nil, "no_challenge"
+    end
     why = taken(one.b, one.a, one)
     if why then
         return nil, why
     end
     one.busy = true
-    local code
-    code, why = Rooms.create(one.raw, { identifier = one.by.identifier, name = one.by.name })
+    local ok, code
+    ok, code, why = pcall(Rooms.create, one.raw, { identifier = one.by.identifier, name = one.by.name })
     one.busy = nil
+    if not ok then
+        Console.error("challenge", "the room could not be made: %s", tostring(code))
+        code, why = nil, "not_now"
+    end
     if not code then
         expire(one)
         return nil, why

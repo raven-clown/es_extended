@@ -137,6 +137,39 @@ test("nobody sees anything before the time is over, and then it is exactly that 
     calm()
 end)
 
+test("whoever asks in the moment it begins is not left with half a seat", function()
+    for steps = 2, 5 do
+        fresh(function(config)
+            config.Spectate.steps = steps
+        end)
+        local code = begin()
+        for _ = 1, 4000 do
+            W.act(700, "sit", code)
+            W.run(10)
+            if W.count("seat", 700) > 0 or #W.errors > 0 then
+                break
+            end
+        end
+        eq({ W.count("seat", 700), W.call(W.out.getSpectated, 700) }, { 1, code })
+        calm()
+    end
+end)
+
+test("a tape that breaks is let go, and the match goes on without it", function()
+    fresh()
+    local code = begin()
+    local room, look = BattleState.rooms[code], Config.FrameworkVitals
+    eq(room.tape ~= nil, true)
+    local place = BattlePlay.DOWN
+    BattlePlay.DOWN = nil
+    for _, person in ipairs(room.people) do
+        person.alive = false
+    end
+    W.seconds(1)
+    BattlePlay.DOWN, Config.FrameworkVitals = place, look
+    eq({ room.tape, #W.call(W.out.getSpectators, code), #W.console > 0 }, { nil, 0, true })
+end)
+
 test("the ways are where everybody was", function()
     fresh()
     local code = begin()

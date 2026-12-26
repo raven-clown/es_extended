@@ -189,6 +189,52 @@ test("two leaders who accept at once open one room", function()
     calm()
 end)
 
+test("a gang resource that takes a moment opens one room, and nothing after it was taken back", function()
+    local gangs = exports.raven_gangsystem
+    local quick = gangs.getGang
+    local function slow()
+        gangs.getGang = quick
+        fresh()
+        W.enter(102, "char102", { gang = 2, leader = true })
+        send(1, 2)
+        gangs.getGang = function(...)
+            local out = table.pack(quick(...))
+            Wait(20)
+            return table.unpack(out, 1, out.n)
+        end
+    end
+    slow()
+    W.act(101, "accept", 1)
+    W.act(102, "accept", 1)
+    W.seconds(2)
+    gangs.getGang = quick
+    eq({ #rooms(), #open() }, { 1, 0 })
+    slow()
+    W.act(101, "accept", 1)
+    W.act(1, "withdraw", 1)
+    W.seconds(2)
+    gangs.getGang = quick
+    eq({ #rooms(), #open(), W.said(101) }, { 0, 0, "no_challenge" })
+    calm()
+end)
+
+test("a mistake while the room is made does not block both gangs", function()
+    fresh()
+    send(1, 2)
+    local create = BattleRooms.create
+    BattleRooms.create = function()
+        error("broken")
+    end
+    W.act(101, "accept", 1)
+    W.run(200)
+    BattleRooms.create = create
+    eq({ W.said(101), #rooms(), #open() }, { "not_now", 0, 1 })
+    W.act(101, "accept", 1)
+    W.run(200)
+    eq({ #rooms(), #open() }, { 1, 0 })
+    calm()
+end)
+
 test("when the room can not be opened the challenge stays, until its time is over", function()
     fresh()
     send(1, 2)

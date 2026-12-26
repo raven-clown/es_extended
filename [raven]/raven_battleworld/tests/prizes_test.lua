@@ -192,6 +192,28 @@ test("there are only so many prizes a day for one person", function()
     calm()
 end)
 
+test("whoever comes back in the moment the match ends does not wait for the next time", function()
+    fresh()
+    local read, late = Config.DatabasePrizes, true
+    Config.DatabasePrizes = function(identifier)
+        local rows = read(identifier)
+        if late and identifier == "char1" then
+            late = false
+            --@ This answer is from before the result
+            while not W.matches[1] or W.matches[1].state ~= 2 do
+                Wait(10)
+            end
+            Wait(500)
+        end
+        return rows
+    end
+    W.enter(1, "char1", { gang = 1 })
+    decided()
+    W.run(3000)
+    eq({ late, has(1), has(2), W.prizes[1].state }, { false, { 1500, 5 }, { 1000, 5 }, 3 })
+    calm()
+end)
+
 test("a crash at any moment gives each prize once or not at all with its match", function()
     local seen = {}
     for ms = 0, 900, 15 do
