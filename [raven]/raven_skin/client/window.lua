@@ -113,13 +113,22 @@ local function locksView(raw)
     return out
 end
 
+--@ Outfits with a piece that is not for the player: { { id, part }, ... }
+local function marksView(shut)
+    local out = {}
+    for _, pair in ipairs(shut or {}) do
+        out[#out + 1] = Parts.list[pair[2]] and { id = pair[1], part = Parts.list[pair[2]].name }
+    end
+    return out
+end
+
 local function closetView(raw, shut)
     if type(raw) ~= "table" then
         return nil
     end
     local missing, list = {}, {}
-    for _, pair in ipairs(shut or {}) do
-        missing[pair[1]] = Parts.list[pair[2]] and Parts.list[pair[2]].name
+    for _, mark in ipairs(marksView(shut)) do
+        missing[mark.id] = mark.part
     end
     for i, packed in ipairs(raw[1]) do
         local row = Wire.outfit.unpack(packed)
@@ -272,14 +281,28 @@ end
 function Window.locks(raw)
     if open then
         send("locks", { locks = locksView(raw) })
+        send("marks", { marks = marksView(raw[3]) })
     end
 end
 
---@ A lock of the staff list is new or has another rule, or is gone
+function Window.marks(raw)
+    if open then
+        send("marks", { marks = marksView(raw) })
+    end
+end
+
+--@ One lock is new or has another rule, or is gone
 ---@param row table|integer
 function Window.lock(row)
-    if open and open.shop.staff then
-        send("lock", type(row) == "table" and { lock = lockView(Wire.unpackLock(row), true) } or { gone = row })
+    if open then
+        send("lock", type(row) == "table" and { lock = lockView(Wire.unpackLock(row), open.shop.staff) } or { gone = row })
+    end
+end
+
+---@param left integer How many outfits staff can still take back
+function Window.undo(left)
+    if open then
+        send("undo", { left = left })
     end
 end
 

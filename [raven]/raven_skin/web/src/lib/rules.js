@@ -32,6 +32,17 @@ export function lockIndex(locks) {
   return out;
 }
 
+// The list after the server told about one lock: { lock } is new or has another rule, { gone } is its number
+export function withLock(locks, { lock, gone }) {
+  if (gone != null) return locks.filter((one) => one.id !== gone);
+  return locks.some((one) => one.id === lock.id) ? locks.map((one) => (one.id === lock.id ? lock : one)) : [...locks, lock];
+}
+
+// Pages of the staff menu and the one it starts with. Trying clothes on is always there
+export function staffPages({ canLock, copy, target }) {
+  return { pages: ["try", canLock && "locks", copy && "copy"].filter(Boolean), first: target != null && copy ? "copy" : "try" };
+}
+
 // Without a colour only a lock on every colour counts
 export function lockOf(index, sex, part, piece, colour) {
   const list = index.get(part)?.get(piece) ?? [];

@@ -598,6 +598,21 @@ local function lastOf(name, playerId)
 end
 W.last = lastOf
 
+--@ The client closes a panel, the last one it got when no number is given
+function W.shut(playerId, number)
+    W.events["raven_skin:close"](playerId, number or lastOf("window", playerId).args[2])
+end
+
+function W.count(name, playerId)
+    local count = 0
+    for _, message in ipairs(W.sent) do
+        if message.name == "raven_skin:" .. name and message.to == playerId then
+            count = count + 1
+        end
+    end
+    return count
+end
+
 --@ Answers what the page gets: ok and what comes with it, or false and the key of the text
 function W.click(playerId, what, ...)
     requests = requests + 1

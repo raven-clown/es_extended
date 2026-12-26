@@ -3,7 +3,7 @@
   import Offer from "./components/Offer.svelte";
   import Panel from "./components/Panel.svelte";
   import View from "./components/View.svelte";
-  import { call, load, mock, setCloset, setLock, setLocks, setMoney, setSkin, ui } from "./lib/ui.svelte.js";
+  import { call, load, mock, setCloset, setLock, setLocks, setMarks, setMoney, setSkin, setUndo, ui } from "./lib/ui.svelte.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { turning } from "./lib/turn.js";
 
@@ -71,7 +71,7 @@
     return () => clearInterval(id);
   });
 
-  const TAKES = { money: setMoney, skin: setSkin, closet: setCloset, locks: setLocks, lock: setLock };
+  const TAKES = { money: setMoney, skin: setSkin, closet: setCloset, locks: setLocks, lock: setLock, marks: setMarks, undo: setUndo };
 
   function receive(msg) {
     if (msg.action === "open") open(msg);

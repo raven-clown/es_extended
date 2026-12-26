@@ -208,7 +208,8 @@ local function wardrobeOf(raw, features, config, say)
             out.places[#out.places + 1] = {
                 name = "wardrobe_" .. i, label = type(place.label) == "string" and place.label or nil, icon = "hanger", points = points, radius = tonumber(place.radius) or RADIUS, wardrobe = true, wears = true,
                 key = type(place.key) == "string" and place.key:upper() or config.Interact.key:upper(), text = place.text, marker = place.marker, blip = place.blip, title = place.title, ped = place.ped,
-                object = place.object, who = Who.config(place.who, tell), parts = {}, keys = {}, prices = {}, pay = payOf(nil, features, tell),
+                --@ Without shops there is no switch for the ways to pay
+                object = place.object, who = Who.config(place.who, tell), parts = {}, keys = {}, prices = {}, pay = features.shops and payOf(nil, features, tell) or { cash = true, bank = true },
             }
         end
     end
@@ -232,7 +233,33 @@ local function creationOf(raw, features, say)
     return { name = "creation", parts = parts, keys = Parts.keysOf(parts), prices = { every = 0 }, pay = {}, points = {}, radius = RADIUS }
 end
 
----@param config table Config
+--@ What a table of the config has when it is left out. Everything after this may count on the tables
+local USUAL <const> = {
+    Interact = { command = "raven_skin", key = "E" }, Pay = { cash = "money", bank = "bank" }, Look = {}, View = {}, Creation = {}, Prices = {}, Shops = {}, Wardrobe = {}, Locks = {}, Staff = {},
+}
+
+local function repair(config, sayFor)
+    for name, usual in pairs(USUAL) do
+        local say = sayFor("Config." .. name)
+        if type(config[name]) ~= "table" then
+            if config[name] ~= nil then
+                say("has to be a table")
+            end
+            config[name] = {}
+        end
+        for key, value in pairs(usual) do
+            local given = config[name][key]
+            if type(given) ~= "string" or given == "" then
+                if given ~= nil then
+                    say("%s has to be a text, %s is used", key, value)
+                end
+                config[name][key] = value
+            end
+        end
+    end
+end
+
+---@param config table Config, tables that are missing in it are filled in
 ---@param tell fun(text: string)|nil What is wrong with it
 ---@return table book { features, shops = { ... }, byName, creation, wardrobe, locks, showLocked }
 function Book.new(config, tell)
@@ -243,6 +270,7 @@ function Book.new(config, tell)
             end
         end
     end
+    repair(config, sayFor)
     local features = Features.read(config.Features, sayFor("Config.Features"))
     local out = { features = features, shops = {}, byName = {} }
     local names = {}

@@ -126,7 +126,9 @@ local function place(ped, snap)
 end
 
 local function loop()
-    while on do
+    --@ Another panel can be open when this one wakes up, it has a loop of its own
+    local mine <const> = on
+    while on and on == mine do
         local ped = PlayerPedId()
         if IsEntityDead(ped) or IsPedInAnyVehicle(ped, false) then
             return Stage.lost()

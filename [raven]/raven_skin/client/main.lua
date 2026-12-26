@@ -10,8 +10,10 @@ local notice <const> = RavenNotice.new(L, function(value)
     return Window.money(value)
 end)
 Window.read = notice.read
+--@ The panel the server opened last, nil when it closed it
+local current = nil
 Window.closed = function()
-    TriggerServerEvent("raven_skin:close")
+    TriggerServerEvent("raven_skin:close", current)
 end
 
 --@ Panels without a place on the map, see server/desk.lua
@@ -178,24 +180,24 @@ local function arrive()
     end
 end
 
-RegisterNetEvent("raven_skin:window", function(index, skin, money, locks, closet, staff)
+RegisterNetEvent("raven_skin:window", function(index, number, skin, money, locks, closet, staff)
     local shop, wanted = book.shops[index] or SCREENS[index], asked
-    asked = nil
+    asked, current = nil, number
     local creating = shop ~= nil and shop == book.creation
     --@ A script can have closed it for the player before the server answered, or they walked on
     if not shop or not creating and not free(shop) then
-        return TriggerServerEvent("raven_skin:close")
+        return Window.closed()
     end
     if wanted == shop then
         local active = RavenPoints.active()
         if not active or active.key ~= shop.name then
-            return TriggerServerEvent("raven_skin:close")
+            return Window.closed()
         end
     end
     if creating then
         arrive()
         RavenHooks.run("Creating")
-        if not Config.FrameworkEditing() then
+        if current ~= number or not Config.FrameworkEditing() then
             return
         end
     end
@@ -206,11 +208,12 @@ RegisterNetEvent("raven_skin:denied", function()
     asked = nil
 end)
 
-for name, run in pairs({ answer = Window.answer, skin = Window.owned, closet = Window.closet, locks = Window.locks, lock = Window.lock, money = Window.balances }) do
+for name, run in pairs({ answer = Window.answer, skin = Window.owned, closet = Window.closet, locks = Window.locks, lock = Window.lock, marks = Window.marks, undo = Window.undo, money = Window.balances }) do
     RegisterNetEvent("raven_skin:" .. name, run)
 end
 
 RegisterNetEvent("raven_skin:shut", function()
+    current = nil
     Window.close(true)
 end)
 

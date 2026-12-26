@@ -22,7 +22,7 @@ It takes the place of clothing menus, barber shops and wardrobe scripts. Stop th
 - The game of a player only shows what is tried on. What is bought is checked again on the server: the shop, the distance, who may use it, the piece, the locks, the price and the money
 - Taking the money and writing down what it was for is one step in the database. When something fails before that, nothing is taken. When it fails after it, the clothes are written later, also after a crash, and nobody pays twice
 - An outfit out of the wardrobe or from somebody else goes through the locks again when it is put on
-- Whoever leaves, dies, is handcuffed or runs out of time in the middle of a shop keeps the old clothes and gets the camera, the controls and the other players back. The same when the resource stops
+- Whoever leaves, dies or runs out of time in the middle of a shop keeps the old clothes and gets the camera, the controls and the other players back. The same when the resource stops, and when a script for handcuffs calls the client export `block(true)`
 - A piece somebody already wears stays when it is locked later. It can not be put on again after it was taken off
 
 ## Requirements
@@ -155,7 +155,7 @@ On the server. What changes something answers `true`, or `false` and a key of `c
 | `getSlots(player)`, `addSlots(player, count)` | More slots without paying, below zero takes them away |
 | `mayWear(player, part, piece, colour)` | `true` for a piece without a lock |
 | `getLocks()` | `{ id, sex, part, piece, colour, who }` of each lock staff or scripts made, colour `-1` is all of them |
-| `lock(sex, part, piece, colour, who)` | Locks a piece, or gives a locked one another rule. `sex` is `"male"` or `"female"`, `colour` `nil` for all. The second value is its id |
+| `lock(sex, part, piece, colour, who)` | Locks a piece, or gives a locked one another rule. `sex` is `"male"` or `"female"`, `colour` `nil` for all. A list of grades, `duty` and `all` only work in the config, with them it answers `bad_lock`. The second value is its id |
 | `unlock(id)` | |
 
 ```lua
@@ -169,7 +169,7 @@ The events of the server are listed in `config/config.events.lua`, the hooks in 
 
 ## Performance
 
-No loop runs while no panel is open, apart from the points of raven_lib near a shop. The lists of pieces are counted in the game of the player and are not sent. Locks travel once when a panel opens, after that only what changed. The server only sends numbers and codes, the texts are in the client.
+No loop runs while no panel is open, apart from the points of raven_lib near a shop. The lists of pieces are counted in the game of the player and are not sent. Locks travel when a panel opens and when the job of the player changes, after that only the one lock that changed. The server only sends numbers and codes, the texts are in the client.
 
 ## Building the panel
 

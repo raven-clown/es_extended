@@ -209,14 +209,15 @@ end)
 --@ Locks a piece as staff do, or gives a locked one another rule
 ---@param sex string "male" or "female"
 ---@param colour integer|nil nil for all of them
----@param who table As in config.shops.lua, without duty and all: { jobs = { police = 2 }, gangs = { "HWK" }, ranks = { vip = 1 }, items = { "ticket" } }
+---@param who table As in config.shops.lua: { jobs = { police = 2 }, gangs = { "HWK" }, ranks = { vip = 1 }, items = { "ticket" } }. duty, all and a
+--- list of grades only work in the config, with them it is refused
 ---@return boolean done, string|integer why_or_id
 exports("lock", function(sex, part, piece, colour, who)
     local wrong = nil
     local read = Who.config(who or { nobody = true }, function(text, ...)
         wrong = text:format(...)
     end)
-    if wrong or not SEXES[sex] then
+    if wrong or not SEXES[sex] or not Who.saves(read) then
         return false, "bad_lock"
     end
     return safe(Staff.lock, nil, SEXES[sex], part, piece, colour or Locks.WHOLE, read)

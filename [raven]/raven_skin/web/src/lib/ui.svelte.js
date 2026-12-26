@@ -1,6 +1,6 @@
 import { fetchNui, inGame } from "./nui.js";
 import { fill, num } from "./format.js";
-import { differs, lockAt, lockIndex, lockOf, priceOf, touched } from "./rules.js";
+import { differs, lockAt, lockIndex, lockOf, priceOf, staffPages, touched, withLock } from "./rules.js";
 
 export const ui = $state({
   shown: false,
@@ -189,17 +189,17 @@ export function load(msg) {
     look: null,
     limits: map(msg.limits),
     palettes: { hair: list(msg.palettes?.hair), makeup: list(msg.palettes?.makeup) },
-    locks: lockIndex(list(msg.locks)),
     showLocked: msg.showLocked !== false,
     canLock: msg.canLock === true,
     view: map(msg.view),
     closet: closetOf(msg.closet),
     rules: msg.rules ?? null,
-    staff: msg.staff ? { ...msg.staff, locks: list(msg.staff.locks), fixed: list(msg.staff.fixed), jobs: list(msg.staff.jobs), gangs: list(msg.staff.gangs), ranks: list(msg.staff.ranks) } : null,
-    tab: msg.mode === "staff" ? (msg.staff?.target ? "copy" : "try") : msg.mode === "closet" ? "closet" : "shop",
+    staff: msg.staff ? { ...msg.staff, undo: 0, locks: list(msg.staff.locks), fixed: list(msg.staff.fixed), jobs: list(msg.staff.jobs), gangs: list(msg.staff.gangs), ranks: list(msg.staff.ranks) } : null,
+    tab: msg.mode === "staff" ? staffPages({ canLock: msg.canLock, copy: msg.staff?.rights?.copy, target: msg.staff?.target }).first : msg.mode === "closet" ? "closet" : "shop",
     part: parts.find((part) => part.name === msg.first)?.name ?? parts[0]?.name ?? "",
     busy: "",
   });
+  setLocks(msg);
   ui.zone = ui.mode === "closet" || ui.tab === "copy" ? "full" : (partNow()?.focus ?? "full");
   setNames(msg.pieces);
   const scale = Number(look.scale) || 1;
@@ -226,18 +226,27 @@ export function setCloset(msg) {
   ui.closet = closetOf(msg.closet);
 }
 
+// Every lock that keeps this player out, ui.locks is the same sorted by part and number
+let shutOut = [];
+
 export function setLocks(msg) {
-  ui.locks = lockIndex(list(msg.locks));
+  shutOut = list(msg.locks);
+  ui.locks = lockIndex(shutOut);
 }
 
 export function setLock(msg) {
-  if (!ui.staff) return;
-  const id = msg.gone ?? msg.lock?.id;
-  const at = ui.staff.locks.findIndex((lock) => lock.id === id);
-  if (msg.gone != null) {
-    if (at >= 0) ui.staff.locks.splice(at, 1);
-  } else if (at >= 0) ui.staff.locks[at] = msg.lock;
-  else ui.staff.locks.push(msg.lock);
+  if (ui.staff) ui.staff.locks = withLock(ui.staff.locks, msg);
+  else setLocks({ locks: withLock(shutOut, msg) });
+}
+
+// Outfits with a piece that is locked for this player
+export function setMarks(msg) {
+  const marks = new Map(list(msg.marks).map((mark) => [mark.id, mark.part]));
+  for (const outfit of ui.closet?.list ?? []) outfit.shut = marks.get(outfit.id);
+}
+
+export function setUndo(msg) {
+  if (ui.staff) ui.staff.undo = msg.left ?? 0;
 }
 
 export const lockThere = (...at) => lockAt(ui.staff?.locks ?? [], ...at);

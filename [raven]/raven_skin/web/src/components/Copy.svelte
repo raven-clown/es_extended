@@ -17,7 +17,6 @@
   let to = $state("");
   let takers = $state(null);
   let name = $state("");
-  let back_ = $state(false);
   let note = $state({ text: "", ok: true });
   let timer;
   let asked = 0;
@@ -86,17 +85,11 @@
   function show() {
     preview(picked.sex === ui.skin.sex ? picked.clothes : null);
   }
-  async function put() {
-    if (await ask("put", {}, t("put_done"))) back_ = true;
-  }
+  const put = () => ask("put", {}, t("put_done"));
   async function give(one) {
-    if (!(await ask("give", { id: one.id }, t("gave")))) return;
-    giving = false;
-    back_ = true;
+    if (await ask("give", { id: one.id }, t("gave"))) giving = false;
   }
-  async function takeBack() {
-    if (await ask("undo", {}, t("taken_back"))) back_ = false;
-  }
+  const takeBack = () => ask("undo", {}, t("taken_back"));
   async function store(e) {
     e.preventDefault();
     if (await ask("store", { name }, t("saved"))) name = "";
@@ -133,9 +126,9 @@
           <button type="button" class="act go" disabled={!rights.put || other || ui.busy !== ""} onclick={put}><Icon name="shirt" />{t("put_on")}</button>
           <button type="button" class="act" disabled={!rights.give || ui.busy !== ""} onclick={() => ((takers = null), (giving = true))}><Icon name="people" />{t("give_to")}</button>
           <button type="button" class="act" disabled={!rights.text || ui.busy !== ""} onclick={asText} title={t("text_hint")}><Icon name="text" />{t("as_text")}</button>
-          <button type="button" class="act" disabled={!back_ || ui.busy !== ""} onclick={takeBack}><Icon name="undo" />{t("take_back")}</button>
+          <button type="button" class="act" disabled={!ui.staff.undo || ui.busy !== ""} onclick={takeBack}><Icon name="undo" />{t("take_back")}</button>
         </div>
-        {#if rights.store && ui.closet}
+        {#if rights.store && ui.rules}
           <form onsubmit={store}>
             <input bind:value={name} maxlength="30" placeholder={t("name")} aria-label={t("name")} onkeydown={(e) => e.key.startsWith("Arrow") && e.stopPropagation()} />
             <button type="submit" class="act" disabled={!name.trim() || other || ui.busy !== ""}><Icon name="keep" />{t("store")}</button>

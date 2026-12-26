@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { differs, findLocks, lockAt, lockIndex, lockOf, luaText, near, pace, pickPiece, pickStyle, pieces, priceOf, spans, strengthOf, touched, wears, windowOf } from "../src/lib/rules.js";
+import { differs, findLocks, lockAt, lockIndex, lockOf, luaText, near, pace, pickPiece, pickStyle, pieces, priceOf, spans, staffPages, strengthOf, touched, wears, windowOf, withLock } from "../src/lib/rules.js";
 
 const torso = { name: "torso", piece: "torso_1", colour: "torso_2", price: 100, rows: [{ key: "torso_1", how: "piece" }, { key: "torso_2", how: "colour" }] };
 const beard = { name: "beard", piece: "beard_1", price: 40, rows: [{ key: "beard_1", how: "style" }, { key: "beard_2", how: "opacity" }, { key: "beard_3", how: "tint" }] };
@@ -82,6 +82,21 @@ test("locks are found by every word", () => {
   assert.equal(findLocks(list, { text: "48", label }).length, 1);
   assert.equal(findLocks(list, { sex: 1, label }).length, 1);
   assert.equal(findLocks(list, { text: "", label }).length, 2);
+});
+
+test("the staff menu starts on a page it has", () => {
+  assert.deepEqual(staffPages({ canLock: true, copy: true, target: 5 }), { pages: ["try", "locks", "copy"], first: "copy" });
+  assert.deepEqual(staffPages({ canLock: false, copy: true, target: null }), { pages: ["try", "copy"], first: "try" });
+  assert.deepEqual(staffPages({ canLock: false, copy: false, target: 5 }), { pages: ["try"], first: "try" });
+});
+
+test("one lock comes, changes and goes", () => {
+  const list = [{ part: "torso", pieces: [5], why: "a" }, { id: 4, part: "mask", sex: 0, pieces: [3], why: "b" }];
+  const more = withLock(list, { lock: { id: 5, part: "mask", sex: 0, pieces: [9], why: "c" } });
+  assert.deepEqual(more.map((lock) => lock.why), ["a", "b", "c"]);
+  assert.deepEqual(withLock(more, { lock: { id: 4, part: "mask", sex: 0, pieces: [3], why: "d" } }).map((lock) => lock.why), ["a", "d", "c"]);
+  assert.deepEqual(withLock(more, { gone: 4 }).map((lock) => lock.why), ["a", "c"]);
+  assert.equal(withLock(more, { gone: 99 }).length, 3);
 });
 
 test("a lock of the config can be for both bodies and for many pieces", () => {

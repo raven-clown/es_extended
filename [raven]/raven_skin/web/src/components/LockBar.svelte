@@ -29,25 +29,27 @@
 <footer class="well">
   <div class="what">
     <b class="cut">{partName(part?.name)}{fits ? ` ${piece}` : ""}</b>
-    <span class="cut" class:locked={reads}>{#if fits}<Icon name={reads ? "lock" : "open"} size={16} />{reads || t("lock_new")}{:else}{t("lock_pick")}{/if}</span>
+    <span class="cut" class:locked={reads}>{#if !ui.canLock}{:else if fits}<Icon name={reads ? "lock" : "open"} size={16} />{reads || t("lock_new")}{:else}{t("lock_pick")}{/if}</span>
     <button type="button" class:on={dirty} tabindex={dirty ? 0 : -1} onclick={undoAll}>{t("undo_all")}</button>
   </div>
-  <div class="scope" class:off={!fits || colour === null}>
-    <Choice
-      items={[
-        { name: "whole", label: t("lock_whole"), hint: every || fixedEvery ? t("lock_there") : t("lock_new") },
-        { name: "one", label: `${t("lock_colour")} ${colour ?? 0}`, hint: one || fixedOne ? t("lock_there") : t("lock_new") },
-      ]}
-      value={whole}
-      onchange={(name) => (whole = name)}
-      label={t("lock_piece")}
-    />
-  </div>
-  <p class="cut" class:bad={!note.ok} class:on={note.text} role="status">{note.text}</p>
-  <div class="acts">
-    <button type="button" class="act go" disabled={!fits || !ui.staff.rights.lock || ui.busy !== ""} onclick={open}><Icon name={lock ? "pen" : "lock"} />{lock ? t("who") : t("lock_piece")}</button>
-    <Sure icon="open" label={t("unlock")} ask={t("unlock_sure")} disabled={!lock?.id || !ui.staff.rights.unlock || ui.busy !== ""} onclick={() => unlock(lock)} />
-  </div>
+  {#if ui.canLock}
+    <div class="scope" class:off={!fits || colour === null}>
+      <Choice
+        items={[
+          { name: "whole", label: t("lock_whole"), hint: every || fixedEvery ? t("lock_there") : t("lock_new") },
+          { name: "one", label: `${t("lock_colour")} ${colour ?? 0}`, hint: one || fixedOne ? t("lock_there") : t("lock_new") },
+        ]}
+        value={whole}
+        onchange={(name) => (whole = name)}
+        label={t("lock_piece")}
+      />
+    </div>
+    <p class="cut" class:bad={!note.ok} class:on={note.text} role="status">{note.text}</p>
+    <div class="acts">
+      <button type="button" class="act go" disabled={!fits || !ui.staff.rights.lock || ui.busy !== ""} onclick={open}><Icon name={lock ? "pen" : "lock"} />{lock ? t("who") : t("lock_piece")}</button>
+      <Sure icon="open" label={t("unlock")} ask={t("unlock_sure")} disabled={!lock?.id || !ui.staff.rights.unlock || ui.busy !== ""} onclick={() => unlock(lock)} />
+    </div>
+  {/if}
 </footer>
 
 <style>

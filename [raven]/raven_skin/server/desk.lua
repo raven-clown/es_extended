@@ -30,8 +30,9 @@ if not features.shops then
     SCREENS.wardrobe.pay = { cash = true, bank = true }
 end
 
---@ { [playerId] = { shop, far, ends, answers, order } }. far: a script opened it, so it is open from anywhere
-local sessions, soon, ticking = {}, {}, false
+--@ { [playerId] = { number, shop, far, ends, answers, order } }. far: a script opened it, so it is open from anywhere. The client sends the
+--@ number back when it closes, a close that was on its way must not hit the next panel
+local sessions, soon, ticking, last = {}, {}, false, 0
 
 local function odd(playerId, what, value)
     Config.FrameworkFlag(playerId, ("%s: %s"):format(what, tostring(value)))
@@ -82,35 +83,35 @@ local function balances(player)
     return player.money(Config.Pay.cash) or 0, player.money(Config.Pay.bank) or 0
 end
 
---@ What the player can not wear, and which of their outfits have such a piece in them
-local function shutFor(player, shop, sex)
-    if not features.locks or shop.staff then
-        return {}, {}, {}
-    end
-    local fixed, rows = Stock.locks:shut(player, sex)
-    local packed, outfits = {}, {}
-    for i, row in ipairs(rows) do
-        packed[i] = Wire.packLock(row)
-    end
-    if shop.wardrobe then
+--@ Which outfits have a piece in them that the player can not wear, as { { id, place of the part }, ... }
+local function marksOf(player, shop)
+    local out = {}
+    if features.locks and features.wardrobe and shop.wardrobe then
         for _, outfit in ipairs(Wardrobe.list(player.identifier)) do
             local found = Wardrobe.shut(player, outfit)
             if found then
-                outfits[#outfits + 1] = { outfit.id, found.part.index }
+                out[#out + 1] = { outfit.id, found.part.index }
             end
         end
     end
-    return fixed, packed, outfits
+    return out
 end
 
---@ Both bodies, because the character creator and some shops change the sex
+--@ What the player can not wear. Both bodies, because the character creator and some shops change the sex
 local function locksFor(player, shop)
+    if not features.locks or shop.staff then
+        return { { {}, {} }, { {}, {} }, {} }
+    end
+    player = Who.once(player)
     local out = {}
     for sex = 0, 1 do
-        local fixed, rows, outfits = shutFor(player, shop, sex)
+        local fixed, rows = Stock.locks:shut(player, sex)
+        for i, row in ipairs(rows) do
+            rows[i] = Wire.packLock(row)
+        end
         out[sex + 1] = { fixed, rows }
-        out[3] = outfits
     end
+    out[3] = marksOf(player, shop)
     return out
 end
 
@@ -160,12 +161,15 @@ function Desk.open(playerId, shop, far, extra)
     local skin = player and Config.FrameworkSkin(playerId)
     if not skin then
         return false, "offline"
+    elseif not creating and sessions[playerId] and sessions[playerId].shop == book.creation then
+        return false, "refused"
     end
     local seconds = creating and MAKING or TIME
     if not Config.FrameworkOpenSkin(playerId, seconds + SPARE) then
         return false, "refused"
     end
-    local session = { shop = shop, far = far == true or creating, ends = GetGameTimer() + seconds * 1000, answers = {}, order = {} }
+    last = last + 1
+    local session = { number = last, shop = shop, far = far == true or creating, ends = GetGameTimer() + seconds * 1000, answers = {}, order = {} }
     session.cash, session.bank = balances(player)
     sessions[playerId] = session
     watch()
@@ -174,7 +178,7 @@ function Desk.open(playerId, shop, far, extra)
         local jobs, gangs, ranks = Config.FrameworkLists()
         staff = { Staff.rights(playerId), Staff.list(), jobs, gangs, ranks, math.type(extra) == "integer" and extra or nil }
     end
-    reply(playerId, "window", shop.index, Parts.pack(skin), { session.cash, session.bank }, locksFor(player, shop), closet, staff)
+    reply(playerId, "window", shop.index, session.number, Parts.pack(skin), { session.cash, session.bank }, locksFor(player, shop), closet, staff)
     return true
 end
 
@@ -226,9 +230,11 @@ function Desk.begin(playerId)
                 Wait(AGAIN)
             end
             tries = tries + 1
-            if sessions[playerId] or not Config.FrameworkPlayer(playerId) then
+            if Desk.at(playerId) == "creation" or not Config.FrameworkPlayer(playerId) then
                 return
             end
+            --@ A script can have opened a wardrobe for them first
+            Desk.close(playerId)
             ok, done, why = pcall(Desk.create, playerId)
             if ok and done then
                 return
@@ -321,13 +327,17 @@ function Desk.job(playerId)
     relock(playerId)
 end
 
---@ Every open panel shows a new lock at once
+--@ Every open panel hears about this one lock. For a player it is only there when it keeps them out
 Staff.changed = function(row, there)
     for playerId, session in pairs(sessions) do
-        if session.shop.staff then
-            reply(playerId, "lock", there and Wire.packLock(row, true) or row.id)
-        else
-            relock(playerId)
+        local staff = session.shop.staff == true
+        local player = not staff and there and Config.FrameworkPlayer(playerId)
+        local shows = there and (staff or player and not Who.passes(row.who, player))
+        reply(playerId, "lock", shows and Wire.packLock(row, staff) or row.id)
+        if features.wardrobe and session.shop.wardrobe then
+            later(playerId, "marks", 100, function(who)
+                reply(playerId, "marks", marksOf(Who.once(who), session.shop))
+            end)
         end
     end
 end
@@ -440,7 +450,7 @@ end
 local function sendCloset(playerId, session)
     local player = Config.FrameworkPlayer(playerId)
     if player and sessions[playerId] == session then
-        reply(playerId, "closet", closetOf(player, session.shop), locksFor(player, session.shop)[3])
+        reply(playerId, "closet", closetOf(player, session.shop), marksOf(Who.once(player), session.shop))
     end
 end
 
@@ -506,9 +516,12 @@ for name, run in pairs(Staff.does) do
             return false, "no_right"
         end
         local done, answer = run(playerId, session, ...)
-        if done and (name == "put" or name == "undo" or name == "give") and sessions[playerId] == session then
-            local skin = Config.FrameworkSkin(playerId)
-            reply(playerId, "skin", skin and Parts.pack(skin) or {})
+        if (name == "put" or name == "undo" or name == "give") and sessions[playerId] == session then
+            reply(playerId, "undo", session.undo and #session.undo or 0)
+            local skin = done and Config.FrameworkSkin(playerId)
+            if skin then
+                reply(playerId, "skin", Parts.pack(skin))
+            end
         end
         return done, answer
     end
@@ -530,9 +543,9 @@ Config.FrameworkEvent("raven_skin:open", function(playerId, index)
     end
 end)
 
-Config.FrameworkEvent("raven_skin:close", function(playerId)
+Config.FrameworkEvent("raven_skin:close", function(playerId, number)
     local session = sessions[playerId]
-    if not session then
+    if not session or session.number ~= number then
         return
     end
     --@ Nobody goes into the city without a character, whatever closed it

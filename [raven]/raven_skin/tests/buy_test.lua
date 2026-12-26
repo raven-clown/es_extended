@@ -274,7 +274,7 @@ test("the creator does not go away before it is done", function()
     W.enter(1, ANNA)
     W.fire("esx:skin:newCharacter", 1)
     W.run(500)
-    W.events["raven_skin:close"](1)
+    W.shut(1)
     W.run(500)
     eq({ W.out.isOpen(1), W.core[1] ~= nil }, { "creation", true })
     eq(W.out.close(1), false)
@@ -302,7 +302,7 @@ test("closing while the first look is written leaves no second creator", functio
     for at = 1, 6 do
         newcomer()
         W.during = { W.steps + at, function()
-            W.events["raven_skin:close"](1)
+            W.shut(1)
         end }
         W.events["raven_skin:do"](1, 700 + at, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 3 }), 1)
         W.run(20000)
@@ -320,7 +320,7 @@ test("a second click while the first look is written opens nothing again", funct
     end
     W.events["raven_skin:do"](1, 810, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 3 }), 1)
     W.run(100)
-    W.events["raven_skin:close"](1)
+    W.shut(1)
     W.events["raven_skin:do"](1, 811, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 4 }), 1)
     W.run(20000)
     eq({ W.out.isOpen(1), W.core[1], W.users[ANNA].skin.hair_1 }, { false, nil, 3 })
@@ -334,7 +334,7 @@ test("closing while a first look could not be written opens the creator again", 
     end
     W.events["raven_skin:do"](1, 800, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 3 }), 1)
     W.run(100)
-    W.events["raven_skin:close"](1)
+    W.shut(1)
     W.run(5000)
     eq({ W.out.isOpen(1), W.core[1].sliders }, { "creation" })
 end)
@@ -342,12 +342,53 @@ end)
 test("whoever dies in the creator gets it back alive, never the sliders", function()
     local anna = newcomer()
     anna.dead = true
-    W.events["raven_skin:close"](1)
+    W.shut(1)
     W.run(60000)
     eq({ W.out.isOpen(1), W.core[1] }, { false })
     anna.dead = nil
     W.run(3000)
     eq({ W.out.isOpen(1), W.core[1].sliders }, { "creation" })
+end)
+
+test("a late close belongs to the panel it came from, not to the next one", function()
+    newcomer()
+    local first = W.last("window", 1).args[2]
+    W.run(3700000)
+    eq(W.count("window", 1), 2)
+    W.shut(1, first)
+    W.run(20000)
+    eq({ W.count("window", 1), W.out.isOpen(1) }, { 2, "creation" })
+
+    start()
+    W.call(W.out.open, 1, "clothes")
+    first = W.last("window", 1).args[2]
+    W.out.close(1)
+    W.call(W.out.open, 1, "clothes")
+    for _, wrong in ipairs({ first, false, "x" }) do
+        W.shut(1, wrong or -1)
+        W.run(100)
+        eq(W.out.isOpen(1), "clothes")
+    end
+    W.shut(1)
+    W.run(100)
+    eq({ W.out.isOpen(1), W.core[1] }, { false })
+end)
+
+test("a new character gets the creator although something else is open or on its way", function()
+    for _, wait in ipairs({ 500, 0 }) do
+        W.fresh()
+        W.character(ANNA)
+        W.users[ANNA].skin = false
+        W.boot()
+        W.enter(1, ANNA)
+        CreateThread(function()
+            W.out.openWardrobe(1)
+        end)
+        W.run(wait)
+        W.fire("esx:skin:newCharacter", 1)
+        W.run(1000)
+        eq({ W.out.isOpen(1), W.core[1].sliders, W.last("window", 1).args[1] }, { "creation", nil, -3 }, wait)
+    end
 end)
 
 test("a first look that a crash kept in the note is not made twice", function()

@@ -241,7 +241,15 @@ function does.give(playerId, session, target)
     return done, why
 end
 
---@ Takes back the last outfit that was put on or given
+local function forget(session, entry)
+    for i = #session.undo, 1, -1 do
+        if session.undo[i] == entry then
+            table.remove(session.undo, i)
+        end
+    end
+end
+
+--@ Takes back the last outfit that was put on or given. Whoever left or has another body now is said once and does not hold up the rest
 function does.undo(playerId, session)
     local last = session.undo and session.undo[#session.undo]
     if not last then
@@ -249,17 +257,16 @@ function does.undo(playerId, session)
     end
     local player = Config.FrameworkPlayerOf(last.identifier)
     if not player then
+        forget(session, last)
         return false, "gone"
     elseif not Staff.can(playerId, player.source == playerId and "put" or "give", player.source) then
         return false, "no_right"
     end
     local done, why = dress(nil, player.source, last.clothes, last.sex)
+    if done or why == "gone" or why == "wrong_sex" then
+        forget(session, last)
+    end
     if done then
-        for i = #session.undo, 1, -1 do
-            if session.undo[i] == last then
-                table.remove(session.undo, i)
-            end
-        end
         Config.FrameworkLog("Outfit taken back", ("%s gave %s their clothes back"):format(nameOf(playerId), nameOf(player.source)), playerId, nil, { target = last.identifier })
     end
     return done, why

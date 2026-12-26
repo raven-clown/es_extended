@@ -117,6 +117,17 @@ function Who.read(raw)
     return out
 end
 
+--@ Whether Who.pack keeps all of it
+---@return boolean
+function Who.saves(who)
+    for _, entry in ipairs(who) do
+        if entry.grades then
+            return false
+        end
+    end
+    return #who > 0 and not who.all and not who.duty
+end
+
 ---@return table[] { { place of the kind, name, level, label }, ... } for the wire and the table
 function Who.pack(who)
     local out = {}
@@ -174,6 +185,21 @@ end
 
 function tests.nobody()
     return false
+end
+
+--@ The same person who is asked for each rank and item only once, for one look at many locks
+function Who.once(person)
+    local out = setmetatable({}, { __index = person })
+    for _, name in ipairs({ "rank", "item" }) do
+        local known = {}
+        out[name] = function(what)
+            if known[what] == nil then
+                known[what] = person[name](what)
+            end
+            return known[what]
+        end
+    end
+    return out
 end
 
 --@ One of them is enough, with all = true every one counts

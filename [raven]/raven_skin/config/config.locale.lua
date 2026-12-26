@@ -116,6 +116,7 @@ Config.Locale = {
         locked_for = "Only for: %s",
         nobody = "nobody",
         job_from = "%s from grade %s",
+        job_grades = "%s grade %s",
         level_from = "%s level %s",
         item_count = "%s x%s",
         gang = "gang %s",
@@ -171,6 +172,7 @@ Config.Locale = {
 
         --@ staff
         try = "Try and lock",
+        try_only = "Try on",
         locks = "Locks",
         copy = "Copy",
         lock_piece = "Lock this piece",

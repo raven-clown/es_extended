@@ -84,7 +84,9 @@ local function entryText(entry)
         return U.nobody
     end
     local label = entry.label or Who.pretty(entry.name)
-    if entry.kind == "job" then
+    if entry.grades then
+        return U.job_grades:format(label, table.concat(entry.grades, ", "))
+    elseif entry.kind == "job" then
         return entry.level > 0 and U.job_from:format(label, entry.level) or label
     elseif entry.kind == "gang" then
         return U.gang:format(label)

@@ -10,6 +10,7 @@
   import Pick from "./Pick.svelte";
   import Sheet from "./Sheet.svelte";
   import Tabs from "./Tabs.svelte";
+  import { staffPages } from "../lib/rules.js";
   import { call, partName, send, setTab, t, ui } from "../lib/ui.svelte.js";
 
   let { close } = $props();
@@ -17,7 +18,7 @@
   const staff = $derived(ui.mode === "staff");
   const tabs = $derived(
     staff
-      ? [ui.canLock && { name: "try", label: t("try"), icon: "shirt" }, ui.canLock && { name: "locks", label: t("locks"), icon: "lock" }, ui.staff.rights.copy && { name: "copy", label: t("copy"), icon: "copy" }].filter(Boolean)
+      ? staffPages({ canLock: ui.canLock, copy: ui.staff.rights.copy }).pages.map((name) => ({ name, label: t(name === "try" && !ui.canLock ? "try_only" : name), icon: { try: "shirt", locks: "lock", copy: "copy" }[name] }))
       : ui.mode === "shop" && ui.closet
         ? [
             { name: "shop", label: t("shop"), icon: "shirt" },
@@ -84,7 +85,7 @@
   {#if tabs.length > 1}<Tabs items={tabs} value={ui.tab} onchange={setTab} label={ui.title} />{/if}
 
   <div class="pages">
-    {#if ui.mode !== "closet" && (!staff || ui.canLock)}
+    {#if ui.mode !== "closet"}
       {@const on = ui.tab === "shop" || ui.tab === "try"}
       <div class="page" class:on inert={!on}>
         <div class="buy">

@@ -121,7 +121,7 @@ test("a locked piece in an outfit counts when it is worn", function()
     W.click(1, "save", "Old")
     eq(W.out.lock("male", "torso", 1, nil, { jobs = { police = 0 } }), true)
     W.run(500)
-    eq(W.last("locks", 1).args[1][3], { { W.outfits[1].id, SkinParts.byName.torso.index } })
+    eq(W.last("marks", 1).args[1], { { W.outfits[1].id, SkinParts.byName.torso.index } })
     eq({ W.click(1, "wear", W.outfits[1].id) }, { false, "piece_locked", "error", "torso" })
     anna.job = "police"
     eq({ W.click(1, "wear", W.outfits[1].id) }, { true })
@@ -232,6 +232,18 @@ test("a wardrobe on the map and one of a script", function()
     eq({ W.call(W.out.openWardrobe, 1) }, { true })
     eq({ W.click(1, "save", "Script") }, { true })
     eq({ W.buy(1, { torso_1 = 5 }) }, { false, "refused", "error" })
+end)
+
+test("slots are sold at a wardrobe although there are no shops", function()
+    local anna = start(function(config)
+        config.Features.shops = false
+        config.Wardrobe.places = { { points = vector3(0.0, 0.0, 0.0) } }
+        config.Wardrobe.price = 0
+    end)
+    anna.money.money = 9000
+    eq(SkinStock.book.byName.wardrobe_1.pay, { cash = true, bank = true })
+    W.open(1, "wardrobe_1")
+    eq({ W.click(1, "slot", 1) }, { true })
 end)
 
 test("a database that fails in the wardrobe loses and doubles nothing", function()

@@ -92,6 +92,21 @@ test("mistakes in the config are said and do not open a hole", function()
     eq({ #book.locks, SkinWho.passes(book.locks[1].who, person({ job = "police" })) }, { 1, false })
 end)
 
+test("a part of the config that is no table is said and left out", function()
+    local book, said = shipped(function(config)
+        for _, name in ipairs({ "Shops", "View", "Look", "Staff", "Interact", "Prices", "Wardrobe", "Locks", "Creation" }) do
+            config[name] = false
+        end
+        config.Pay = nil
+    end)
+    eq(#said, 9)
+    eq({ #book.shops, Config.Interact, Config.View, Config.Pay }, { 0, { command = "raven_skin", key = "E" }, {}, { cash = "money", bank = "bank" } })
+    book, said = shipped(function(config)
+        config.Interact.key = 5
+    end)
+    eq({ #said, #book.shops, book.shops[1].key }, { 1, 7, "E" })
+end)
+
 test("who may do something", function()
     shipped()
     local say = function(text)

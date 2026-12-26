@@ -186,7 +186,7 @@ local function open(name, skin, more)
     local shop = SkinWindow.book.byName[name]
     world.keys[shop.key].press(world.active)
     more = more or {}
-    world.handlers["raven_skin:window"](indexOf(name), SkinParts.pack(skin or { sex = 0, torso_1 = 7 }), { 900, 5000 }, more.locks or NOTHING, more.closet)
+    world.handlers["raven_skin:window"](indexOf(name), 7, SkinParts.pack(skin or { sex = 0, torso_1 = 7 }), { 900, 5000 }, more.locks or NOTHING, more.closet)
 end
 
 local function sent(name)
@@ -257,7 +257,49 @@ test("closing gives back everything, whatever closed it", function()
         end
         eq({ world.focus, world.cams, world.rendering, world.frozen, world.weapon[1], world.heading, world.hands, world.hidden }, { false, 0, false, {}, true, 90.0, false, {} }, name)
         eq(#world.threads, 0, name)
-        eq((sent("close")), (name == "server" or name == "stop") and 0 or 1, name)
+        local count, message = sent("close")
+        eq(count, (name == "server" or name == "stop") and 0 or 1, name)
+        eq(message and message[2], count == 1 and 7 or nil, name)
+    end
+end)
+
+test("a panel that opens in the frame the last one closed has one camera loop", function()
+    boot()
+    open("clothes")
+    frame()
+    world.handlers["raven_skin:shut"]()
+    open("clothes")
+    local drawn, light = 0, DrawLightWithRange
+    DrawLightWithRange = function()
+        drawn = drawn + 1
+    end
+    frame()
+    drawn = 0
+    frame()
+    DrawLightWithRange = light
+    eq(drawn, 1)
+end)
+
+test("a creator that was closed while it waited does not open any more", function()
+    for number, wanted in pairs({ [3] = 0, [4] = 1 }) do
+        boot()
+        world.fade = true
+        CreateThread(function()
+            world.handlers["raven_skin:window"](-3, 3, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING)
+        end)
+        world.handlers["raven_skin:shut"]()
+        if number == 4 then
+            CreateThread(function()
+                world.handlers["raven_skin:window"](-3, 4, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING)
+            end)
+        end
+        world.fade = nil
+        frame()
+        local opened = 0
+        for _, message in ipairs(world.page) do
+            opened = opened + (message.action == "open" and 1 or 0)
+        end
+        eq(opened, wanted, number)
     end
 end)
 
@@ -325,7 +367,7 @@ test("nobody walks away from a creator, and it waits for the world", function()
     boot()
     world.fade = true
     CreateThread(function()
-        world.handlers["raven_skin:window"](-3, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING)
+        world.handlers["raven_skin:window"](-3, 1, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING)
     end)
     eq(last("open"), nil)
     world.fade = nil
@@ -341,8 +383,8 @@ test("a window nobody waits for any more is closed again", function()
     world.active = { key = "clothes" }
     world.keys.E.press(world.active)
     world.active = nil
-    world.handlers["raven_skin:window"](indexOf("clothes"), {}, { 0, 0 }, NOTHING)
-    eq({ last("open"), (sent("close")) }, { nil, 1 })
+    world.handlers["raven_skin:window"](indexOf("clothes"), 9, {}, { 0, 0 }, NOTHING)
+    eq({ last("open"), sent("close") }, { nil, 1, { "raven_skin:close", 9, n = 2 } })
     world.car = true
     world.active = { key = "clothes" }
     world.keys.E.press(world.active)
@@ -403,7 +445,7 @@ end)
 test("staff get every part that can be locked, and names for the lists", function()
     boot()
     local lock = SkinWire.packLock({ id = 4, sex = 1, part = "mask", piece = 30, colour = -1, who = { { kind = "job", name = "police", level = 2, label = "Police" } }, by = "Ann", at = 5 }, true)
-    world.handlers["raven_skin:window"](-2, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING, nil, { { true, true, false, true, true, true, true, true }, { lock }, { { "police", "Police", { { 0, "Cadet" } } } }, { { 7, "Hawks" } }, { { "vip", "VIP", 3 } }, 44 })
+    world.handlers["raven_skin:window"](-2, 2, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING, nil, { { true, true, false, true, true, true, true, true }, { lock }, { { "police", "Police", { { 0, "Cadet" } } } }, { { 7, "Hawks" } }, { { "vip", "VIP", 3 } }, 44 })
     local page = last("open")
     eq({ page.mode, page.parts[1].name, page.staff.rights.unlock, page.staff.rights.lock, page.staff.target }, { "staff", "sex", false, true, 44 })
     eq(page.staff.locks[1], { id = 4, part = "mask", sex = 1, pieces = { 30 }, why = "Police from grade 2", who = { { 1, "police", 2, "Police" } }, by = "Ann", at = 5 })
@@ -414,6 +456,27 @@ test("staff get every part that can be locked, and names for the lists", functio
     eq({ table.unpack(message, 3) }, { SkinWire.DOES.lock, 0, SkinParts.byName.torso.index, 5, -1, { { 1, "police", 2 }, { 2, 7, 1 } }, { "Police", "Hawks" } })
     world.handlers["raven_skin:lock"](4)
     eq(last("lock").gone, 4)
+    world.handlers["raven_skin:undo"](2)
+    eq(last("undo").left, 2)
+end)
+
+test("a player hears about one new lock without who made it", function()
+    boot()
+    open("clothes")
+    world.handlers["raven_skin:lock"](SkinWire.packLock({ id = 4, sex = 1, part = "mask", piece = 30, colour = -1, who = { { kind = "job", name = "police", level = 2, label = "Police" } } }))
+    eq(last("lock").lock, { id = 4, part = "mask", sex = 1, pieces = { 30 }, why = "Police from grade 2" })
+    world.handlers["raven_skin:marks"]({ { 12, SkinParts.byName.mask.index } })
+    eq(last("marks").marks, { { id = 12, part = "mask" } })
+    world.handlers["raven_skin:locks"]({ { {}, {} }, { {}, {} }, {} })
+    eq({ last("locks").locks, last("marks").marks }, { {}, {} })
+end)
+
+test("some grades of a job read as what they are", function()
+    boot(function(config)
+        config.Locks.list = { { part = "torso", pieces = 5, who = { jobs = { police = { 2, 4 } } } } }
+    end)
+    open("clothes", nil, { locks = { { { 1 }, {} }, { {}, {} }, {} } })
+    eq(last("open").locks[1].why, "Police grade 2, 4")
 end)
 
 test("an offer is answered with a key, not by a press that was meant for something else", function()
