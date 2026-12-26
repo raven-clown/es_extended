@@ -53,7 +53,8 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `finishPaycheck` | `playerId, ticket, amount` | Your resource is done with a paycheck it took. Returns `false` for a ticket that is not waiting |
 | `getPlayerSkin` / `getPlayerAppearance` | `playerId` | |
 | `setPlayerSkin` / `updatePlayerSkin` | `playerId, skin, save?` | |
-| `openSkinSession` / `closeSkinSession` / `isSkinSessionOpen` | `playerId, options?` | Lets the client submit a skin, see [Skin and outfits](skin-and-outfits.md) |
+| `savePlayerSkin` | `playerId, cb` | Writes the skin to the database now. `cb` gets `true`, or `false` when it was not written |
+| `openSkinSession` / `closeSkinSession` / `isSkinSessionOpen` | `playerId, options?` | Lets the client submit a skin, or only preview one with `submit = false`, see [Skin and outfits](skin-and-outfits.md) |
 | `setPlayerOutfit` / `removePlayerOutfit` / `hasPlayerOutfit` / `clearPlayerOutfits` | `playerId, name, data?` | Temporary clothes on top of the skin |
 | `wearOutfit` / `takeOffOutfit` / `canWearOutfit` / `getWornOutfits` / `getWearableOutfits` | `playerId, name?` | Ready-made outfits from `Config.Skin.Outfits` |
 | `holdCharacter` | `identifier, ms?` | Before editing the saved row of a character that is not in game. Returns a number token, or `"online"`, `"loading"`, `"busy"`, `"bad"`. A login of that character waits until `releaseCharacter` or the hold runs out (60 s at most) |
@@ -157,7 +158,8 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:rankChanged` | `playerId, name, level` |
 | `esx:commandUsed` | `playerId, command, typed, targetId`. A command that is not open to players was used by staff in the game. `typed` is only the name for commands in `Secret` of `config/console.lua`, `targetId` the first player among its arguments or `nil` |
 | `esx:dimensionChanged` | `playerId, bucket, previousBucket, name` |
-| `esx:skin:changed` | `playerId, kind, outfitName?` (`kind` is `skin`, `outfit` or `clientOutfit`) |
+| `esx:skin:changed` | `playerId, kind, outfitName?, keys?` (`kind` is `skin`, `outfit` or `clientOutfit`, `keys` is what a client script put on, only for the last one) |
+| `esx:skin:newCharacter` | `playerId`. Before the built-in editor opens for a new character. Cancel it to open your own, see [Skin and outfits](skin-and-outfits.md#shops-and-editors-of-your-own) |
 | `esx:onPaycheck` | `playerId, money, jobName, items`. When another resource pays, once it is done and with what the player got |
 | `esx:onWeaponCosmetics` / `esx:onRollWeaponSkin` | weapon skin details |
 | `esx:playerFlagged` | `playerId, reason, detail, action?` (`action` is set when the flag carries its own, as secured events do) |
