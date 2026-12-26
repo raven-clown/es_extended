@@ -358,24 +358,25 @@ end
 --@ The last word about an outfit an old script or the client put on for a while
 function Desk.guard(playerId, clothes)
     local player = Config.FrameworkPlayer(playerId)
-    --@ Only a colour can have come, on a piece of an outfit before it
-    local skin = player and Config.FrameworkAppearance(playerId)
-    if not skin or type(clothes) ~= "table" then
+    if not player or type(clothes) ~= "table" then
         return
     end
-    local parts, after = {}, {}
-    for _, part in ipairs(Parts.outfit) do
-        if clothes[part.piece] ~= nil or clothes[part.colour] ~= nil then
-            parts[#parts + 1] = part
-            for _, key in ipairs({ part.piece, part.colour }) do
-                after[key] = clothes[key] or Parts.value(skin, key)
+    --@ On top of what they own and on top of a uniform, because a uniform comes off again without a question
+    for _, skin in pairs({ Config.FrameworkSkin(playerId) or {}, Config.FrameworkAppearance(playerId) or {} }) do
+        local parts, after = {}, {}
+        for _, part in ipairs(Parts.outfit) do
+            if clothes[part.piece] ~= nil or clothes[part.colour] ~= nil then
+                parts[#parts + 1] = part
+                for _, key in ipairs({ part.piece, part.colour }) do
+                    after[key] = clothes[key] or Parts.value(skin, key)
+                end
             end
         end
-    end
-    local found = Stock.refuses(player, Parts.sex(skin), after, parts)
-    if found then
-        Config.FrameworkTakeOff(playerId)
-        Config.FrameworkNotify(playerId, "piece_locked", "error", found.part.name)
+        local found = Stock.refuses(player, Parts.sex(skin), after, parts)
+        if found then
+            Config.FrameworkTakeOff(playerId)
+            return Config.FrameworkNotify(playerId, "piece_locked", "error", found.part.name)
+        end
     end
 end
 
@@ -587,7 +588,7 @@ Config.FrameworkEvent("raven_skin:do", function(playerId, request, what, ...)
         reply(playerId, "answer", request, table.unpack(answer, 1, answer.n))
         if session.over then
             Desk.close(playerId)
-        elseif session.left then
+        elseif session.left and not session.busy then
             sessions[playerId] = nil
             Config.FrameworkCloseSkin(playerId)
             Desk.begin(playerId)

@@ -311,6 +311,21 @@ test("closing while the first look is written leaves no second creator", functio
     end
 end)
 
+test("a second click while the first look is written opens nothing again", function()
+    newcomer()
+    local wear = Config.FrameworkWear
+    Config.FrameworkWear = function(...)
+        Wait(1000)
+        return wear(...)
+    end
+    W.events["raven_skin:do"](1, 810, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 3 }), 1)
+    W.run(100)
+    W.events["raven_skin:close"](1)
+    W.events["raven_skin:do"](1, 811, SkinWire.DOES.buy, SkinParts.pack({ hair_1 = 4 }), 1)
+    W.run(20000)
+    eq({ W.out.isOpen(1), W.core[1], W.users[ANNA].skin.hair_1 }, { false, nil, 3 })
+end)
+
 test("closing while a first look could not be written opens the creator again", function()
     newcomer()
     Config.FrameworkWear = function()

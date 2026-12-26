@@ -179,9 +179,13 @@ test("a locked piece an old script puts on comes off again, a free one stays", f
     anna.top = { torso_1 = 5, torso_2 = 2 }
     W.fire("esx:skin:changed", 1, "clientOutfit", nil, { torso_2 = 2 })
     eq(#W.tookOff, 2)
+    --@ A colour on a piece they own, while a uniform hides it
+    anna.skin.torso_1, anna.top = 5, { torso_1 = 9, torso_2 = 0 }
+    W.fire("esx:skin:changed", 1, "clientOutfit", nil, { torso_2 = 2 })
+    eq(#W.tookOff, 3)
     anna.job = "police"
     W.fire("esx:skin:changed", 1, "clientOutfit", nil, { torso_1 = 5, torso_2 = 2 })
-    eq(#W.tookOff, 2)
+    eq(#W.tookOff, 3)
 end)
 
 test("another body has its pieces looked at again", function()
