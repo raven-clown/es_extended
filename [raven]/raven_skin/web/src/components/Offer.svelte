@@ -1,0 +1,103 @@
+<script>
+  import Icon from "./Icon.svelte";
+  import { fill } from "../lib/format.js";
+  import { call } from "../lib/ui.svelte.js";
+
+  // Somebody sends an outfit. The keys work without the mouse, with a panel open the buttons do
+  let { offer, words } = $props();
+</script>
+
+<div class="offer" class:on={offer.on}>
+  <span class="chip"><Icon name="hanger" size={24} /></span>
+  <div class="text">
+    <span class="cut">{fill(words.offer, offer.name)}</span>
+    <b class="cut">{offer.outfit}</b>
+  </div>
+  <button type="button" class="act go" onclick={() => call("answer", { yes: true })}><kbd>{offer.yes}</kbd>{words.take}</button>
+  <button type="button" class="act" onclick={() => call("answer", { yes: false })}><kbd>{offer.no}</kbd>{words.turn_down}</button>
+  <i style="animation-duration:{offer.seconds}s"></i>
+</div>
+
+<style>
+  .offer {
+    position: fixed;
+    z-index: 5;
+    top: calc(56 * var(--u));
+    left: calc(50vw - 270 * var(--u));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    width: calc(540 * var(--u));
+    padding: calc(14 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: rgba(12, 14, 22, 0.86);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--frame-ring);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(calc(-12 * var(--u)));
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      transform var(--dur) var(--ease);
+  }
+  .on {
+    opacity: 1;
+    transform: none;
+  }
+  .chip {
+    display: grid;
+    place-items: center;
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+    border-radius: calc(7 * var(--u));
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .text {
+    display: grid;
+    min-width: 0;
+    margin-right: calc(8 * var(--u));
+  }
+  .text span {
+    font-size: calc(14 * var(--u));
+    color: var(--text-2);
+  }
+  .text b {
+    font-size: calc(16.5 * var(--u));
+    font-weight: 600;
+  }
+  .act {
+    height: calc(42 * var(--u));
+    padding: 0 calc(14 * var(--u)) 0 calc(8 * var(--u));
+  }
+  kbd {
+    display: grid;
+    place-items: center;
+    min-width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+    padding: 0 calc(6 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: rgba(255, 255, 255, 0.12);
+    font-family: var(--font-head);
+    font-size: calc(14 * var(--u));
+    font-weight: 700;
+  }
+  .go kbd {
+    background: rgba(6, 20, 32, 0.2);
+  }
+  i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(3 * var(--u));
+    background: var(--accent);
+    transform-origin: left;
+    animation: run linear forwards;
+  }
+  @keyframes run {
+    to {
+      transform: scaleX(0);
+    }
+  }
+</style>

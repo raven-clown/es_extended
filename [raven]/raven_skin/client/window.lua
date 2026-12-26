@@ -196,7 +196,7 @@ function Window.show(shop, raw)
     send("open", {
         name = shop.name, mode = shop.staff and "staff" or shop.name == "creation" and "creation" or shop.wears and "closet" or "shop", title = shop.label or L.ui[shop.name] or L.ui.shop, icon = shop.icon or "shirt",
         locale = L.ui, currency = currency, idle = shop.name ~= "creation" and tonumber(Config.IdleSeconds) or nil, look = { side = side, scale = tonumber(look.scale) or 1 },
-        pictures = type(Config.Pictures) == "table" and Config.Pictures or nil, search = features.search ~= false, first = shop.first, parts = parts, once = shop.prices.once, pay = shop.pay,
+        pictures = type(Config.Pictures) == "table" and Config.Pictures or nil, search = features.search ~= false, first = shop.first or shop.staff and "torso" or nil, parts = parts, once = shop.prices.once, pay = shop.pay,
         cash = raw[2][1], bank = raw[2][2], skin = skin, limits = Pieces.limits(names, skin), palettes = Pieces.palettes(), pieces = Pieces.names(Parts.sex(skin)),
         locks = locksView(raw[3]), showLocked = features.locks and features.locks.show ~= false, canLock = features.locks ~= false,
         view = { turn = view.turn, zoom = view.zoom, light = view.light, people = view.people, bright = light, hide = Config.View.hide ~= false },
