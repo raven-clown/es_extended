@@ -19,6 +19,12 @@ A config from before works as it is, only players in handcuffs are missing then.
 ### Fixed
 - `Config.Rob.jobs` had names of jobs that raven_core does not have, so nobody who was off duty could rob
 
+## [1.17.0] - 2026-12-26
+
+### Added
+- Server export `forbidRob(playerId, on)`: nobody robs this player until the same resource says `false`. A robbery that runs ends, and a resource that stops leaves nothing behind. Searches of jobs and admins work as before
+- Client export `rowKey(state)`: `false` turns off the key that shows and changes the shortcut row, for a resource that needs the key itself, `true` gives it back. The keys of the slots work as before
+
 ## [1.16.0] - 2026-12-25
 
 ### Added

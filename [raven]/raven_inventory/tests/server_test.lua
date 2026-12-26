@@ -66,6 +66,7 @@ local function start(job, onDuty)
     load_module("raven_lib/adapters/hooks.lua")
     load_module("raven_lib/shared/domain/robrules.lua")
     load_module("raven_inventory/config/functions/config.functions.server.lua")
+    load_module("raven_inventory/server/robbans.lua")
     load_module("raven_inventory/server/main.lua")
 end
 
@@ -142,6 +143,19 @@ test("somebody_in_handcuffs_can_be_robbed_and_it_is_a_case_on_the_board", functi
     rob()
     eq(told(), { "robProgress", "rob_target", "searchOpen" })
     eq(world.cases, { { "rob", vector3(2.0, 0.0, 0.0), { by = 2, weapon = BAT, bucket = 7 } } })
+end)
+
+test("who_nobody_may_rob_is_not_robbed_in_handcuffs_either", function()
+    start("unemployed")
+    GetInvokingResource = function() return "event" end
+    world.cuffed[2] = true
+    world.api.forbidRob(2, true)
+    rob()
+    eq({ told(), #world.cases }, { { "rob_refused" }, 0 })
+    world.api.forbidRob(2, false)
+    world.time = world.time + 5000
+    rob()
+    eq({ told(), #world.cases }, { { "robProgress", "rob_target", "searchOpen" }, 1 })
 end)
 
 test("without_raven_police_nobody_is_cuffed_and_a_robbery_goes_on", function()

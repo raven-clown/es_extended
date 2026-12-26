@@ -42,6 +42,7 @@ server_scripts {
     "@raven_core/console.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
+    "server/robbans.lua",
     "server/main.lua",
 }
 
