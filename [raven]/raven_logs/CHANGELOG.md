@@ -20,6 +20,7 @@ In a config you already changed:
 
 ### Fixed
 - The search button no longer hangs over the edge of the filters when the date fields are wide
+- Addresses that tried a wrong key are forgotten once their time is over
 
 ## [1.19.0] - 2026-12-26
 

@@ -5,7 +5,7 @@ end
 local RESOURCE <const> = GetCurrentResourceName()
 local token = GetConvar("raven_logs_token", "")
 local enabled = #token >= 24
-local fails = {}
+local fails, swept = {}, 0
 local WINDOW <const> = math.max(1, tonumber(Config.Http.LockSeconds) or 600)
 local STATIC <const> = {
     ["/"] = { "web/index.html", "text/html; charset=utf-8" },
@@ -88,9 +88,16 @@ local function blocked(ip)
 end
 
 local function failed(ip)
-    local f = fails[ip]
-    if not f or os.time() > f.ends then
-        f = { count = 0, ends = os.time() + WINDOW }
+    local f, now = fails[ip], os.time()
+    if now > swept + WINDOW then
+        local kept = {}
+        for other, entry in pairs(fails) do
+            kept[other] = now <= entry.ends and entry or nil
+        end
+        fails, swept = kept, now
+    end
+    if not f or now > f.ends then
+        f = { count = 0, ends = now + WINDOW }
         fails[ip] = f
     end
     f.count = f.count + 1
