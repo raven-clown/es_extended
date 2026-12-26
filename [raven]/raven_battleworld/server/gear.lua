@@ -30,9 +30,9 @@ local function noteOf(playerId)
     return Kits.note(Config.FrameworkKitNote(playerId))
 end
 
-local function restore(playerId, note)
+local function restore(playerId, note, fresh)
     local change, gone = Kits.back(Config.FrameworkArms(playerId), note, Config.FrameworkUsedUp)
-    Config.FrameworkArmsChange(playerId, change, false)
+    Config.FrameworkArmsChange(playerId, change, false, fresh)
     vanished(playerId, nil, gone)
 end
 
@@ -98,7 +98,9 @@ function Gear.back(playerId)
     local kept = Config.FrameworkPlayer(playerId) and noteOf(playerId)
     if kept then
         local note, change, gone = Kits.release(Config.FrameworkArms(playerId), kept, Config.FrameworkUsedUp)
-        Config.FrameworkArmsChange(playerId, change, note)
+        Config.FrameworkArmsChange(playerId, change)
+        note.lent = Kits.still(Config.FrameworkArms(playerId), kept)
+        Config.FrameworkArmsChange(playerId, {}, note)
         vanished(playerId, nil, gone)
         later(playerId, function()
             note = noteOf(playerId)
@@ -115,9 +117,7 @@ end
 function Gear.load(playerId)
     local note = noteOf(playerId)
     if note then
-        local change, gone = Kits.back(Config.FrameworkArms(playerId), note, Config.FrameworkUsedUp)
-        Config.FrameworkArmsLoad(playerId, change)
-        vanished(playerId, nil, gone)
+        restore(playerId, note, true)
     end
 end
 

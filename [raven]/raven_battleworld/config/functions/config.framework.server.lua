@@ -223,7 +223,8 @@ end
 --@ Changes weapons in one go and without waiting. The note goes into the same row, so both are saved together or not at all
 ---@param change table { take = names, give = names, set = { { name, ammo, tint, components } } }
 ---@param note table|false|nil false takes the note away, nil leaves it alone
-function Config.FrameworkArmsChange(playerId, change, note)
+---@param fresh boolean|nil they come to the server just now and get their bullets with everything else
+function Config.FrameworkArmsChange(playerId, change, note, fresh)
     local xPlayer = ESX.GetPlayerFromId(playerId)
     if not xPlayer then
         return
@@ -263,47 +264,22 @@ function Config.FrameworkArmsChange(playerId, change, note)
     end
     --@ Weapons can share their bullets, the first one says how many there are
     local ped, arms = GetPlayerPed(playerId), Config.FrameworkArms(playerId)
-    for _, list in ipairs(ped ~= 0 and { arms, change.set or {} } or {}) do
+    for _, list in ipairs(ped ~= 0 and not fresh and { arms, change.set or {} } or {}) do
         for i = #list, 1, -1 do
             SetPedAmmo(ped, joaat(list[i].name), list[i].ammo or 0)
         end
     end
-    if note == false and xPlayer.getMeta()[KIT] ~= nil then
+    if note == false and Config.FrameworkKitNote(playerId) then
+        --@ As long as something of the kit is still there the note stays as well
+        for _, name in ipairs(change.take or {}) do
+            for _, weapon in ipairs(arms) do
+                if weapon.name == name then
+                    return
+                end
+            end
+        end
         xPlayer.clearMeta(KIT)
     end
-end
-
---@ The same for somebody who comes to the server just now, before their game gets its weapons. The note is taken away
-function Config.FrameworkArmsLoad(playerId, change)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
-    if not xPlayer then
-        return
-    end
-    local gone, set = {}, {}
-    for _, name in ipairs(change.take) do
-        gone[name] = true
-    end
-    for _, weapon in ipairs(change.set) do
-        set[weapon.name] = weapon
-    end
-    for i = #xPlayer.loadout, 1, -1 do
-        if gone[xPlayer.loadout[i].name] then
-            table.remove(xPlayer.loadout, i)
-        end
-    end
-    for _, name in ipairs(change.give) do
-        local _, weapon = ESX.GetWeapon(name)
-        if weapon then
-            xPlayer.loadout[#xPlayer.loadout + 1] = { name = name, label = weapon.label, ammo = 0, tintIndex = 0, components = {} }
-        end
-    end
-    for _, own in ipairs(xPlayer.loadout) do
-        local weapon = set[own.name]
-        if weapon then
-            own.ammo, own.tintIndex, own.components = weapon.ammo, weapon.tint, weapon.components
-        end
-    end
-    xPlayer.clearMeta(KIT)
 end
 
 --@ Bullets for one weapon, below zero takes them

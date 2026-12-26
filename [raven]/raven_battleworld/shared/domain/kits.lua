@@ -126,6 +126,18 @@ function Kits.release(arms, note, used)
     return { kit = note.kit, own = note.own, lent = {} }, change, gone
 end
 
+--@ What was lent and is still there
+---@return string[]
+function Kits.still(arms, note)
+    local has, out = byName(arms), {}
+    for _, name in ipairs(note.lent) do
+        if has[name] then
+            out[#out + 1] = name
+        end
+    end
+    return out
+end
+
 ---@return boolean own, boolean lent
 function Kits.holds(note, name)
     local own, lent = false, false

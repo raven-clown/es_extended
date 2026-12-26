@@ -454,8 +454,9 @@ function Core:getSharedObject()
                 getGroup = function()
                     return live.group
                 end,
+                --@ Other resources only ever get copies of what the core has
                 getLoadout = function()
-                    return live.arms
+                    return copy(live.arms)
                 end,
                 hasWeapon = function(name)
                     for _, weapon in ipairs(live.arms) do
@@ -465,14 +466,14 @@ function Core:getSharedObject()
                     end
                     return false
                 end,
-                loadout = live.arms,
+                loadout = copy(live.arms),
                 addWeapon = function(name, ammo)
                     assert(not W.weapon(id, name), "they have it already")
                     live.arms[#live.arms + 1] = { name = name, ammo = ammo, tintIndex = 0, components = {} }
                 end,
                 removeWeapon = function(name)
                     for i, weapon in ipairs(live.arms) do
-                        if weapon.name == name then
+                        if weapon.name == name and name ~= W.stuck then
                             return table.remove(live.arms, i)
                         end
                     end
@@ -495,7 +496,7 @@ function Core:getSharedObject()
                     end
                 end,
                 getMeta = function()
-                    return live.meta
+                    return copy(live.meta)
                 end,
                 setMeta = function(key, value)
                     live.meta[key] = copy(value)

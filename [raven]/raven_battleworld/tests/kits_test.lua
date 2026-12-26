@@ -296,6 +296,23 @@ test("whoever comes back never has the kit, however long their game takes to lan
     calm()
 end)
 
+test("the note stays as long as a weapon of the kit could not be taken", function()
+    fresh()
+    local code = begin()
+    W.till(code, BattleFlow.PHASE.fight)
+    W.stuck = "WEAPON_KNIFE"
+    W.act(1, "leave")
+    W.seconds(3)
+    eq({ W.weapon(1, "WEAPON_KNIFE") ~= nil, W.players[1].meta[NOTE] ~= nil }, { true, true })
+    W.stuck = nil
+    W.save(1)
+    W.quit(1)
+    W.enter(1, "char1")
+    W.seconds(3)
+    mine()
+    calm()
+end)
+
 test("a weapon given away does not bring back another one that is gone", function()
     fresh()
     local code = begin()
