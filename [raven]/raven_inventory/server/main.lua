@@ -298,7 +298,7 @@ local function startSession(searcher, targetId, mode, needsAdmin)
     local job = mode == "job" and Config.Search.jobs[player.job.name] or nil
 
     if mode == "job" then
-        if not job or player.job.grade < (job.minGrade or 0) or not near(searcher, targetId) then
+        if not job or player.job.grade < (job.minGrade or 0) or not near(searcher, targetId) or RobBans.has(targetId) then
             return notify(searcher, "search_refused")
         elseif not mayWork(player.job) then
             return notify(searcher, "search_duty")
@@ -315,6 +315,8 @@ local function startSession(searcher, targetId, mode, needsAdmin)
         --@ The hook may have waited
         if sessions[searcher] or searchedBy[targetId] or GetPlayerPed(targetId) == 0 or GetPlayerPed(searcher) == 0 then
             return notify(searcher, "search_busy")
+        elseif not isAdmin and RobBans.has(targetId) then
+            return notify(searcher, "search_refused")
         end
     end
 
@@ -794,7 +796,7 @@ exports("isSearched", function(targetId)
     return searchedBy[tonumber(targetId)] ~= nil
 end)
 
---@ Nobody robs this player until the same resource says false. A robbery that runs is over
+--@ Nobody robs this player and no job searches them until the same resource says false. What runs is over, only staff goes on
 ---@param playerId integer
 ---@param on boolean
 exports("forbidRob", function(playerId, on)
@@ -807,8 +809,8 @@ exports("forbidRob", function(playerId, on)
         local robber = searchedBy[playerId]
         if pending[robber] then
             dropPending(robber, "rob_stopped")
-        elseif robber and sessions[robber] and sessions[robber].mode == "rob" then
-            endSession(robber, "rob_over")
+        elseif robber and sessions[robber] and not sessions[robber].admin then
+            endSession(robber, sessions[robber].mode == "rob" and "rob_over" or "search_refused")
         end
     end
     return true

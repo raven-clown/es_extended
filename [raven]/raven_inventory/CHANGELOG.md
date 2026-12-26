@@ -15,6 +15,7 @@ A config from before works as it is, only players in handcuffs are missing then.
 
 ### Changed
 - `block` is kept for each resource. One that lets the inventory open again no longer lifts what another one holds back, and a resource that stops holds back nothing
+- `forbidRob` keeps jobs from searching the player too, also with raven_police, and ends a search that is open. Admins search as before
 
 ### Fixed
 - `Config.Rob.jobs` had names of jobs that raven_core does not have, so nobody who was off duty could rob
