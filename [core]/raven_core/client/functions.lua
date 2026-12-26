@@ -518,6 +518,16 @@ function ESX.UI.ShowInventoryItemNotification(add, item, count, name)
     })
 end
 
+local WAIT_MS <const> = 10000
+
+--@ Far away or deleted, there is never any
+local function awaitCollision(entity)
+    local till = GetGameTimer() + WAIT_MS
+    while DoesEntityExist(entity) and not HasCollisionLoadedAroundEntity(entity) and GetGameTimer() < till do
+        Wait(0)
+    end
+end
+
 ---@param ped integer The ped to get the mugshot of
 ---@param transparent? boolean Whether the mugshot should be transparent
 function ESX.Game.GetPedMugshot(ped, transparent)
@@ -526,7 +536,13 @@ function ESX.Game.GetPedMugshot(ped, transparent)
     end
     local mugshot = transparent and RegisterPedheadshotTransparent(ped) or RegisterPedheadshot(ped)
 
+    --@ The game has 32 places for them. Without a free one it is never ready
+    local till = GetGameTimer() + WAIT_MS
     while not IsPedheadshotReady(mugshot) do
+        if GetGameTimer() > till then
+            UnregisterPedheadshot(mugshot)
+            return
+        end
         Wait(0)
     end
 
@@ -540,9 +556,7 @@ function ESX.Game.Teleport(entity, coords, cb)
 
     if DoesEntityExist(entity) then
         RequestCollisionAtCoord(coords.x, coords.y, coords.z)
-        while not HasCollisionLoadedAroundEntity(entity) do
-            Wait(0)
-        end
+        awaitCollision(entity)
 
         SetEntityCoords(entity, coords.x, coords.y, coords.z, false, false, false, false)
         SetEntityHeading(entity, coords.w or coords.heading or 0.0)
@@ -639,9 +653,7 @@ function ESX.Game.SpawnVehicle(vehicleModel, coords, heading, cb, networked)
         SetVehRadioStation(vehicle, "OFF")
 
         RequestCollisionAtCoord(vector.x, vector.y, vector.z)
-        while not HasCollisionLoadedAroundEntity(vehicle) do
-            Wait(0)
-        end
+        awaitCollision(vehicle)
 
         if promise then
             promise:resolve(vehicle)
