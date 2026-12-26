@@ -50,6 +50,10 @@ Config.FrozenControls = { 1, 2, 245, 249 }
 --@                    are down, in handcuffs, in jail, doing community service or in a match right now
 --@   city.free        take off handcuffs, let out of jail, end community service, take out of a match, end carrying
 --@   city.bills       cancel a bill, or all open ones
+--@   clothes          the clothes menu of raven_skin: try every piece on
+--@   clothes.lock     lock pieces and colours there, choose who may wear them, unlock
+--@   clothes.copy     look at the outfit of a player, wear it, keep it, take it as a text
+--@   clothes.give     put a copied outfit on another player
 --@   reports          see, claim and close reports players send with /report
 --@   anticheat        see the live anticheat feed and act on it
 --@   audit            search everything staff did in the panel
@@ -69,7 +73,7 @@ Config.Roles = {
             "kick", "warn", "note", "ban", "ban.permanent", "unban", "teleport", "heal", "freeze", "kill", "spectate",
             "job.set", "bucket", "storage", "storage.edit", "self.tools", "vehicle", "vehicle.give", "vehicle.store", "vehicle.remove",
             "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "city", "city.free", "city.bills", "reports", "anticheat", "audit", "restart",
-            "world", "announce", "staff.manage", "screenshot",
+            "world", "announce", "staff.manage", "screenshot", "clothes", "clothes.lock", "clothes.copy", "clothes.give",
         },
     },
     admin = {
@@ -79,7 +83,7 @@ Config.Roles = {
             "kick", "warn", "note", "ban", "unban", "teleport", "heal", "freeze", "spectate",
             "job.set", "bucket", "storage", "storage.edit", "self.tools", "vehicle", "vehicle.give", "vehicle.store", "vehicle.remove",
             "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "city", "city.free", "city.bills", "reports", "anticheat", "audit",
-            "world", "announce", "screenshot",
+            "world", "announce", "screenshot", "clothes", "clothes.lock", "clothes.copy", "clothes.give",
         },
     },
     mod = {

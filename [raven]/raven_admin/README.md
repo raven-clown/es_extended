@@ -48,6 +48,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
   - phone number, gang and rank, hours on duty in the last 7 days, shop points, bank accounts with balances, open bills, police record
   - what holds them right now: down, handcuffs, jail, warrant, community service, a battle room, carrying or being carried
   - with `city.free`: take off handcuffs, let out of jail, end community service, take out of a match, end carrying. With `city.bills`: cancel one bill (what was paid goes back) or clear all open ones. Each is held to confirm and written to the audit list. Jail, service and bills of their own character need somebody else
+- Clothes (needs [raven_skin](../raven_skin/README.md) 1.0.0): the button on a profile opens its staff menu on the outfit of that player, the one on the Tools tab opens it to try pieces on and lock them
 - History on the profile: every name the player has joined with and every character name, with first and last seen, and linked accounts that share an identifier or hardware ID, marked banned or online. IP only counts with the `ip` permission
 - Player reports:
   - players send `/report <text>`, with a cooldown, a minimum length and a cap on open reports per player
@@ -184,7 +185,7 @@ The other files in `config`:
 | `config.database.lua` | Every query of the character and vehicle tables |
 | `config.events.lua` | Event names of the framework |
 | `functions/config.framework.*.lua` | How the player, items, money, jobs, messages and logs are reached in the framework |
-| `functions/config.resources.server.lua` | How the panel talks to the garage, vault and trunk resources, and gives a vehicle key |
+| `functions/config.resources.server.lua` | How the panel talks to the garage, vault, trunk and clothes resources, and gives a vehicle key |
 | `functions/config.city.server.lua` | What the City tab reads from the phone, gang, agency, shop, bank, billing, police, council, medic, battle and carry scripts, and what staff can do there. Put the exports of another script in here to use that one |
 | `functions/config.functions.client.lua` | Hooks: messages, announcements, can the panel open, opened, closed, tools, heal, revive, vehicles |
 | `functions/config.functions.server.lua` | Hooks: before and after every action of the panel, how a revive is done, bans, reports, duty, restarts |
@@ -227,6 +228,10 @@ To use another notification script, change `Config.Hooks.Notify` in `config/func
 | `city` | The City tab of a player |
 | `city.free` | Take off handcuffs, let out of jail, end community service, take out of a match, end carrying |
 | `city.bills` | Cancel a bill, or clear all open ones |
+| `clothes` | Open the clothes menu and try every piece on |
+| `clothes.lock` | Lock pieces and colours there, choose who may wear them, unlock |
+| `clothes.copy` | Look at the outfit of a player, wear it, keep it, take it as a text |
+| `clothes.give` | Put a copied outfit on another player |
 | `reports` | Read, claim and close player reports |
 | `anticheat` | The live anticheat feed |
 | `audit` | The audit list of staff actions |
@@ -257,6 +262,10 @@ The hardware IDs are recorded every time a player joins. A player who has never 
 raven_core calls `exports.raven_admin:autoBan(playerId, reason, detail)` when one of its anti-cheat checks, or a secured event of another resource, is set to `'ban'`. The ban is written like a panel ban, with every identifier and hardware ID, `AutoBan.By` as who gave it and a reason such as `Anticheat: explosion (type 4 scale 1.0, too many of this type)`, then the player is dropped and an `autoban` log is written. Only resources in `AutoBan.Resources` may call it.
 
 Each player is acted on once until they leave. Staff are never banned this way, an `autoban_skipped` log is written instead. When the database is not ready or the ban can not be written, the player is kicked with `AutoBan.KickMessage` and an `autoban_failed` log is written. Automatic bans carry no staff rank, so any staff member with the `unban` permission can lift them (`ban.permanent` too for permanent ones).
+
+### Rights in other scripts
+
+`exports.raven_admin:can(playerId, permission, target)` on the server says whether a player has a permission of the panel, `true` or `false`. A script can use names of its own, add them to the roles in `Config.Roles`. With `target`, a server ID, it is only `true` for somebody ranked below the player, or for the player themself.
 
 ## Tables
 
