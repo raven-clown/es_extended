@@ -4,6 +4,7 @@ LogAbout = About
 
 --@ An owner that is not a character: job:police, gang:12
 local OTHERS <const> = { job = true, gang = true, agency = true }
+local LONGEST <const> = 200
 
 local function text(value)
     if math.type(value) == "integer" then
@@ -12,7 +13,11 @@ local function text(value)
         local whole = math.tointeger(value)
         return whole and tostring(whole) or nil
     end
-    return type(value) == "string" and value:find("%S") and value or nil
+    return type(value) == "string" and value:sub(1, LONGEST):find("%S") and value:sub(1, LONGEST) or nil
+end
+
+local function list(value)
+    return type(value) == "table" and value or { value }
 end
 
 ---@param rule table|false|nil { target = { names in the data }, refs = { [name in the data] = kind of the link } }
@@ -25,7 +30,7 @@ function About.read(rule, data, actor)
         return nil, refs
     end
     local target
-    for _, name in ipairs(rule.target or {}) do
+    for _, name in ipairs(list(rule.target)) do
         local value = type(data[name]) == "string" and text(data[name]) or nil
         if value and value ~= actor and not OTHERS[value:match("^(%a+):") or ""] then
             target = value
@@ -33,14 +38,18 @@ function About.read(rule, data, actor)
         end
     end
     local names = {}
-    for name in pairs(rule.refs or {}) do
-        names[#names + 1] = name
+    for name, kind in pairs(type(rule.refs) == "table" and rule.refs or {}) do
+        if type(name) == "string" and type(kind) == "string" then
+            names[#names + 1] = name
+        end
     end
     table.sort(names)
     for _, name in ipairs(names) do
-        local value = text(data[name])
-        if value then
-            refs[#refs + 1] = rule.refs[name] .. ":" .. value
+        for _, one in ipairs(list(data[name])) do
+            local value = text(one)
+            if value then
+                refs[#refs + 1] = rule.refs[name] .. ":" .. value
+            end
         end
     end
     return target, refs

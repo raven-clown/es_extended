@@ -700,7 +700,8 @@ local function infoOf(session, member, kind, fee, note)
     return info
 end
 
-local function log(title, playerId, member, account, amount, fee, more)
+---@param other table|nil the account on the other side
+local function log(title, playerId, member, account, amount, fee, more, other)
     local fields = {
         { name = "Account", value = Number.show(account.number, Config.NumberFormat) },
         { name = "Amount", value = Config.Currency .. amount },
@@ -711,7 +712,8 @@ local function log(title, playerId, member, account, amount, fee, more)
     for _, field in ipairs(more or {}) do
         fields[#fields + 1] = field
     end
-    Config.FrameworkLog(title, ("%s, %s"):format(member.person.name, member.person.identifier), playerId, fields, { account = account.number, amount = amount, fee = fee })
+    Config.FrameworkLog(title, ("%s, %s"):format(member.person.name, member.person.identifier), playerId, fields,
+        { account = account.number, amount = amount, fee = fee, to = other and other.number, owner = other and other.owner })
 end
 
 --@ An own account as the end of a move
@@ -857,7 +859,7 @@ local function transfer(playerId, session, member, player, number, value, target
     touched(account.id, playerId)
     log("Transfer", playerId, member, account, amount, fee, {
         { name = "To", value = ("%s, %s"):format(Number.show(other.number, Config.NumberFormat), other.person or Members.whose(other.kind, other.owner, nil, other.name)) },
-    })
+    }, other)
     RavenHooks.run("Moved", playerId, "transfer", shown(account), amount, fee, shown(other))
     return true, id, pending, amount, fee
 end

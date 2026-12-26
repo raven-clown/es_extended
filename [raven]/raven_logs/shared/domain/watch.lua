@@ -2,6 +2,13 @@
 local Watch = {}
 LogWatch = Watch
 
+--@ A vault or an account: raven_vault:gang:7, account:1000001
+local PEOPLE <const> = { license = true, license2 = true, steam = true, discord = true, fivem = true, live = true, xbl = true, ip = true }
+local function isPlace(peer)
+    local kind = type(peer) == "string" and peer:match("^([%w_%-]+):") or nil
+    return kind ~= nil and not PEOPLE[kind] and not kind:find("^char%d+$")
+end
+
 ---@param o { counts: table[], events: table[], hours: table[], peers: table[], same: table[] }
 ---@param rules table Config.History.Watch
 ---@return { code: string, n: number, at: number|nil, who: string|nil, char: string|nil, what: string|nil, title: string|nil }[]
@@ -30,7 +37,7 @@ function Watch.look(o, rules)
     end
     local single = tonumber(rules.MoneyFromOne)
     for _, p in ipairs(single and o.peers or {}) do
-        if p.kind == "account" and p.got >= single then
+        if p.kind == "account" and p.got >= single and not isPlace(p.peer) then
             out[#out + 1] = { code = "from", n = p.got, who = p.peer, char = p.char }
         end
     end

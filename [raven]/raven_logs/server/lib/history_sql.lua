@@ -221,7 +221,7 @@ function Sql.sameAs(person)
         return nil
     end
     params[#params + 1] = person.license
-    return ("%s WHERE (%s) AND `license` <> ? ORDER BY `last_seen` DESC LIMIT 20"):format(PEOPLE, table.concat(where, " OR ")), params
+    return ("%s WHERE (%s) AND `license` <> ? ORDER BY `last_seen` + 0 DESC LIMIT 20"):format(PEOPLE, table.concat(where, " OR ")), params
 end
 
 --@ Sums of a time window

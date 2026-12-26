@@ -127,3 +127,39 @@ test("odd_settings_do_not_stop_it", function()
     boot({ Days = 900, MaxDays = 30, HoursUpTo = -4, Moves = {}, Held = false, Every = "x" })
     eq({ Economy.days, Economy.maxDays, Economy.hoursUpTo }, { 30, 30, 1 })
 end)
+
+test("money in a plain column counts as the account it is called, under the name the history has for it", function()
+    boot({ Held = { Enabled = true, Top = 5 } })
+    local asked, saved = {}, nil
+    json = json or { decode = function() return nil end }
+    Config.EconomyPlaces = {
+        { name = "accounts", table = "bank", key = "id", money = "balance", as = "bank", ref = { "account", "number" }, where = "`kind` <> 'main'" },
+        { name = "gone", table = "nothing", key = "id" },
+    }
+    Config.DatabaseEconomyHeld = function(place, after)
+        asked[#asked + 1] = place.name .. after
+        return place.name == "accounts" and { { key = 7, money = "250", ref = 1000001.0 }, { key = 9, money = 50, ref = 1000002 }, { key = 11, money = 0, ref = 1000003 } } or nil
+    end
+    Config.DatabaseTransaction = function(queries) saved = queries return true end
+    Economy.count()
+    eq(asked, { "accounts", "gone" })
+    local row
+    for _, q in ipairs(saved) do
+        if q.query:find("INSERT", 1, true) then row = q.values end
+    end
+    eq({ row[3], row[4], row[5], row[6] }, { "account", "bank", 300, 2 })
+end)
+
+test("the query of a place names its columns and only the rows it wants", function()
+    Config = {}
+    local sql, params
+    MySQL = { query = { await = function(q, p) sql, params = q, p return {} end } }
+    load_module("raven_logs/config/config.database.lua")
+    local places = {}
+    for _, place in ipairs(Config.EconomyPlaces) do places[place.name] = place end
+    Config.DatabaseEconomyHeld(places.accounts, "", 200)
+    assert(sql:find("`balance` AS `money`, `number` AS `ref` FROM `raven_banking_accounts` WHERE `id` > ? AND `kind` <> 'main' ORDER BY `id`", 1, true), sql)
+    eq(params, { "", 200 })
+    Config.DatabaseEconomyHeld(places.players, "x", 5)
+    assert(sql:find("NULL AS `money`, NULL AS `ref` FROM `users` WHERE `identifier` > ? ORDER BY `identifier`", 1, true), sql)
+end)

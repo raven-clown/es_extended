@@ -2,6 +2,11 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.3] - 2026-12-26
+
+### Added
+- The logs of paid bills, instalments and payments that were finished later have the numbers of the bills, so raven_logs shows them with the bill
+
 ## [1.2.2] - 2026-12-26
 
 In a config you already changed:

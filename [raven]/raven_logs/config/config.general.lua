@@ -63,17 +63,17 @@ Config.Categories = {
 --@ What a log is about, found in the data other resources send with it. The log then shows up with that player too, and everything
 --@ around the same bill, account, case, match or gang is one click away
 --@ target   names in the data with the identifier of the player it happened to, the first one that is there counts
---@ refs     name in the data = kind of the link. The same kind and name in two resources is one link
+--@ refs     name in the data = kind of the link. The same kind and name in two resources is one link. A list in the data is a link for each
 --@ false for a category turns it off, Config.About = false all of them
 Config.About = {
-    banking = { target = { "owner" }, refs = { account = "account", from = "account", to = "account" } },
-    billing = { target = { "player", "target" }, refs = { bill = "bill", agency = "job" } },
+    banking = { target = { "owner", "player" }, refs = { account = "account", from = "account", to = "account" } },
+    billing = { target = { "player", "target" }, refs = { bill = "bill", bills = "bill", agency = "job" } },
     police = { target = { "target" }, refs = { case = "police_case", record = "charge", curfew = "curfew" } },
     council = { target = { "target" }, refs = { service = "service" } },
     agency = { target = { "member" }, refs = { agency = "job", run = "payroll" } },
     ambulance = { target = { "patient" }, refs = { case = "medic_case" } },
     battleworld = { refs = { code = "match" } },
-    gang = { refs = { gang = "gang" } },
+    gang = { target = { "player" }, refs = { gang = "gang" } },
     market = { refs = { gang = "gang", order = "order", plate = "plate" } },
     gameshop = { target = { "identifier" }, refs = { set = "itemset" } },
     phone = { refs = { shop = "phone_shop", post = "post", story = "story", chat = "chat", account = "account" } },

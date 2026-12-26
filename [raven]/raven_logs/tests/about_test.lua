@@ -28,6 +28,14 @@ test("odd data and rules that are off give nothing", function()
     eq(read({ refs = { a = "x", b = "y", c = "z", d = "w" } }, { a = 1.5, b = {}, c = "  ", d = true }), { nil, {} })
 end)
 
+test("a list in the data is a link for each, and a slip in the config breaks nothing", function()
+    eq(read({ refs = { bills = "bill" } }, { bills = { 3, 5, {}, 3.5, "7" } }), { nil, { "bill:3", "bill:5", "bill:7" } })
+    eq(read({ target = "player", refs = { a = true, [1] = "x", b = "y" } }, { player = "char1:b", a = 1, b = 2 }), { "char1:b", { "y:2" } })
+    eq(read({ target = true, refs = "a" }, { a = 1 }), { nil, {} })
+    local _, refs = About.read({ refs = { a = "x" } }, { a = ("a "):rep(20000) })
+    eq(#refs[1] < 300, true)
+end)
+
 test("every rule of the config makes links the page can open", function()
     Config = {}
     load_module("raven_logs/config/config.general.lua")

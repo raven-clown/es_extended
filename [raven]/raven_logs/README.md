@@ -123,7 +123,7 @@ exports.raven_logs:log({
 })
 ```
 
-`Config.About` does the same for resources that already send `data` with their logs: it names what in the data is the player it happened to and what is a link. That is how a fine shows up on the page of who got it, and a bank account shows everything that went through it. Add a line for a category of your own, `false` turns one off.
+`Config.About` does the same for resources that already send `data` with their logs: it names what in the data is the player it happened to and what is a link. That is how a fine shows up on the page of who got it. A list in the data is a link for each entry. What a resource does not send can not be linked. Add a line for a category of your own, `false` turns one off.
 
 `plate:ABC 123` and `raven_trunk:ABC 123` are shown together. The `place` of an item record counts as such a name too.
 

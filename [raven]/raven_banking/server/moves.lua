@@ -26,8 +26,9 @@ local later = {}
 local untold = {}
 --@ Players who came while the database could not say what waits for them: { [uid] = person }
 local unread = {}
---@ The numbers of both accounts of a move that runs, for the history of the money: { [id of the move] = { from, to } }
+--@ The numbers of both accounts of a move somebody works on, for the history of the money: { [id of the move] = { from, to } }
 local ends = {}
+local traceFailed = false
 --@ When somebody left: { [uid] = os.time() }. Their row can still be saved for a while after that
 local gone = {}
 
@@ -77,13 +78,31 @@ local function reasonOf(move)
     return "bank " .. M.KINDS[move.kind]
 end
 
---@ The other half of what just changed in the money of a player, so the history knows that it is in an account and not gone.
---@ side is 1 for the account it came from and 2 for the one it goes to
-local function trace(move, side, cash, amount)
+--@ What an account got or gave, for the history of the money. Right after the change of a player it is the other half of that, so the
+--@ money is in an account and not gone. side is 1 for the account it came from and 2 for the one it goes to
+---@param change integer below 0 when it left the account
+local function trace(move, side, cash, change, reason)
     local number = ends[move.id] and ends[move.id][side]
-    if number and Config.Trace ~= false and Config.FrameworkTrace then
-        Config.FrameworkTrace(number, cash, side == 2 and amount or -amount, reasonOf(move))
+    if not number or change == 0 or Config.Trace == false or not Config.FrameworkTrace then
+        return
     end
+    local ok, problem = pcall(Config.FrameworkTrace, number, cash, change, reason or reasonOf(move))
+    if not ok and not traceFailed then
+        traceFailed = true
+        Console.error("moves", "Config.FrameworkTrace failed, the history of the money misses the accounts: %s", tostring(problem))
+    end
+end
+
+--@ The numbers of the accounts of a move that was left behind. After it came back both of them are the one of the payer
+local function endsOf(move)
+    local function numberOf(id)
+        local ok, account = pcall(Config.DatabaseAccountOf, id)
+        return ok and account and account.number or nil
+    end
+    if Config.Trace == false or not Config.FrameworkTrace then
+        return nil
+    end
+    return { move.source and numberOf(move.source), move.target and move.target ~= move.source and numberOf(move.target) or nil }
 end
 
 --@ Saves the player until their row in the database carries the mark
@@ -138,6 +157,9 @@ local function bring(move, person, stamps, after)
     untold[move.id] = nil
     unmark(person, move.id)
     Changes.rows(rows)
+    if move.amount > 0 and now.payee ~= move.payer then
+        trace(move, 2, move.payer_cash, -move.fee, "bank fee")
+    end
     return now
 end
 
@@ -157,7 +179,7 @@ local function give(move, person)
         later[move.id] = 0
         return nil
     end
-    trace(move, 1, move.payee_cash, move.amount)
+    trace(move, move.payee == move.payer and 2 or 1, move.payee_cash, -move.amount)
     if not move.payee_cash and move.target then
         History.cut(move.target)
     end
@@ -233,7 +255,10 @@ local function pay(move, from, to)
         end
         return false, player and "no_money" or "offline"
     end
-    trace(move, 2, move.payer_cash, whole)
+    --@ Opening an account has only its price, that is gone
+    if move.amount > 0 then
+        trace(move, 2, move.payer_cash, whole)
+    end
     if move.source then
         History.cut(move.source)
     end
@@ -273,6 +298,12 @@ local function send(move, to)
         return false, "no_money"
     end
     Changes.rows({ stamps.source, stamps.target })
+    trace(move, 1, false, -move.fee, "bank fee")
+    if not move.source and not move.payee then
+        trace(move, 2, false, move.amount)
+    elseif not move.target and not move.payee then
+        trace(move, 1, false, -move.amount)
+    end
     if now.state == M.OWED then
         hand(now, to.person)
     elseif to and to.account then
@@ -471,6 +502,7 @@ local function step(id)
     if not person then
         return
     end
+    ends[id] = endsOf(move)
     --@ Before their row is read, or it could be saved in between
     if Config.FrameworkLeaving(person.identifier) then
         gone[person.uid] = os.time()
@@ -504,6 +536,7 @@ end
 function Moves.settle(id)
     if not running[id] then
         alone(id, step, id)
+        ends[id] = nil
     end
 end
 
