@@ -24,6 +24,34 @@ Sessions expire after `Edit.Time` seconds.
 
 Some inventories put accessories on and off by sending `esx_skin:save` from the client with no session. Those saves are refused, and flagged `skinSubmit` unless a session closed in the last minute. With `Config.Compat.LegacySkinSave = true` in `config/compat.lua` the core saves the clothes and accessories keys from such an `esx_skin:save` instead, drops face, hair, sex and model without a word, and never flags it. See [Compatibility switches](api.md#compatibility-switches).
 
+### Shops and editors of your own
+
+A resource that checks and charges on its own server side opens the session with `submit = false`. The client can still preview the keys, but nothing it sends is saved, and the built-in editor does not open for such a session. When the player pays, the resource writes the skin itself:
+
+```lua
+exports.raven_core:openSkinSession(playerId, { keys = 'clothes', submit = false })
+
+-- after the checks and the payment
+exports.raven_core:updatePlayerSkin(playerId, { torso_1 = 55, torso_2 = 0 }, false)
+exports.raven_core:savePlayerSkin(playerId, function(saved) end)
+exports.raven_core:closeSkinSession(playerId)
+```
+
+`savePlayerSkin` answers `false` when the database did not take it.
+
+A resource with a character creator of its own cancels `esx:skin:newCharacter`, so the built-in editor stays closed:
+
+```lua
+AddEventHandler('esx:skin:newCharacter', function(playerId)
+    CancelEvent()
+    -- open your own
+end)
+```
+
+The event only comes while `Edit.NewCharacter` is on. [raven_skin](../../../[raven]/raven_skin/README.md) works this way: shops, a wardrobe, a character creator and locks on clothes. While it does not run, the built-in editor opens as before.
+
+When a shop with prices or locks runs, look at the other ways into the wardrobe as well: `ClientOutfits`, `Edit.Zones` and `LegacySkinSave` in `config/compat.lua` are there for old scripts and know nothing of its prices. Set them to `'deny'`, an empty list and `false` when no old script needs them.
+
 ## Outfits
 
 Ready-made outfits are worn on top of the skin without changing it. Taking one off restores the clothes underneath.

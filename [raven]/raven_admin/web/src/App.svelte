@@ -204,7 +204,7 @@
     if (profile) pick(profile.player.license, profile.char?.identifier);
   }
 
-  const DIRECT = new Set(["goto", "bring", "back", "heal", "revive", "freeze", "spectate", "shot"]);
+  const DIRECT = new Set(["goto", "bring", "back", "heal", "revive", "freeze", "spectate", "shot", "clothes"]);
 
   async function action(a) {
     if (!DIRECT.has(a.kind)) {
@@ -226,6 +226,7 @@
       hide();
       return;
     }
+    if (a.kind === "clothes") return hide();
     say(t("done"));
     if (a.kind === "freeze") refresh();
   }
@@ -411,7 +412,7 @@
               {:else if v.key === "group"}
                 <Group {ctx} {say} active={on && shown} ongive={groupGive} />
               {:else if v.key === "tools"}
-                <Tools {ctx} {say} active={on && shown} onwatchend={stopWatch} />
+                <Tools {ctx} {say} active={on && shown} onwatchend={stopWatch} onleave={hide} />
               {:else if v.key === "world"}
                 <World {ctx} {say} onworld={(w) => (session.world = w)} />
               {:else if v.key === "reports"}

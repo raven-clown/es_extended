@@ -7,7 +7,7 @@
   import { t, errorText } from "../lib/i18n.js";
   import { live as shared } from "../lib/state.svelte.js";
 
-  let { ctx, say, onwatchend, active = true } = $props();
+  let { ctx, say, onwatchend, onleave, active = true } = $props();
 
   const LIST = [
     { name: "noclip", icon: "fly" },
@@ -171,6 +171,7 @@
             <button class="btn" onclick={() => run("heal", { license: ctx.me.license })}><Icon name="heart" size={14} />{t("healMe")}</button>
             <button class="btn" onclick={() => run("revive", { license: ctx.me.license })}><Icon name="pulse" size={14} />{t("reviveMe")}</button>
           {/if}
+          {#if ctx.can("clothes") && ctx.boxes?.clothes}<button class="btn" class:pending={busy.clothes} onclick={() => run("clothes", {}, onleave)}><Icon name="shirt" size={14} />{t("clothesMenu")}</button>{/if}
           {#if shared.spectating}<button class="btn primary" onclick={onwatchend}><Icon name="eye" size={14} />{t("stopWatch")}</button>{/if}
         </div>
       </div>

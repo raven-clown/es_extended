@@ -209,7 +209,7 @@ A.open = { perm = "panel", run = function(ctx, p)
         jobs = not known and c.jobs or nil,
         dimensions = Core.dimensions(),
         myBucket = Core.bucketOf(ctx.src),
-        boxes = { vault = Config.Vault.running(), trunk = Config.Trunk.running(), garage = Config.Garage.running(), city = Core.city() },
+        boxes = { vault = Config.Vault.running(), trunk = Config.Trunk.running(), garage = Config.Garage.running(), city = Core.city(), clothes = Core.clothes() },
         world = AdminWorld.public(),
         tools = AdminSelf.active(ctx.src),
         duty = AdminDuty.since(ctx.license),

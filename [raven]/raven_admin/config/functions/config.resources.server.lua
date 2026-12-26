@@ -85,6 +85,16 @@ Config.Trunk = {
     end,
 }
 
+--@ The clothes menu for staff. target is the player whose outfit is looked at first, or nil. True when it opened
+Config.Clothes = {
+    running = function()
+        return started("raven_skin")
+    end,
+    open = function(playerId, target)
+        return (exports.raven_skin:openStaff(playerId, target))
+    end,
+}
+
 --@ Gives staff the key of a vehicle they spawned, for Config.VehicleKeyHours
 Config.GiveVehicleKey = function(playerId, plate, hours)
     if started("raven_keys") then
