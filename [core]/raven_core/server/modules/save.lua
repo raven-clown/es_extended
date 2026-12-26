@@ -4,6 +4,7 @@ local BATCH_INTERVAL <const> = 50
 
 local lastSaved = setmetatable({}, { __mode = "k" })
 local saving = setmetatable({}, { __mode = "k" })
+local linked = setmetatable({}, { __mode = "k" })
 local savingAll = false
 
 local quick <const> = (Config.Database or {}).QuickSave or {}
@@ -123,14 +124,23 @@ local function buildParameters(xPlayer)
     return parameters, fingerprint
 end
 
----@param xPlayer table
----@param cb? fun(success: boolean)
----@param force? boolean write even when nothing changed since the last save
-function Core.SavePlayer(xPlayer, cb, force)
-    if not xPlayer then
-        return cb and cb(true)
+---Something went from one player to the other: whoever is saved first takes the other one along,
+---so the database never has it with both of them for longer than one write takes.
+---@param playerId number
+---@param otherId number
+function Core.SaveTogether(playerId, otherId)
+    local one, other = ESX.Players[tonumber(playerId)], ESX.Players[tonumber(otherId)]
+
+    if not one or not other or one == other then
+        return
     end
 
+    linked[one] = linked[one] or {}
+    linked[other] = linked[other] or {}
+    linked[one][other], linked[other][one] = true, true
+end
+
+local function savePlayer(xPlayer, cb, force)
     if saving[xPlayer] then
         local waiting = saving[xPlayer]
 
@@ -200,6 +210,37 @@ function Core.SavePlayer(xPlayer, cb, force)
             Core.SavePlayer(xPlayer, waiting[i].cb, waiting[i].force)
         end
     end)
+end
+
+---@param xPlayer table
+---@param cb? fun(success: boolean)
+---@param force? boolean write even when nothing changed since the last save
+function Core.SavePlayer(xPlayer, cb, force)
+    if not xPlayer then
+        return cb and cb(true)
+    end
+
+    local others = not saving[xPlayer] and linked[xPlayer]
+
+    if not others then
+        return savePlayer(xPlayer, cb, force)
+    end
+
+    linked[xPlayer] = nil
+
+    for other in pairs(others) do
+        if linked[other] then
+            linked[other][xPlayer] = nil
+        end
+    end
+
+    savePlayer(xPlayer, cb, force)
+
+    for other in pairs(others) do
+        if isCurrent(other) and dirty[other.source] then
+            Core.SavePlayer(other)
+        end
+    end
 end
 
 ---@param cb? fun(success: boolean)
@@ -339,6 +380,7 @@ exports("SavePlayer", function(playerId, cb)
 end)
 
 exports("SavePlayers", Core.SavePlayers)
+exports("SaveTogether", Core.SaveTogether)
 
 local function saveBeforeShutdown()
     while savingAll do

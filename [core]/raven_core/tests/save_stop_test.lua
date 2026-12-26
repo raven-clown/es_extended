@@ -54,3 +54,71 @@ test("a_save_that_is_still_running_does_not_keep_the_last_one_back", function()
     handlers.onResourceStop("raven_core")
     eq(#sent, 30)
 end)
+
+--@ Quick saves on, every save goes through, time stands where the test puts it
+local function quick()
+    local now, waits = 0, {}
+    handlers, sent, threads = {}, {}, {}
+    load()
+    Config = { Database = { QuickSave = { Enabled = true, Delay = 5 } } }
+    GetGameTimer = function() return now end
+    MySQL.prepare.await = function(_, parameters) sent[#sent + 1] = parameters[9] return 1 end
+    CreateThread = function(fn) waits[#waits + 1] = fn end
+    load_module("raven_core/server/modules/save.lua")
+    local loop = coroutine.create(waits[1])
+    CreateThread = function(fn) fn() end
+    Wait = function() if coroutine.running() == loop then coroutine.yield() end end
+    coroutine.resume(loop)
+    return function(at)
+        now = at
+        assert(coroutine.resume(loop))
+    end
+end
+
+test("two_players_who_moved_something_are_saved_at_the_same_time", function()
+    local pass = quick()
+    for id = 1, 3 do
+        ESX.Players[id] = player(id)
+    end
+    Core.MarkPlayerDirty(1)
+    pass(4000)
+    Core.MarkPlayerDirty(2)
+    Core.MarkPlayerDirty(3)
+    Core.SaveTogether(1, 2)
+    pass(5000)
+    table.sort(sent)
+    eq(table.concat(sent, " "), "char1:1 char1:2")
+    pass(9000)
+    eq(#sent, 3)
+end)
+
+test("a_forced_save_takes_the_other_one_along_and_only_once", function()
+    quick()
+    for id = 1, 3 do
+        ESX.Players[id] = player(id)
+        Core.MarkPlayerDirty(id)
+    end
+    Core.SaveTogether(1, 2)
+    Core.SaveTogether(2, 3)
+    Core.SavePlayer(ESX.Players[3], nil, true)
+    table.sort(sent)
+    eq(table.concat(sent, " "), "char1:1 char1:2 char1:3")
+    Core.SavePlayer(ESX.Players[1], nil, true)
+    eq(#sent, 4)
+end)
+
+test("somebody_who_left_or_was_saved_already_is_not_saved_again", function()
+    quick()
+    ESX.Players[1], ESX.Players[2] = player(1), player(2)
+    Core.SaveTogether(1, 2)
+    Core.SaveTogether(1, 1)
+    Core.SaveTogether(1, 77)
+    Core.SavePlayer(ESX.Players[1], nil, true)
+    eq(#sent, 1)
+    Core.MarkPlayerDirty(1)
+    Core.MarkPlayerDirty(2)
+    Core.SaveTogether(1, 2)
+    ESX.Players[2] = nil
+    Core.SavePlayer(ESX.Players[1], nil, true)
+    eq(#sent, 2)
+end)

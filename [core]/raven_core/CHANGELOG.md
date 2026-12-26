@@ -2,6 +2,15 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.17.0] - 2026-12-26
+
+### Added
+- Export `SaveTogether(playerId, otherId)` for scripts that move something from one player to the other
+- An index on the names of characters, migration `007_name_search.sql`. Searches by name read it instead of every row
+
+### Changed
+- Two players who give each other something are saved at the same time
+
 ## [3.16.0] - 2026-12-26
 
 ### Added

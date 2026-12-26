@@ -125,3 +125,10 @@ function Config.FrameworkAdminCommand(command, run)
         },
     })
 end
+
+--@ Something went from one player to the other, so both are written to the database at the same time. Needs raven_core 3.17.0
+function Config.FrameworkSaveTogether(playerId, otherId)
+    pcall(function()
+        exports.raven_core:SaveTogether(playerId, otherId)
+    end)
+end

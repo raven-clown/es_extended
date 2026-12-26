@@ -18,6 +18,7 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | --- | --- | --- |
 | `isReady` | | `true` once migrations ran and items and jobs are loaded. Check it at start, and listen to `esx:ready` for the moment it turns `true` |
 | `SavePlayer` | `playerId, cb?` | Forced save of one player |
+| `SaveTogether` | `playerId, otherId` | Call it after something went from one player to the other: whoever is saved first takes the other one along |
 | `SavePlayers` | `cb?, force?` | Save everyone in batches of 25 every 50 ms |
 | `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
 | `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |

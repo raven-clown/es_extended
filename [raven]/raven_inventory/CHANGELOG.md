@@ -2,6 +2,13 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.18.1] - 2026-12-26
+
+### Changed
+- Both players of a search or a robbery are saved at the same time after something moved, with raven_core 3.17.0
+
+In a `config/functions/config.framework.server.lua` you already changed: copy `Config.FrameworkSaveTogether`
+
 ## [1.18.0] - 2026-12-26
 
 A config from before works as it is, only players in handcuffs are missing then. For all of it copy `duty` and `council` of `Config.Search`, `jobs` and `offDuty` of `Config.Rob`, the text `search_duty`, `Config.Hooks.IsCuffed`, `CanBeRobbed` and `OnRob` from `config.functions.server.lua`, and the new `config.framework.server.lua`.

@@ -217,3 +217,26 @@ test("somebody_in_handcuffs_searches_robs_and_raises_nothing", function()
     rob()
     eq(told(), { "rob_refused" })
 end)
+
+test("both_are_saved_together_after_a_move_and_not_after_one_that_failed", function()
+    start("police", true)
+    local together, held = {}, { 500, 0 }
+    Config.FrameworkSaveTogether = function(one, other) together[#together + 1] = { one, other } end
+    local plain = Config.FrameworkPlayer
+    Config.FrameworkPlayer = function(id)
+        local player = plain(id)
+        player.money = function() return held[id] end
+        player.removeMoney = function(_, amount) held[id] = held[id] - amount return true end
+        player.addMoney = function(_, amount) held[id] = held[id] + amount return true end
+        return player
+    end
+    held = { 0, 500 }
+    Config.Search.jobs.police.take = true
+    fire(1, "search", 2)
+    fire(1, "searchAction", "take", "accounts", "black_money", 200)
+    eq(held, { 200, 300 })
+    eq(together, { { 1, 2 } })
+    world.time = world.time + 1000
+    fire(1, "searchAction", "take", "accounts", "black_money", 900)
+    eq(#together, 1)
+end)

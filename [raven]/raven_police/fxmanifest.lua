@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_police"
 description "The work of the police: a menu with rights for every job and grade, handcuffs the server keeps, an identity card, a board of cases that is taken, closed and written down, charges with fines and jail, records and warrants, curfews and a countdown for vehicles that have to stop"
 author "raven-clown"
-version "1.2.0"
+version "1.2.1"
 
 dependencies {
     "raven_core",

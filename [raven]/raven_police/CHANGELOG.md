@@ -2,6 +2,13 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-26
+
+### Changed
+- Searching for a person by name is much faster with many characters, with the index of raven_core 3.17.0
+
+In a `config/config.database.lua` you already changed: take the new `Config.DatabaseSearch`
+
 ## [1.2.0] - 2026-12-26
 
 In a config you already changed:
