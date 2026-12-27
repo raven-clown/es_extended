@@ -29,10 +29,13 @@ local function escape(text)
 end
 
 --@ Whether songs can be searched by name
+---@return boolean
 function Config.MusicSearches()
     return GetConvar(KEY, "") ~= ""
 end
 
+---@param query string what the player typed
+---@param most integer how many songs at most
 ---@return table|nil songs { { id, title, artist, seconds }, ... }, string|nil why "full" when the key has no search left today
 function Config.MusicSearch(query, most)
     local body, status = get(("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoSyndicated=true&videoCategoryId=10&maxResults=%d&safeSearch=%s&q=%s&key=%s")
@@ -61,6 +64,7 @@ function Config.MusicSearch(query, most)
 end
 
 --@ A clip that is gone, private or not to be shown on other sites has none
+---@param id string the id of the clip
 ---@return table|nil song { title, artist }, boolean|nil away true when the site did not answer
 function Config.MusicAbout(id)
     local body, status = get("https://www.youtube.com/oembed?format=json&url=" .. escape("https://www.youtube.com/watch?v=" .. id))

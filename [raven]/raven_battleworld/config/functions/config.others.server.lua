@@ -6,6 +6,7 @@ local WAIT_MS <const> = 10000
 --@ A resource that stops never answers what it was asked before that
 ---@param resource string
 ---@param name string of the export
+---@param ... any the values for the %s of the text
 ---@return boolean answered
 ---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
 function Config.Call(resource, name, ...)
@@ -64,6 +65,7 @@ local function brief(gang)
 end
 
 --@ The gangs of a player that can fight
+---@param playerId integer the server id of the player
 ---@return table { gangs = { [gang id] = true }, leads = the same of those they lead, citizen = boolean, unknown = true when raven_gangsystem can not say it right now }
 function Config.Gang.of(playerId)
     local out = { gangs = {}, leads = {}, citizen = true }
@@ -101,18 +103,21 @@ function Config.Gang.all()
     return out
 end
 
+---@param gangId integer the id of the gang
 ---@return table|nil
 function Config.Gang.info(gangId)
     local answered, gang = call(GANGS, "getInfo", gangId)
     return answered and type(gang) == "table" and kinds()[gang.type] and brief(gang) or nil
 end
 
+---@param gangId integer the id of the gang
 ---@return integer[] server ids of the members who are here
 function Config.Gang.online(gangId)
     local answered, list = call(GANGS, "getOnline", gangId)
     return answered and type(list) == "table" and list or {}
 end
 
+---@param gangId integer the id of the gang
 ---@return string[] identifiers of all members
 function Config.Gang.members(gangId)
     local answered, list = call(GANGS, "getMembers", gangId)
@@ -143,6 +148,12 @@ local function counted(amount, given)
 end
 
 --@ Rank points, below 0 takes them away. The same ref again counts once
+---@param gangId integer the id of the gang
+---@param amount integer how much
+---@param group string what kind of points, for the history of the gang
+---@param reason string what the history says
+---@param ref string the same one never counts twice
+---@param by string|nil the name of who did it
 ---@return boolean|nil done nil when nobody knows, then it is tried again
 ---@return string|nil why nothing was counted
 ---@return integer|nil by how many were counted, only as many can be taken as there are
@@ -159,6 +170,13 @@ end
 
 --@ The same for somebody without a gang
 ---@param identifier string
+---@param amount integer how much
+---@param group string what kind of points, for the history
+---@param reason string what the history says
+---@param ref string the same one never counts twice
+---@return boolean|nil done nil when nobody knows, then it is tried again
+---@return string|nil why nothing was counted
+---@return integer|nil by how many were counted
 function Config.Gang.citizenPoints(identifier, amount, group, reason, ref)
     if not installed(GANGS) then
         return true, "no_gang", 0
@@ -171,6 +189,8 @@ function Config.Gang.citizenPoints(identifier, amount, group, reason, ref)
 end
 
 --@ The story two gangs have right now
+---@param a integer the id of the one gang
+---@param b integer the id of the other gang
 ---@return table|nil { id, name, a, b, scoreA, scoreB }
 function Config.Gang.story(a, b)
     local answered, list = call(GANGS, "getStories", a)
@@ -184,7 +204,12 @@ function Config.Gang.story(a, b)
 end
 
 --@ Points of a story. The same ref again counts once
+---@param storyId integer the id from Gang.story
 ---@param given table<integer, integer> { [gang id] = points }
+---@param ref string the same one never counts twice
+---@param name string who gave them, for the history
+---@return boolean|nil done nil when nobody knows, then it is tried again
+---@return string|nil why nothing was counted
 function Config.Gang.score(storyId, given, ref, name)
     if not installed(GANGS) then
         return true
@@ -197,7 +222,10 @@ function Config.Gang.score(storyId, given, ref, name)
 end
 
 --@ Points of a story put right, also when it is over. The same ref again counts once
+---@param storyId integer the id from Gang.story
 ---@param more table<integer, integer> { [gang id] = points more or less }
+---@param ref string the same one never counts twice
+---@param name string who did it, for the history
 ---@return boolean|nil done, string|nil why nothing was changed
 function Config.Gang.rescore(storyId, more, ref, name)
     if not installed(GANGS) then
@@ -231,7 +259,10 @@ function Config.Medic.here()
 end
 
 --@ What the screen of somebody who is down shows during a match
+---@param playerId integer the server id of the player
 ---@param mode table see README of raven_ambulance, or nil to take it away
+---@return boolean answered false without raven_ambulance
+---@return any what raven_ambulance answered
 function Config.Medic.mode(playerId, mode)
     if mode then
         return call(AMBULANCE, "setMode", playerId, mode)
@@ -240,7 +271,10 @@ function Config.Medic.mode(playerId, mode)
 end
 
 --@ Gets somebody up. Without raven_ambulance their own game does it
+---@param playerId integer the server id of the player
+---@param health integer|nil how much health they get up with
 ---@param at table|nil { x, y, z, h }
+---@param by integer|nil the server id of who helped
 ---@return boolean asked
 function Config.Medic.revive(playerId, health, at, by)
     Config.FrameworkExempt(playerId, 5000, "vitals")
@@ -261,6 +295,8 @@ end
 Config.Hold = {}
 
 --@ Nobody carries or is carried during a match
+---@param playerId integer the server id of the player
+---@param on boolean true forbids it
 function Config.Hold.forbid(playerId, on)
     call("raven_hold", "forbid", playerId, on)
 end
@@ -268,6 +304,8 @@ end
 Config.Bag = {}
 
 --@ Nobody is robbed during a match
+---@param playerId integer the server id of the player
+---@param on boolean true forbids it
 function Config.Bag.forbid(playerId, on)
     call("raven_inventory", "forbidRob", playerId, on)
 end
@@ -279,11 +317,13 @@ function Config.Vault.here()
     return GetResourceState("raven_vault") == "started"
 end
 
+---@param playerId integer the server id of the player
 ---@param key string the name of the vault in raven_vault
 function Config.Vault.open(playerId, key)
     call("raven_vault", "openVault", playerId, key)
 end
 
+---@param playerId integer the server id of the player
 function Config.Vault.close(playerId)
     call("raven_vault", "closeVault", playerId)
 end

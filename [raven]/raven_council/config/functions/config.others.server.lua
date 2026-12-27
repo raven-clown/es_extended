@@ -17,12 +17,14 @@ end
 --@ raven_hold: nobody carries somebody with community service away, and they carry nobody
 Config.Carry = { resource = "raven_hold" }
 
+---@param playerId integer the server id of the player
 ---@param on boolean
 function Config.Carry.forbid(playerId, on)
     ask(Config.Carry.resource, "forbid", playerId, on)
 end
 
 --@ Whether the player is down. Without raven_ambulance the health the server sees decides
+---@param playerId integer the server id of the player
 ---@return boolean
 function Config.IsDown(playerId)
     local down = ask("raven_ambulance", "isDown", playerId)
@@ -31,6 +33,7 @@ function Config.IsDown(playerId)
 end
 
 --@ True while something else holds the player at another place. They are not brought back until that is over
+---@param playerId integer the server id of the player
 ---@return boolean
 function Config.IsHeld(playerId)
     return ask("raven_police", "isJailed", playerId) == true

@@ -14,11 +14,15 @@ local function read(xPlayer)
         grade = xPlayer.job and xPlayer.job.grade,
     }
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
 
     --@ How much of it the player has. A weapon is 1 or 0
+    ---@param kind string "item", "account" or "weapon"
+    ---@param name string its name
+    ---@return integer how much, a weapon is 1 or 0
     function self.count(kind, name)
         if kind == "weapon" then
             return xPlayer.hasWeapon(name) and 1 or 0
@@ -36,6 +40,8 @@ local function read(xPlayer)
         return xPlayer.getWeight(), xPlayer.getMaxWeight()
     end
 
+    ---@param thing table { kind, name, count }
+    ---@param reason string what the log says
     ---@return boolean taken, table|nil weapon What give needs to hand the same weapon back
     function self.take(thing, reason)
         if thing.kind == "account" then
@@ -52,8 +58,11 @@ local function read(xPlayer)
         return xPlayer.removeInventoryItem(thing.name, thing.count, reason) == true
     end
 
+    ---@param thing table { kind, name, count }
+    ---@param reason string what the log says
     ---@param held table|nil The weapon as take returned it
     ---@param force boolean|nil Ignores weight and limits. Only for what was taken a moment ago
+    ---@return boolean
     function self.give(thing, reason, held, force)
         if thing.kind == "account" then
             return xPlayer.addAccountMoney(thing.name, thing.count, reason) == true
@@ -87,17 +96,26 @@ local LOOK <const> = { "source", "identifier", "job" }
 
 --@ The player as raven_stealjobs reads them, or nil without a character. look = true is enough to see who it is and in which
 --@ job, the functions above do not work then
+---@param playerId integer the server id of the player
+---@param look boolean|nil true is enough to see who it is and in which job
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId, look)
     local xPlayer = ESX.GetPlayerFromId(playerId, look and LOOK or TRADE)
     return xPlayer and read(xPlayer) or nil
 end
 
 --@ True when the player meets the require field of a job, for example { groups = { vip = true }, duty = true }
+---@param playerId integer the server id of the player
+---@param require table the rule, for example { jobs = { police = 0 } }
+---@return boolean true when the player meets it
 function Config.FrameworkAllowed(playerId, require)
     return (exports.raven_core:meetsRequirement(playerId, require)) == true
 end
 
 --@ The ids of the players in these jobs, only those on duty with duty = true
+---@param jobs string[] the names of the jobs
+---@param duty boolean true for only those on duty
+---@return integer[] the server ids
 function Config.FrameworkPolice(jobs, duty)
     local out = {}
     for _, name in ipairs(jobs) do
@@ -112,16 +130,21 @@ function Config.FrameworkPolice(jobs, duty)
 end
 
 --@ True once the items are loaded. Later the events in itemsChanged of config.events.lua tell
+---@return boolean true once the items are loaded
 function Config.FrameworkReady()
     return exports.raven_core:isReady() == true
 end
 
 --@ Every item as { [name] = { label, weight, limit } }
+---@return table|nil { [name] = anything }, nil while they are still loading
 function Config.FrameworkItems()
     return ESX.GetItems()
 end
 
 --@ True when the framework knows an account or a weapon. Used to check the config on start
+---@param kind string "account" or "weapon"
+---@param name string its name
+---@return boolean true when there is one
 function Config.FrameworkKnows(kind, name)
     if kind == "account" then
         for _, account in ipairs(ESX.GetConfig("Accounts") or {}) do
@@ -137,17 +160,28 @@ end
 local notice = RavenNotice.new(Config.Locale)
 
 --@ A text of config.locale.lua as the number that is sent instead of it
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
+---@return any the number of the text with its values, for the client
 function Config.FrameworkMessage(key, kind, ...)
     return notice.pack(key, kind, ...)
 end
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_stealjobs:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
+---@param actor integer|string|nil who did it: a server id, an identifier or nil for a script
 function Config.FrameworkLog(title, message, actor)
     local category = Config.LogCategory
     local how = Config.Logs and Config.Logs[title]
@@ -173,6 +207,9 @@ end
 
 --@ Tells the anti-cheat of the core that somebody wanted to steal from far away. What happens then is set there in Actions as "stealjobs".
 --@ Return false when nobody was told, the console then has a line about it
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
+---@return boolean false when nobody was told
 function Config.FrameworkFlag(playerId, detail)
     if GetResourceState("raven_core") ~= "started" then
         return false

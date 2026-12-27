@@ -2,6 +2,11 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.13.0] - 2026-12-27
+
+### Changed
+- raven_lib starts without raven_core. Only the storage library asks the core, and the resources that use it name the core themselves. raven_notify, raven_minigames and raven_playersname run on a server without raven_core this way
+
 ## [1.12.0] - 2026-12-24
 
 ### Added

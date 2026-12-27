@@ -6,6 +6,7 @@ local WAIT_MS <const> = 10000
 --@ A resource that stops never answers what it was asked before that
 ---@param resource string
 ---@param name string of the export
+---@param ... any the values for the %s of the text
 ---@return boolean answered
 ---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
 function Config.Call(resource, name, ...)
@@ -36,6 +37,7 @@ end
 Config.Bank = {}
 
 --@ What is in an account, nil when there is none, when it is not known, or when the bank does not let this player see it
+---@param playerId integer the server id of the player
 ---@param account string "job:police"
 ---@return integer|nil
 function Config.Bank.balance(playerId, account)
@@ -48,6 +50,7 @@ function Config.Bank.balance(playerId, account)
 end
 
 --@ Opens the bank for the player, where money is put in and taken out
+---@param playerId integer the server id of the player
 ---@return boolean opened
 function Config.Bank.open(playerId)
     local answered, ok = Config.Call("raven_banking", "open", playerId)
@@ -72,6 +75,7 @@ function Config.Bank.has(account)
 end
 
 --@ What is in an account, no matter who asks
+---@param account string the account: "money", "bank" or "black_money"
 ---@return integer|nil nil when it is not known
 function Config.Bank.money(account)
     local answered, money = Config.Call("raven_banking", "getBalance", account)
@@ -80,6 +84,11 @@ end
 
 --@ Pays a member out of the account, also while they are away. ref is always the same for the same line: the bank pays it once, no matter how
 --@ often it is asked, but it only remembers it for 30 days
+---@param account string the name of the account of the agency
+---@param identifier string the identifier of the character
+---@param amount integer how much
+---@param ref string always the same for the same line
+---@param note string what the history says
 ---@return string "paid", "short" when the account does not have it, "gone" when there is nobody to pay, "used" when the bank has paid something else
 ---   with this ref, or "wait": ask again with the same ref
 ---@return string|nil why
@@ -103,6 +112,8 @@ local warned = {}
 
 --@ What the members did in a time, see README for what comes back
 ---@param work table { resource, export } from config.agencies.lua
+---@param from integer the first moment, seconds since 1970
+---@param to integer the last moment, seconds since 1970
 ---@return table[]|nil nil when nobody knows right now, then nothing is paid until it is known
 function Config.Work(work, from, to)
     if GetResourceState(work.resource) == "missing" then

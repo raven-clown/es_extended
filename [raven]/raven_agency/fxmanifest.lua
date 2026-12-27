@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_agency"
 description "The jobs people work for together: duty and its hours counted by the server, members out of the real job, invitations that are answered, ranks, pay out of the account of the agency, and a history of all of it"
 author "raven-clown"
-version "1.1.0"
+version "1.1.1"
 
 dependencies {
     "raven_core",

@@ -39,6 +39,8 @@ Config.CityParts = {
     gang = {
         running = started("raven_gangsystem"),
         --@ id of a gang opens the logs around it, they have the link gang:<id>
+        ---@param who table { identifier, src }
+        ---@return table { now = gang[], past = gang[] }, the fields are in gangOf above
         read = function(who)
             local found, out = known(exports.raven_gangsystem:getPast(who.identifier)), { now = {}, past = {} }
             for i, gang in ipairs(found.now) do
@@ -52,10 +54,12 @@ Config.CityParts = {
     },
     --@ The changes of a job come from the logs and need no script
     job = {
+        ---@return boolean false hides the part
         running = function()
             return true
         end,
         --@ The job they have in the game right now, nil for the saved one
+        ---@param who table { identifier, src = the server id while they are in the game }
         ---@return table|nil { job, grade }
         now = function(who)
             if not who.src or GetResourceState(CORE) ~= "started" then
@@ -65,19 +69,27 @@ Config.CityParts = {
             return player and player.job and { job = player.job.name, grade = player.job.grade } or nil
         end,
         --@ Seconds on duty between two moments, nil when nobody counts them
+        ---@param who table { identifier, src }
+        ---@param from integer the first moment, seconds since 1970
+        ---@param to integer the last moment, seconds since 1970
+        ---@return integer|nil seconds on duty, nil when nobody counts them
         duty = function(who, from, to)
             return GetResourceState("raven_agency") == "started" and exports.raven_agency:getHours(who.identifier, from, to) or nil
         end,
     },
     phone = {
         running = phoneOpen,
+        ---@param who table { identifier, src }
+        ---@return table { number, calls, seconds, people }, empty for somebody who never had a phone
         read = function(who)
             return phone(exports.raven_phone:getTalk(who.identifier))
         end,
     },
     calls = {
         running = phoneOpen,
+        ---@param who table { identifier, src }
         ---@param options table { before = id of the last call the page has, count }
+        ---@return table[] the newest first: { id, at, state = "out", "in" or "missed", number, name, identifier, seconds, hidden, removed }
         read = function(who, options)
             return phone(exports.raven_phone:getCalls(who.identifier, options))
         end,
@@ -85,10 +97,16 @@ Config.CityParts = {
     messages = {
         running = phoneOpen,
         --@ The chats without a word of what was said
+        ---@param who table { identifier, src }
+        ---@return table[] the last used first: { id, kind, name, number, identifier, people, messages, last }
         list = function(who)
             return phone(exports.raven_phone:getChats(who.identifier))
         end,
         --@ image is shown on the page and has to be on this server, link opens in a tab of its own
+        ---@param who table { identifier, src }
+        ---@param chat string|integer the id of the chat from list
+        ---@param options table { before = id of the last message the page has, count }
+        ---@return table|nil the messages in rows and who is in the chat, nil when it can not be read
         read = function(who, chat, options)
             local out = exports.raven_phone:readChat(who.identifier, chat, options)
             for _, row in ipairs(out and out.rows or {}) do
@@ -104,6 +122,8 @@ Config.CityParts = {
     },
     police = {
         running = started("raven_police"),
+        ---@param who table { identifier, src }
+        ---@return table { times, jailed, fines, owed, left, wanted, records }, the page leaves out what is nil
         read = function(who)
             local record = known(exports.raven_police:getRecord(who.identifier))
             local out = { times = record.times, jailed = record.jailed, fines = record.fines, owed = record.owed, left = record.left, wanted = {}, records = {} }
@@ -117,9 +137,12 @@ Config.CityParts = {
         end,
     },
     money = {
+        ---@return boolean false hides the part
         running = function()
             return GetResourceState("raven_banking") == "started" or GetResourceState("raven_billing") == "started"
         end,
+        ---@param who table { identifier, src }
+        ---@return table { accounts, bills, debt }, the page leaves out what is nil
         read = function(who)
             local out = {}
             if GetResourceState("raven_banking") == "started" then
@@ -141,6 +164,8 @@ Config.CityParts = {
     },
     vehicles = {
         running = started("raven_garage"),
+        ---@param who table { identifier, src }
+        ---@return table { list = { { plate, model, name, type, garage, pound, out, vid, expires, rented }, ... } }
         read = function(who)
             local out = {}
             for i, car in ipairs(exports.raven_garage:getVehicles(who.identifier) or {}) do

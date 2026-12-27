@@ -39,6 +39,7 @@ function Config.GangTakeOver(part)
 end
 
 --@ Calls run() when the gang system is there, and every time it starts again
+---@param run fun() called when the gang system is there
 function Config.GangReady(run)
     AddEventHandler(Config.EventRoute.gangsReady, run)
     local ok, ready = pcall(function()
@@ -51,6 +52,7 @@ end
 
 --@ The gangs of a player: { { id, type, name, tag, color, shape, logo, tier, shop, tickets, on = { shop, welfare, rewards },
 --@ may = { shop, welfare, rewards } }, ... }. shop is the level its tier reaches
+---@param playerId integer the server id of the player
 ---@return table[]|nil gangs nil when nobody can say it now
 function Config.GangsOf(playerId)
     local ok, list = ask("marketGangs", playerId)
@@ -58,7 +60,11 @@ function Config.GangsOf(playerId)
 end
 
 --@ Takes tickets. The same ref never takes twice
+---@param playerId integer the server id of the player
+---@param gangId integer the id of the gang
+---@param price integer the tickets it costs
 ---@param thing table { kind, name, count, ammo, type, label }
+---@param ref string the same one never pays twice
 ---@return boolean|nil paid nil when nobody knows
 ---@return string|nil why A key of config.locale.lua
 function Config.GangPay(playerId, gangId, price, thing, ref)
@@ -75,6 +81,7 @@ function Config.GangPay(playerId, gangId, price, thing, ref)
 end
 
 --@ Gives the tickets of a ref back, once
+---@param ref string the one GangPay got
 ---@return boolean|nil back true when they are back, false when there is nothing to give back or no gang any more, nil when nobody knows
 function Config.GangReturn(ref)
     local ok, back, why = ask("returnTickets", ref)
@@ -87,10 +94,13 @@ function Config.GangReturn(ref)
 end
 
 --@ A new vehicle for the gang
+---be on its way
+---@param playerId integer the server id of the player
+---@param gangId integer the id of the gang
+---@param model string the name of the model
 ---@param opts table { type, garage, plate }
 ---@return boolean|nil done nil when nobody knows, then the garage is asked for the plate
 ---@return string|nil why "buyer" with done when the gang could not have it and the buyer got it. Without one next to nil it can still
----be on its way
 ---@return string|nil plate
 function Config.GangVehicle(playerId, gangId, model, opts)
     local ok, plate, why = ask("giveGangVehicle", playerId, gangId, model, opts)
@@ -104,12 +114,16 @@ function Config.GangVehicle(playerId, gangId, model, opts)
     return true, why, type(plate) == "string" and plate or nil
 end
 
+---@param playerId integer the server id of the player
+---@param gangId integer the id of the gang
 ---@return table|nil welfare { levels, signs, till, days, why, names, store, mine, how }
 function Config.GangWelfare(playerId, gangId)
     local ok, page = ask("getWelfare", playerId, gangId)
     return ok and type(page) == "table" and page or nil
 end
 
+---@param playerId integer the server id of the player
+---@param gangId integer the id of the gang
 ---@return boolean done, string|nil why
 function Config.GangSign(playerId, gangId)
     local ok, done, why = ask("signWelfare", playerId, gangId)
@@ -117,6 +131,11 @@ function Config.GangSign(playerId, gangId)
 end
 
 --@ raven_gangsystem hands it over itself, all of it or nothing
+---@param playerId integer the server id of the player
+---@param gangId integer the id of the gang
+---@param kind string "item", "account" or "weapon"
+---@param name string its name
+---@param count integer how many
 ---@return boolean done, string|nil why
 function Config.GangTake(playerId, gangId, kind, name, count)
     local ok, done, why = ask("takeWelfare", playerId, gangId, kind, name, count)
@@ -134,16 +153,19 @@ function Config.GangTypes()
     return out
 end
 
+---the citizens
+---@param playerId integer the server id of the player
 ---@param gangId integer|nil nil for what the player won without a gang
 ---@return table[]|nil rows { { id, thing, month, board, place, why, at, till }, ... }. month is 202611, board a type of gangs or "*" for
----the citizens
 function Config.GangRewards(playerId, gangId)
     local ok, list = ask("getRewards", playerId, gangId)
     return ok and type(list) == "table" and type(list.rows) == "table" and list.rows or nil
 end
 
 --@ raven_gangsystem hands it over itself. What does not fit stays
+---@param playerId integer the server id of the player
 ---@param gangId integer|nil nil for what the player won without a gang
+---@param id integer the number of the reward
 ---@return boolean done, string|nil why
 function Config.GangReward(playerId, gangId, id)
     local ok, done, why = ask("takeReward", playerId, gangId, id)
@@ -152,6 +174,7 @@ end
 
 --@ Calls run(gangId, playerId) when something changed: the tickets, the welfare or the rewards of a gang, or without a gang the rewards of
 --@ one player
+---@param run fun(gangId: integer|nil, playerId: integer|nil)
 function Config.GangWatch(run)
     AddEventHandler(Config.EventRoute.market, function(gangId, _, playerId)
         run(tonumber(gangId), tonumber(playerId))

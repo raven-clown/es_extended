@@ -3,6 +3,8 @@ local ESX = exports.raven_core:getSharedObject()
 --@ Where the server finds a player's name, group and job. Change this file to use another framework
 
 --@ { name, group, job, grade, onDuty }, nil while the player has no character
+---@param playerId integer the server id of the player
+---@return table|nil { name, group, job, grade, onDuty }, nil without a character
 function Config.FrameworkPerson(playerId)
     if GetResourceState("raven_core") ~= "started" then
         return nil
@@ -21,17 +23,24 @@ function Config.FrameworkPerson(playerId)
     }
 end
 
+---@param playerId integer the server id of the player
+---@param name string the name of the item
 ---@return boolean
 function Config.FrameworkHasItem(playerId, name)
     return (tonumber(exports.raven_core:getItemCount(playerId, name)) or 0) > 0
 end
 
 --@ run(playerId) when a player uses the item
+---@param name string the name of the item
+---@param run fun(playerId: integer) called when a player uses it
 function Config.FrameworkUsable(name, run)
     ESX.RegisterUsableItem(name, run)
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
+---@param actor integer|string|nil who did it: a server id, an identifier or nil for a script
 function Config.FrameworkLog(title, message, actor)
     local category = Config.LogCategory
     local how = Config.Logs and Config.Logs[title]

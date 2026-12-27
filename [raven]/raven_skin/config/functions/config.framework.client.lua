@@ -1,11 +1,14 @@
 --@ What the client reads from the framework and from other resources. All of it is only for showing, the server decides on its own
 local ESX = exports.raven_core:getSharedObject()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
 
 --@ { name, grade, onDuty } of the character. job is what a job event sent, when there is one
+---@param job table|nil the job an event sent, nil to ask for it
+---@return table|nil { name, grade }
 function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
@@ -31,11 +34,14 @@ function Config.FrameworkEditing()
 end
 
 --@ What a player reads for an item, the name when there is no label
+---@param name string the name of the item
+---@return string the label, or the name when there is no such item
 function Config.FrameworkItemLabel(name)
     local ok, label = pcall(exports.raven_core.GetItemInfo, exports.raven_core, name)
     return ok and label or name
 end
 
+---@param name string the name of the item
 ---@return integer
 function Config.FrameworkItemCount(name)
     for _, item in pairs(ESX.GetPlayerData().inventory or {}) do
@@ -47,12 +53,14 @@ function Config.FrameworkItemCount(name)
 end
 
 --@ The level of a rank. nil when the client can not know it, then a shop for this rank is shown and the server decides
+---@param name string the name of the rank
 ---@return integer|nil
 function Config.FrameworkRank(name)
     return nil
 end
 
 --@ The gangs of the player: { { id, tag }, ... }
+---@return table[] { id, tag }, empty without a gang
 function Config.FrameworkGangs()
     if GetResourceState("raven_gangsystem") ~= "started" then
         return {}

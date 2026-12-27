@@ -2,11 +2,13 @@ local ESX = exports.raven_core:getSharedObject()
 local MENU <const> = "poses"
 local OWN <const> = GetCurrentResourceName()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
 
 --@ Opens the menu "default" of the framework, whichever resource provides it
+---@param title string the heading of the menu
 ---@param elements table[] { label, value }
 ---@param pick fun(value: any)
 ---@return boolean opened false when no resource provides it

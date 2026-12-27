@@ -2,6 +2,12 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.4] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [1.2.3] - 2026-12-26
 
 ### Added

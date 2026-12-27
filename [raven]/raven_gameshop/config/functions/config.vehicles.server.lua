@@ -16,6 +16,10 @@ end
 local Systems = {}
 
 --@ Whoever owns a vehicle in raven_garage has its key in raven_keys
+---@param player table the player as Config.FrameworkPlayer reads them
+---@param thing table { name, label, vehicle = { type, garage, letters, days, props } }
+---@return boolean given
+---@return string|nil plate
 function Systems.raven_garage(player, thing)
     local set = thing.vehicle
     local plate = exports.raven_garage:newPlate(set.letters or Config.VehiclePlate)
@@ -25,6 +29,10 @@ function Systems.raven_garage(player, thing)
     return done == true, plate
 end
 
+---@param player table the player as Config.FrameworkPlayer reads them
+---@param thing table { name, label, vehicle = { type, garage, letters, days, props } }
+---@return boolean given
+---@return string|nil plate
 function Systems.owned_vehicles(player, thing)
     local set = thing.vehicle
     local plate = Config.FrameworkPlate(set.letters or Config.VehiclePlate)
@@ -34,6 +42,10 @@ function Systems.owned_vehicles(player, thing)
     return plate ~= nil and Config.DatabaseAddVehicle(player.identifier, plate, json.encode(props(thing, plate)), set.type) == true, plate
 end
 
+---@param player table the player as Config.FrameworkPlayer reads them
+---@param thing table { name, label, vehicle = { type, garage, letters, days, props } }
+---@return boolean given
+---@return string|nil plate
 function Systems.nc_garage(player, thing)
     local done, plate = Systems.owned_vehicles(player, thing)
     if done then
@@ -50,6 +62,8 @@ function Systems.nc_garage(player, thing)
 end
 
 --@ Runs in a thread, waiting for a database is fine
+---@param player table the player as Config.FrameworkPlayer reads them
+---@param thing table { name, label, vehicle = { type, garage, letters, days, props } }
 ---@return boolean given false puts the vehicle to what waits for the player, they can take it later
 ---@return string|nil plate
 function Config.GiveVehicle(player, thing)

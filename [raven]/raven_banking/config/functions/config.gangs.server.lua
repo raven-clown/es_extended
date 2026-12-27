@@ -25,11 +25,13 @@ local function ask(...)
 end
 
 --@ Whether every gang is known by now. Until then nobody gets at an account of a gang, and no gang counts as gone
+---@return boolean
 Config.Hooks.GangsReady = function()
     return ask("isReady") == true
 end
 
 --@ The gangs somebody is in, here or not
+---@param identifier string the identifier of the character
 ---@return integer[]
 Config.Hooks.GangsOf = function(identifier)
     local first, out = ask("getGang", identifier), {}
@@ -49,6 +51,7 @@ end
 
 --@ What a gang is called and who leads it. false says that there is no such gang (any more), and after a while its money goes to the
 --@ last leader. When it can not be said right now it has to be nil, then everything waits
+---@param id integer the id of the gang
 ---@return table|false|nil gang { name, leader = identifier, type }
 Config.Hooks.Gang = function(id)
     local answered, gang = reach("getInfo", id)
@@ -59,6 +62,8 @@ Config.Hooks.Gang = function(id)
 end
 
 --@ What a member may do with the account of their gang. It is asked for every request
+---@param identifier string the identifier of the character
+---@param id integer the id of the gang
 ---@return table|false|nil may { see, put, out, manage, bill, rank = 1 is the leader, type }, false for somebody who is not in it and
 ---@   nil when it can not be said right now
 Config.Hooks.GangMay = function(identifier, id)
@@ -89,6 +94,7 @@ Config.Hooks.GangMay = function(identifier, id)
 end
 
 --@ The ids of the members who are on the server
+---@param id integer the id of the gang
 ---@return integer[]
 Config.Hooks.GangOnline = function(id)
     return ask("getOnline", id) or {}
@@ -97,6 +103,7 @@ end
 --@ raven_banking gives you functions to call: member(id, identifier, playerId) when somebody joined, left or got another rank,
 --@ changed(id) when the name or the rights of a gang changed, disbanded(id, leader) when it can still come back, restored(id),
 --@ removed(id) when it is gone for good, and ready() once the functions above can answer. They only tell it to look again
+---@param on table the functions to call: member, changed, disbanded, restored, removed and so on
 Config.Hooks.WatchGangs = function(on)
     for _, name in ipairs({ "joined", "left", "rankChanged" }) do
         AddEventHandler(("%s:%s"):format(RESOURCE, name), function(gang, identifier, playerId)

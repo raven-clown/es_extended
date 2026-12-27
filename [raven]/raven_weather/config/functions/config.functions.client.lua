@@ -15,6 +15,9 @@ end
 
 --@ Shows a message to this player. Change it to use your own notification resource
 --@ kind is "success", "error" or "info", code is the key of the text in config.locale.lua
+---@param text string what it says
+---@param kind string "success", "error" or "info"
+---@param code string|nil the key in config.locale.lua
 function Config.Notify(text, kind, code)
     if GetResourceState("es_extended") == "started" or GetResourceState("raven_core") == "started" then
         TriggerEvent("esx:showNotification", text, kind)

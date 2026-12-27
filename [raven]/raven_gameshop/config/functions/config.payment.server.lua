@@ -77,10 +77,17 @@ local SLIPOK <const> = {
 --@ slip shows it, proxy = the same for a phone number, names = { ... } of who got it, sender = who sent it, bank = theirs,
 --@ matched = true when the service knows that the account is yours, used = true when it saw the slip before }
 Config.SlipServices = {
+    ---@return nil
+    ---@return string "review", the staff decides
     manual = function()
         return nil, "review"
     end,
 
+    ---@param channel table the way to pay from the config
+    ---@param proof table { payload = the text of the QR code } or { url = a link to a picture }
+    ---@return table|nil what is on the slip, nil when it is not good
+    ---@return string|nil why, a key of config.locale.lua or "review"
+    ---@return any for the log
     easyslip = function(channel, proof)
         local wallet = channel.kind == "wallet"
         local status, body = ask("https://api.easyslip.com/v2/verify/" .. (wallet and "truewallet" or "bank"), { Authorization = "Bearer " .. GetConvar("raven_shop_slip_key", "") },
@@ -106,6 +113,11 @@ Config.SlipServices = {
         }
     end,
 
+    ---@param channel table the way to pay from the config
+    ---@param proof table { payload = the text of the QR code } or { url = a link to a picture }
+    ---@return table|nil what is on the slip, nil when it is not good
+    ---@return string|nil why, a key of config.locale.lua or "review"
+    ---@return any for the log
     slipok = function(channel, proof)
         if channel.kind == "wallet" then
             return nil, "review"

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_council"
 description "The council of the city: a menu with everything it needs, and community service on a beach where the server picks every spot, keeps the time and counts, also after a restart"
 author "raven-clown"
-version "1.0.0"
+version "1.0.1"
 
 dependencies {
     "raven_core",

@@ -1,7 +1,11 @@
 --@ Somebody in the call turned their microphone off or on. id is their server id, talking is false when the call is over
+---@param id integer the server id of the player
+---@param quiet boolean true turns them off
+---@param talking boolean false when the call is over
 function Config.VoiceQuiet(id, quiet, talking)
     if quiet then
-        return MumbleSetVolumeOverrideByServerId(id, 0.0)
+        MumbleSetVolumeOverrideByServerId(id, 0.0)
+        return
     end
     local player = GetPlayerFromServerId(id)
     local near = player ~= -1 and #(GetEntityCoords(GetPlayerPed(player)) - GetEntityCoords(PlayerPedId())) < 4.0
@@ -29,6 +33,8 @@ function Config.VoiceUnmute(ids)
 end
 
 --@ The voice of somebody comes out of a phone on speaker nearby. volume goes from 0 to 1, nil puts everything back
+---@param id integer the server id of the player
+---@param volume number|nil 0.0 to 1.0, nil puts everything back
 function Config.VoiceHear(id, volume)
     local player = GetPlayerFromServerId(id)
     local near = player ~= -1 and #(GetEntityCoords(GetPlayerPed(player)) - GetEntityCoords(PlayerPedId())) < 4.0

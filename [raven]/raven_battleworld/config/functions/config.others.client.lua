@@ -33,6 +33,7 @@ end
 
 --@ Where the pictures of weapons are: <path>/<NAME>.<extension>. The page turns them into white shapes, and draws its own one when there
 --@ is no picture. "" always takes the drawn ones
+---@return string the folder, "" for the drawn ones
 function Config.Bag.pictures()
     if GetResourceState("raven_inventory") == "missing" then
         return ""

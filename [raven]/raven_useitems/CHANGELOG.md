@@ -2,6 +2,12 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.1] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [2.6.0] - 2026-12-27
 
 In a config you already changed, copy `card_reskin` from the new `config.items.lua` and `Config.Hooks.Reskin` from the new `config.functions.server.lua`. The effect `reskin` in `config.functions.client.lua` is gone. When another script makes your characters, open it in `Config.Hooks.Reskin`

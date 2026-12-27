@@ -1,11 +1,14 @@
 --@ What the client reads from the framework. All of it is only for showing, the server decides on its own
 local ESX = exports.raven_core:getSharedObject()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
 
 --@ { name, grade, onDuty } of the character. job is what a job event sent, when there is one
+---@param job table|nil the job a job event sent
+---@return table|nil { name, grade, onDuty }
 function Config.FrameworkJob(job)
     return job or (ESX.GetPlayerData() or {}).job
 end
@@ -29,11 +32,15 @@ function Config.FrameworkMenu(kind, name, data, submit)
     end)
 end
 
+---@param kind string the kind of menu, for example "default"
+---@param name string its name
 ---@return boolean
 function Config.FrameworkMenuOpen(kind, name)
     return ESX.UI.Menu.IsOpen(kind, GetCurrentResourceName(), name)
 end
 
+---@param kind string the kind of menu, for example "default"
+---@param name string its name
 function Config.FrameworkMenuClose(kind, name)
     ESX.UI.Menu.Close(kind, GetCurrentResourceName(), name)
 end

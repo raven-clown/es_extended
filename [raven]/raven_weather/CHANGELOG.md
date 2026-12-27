@@ -2,6 +2,14 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-27
+
+### Added
+- On a server without raven_core the console says at the start which version runs, what was loaded and whether a newer version is out, next to a small raven. Several scripts share one report. `Config.StartReport` in `config/config.general.lua` turns the raven, the question for updates or all of it off
+
+### Changed
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back
+
 ## [1.6.1] - 2026-12-26
 
 ### Fixed

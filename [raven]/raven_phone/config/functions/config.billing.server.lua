@@ -70,6 +70,7 @@ end
 
 --@ What a player has to pay or to answer, the newest first, or with closed what is over
 --@ An open one with nothing owed is one the bank still works on
+---@param playerId integer the server id of the player
 ---@param closed table|nil { count, before = number of the last one the phone has }
 ---@return table[]|nil bills { { id, kind = "fine", "invoice", "admin" or "script", state = "asked", "open", "paid", "cancelled", "declined" or "cancelling",
 ---@   amount, owed, left = seconds until it is taken by itself, created, closed, label, issuer, reasons = { { label, amount }, ... }, note, player }, ... }
@@ -90,6 +91,7 @@ function Config.BillingBills(playerId, closed)
 end
 
 --@ One bill, also of somebody who is not here
+---@param id integer the number of the bill
 ---@return table|nil bill
 function Config.BillingBill(id)
     local ok, bill = maybe(function(billing)
@@ -99,6 +101,7 @@ function Config.BillingBill(id)
 end
 
 --@ Where this player can pay from: "money" is cash, "bank" the main account, everything else the number of an account
+---@param playerId integer the server id of the player
 ---@return table[] sources { { id, name, balance }, ... } name and balance only when they are known
 function Config.BillingSources(playerId)
     if not Config.BillingInfo().choose then
@@ -117,8 +120,11 @@ function Config.BillingSources(playerId)
     return out
 end
 
+---@param playerId integer the server id of the player
 ---@param bill integer|nil nil pays all of them
 ---@param amount integer|nil nil pays what is left
+---@param from string the number of the account it leaves
+---@param ref string the same one never counts twice
 ---@return boolean ok, integer|string paid Or why not
 function Config.BillingPay(playerId, bill, amount, from, ref)
     return sure(function(billing)
@@ -127,6 +133,11 @@ function Config.BillingPay(playerId, bill, amount, from, ref)
 end
 
 --@ Somebody else pays. When the bill is cancelled later their money goes back to them
+---@param playerId integer the server id of the player
+---@param bill integer the number of the bill
+---@param amount integer how much
+---@param from string the number of the account it leaves
+---@param ref string the same one never counts twice
 ---@return boolean ok, integer|string paid Or why not
 function Config.BillingPayFor(playerId, bill, amount, from, ref)
     return sure(function(billing)
@@ -135,6 +146,9 @@ function Config.BillingPayFor(playerId, bill, amount, from, ref)
 end
 
 --@ Yes or no to an invoice
+---@param playerId integer the server id of the player
+---@param bill integer the number of the bill
+---@param yes boolean
 ---@return boolean ok, any why
 function Config.BillingAnswer(playerId, bill, yes)
     return sure(function(billing)
@@ -144,6 +158,7 @@ end
 
 --@ run(what, bill, amount) with "new", "paid", "cancelled" or "overdue", amount is what was paid just now. It answers true when the phone tells the player, then raven_billing does not.
 --@ It must not wait
+---@param run fun(what: string, bill: table, amount: integer|nil): boolean|nil
 function Config.BillingWatch(run)
     for event, what in pairs({ created = "new", paid = "paid", cancelled = "cancelled", overdue = "overdue" }) do
         AddEventHandler("raven_billing:" .. event, function(bill, amount)

@@ -3,6 +3,9 @@ Config.Hooks = Config.Hooks or {}
 --@ Every message raven_council shows. kind is "success", "error" or "info", code is the key of the text in config.locale.lua
 --@ (nil for a text of your own), so one message can be handled on its own: if code == "you_got" then ... end
 --@ Example with another notification script: exports.my_notify:Show(text, kind)
+---@param text string what it says
+---@param kind string "success", "error" or "info"
+---@param code string|nil the key in config.locale.lua, nil for a text of your own
 Config.Hooks.Notify = function(text, kind, code)
     local list = Config.Notify or {}
     local look = code and list[code]
@@ -16,6 +19,7 @@ Config.Hooks.Notify = function(text, kind, code)
 end
 
 --@ The text during community service, and taking it away. It is only called when the text is another one
+---@param text string what the player reads
 Config.Hooks.ShowText = function(text)
     if GetResourceState("raven_notify") == "started" then
         exports.raven_notify:prompt({ text = text })
@@ -34,6 +38,8 @@ end
 
 --@ The bar for one task. options = { label, duration = ms, anim = Config.Work.anim, stopped = function that says it is over }
 --@ Waits until it is over and answers true, or false when the player stopped it. The server keeps its own time
+---@param options table { label, duration, anim, stopped = a function that says it is over }
+---@return boolean true when it ran to the end, false when the player stopped it
 Config.Hooks.Progress = function(options)
     if GetResourceState("raven_notify") == "started" then
         return exports.raven_notify:progress({
@@ -58,11 +64,15 @@ Config.Hooks.StopProgress = function()
 end
 
 --@ Return false to keep the menu of the council closed, and a text or a key of config.locale.lua to say why
+---@return boolean|nil false keeps the menu closed
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpenMenu = function()
     return true
 end
 
 --@ Community service began, goes on after joining, or another number is left. Example: hiding the radar, closing a phone
+---@param left integer the tasks that are left, 0 when it is over
+---@param total integer the tasks there were
 Config.Hooks.OnService = function(left, total)
 end
 

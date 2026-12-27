@@ -2,6 +2,12 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [1.3.0] - 2026-12-27
 
 ### Added

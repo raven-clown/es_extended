@@ -25,9 +25,11 @@ Config.Lines = {
 --@ What raven_police lends the council: list answers { { id, label }, ... } with what this player may do right now, run does it
 Config.Lent = {
     resource = "raven_police",
+    ---@return table[] the actions of raven_police
     list = function()
         return exports.raven_police:getActions()
     end,
+    ---@param id string the id of the action from list
     run = function(id)
         exports.raven_police:act(id)
     end,

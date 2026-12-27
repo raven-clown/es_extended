@@ -2,12 +2,17 @@ Config.Hooks = Config.Hooks or {}
 
 --@ Messages of raven_phone while the phone is put away. kind is "success", "error" or "info", code is the key of the text in
 --@ config.locale.lua
+---@param text string what it says
+---@param kind string "success", "error" or "info"
+---@param code string|nil the key in config.locale.lua, nil for a text of your own
 Config.Hooks.Notify = function(text, kind, code)
     TriggerEvent(Config.EventRoute.notify, text, kind)
 end
 
 --@ Before the phone opens. Return false to stop it, and a text or a key of config.locale.lua to say why. Rules that must hold go
 --@ into config.functions.server.lua, a player can change this file
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function()
     return true
 end
@@ -44,6 +49,8 @@ Config.Hooks.Weather = function()
 end
 
 --@ What a place on the map is called, for a place somebody sent
+---@param x number
+---@param y number
 ---@return string
 Config.Hooks.PlaceName = function(x, y)
     local street = GetStreetNameFromHashKey(GetStreetNameAtCoord(x, y, 30.0))
@@ -55,6 +62,7 @@ Config.Hooks.PlaceName = function(x, y)
 end
 
 --@ How long one minute in the city is, in ms. The clock on the phone runs with it between two looks at the game
+---@return integer in milliseconds
 Config.Hooks.MinuteLength = function()
     local ms = GetMillisecondsPerGameMinute()
     return ms and ms > 0 and ms or 2000

@@ -18,6 +18,8 @@ local folder = (Config.Pictures.folder or "pictures"):gsub("[^%w_%-]", "")
 local STORE <const> = GetConvar("raven_phone_store", "")
 
 if STORE == "" then
+    ---@param file string the name of the file
+    ---@param data string what is in it
     ---@return boolean saved
     function Config.StorageSave(file, data)
         --@ The game answers with true or with 1
@@ -25,12 +27,14 @@ if STORE == "" then
         return saved == true or saved == 1
     end
 
+    ---@param file string the name of the file
     ---@return string|nil data, boolean missing true: it is certain that there is no such file
     function Config.StorageRead(file)
         local data = LoadResourceFile(RESOURCE, folder .. "/" .. file)
         return data, data == nil
     end
 
+    ---@param file string the name of the file
     ---@return boolean gone
     function Config.StorageRemove(file)
         return os.remove(("%s/%s/%s"):format(GetResourcePath(RESOURCE), folder, file)) == true or LoadResourceFile(RESOURCE, folder .. "/" .. file) == nil
@@ -82,6 +86,8 @@ local function ask(method, file, data)
     return got.status, got.body
 end
 
+---@param file string the name of the file
+---@param data string what is in it
 ---@return boolean saved
 function Config.StorageSave(file, data)
     local status = ask("PUT", file, data)
@@ -92,12 +98,14 @@ function Config.StorageSave(file, data)
     return true
 end
 
+---@param file string the name of the file
 ---@return string|nil data, boolean missing true: it is certain that there is no such file. A store that does not answer is not certain
 function Config.StorageRead(file)
     local status, body = ask("GET", file)
     return status == 200 and body or nil, status == 404
 end
 
+---@param file string the name of the file
 ---@return boolean gone Asked again later when it is not
 function Config.StorageRemove(file)
     local status = ask("DELETE", file)

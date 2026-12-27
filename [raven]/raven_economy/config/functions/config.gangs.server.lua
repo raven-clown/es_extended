@@ -65,6 +65,7 @@ local function ticketsUsed()
 end
 
 --@ Asked when a shop opens and again for every trade
+---@param playerId integer the server id of the player
 ---@return table|false|nil gang { id, name, tickets, may }, may is true for somebody who can hand in for this gang. false for a
 --- player without a gang, nil when there are no tickets here: offers with tickets are hidden and refused then
 Config.Hooks.TicketGang = function(playerId)
@@ -136,6 +137,8 @@ local function added(gangId, before, now)
     return now - before
 end
 
+---@param gangId integer the id of the gang
+---@param count integer how many
 ---@param playerName string For the history of the gang
 ---@param reason string For the history of the gang
 ---@return integer added How many of count were added, not what the gang has now. Fewer than count undoes the trade
@@ -157,6 +160,10 @@ Config.Hooks.GiveTickets = function(gangId, count, playerName, reason)
 end
 
 --@ Takes back what GiveTickets added when the trade does not go through
+---@param gangId integer the id of the gang
+---@param count integer how many
+---@param playerName string for the history of the gang
+---@param reason string for the history of the gang
 ---@return integer removed
 Config.Hooks.TakeTickets = function(gangId, count, playerName, reason)
     return inTime("removeTickets", gangId, count, reason, playerName) and count or 0

@@ -23,6 +23,7 @@ local function ask(name, ...)
     end
 end
 
+---@param gangId integer the id of the gang
 ---@return integer|nil balance nil when there is no account, or no bank
 function Config.BankBalance(gangId)
     if GetResourceState(RESOURCE) ~= "started" then
@@ -33,6 +34,9 @@ function Config.BankBalance(gangId)
 end
 
 --@ The same ref never takes twice, also after a restart. It is asked again with it when nobody knows whether the money left
+---@param gangId integer the id of the gang
+---@param amount integer how much
+---@param note string what the history of the bank says
 ---@param ref string
 ---@return boolean paid, string|nil why "no_money" or "no_bank" with false. "later" with true: the gang keeps its change for now, and
 --- this is called again until the answer is certain

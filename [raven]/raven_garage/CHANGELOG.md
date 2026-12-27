@@ -2,6 +2,12 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.5.1] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [3.5.0] - 2026-12-26
 
 In a config you already changed impounding works as before. To have it only on duty, copy `duty` of `Config.Impound` from `config.general.lua`, the text `off_duty` from `config.locale.lua` and the new `config.framework.server.lua`.

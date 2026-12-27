@@ -1,15 +1,19 @@
 --@ What the client reads from the framework. All of it is only for showing, the server decides on its own
 local ESX = exports.raven_core:getSharedObject()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
 
 --@ { name, grade, onDuty } of the character. job is what a job event sent, when there is one
+---@param job table|nil the job a job event sent
+---@return table|nil { name, grade, onDuty }
 function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
 
+---@param item string the name of the item
 ---@return integer
 function Config.FrameworkCount(item)
     for _, entry in pairs(ESX.GetPlayerData().inventory or {}) do
@@ -21,6 +25,8 @@ function Config.FrameworkCount(item)
 end
 
 --@ What a player reads for an item. The name when there is no label
+---@param name string the name of the item
+---@return string the label, or the name when there is no such item
 function Config.FrameworkItemLabel(name)
     if type(name) ~= "string" then
         return tostring(name)
@@ -71,10 +77,13 @@ function Config.FrameworkMenu(name, data, submit)
     return true
 end
 
+---@param name string its name
+---@return boolean
 function Config.FrameworkMenuOpen(name)
     return ESX.UI.Menu.IsOpen("default", GetCurrentResourceName(), name)
 end
 
+---@param name string its name
 function Config.FrameworkMenuClose(name)
     ESX.UI.Menu.Close("default", GetCurrentResourceName(), name)
 end

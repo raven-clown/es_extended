@@ -4,6 +4,7 @@ local WAIT_MS <const> = 10000
 
 ---@param resource string
 ---@param name string of the export
+---@param ... any the values for the %s of the text
 ---@return boolean answered
 ---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
 function Config.Call(resource, name, ...)

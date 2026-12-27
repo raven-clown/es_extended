@@ -1,8 +1,10 @@
 local ESX = exports.raven_core:getSharedObject()
 
 --@ Registers a net event with the checks of raven_core: how often, how much, a loaded character
+---@param name string the name of the event
 ---@param rate table { burst, refill }
 ---@param payload table { args, string }
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 function Config.FrameworkEvent(name, rate, payload, run)
     local ok, why = exports.raven_core:secureEvent(name, { rate = rate, payload = payload, alive = not Config.WhileDead }, run)
     if not ok then
@@ -10,15 +12,19 @@ function Config.FrameworkEvent(name, rate, payload, run)
     end
 end
 
+---@param playerId integer the server id of the player
 ---@return string|nil identifier nil without a character
 function Config.FrameworkIdentifier(playerId)
     return exports.raven_core:getIdentifier(playerId)
 end
 
+---@param playerId integer the server id of the player
+---@return string|nil the name of the character, nil without one
 function Config.FrameworkName(playerId)
     return exports.raven_core:getName(playerId)
 end
 
+---@param playerId integer the server id of the player
 ---@return string|nil sex "m" or "f"
 function Config.FrameworkSex(playerId)
     local xPlayer = ESX.GetPlayerFromId(playerId)
@@ -32,6 +38,7 @@ function Config.FrameworkPlayers()
     return ESX.GetExtendedPlayers(nil, nil, true) or {}
 end
 
+---@param playerId integer the server id of the player
 ---@return string|nil name, integer grade, boolean duty
 function Config.FrameworkJob(playerId)
     local job = exports.raven_core:getJob(playerId)
@@ -39,6 +46,7 @@ function Config.FrameworkJob(playerId)
 end
 
 --@ { [job] = { label, grades = { [grade] = label } } } for the list of the council
+---@return table { [job] = { label, grades = { [grade] = label } } }
 function Config.FrameworkJobs()
     local out = {}
     for name, job in pairs(ESX.GetJobs() or {}) do
@@ -51,6 +59,10 @@ function Config.FrameworkJobs()
     return out
 end
 
+---@param playerId integer the server id of the player
+---@param name string the name of the job
+---@param grade integer the grade of the job
+---@return boolean false when there is no such job or player
 function Config.FrameworkSetJob(playerId, name, grade)
     local xPlayer = ESX.GetPlayerFromId(playerId)
     if not xPlayer or not ESX.DoesJobExist(name, grade) then
@@ -60,15 +72,22 @@ function Config.FrameworkSetJob(playerId, name, grade)
     return true
 end
 
+---@param playerId integer the server id of the player
+---@return boolean
 function Config.FrameworkIsAdmin(playerId)
     return exports.raven_core:isAdmin(playerId) == true
 end
 
 --@ The require table of a type without sex: jobs, groups, ranks, items, meta
+---@param playerId integer the server id of the player
+---@param require table { jobs, groups, ranks, items, meta }
+---@return boolean
 function Config.FrameworkFits(playerId, require)
     return exports.raven_core:meetsRequirement(playerId, require) == true
 end
 
+---@param playerId integer the server id of the player
+---@param account string the account: "money", "bank" or "black_money"
 ---@return number
 function Config.FrameworkMoney(playerId, account)
     local xPlayer = ESX.GetPlayerFromId(playerId)
@@ -76,6 +95,10 @@ function Config.FrameworkMoney(playerId, account)
     return held and tonumber(held.money) or 0
 end
 
+---@param playerId integer the server id of the player
+---@param account string the account: "money", "bank" or "black_money"
+---@param amount integer how much
+---@param reason string what the log says
 ---@return boolean paid false when there is not enough
 function Config.FrameworkPay(playerId, account, amount, reason)
     local xPlayer = ESX.GetPlayerFromId(playerId)
@@ -87,6 +110,10 @@ function Config.FrameworkPay(playerId, account, amount, reason)
     return true
 end
 
+---@param playerId integer the server id of the player
+---@param account string the account: "money", "bank" or "black_money"
+---@param amount integer how much
+---@param reason string what the log says
 function Config.FrameworkRefund(playerId, account, amount, reason)
     local xPlayer = ESX.GetPlayerFromId(playerId)
     if xPlayer then
@@ -100,6 +127,10 @@ local function carrier(playerId)
     return xPlayer and not xPlayer.dropping and xPlayer or nil
 end
 
+---@param playerId integer the server id of the player
+---@param item string the name of the item
+---@param count integer how many
+---@param reason string what the log says
 ---@return integer added
 function Config.FrameworkGive(playerId, item, count, reason)
     local xPlayer = carrier(playerId)
@@ -111,6 +142,10 @@ function Config.FrameworkGive(playerId, item, count, reason)
     return math.max(0, (exports.raven_core:getItemCount(playerId, item) or before) - before)
 end
 
+---@param playerId integer the server id of the player
+---@param item string the name of the item
+---@param count integer how many
+---@param reason string what the log says
 ---@return integer taken As many as there were, count at most
 function Config.FrameworkTake(playerId, item, count, reason)
     local xPlayer = carrier(playerId)
@@ -123,6 +158,7 @@ function Config.FrameworkTake(playerId, item, count, reason)
     return 0
 end
 
+---@param playerId integer the server id of the player
 ---@param items string[]
 ---@return table<string, integer> counts
 function Config.FrameworkCounts(playerId, items)
@@ -130,6 +166,7 @@ function Config.FrameworkCounts(playerId, items)
 end
 
 --@ True once the items of the server are loaded
+---@return boolean true once the items are loaded
 function Config.FrameworkReady()
     return exports.raven_core:isReady() == true
 end
@@ -150,7 +187,9 @@ function Config.FrameworkUnknown(things)
     return out
 end
 
+---@param playerId integer the server id of the player
 ---@param thing table { kind, name, ammo }
+---@param count integer how many
 ---@return string|nil why Not now
 function Config.FrameworkHolds(playerId, thing, count)
     local xPlayer = carrier(playerId)
@@ -165,7 +204,10 @@ function Config.FrameworkHolds(playerId, thing, count)
 end
 
 --@ All of it or nothing
+---@param playerId integer the server id of the player
 ---@param thing table { kind, name, ammo }
+---@param count integer how many
+---@param reason string what the log says
 ---@return boolean done
 function Config.FrameworkHand(playerId, thing, count, reason)
     local xPlayer = carrier(playerId)
@@ -191,12 +233,18 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_gangsystem:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
 ---@param kind string A key of Config.Logs
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor string|nil An identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs
@@ -228,6 +276,8 @@ function Config.FrameworkLog(kind, title, message, actor, fields, data)
 end
 
 --@ Tells the anti-cheat of the core. It is only a log there until Actions names "gangsystem"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 ---@return boolean told false puts a line in the console instead, also with a raven_core before 3.11.0
 function Config.FrameworkFlag(playerId, detail)
     local ok, taken = pcall(function()
@@ -237,6 +287,8 @@ function Config.FrameworkFlag(playerId, detail)
 end
 
 --@ Whether another resource runs, for rights that belong to one
+---@param resource string the name of the resource
+---@return boolean
 function Config.FrameworkRuns(resource)
     return GetResourceState(resource) == "started"
 end
