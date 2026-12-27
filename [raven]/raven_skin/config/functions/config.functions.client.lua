@@ -51,10 +51,10 @@ Config.Hooks.Bought = function(shop, parts)
 end
 
 --@ Before a new character is made, for example to bring it to a room of its own. What it does here is up to you, raven_skin only
---@ holds the character where it stands
-Config.Hooks.Creating = function()
+--@ holds the character where it stands. again is true for a character that was finished before, for example with a reskin card
+Config.Hooks.Creating = function(again)
 end
 
---@ The new character is finished
-Config.Hooks.Created = function()
+--@ The character is finished
+Config.Hooks.Created = function(again)
 end

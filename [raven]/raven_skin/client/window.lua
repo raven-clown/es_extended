@@ -195,7 +195,7 @@ end
 
 --@ Opening and closing
 
----@param raw table what the server sent: { skin, money, locks, closet, staff }
+---@param raw table what the server sent: { skin, money, locks, closet, staff, again }
 function Window.show(shop, raw)
     local features, look = Window.book.features, Config.Look or {}
     local view = features.view or {}
@@ -206,7 +206,10 @@ function Window.show(shop, raw)
     local parts, names = partsOf(shop)
     local side = look.side == "left" and "left" or "right"
     local light = view.light and math.max(0, math.min(10, tonumber(Config.View.light) or 0)) or 0
-    open = { shop = shop, names = names, side = side, skin = skin, light = light }
+    open = { shop = shop, names = names, side = side, skin = skin, light = light, again = raw[6] == true }
+    if Config.FrameworkMakeRoom then
+        Config.FrameworkMakeRoom()
+    end
     Stage.start({ focus = parts[1] and parts[1].focus, light = light, people = view.people and Config.View.hide ~= false })
     --@ The numbers of pieces belong to the ped the server knows
     Config.FrameworkPreview(skin)
@@ -454,7 +457,7 @@ on("frame", function(data, cb)
 end)
 
 on("buy", function(data, cb)
-    local shop, changes = open.shop, readChanges(data.changes)
+    local shop, again, changes = open.shop, open.again, readChanges(data.changes)
     local before = {}
     for key, value in pairs(open.skin) do
         before[key] = value
@@ -462,7 +465,7 @@ on("buy", function(data, cb)
     ask(function(result)
         if result.ok then
             if shop.name == "creation" then
-                RavenHooks.run("Created")
+                RavenHooks.run("Created", again)
             else
                 local names = {}
                 for _, part in ipairs(Parts.list) do

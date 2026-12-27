@@ -35,9 +35,10 @@ exports("openWardrobe", function(player)
 end)
 
 --@ The character creator, for example after a new character out of your own menu
+---@param again boolean|nil true for a character that was finished before. The hooks and the event tell it to other scripts
 ---@return boolean opened, string|nil why
-exports("openCreation", function(player)
-    return safe(Desk.create, tonumber(player))
+exports("openCreation", function(player, again)
+    return safe(Desk.create, tonumber(player), again)
 end)
 
 --@ The staff menu. Their rights count

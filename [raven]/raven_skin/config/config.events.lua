@@ -25,7 +25,7 @@ Config.EventRoute = {
 }
 
 --@ What raven_skin tells other scripts on the server. changes = { [skin key] = value }, parts = { "torso", ... }:
---@   raven_skin:created     (playerId)
+--@   raven_skin:created     (playerId, again)     again is true when the character was finished before
 --@   raven_skin:bought      (playerId, { shop, parts, changes, price, account })
 --@   raven_skin:worn        (playerId, outfitId)
 --@   raven_skin:slotBought  (playerId, slots)

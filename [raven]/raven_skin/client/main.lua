@@ -180,7 +180,7 @@ local function arrive()
     end
 end
 
-RegisterNetEvent("raven_skin:window", function(index, number, skin, money, locks, closet, staff)
+RegisterNetEvent("raven_skin:window", function(index, number, skin, money, locks, closet, staff, again)
     local shop, wanted = book.shops[index] or SCREENS[index], asked
     asked, current = nil, number
     local creating = shop ~= nil and shop == book.creation
@@ -196,12 +196,12 @@ RegisterNetEvent("raven_skin:window", function(index, number, skin, money, locks
     end
     if creating then
         arrive()
-        RavenHooks.run("Creating")
+        RavenHooks.run("Creating", again == true)
         if current ~= number or not Config.FrameworkEditing() then
             return
         end
     end
-    Window.show(shop, { skin, money, locks, closet, staff })
+    Window.show(shop, { skin, money, locks, closet, staff, again })
 end)
 
 RegisterNetEvent("raven_skin:denied", function()

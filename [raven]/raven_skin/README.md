@@ -134,7 +134,7 @@ On the server. What changes something answers `true`, or `false` and a key of `c
 | --- | --- |
 | `open(player, shop)` | Opens a shop from anywhere. Who may use it still counts |
 | `openWardrobe(player)` | Only the outfits, for houses and clothing racks |
-| `openCreation(player)` | The character creator |
+| `openCreation(player, again)` | The character creator. `again = true` for a character that was finished before, the hooks and `raven_skin:created` pass it on |
 | `openStaff(player, target)` | The staff menu, with the outfit of `target` first. Rights count |
 | `close(player)` | Not the character creator |
 | `isOpen(player)` | The name of the shop, `"wardrobe"`, `"creation"`, `"staff"` or `false` |

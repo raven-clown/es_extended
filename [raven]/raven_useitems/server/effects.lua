@@ -170,8 +170,7 @@ kinds.revive_near = {
 
 kinds.reskin = {
     apply = function(ctx)
-        local ok, answer = pcall(Hooks.Reskin, ctx.src)
-        return ok and answer ~= false
+        return Hooks.Reskin(ctx.src) ~= false
     end,
 }
 

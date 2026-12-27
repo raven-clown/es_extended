@@ -150,6 +150,7 @@ local function boot(change)
     Config.FrameworkItemCount = function() return 0 end
     Config.FrameworkRank = function() return nil end
     Config.FrameworkGangs = function() return {} end
+    Config.FrameworkMakeRoom = function() end
     Config.FrameworkEditing = function() return world.editing end
     Config.FrameworkPreview = function(changes)
         world.tried[#world.tried + 1] = changes
@@ -376,6 +377,49 @@ test("nobody walks away from a creator, and it waits for the world", function()
     world.nui.close()
     world.out.block(true)
     eq({ world.out.close(), world.out.isOpen(), (sent("close")) }, { false, "creation", 0 })
+end)
+
+test("the inventory is closed before a panel takes the mouse, whoever opened it", function()
+    boot()
+    local order = {}
+    Config.FrameworkMakeRoom = function() order[#order + 1] = { "room", world.focus } end
+    world.handlers["raven_skin:window"](-3, 1, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING)
+    eq({ order, world.focus }, { { { "room" } }, true })
+end)
+
+test("the inventory of the config closes, and a stopped or failing one does no harm", function()
+    boot()
+    local closed, state = 0, "started"
+    local before, room = GetResourceState, nil
+    GetResourceState = function(name) return name == "raven_inventory" and state or "missing" end
+    exports = setmetatable({}, { __call = function() end, __index = function(_, name)
+        return ({ raven_core = { getSharedObject = function() return {} end }, raven_inventory = { close = function()
+            closed = closed + 1
+            assert(closed < 2, "boom")
+        end } })[name]
+    end })
+    load_module("raven_skin/config/functions/config.framework.client.lua")
+    room = Config.FrameworkMakeRoom
+    room()
+    room()
+    state = "missing"
+    room()
+    GetResourceState = before
+    eq(closed, 2)
+end)
+
+test("the hooks hear whether the character is new or made again", function()
+    for _, again in ipairs({ false, true }) do
+        boot()
+        local heard = {}
+        Config.Hooks.Creating = function(...) heard[#heard + 1] = { "creating", ... } end
+        Config.Hooks.Created = function(...) heard[#heard + 1] = { "created", ... } end
+        world.handlers["raven_skin:window"](-3, 1, SkinParts.pack({ sex = 0 }), { 0, 0 }, NOTHING, nil, nil, again or nil)
+        world.nui.buy({ changes = {}, way = "cash" })
+        local _, request = sent("do")
+        world.handlers["raven_skin:answer"](request[2], true)
+        eq(heard, { { "creating", again }, { "created", again } })
+    end
 end)
 
 test("a window nobody waits for any more is closed again", function()

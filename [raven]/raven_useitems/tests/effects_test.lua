@@ -183,10 +183,13 @@ test("a_reskin_that_did_not_open_is_a_failed_use", function()
         eq(Effects.apply(ctx), case[2])
     end
     eq(world.sent[1], { "reskin", 1 })
-    --@ A config from before has no such hook
+    --@ A config from before has no such hook, the console has to say so
     Config.Hooks.Reskin = nil
+    local told, before = 0, Console
+    Console = { error = function() told = told + 1 end }
     local _, ctx = Effects.check(player(1), 1, "card_reskin", { effect = { type = "reskin" } })
-    eq(Effects.apply(ctx), false)
+    eq({ Effects.apply(ctx), told }, { false, 1 })
+    Console = before
 end)
 
 test("every_item_of_the_config_has_an_effect_that_exists", function()
