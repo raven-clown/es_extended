@@ -2,6 +2,11 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.21.0] - 2026-12-27
+
+### Added
+- `examples.sql`: the items and jobs that the configs of the raven scripts name, for a server that has none of its own yet. Without them most example shops, boxes and crafting tables stay closed. It is imported by hand and never changes an item, a job or a grade that is there. See [Installation](docs/installation.md#example-items-and-jobs)
+
 ## [3.20.0] - 2026-12-27
 
 The first release of the whole suite, 1.0.0. The suite has a number of its own, every resource keeps its version.

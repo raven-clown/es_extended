@@ -1,6 +1,6 @@
 # Test results
 
-Release 1.0.0. **6,295 tests passed, 0 failed**, in 399 files. The page is written by `node tools/release/tests.js`, the same tests run for every pull request.
+Release 1.0.0. **6,302 tests passed, 0 failed**, in 400 files. The page is written by `node tools/release/tests.js`, the same tests run for every pull request.
 
 ## Checks of the whole repo
 
@@ -28,7 +28,7 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | raven_banking | 1.7.3 | 451 | 42 | 0 |
 | raven_battleworld | 1.3.1 | 329 | 52 | 0 |
 | raven_billing | 1.2.4 | 324 | 26 | 0 |
-| raven_core | 3.20.0 | 655 |  | 0 |
+| raven_core | 3.21.0 | 662 |  | 0 |
 | raven_council | 1.0.1 | 102 |  | 0 |
 | raven_crafting | 1.5.1 | 166 | 22 | 0 |
 | raven_economy | 1.7.1 | 112 | 10 | 0 |
@@ -58,7 +58,7 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | raven_useitems | 2.6.1 | 44 |  | 0 |
 | raven_vault | 2.14.1 | 160 |  | 0 |
 | raven_weather | 1.7.0 | 47 |  | 0 |
-| **All** | | **5,697** | **598** | **0** |
+| **All** | | **5,704** | **598** | **0** |
 
 ## What these tests do not cover
 

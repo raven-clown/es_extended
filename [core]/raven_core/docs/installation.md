@@ -44,7 +44,35 @@ These are the requirements for raven_core.
 
    A few seconds later a table shows what every raven resource loaded, see [Console output](console.md).
 
-5. Add your items to the `items` table and your jobs to `jobs` and `job_grades`, or let your job resources create them.
+5. Add your items to the `items` table and your jobs to `jobs` and `job_grades`, or let your job resources create them. To look around first, take the [example items and jobs](#example-items-and-jobs).
+
+## Example items and jobs
+
+A new database has no items and one job, `unemployed`. The shops, boxes, crafting tables and robberies that come with the raven scripts name items such as `bread` and `lockpick`, so they stay closed, and the console lists what is missing. [`examples.sql`](../examples.sql) adds these items and the jobs `police`, `ambulance`, `council` and `mechanic` with their grades.
+
+1. Start the server once, so the tables are there, and stop it.
+2. Import the file into the database of the server, with HeidiSQL or on the command line:
+
+   ```sh
+   mysql --default-character-set=utf8mb4 -u user -p es_extended < examples.sql
+   ```
+
+3. Start the server again.
+
+Nothing runs the file by itself. An item or a job you have already keeps its label and its weight, a job with grades keeps exactly those, and importing the file twice changes nothing. Every item weighs 0 or 1, change that to what fits your server.
+
+The file only makes the items known. Which of them do something when a player uses them is decided by the scripts: `bread` and `water` work through `config/status.lua`, and `bandage` has a line there that only has to be switched on. `medikit`, `fixkit`, `repairkit` and `lockpick` can be bought, won and crafted, and wait for a script or a line in raven_useitems that uses them.
+
+Weapons are not in the database. A few examples sell some that [`config/weapons.lua`](../config/weapons.lua) does not list, and stay closed until you add them to `Config.Weapons`:
+
+```lua
+{ name = "WEAPON_KNIFE", label = "Knife", components = {} },
+{ name = "WEAPON_NIGHTSTICK", label = "Nightstick", components = {} },
+{ name = "WEAPON_FLASHLIGHT", label = "Flashlight", components = {} },
+{ name = "WEAPON_STUNGUN", label = "Taser", components = {} },
+{ name = "WEAPON_PISTOL", label = "Pistol", components = {}, ammo = { label = "Rounds", hash = `AMMO_PISTOL` } },
+{ name = "WEAPON_COMBATPISTOL", label = "Combat pistol", components = {}, ammo = { label = "Rounds", hash = `AMMO_PISTOL` } },
+```
 
 ## Upgrading from ESX Legacy
 
