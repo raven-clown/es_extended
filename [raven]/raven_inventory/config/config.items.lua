@@ -1,7 +1,17 @@
---@ Category of each item, picks its filter tab and sort position. Anything not listed is "items"
+--@ Category of the items by the first word of their name, so mat_iron and mat_wood are "work". Picks the filter tab and the sort position
+Config.PrefixCategory = {
+    mat = "work",
+    farm = "work",
+    sea = "work",
+    ammo = "combat",
+    drug = "illegal",
+    wear = "fashion",
+}
+
+--@ Category of a single item, comes before the one of its first word. Anything in neither list is "items"
 Config.ItemCategory = {
-    -- bread = "default",
-    -- lockpick = "illegal",
+    tool_lockpick = "illegal",
+    -- food_bread = "default",
 }
 
 --@ Items that show no count (ID cards and similar)
@@ -21,17 +31,17 @@ Config.ItemActions = {
 
 --@ Seconds a drop waits before it happens, the player can cancel during the countdown. Items not listed drop at once
 Config.DropCountdown = {
-    -- lockpick = 120,
+    -- tool_lockpick = 120,
 }
 
 --@ Close the inventory after using these items
 Config.CloseOnUse = {
-    -- phone = true,
+    -- tool_phone = true,
 }
 
 --@ Text under the name when the mouse is over an item
 Config.ItemDescription = {
-    -- bread = "Fills you up a little",
+    -- food_bread = "Fills you up a little",
 }
 
 --@ Rare items get a coloured line and their level in the tooltip

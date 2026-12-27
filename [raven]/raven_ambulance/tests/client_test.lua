@@ -484,7 +484,7 @@ end)
 test("the menu shows what is there, and asks for the nearest who fits", function()
     boot()
     duty()
-    world.items.i_medkit = 6
+    world.items.med_kit = 6
     world.players = { 0, 1, 2 }
     world.peds[2] = { at = vector3(1, 0, 10), health = 150, dead = false }
     world.peds[3] = { at = vector3(2, 0, 10), health = 0, dead = true }
@@ -493,7 +493,7 @@ test("the menu shows what is there, and asks for the nearest who fits", function
     for _, row in ipairs(world.menus.medic_main.data.elements) do
         rows[row.value] = row.right or true
     end
-    eq({ rows.revive, rows.group, rows.carry, rows.bill, rows.saline }, { "The i_medkit 6", "1", nil, nil, "None left" })
+    eq({ rows.revive, rows.group, rows.carry, rows.bill, rows.saline }, { "The med_kit 6", "1", nil, nil, "None left" })
     world.menus.medic_main.pick("revive")
     eq(world.menus.medic_price.data.elements[2], { label = "Outside the city", right = "$2,000", rightStyle = "strong", value = 2 })
     world.menus.medic_price.pick(2)

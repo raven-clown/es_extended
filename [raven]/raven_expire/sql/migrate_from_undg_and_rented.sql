@@ -2,7 +2,8 @@
 -- Run raven_garage/sql/migrate_from_raven_vehicles.sql first, then this file, with both old resources stopped.
 -- Safe to run more than once. The old tables are read only and left as they are.
 --
--- Edit the two name lists below if you changed config.items.lua (items and weapons with an end date).
+-- The names below are the ones the old script used. An item keeps the name it has in your items table, so write the same names
+-- into config.items.lua (card_newplayer is card_new there, card_premium_v2 is card_premium2, fas_booster is card_booster).
 -- Edit 'main' in the rentals step if your default garage has another name (Config.DefaultGarage in raven_garage).
 
 CREATE TABLE IF NOT EXISTS `raven_expire` (

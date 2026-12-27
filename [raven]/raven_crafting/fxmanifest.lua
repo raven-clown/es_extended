@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_crafting"
 description "Crafting tables with several ways to make a thing, chances, boosters, protection and ingredients from vaults"
 author "raven-clown"
-version "1.5.1"
+version "1.5.2"
 
 dependencies {
     "raven_core",

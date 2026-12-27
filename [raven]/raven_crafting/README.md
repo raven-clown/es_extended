@@ -71,13 +71,13 @@ AddTable({
     recipes = {
         {
             gives = { item = "burger" },
-            uses = { { item = "bread" }, { item = "meat", count = 2 } },
+            uses = { { item = "food_bread" }, { item = "meat", count = 2 } },
         },
     },
 })
 ```
 
-An item is `{ item = "bread", count = 2 }`, a weapon `{ weapon = "WEAPON_BAT" }`, money `{ account = "money", count = 500 }`, points of another script `{ custom = "exp", count = 50 }`. A field takes one of them or a list.
+An item is `{ item = "food_bread", count = 2 }`, a weapon `{ weapon = "WEAPON_BAT" }`, money `{ account = "money", count = 500 }`, points of another script `{ custom = "exp", count = 50 }`. A field takes one of them or a list.
 
 ### Fields of a recipe
 

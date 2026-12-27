@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_fashions"
 description "Attached fashion props worn through items, checked by the server"
 author "raven-clown"
-version "2.2.1"
+version "2.2.2"
 
 provide "r5x_fashions"
 

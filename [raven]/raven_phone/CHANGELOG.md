@@ -2,6 +2,11 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `tool_phone` for `phone_pro_max`. Keep your own config when your server has the old names, or rename the items yourself. `sql/raven_phone.sql` adds the new one
+
 ## [1.9.1] - 2026-12-27
 
 ### Changed

@@ -38,7 +38,7 @@ function Config.FrameworkGroup(playerId)
     return exports.raven_core:getGroup(playerId)
 end
 
---@ How many of each item the player has: { phone_pro_max = 1 }
+--@ How many of each item the player has: { tool_phone = 1 }
 ---@param playerId integer the server id of the player
 ---@param names string[] the names of the items
 ---@return table<string, integer>

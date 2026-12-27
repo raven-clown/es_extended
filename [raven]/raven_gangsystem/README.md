@@ -300,7 +300,7 @@ exports.raven_gangsystem:addTickets(gangId, 5, "Zone held")
 `Config.Shop.goods` is what every type sells, `shop` in the file of a type replaces it. Each entry is an item, an account, a weapon or a vehicle with a price in tickets:
 
 ```lua
-{ item = "bandage", count = 10, price = 5 },
+{ item = "med_bandage", count = 10, price = 5 },
 { weapon = "WEAPON_PISTOL", ammo = 50, price = 60, level = 2 },
 { vehicle = "baller2", price = 400, level = 3, to = "both" },
 ```

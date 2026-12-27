@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_inventory"
 description "Inventory UI, hotbar, player search and robbing for raven_core"
 author "raven-clown"
-version "1.18.2"
+version "1.19.0"
 
 dependencies {
     "raven_core",

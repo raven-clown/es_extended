@@ -30,9 +30,9 @@
 --@ color, look like in a set
 
 AddMachine({
-    name = "gachapon",
+    name = "stand_gacha",
     label = "Gachapon",
-    sets = { "gacha_street", "gacha_crown", "gacha_star", "point_shop" },
+    sets = { "gacha_street", "gacha_crown", "gacha_star", "shop_points" },
     points = {
         { coords = vector3(-1206.35, -1561.62, 4.61), radius = 1.5, heading = 35.0 },
     },
@@ -46,9 +46,9 @@ AddMachine({
 })
 
 AddMachine({
-    name = "arcade",
+    name = "stand_slots",
     label = "Slot machine",
-    sets = { "lucky_slots" },
+    sets = { "game_slots" },
     points = {
         { coords = vector3(1116.12, 229.31, -49.84), radius = 1.5 },
     },
@@ -59,9 +59,9 @@ AddMachine({
 })
 
 AddMachine({
-    name = "fortune",
+    name = "stand_fortune",
     label = "Fortune corner",
-    sets = { "fortune_wheel", "fortune_sticks", "coin_toss", "ticket_board" },
+    sets = { "game_wheel", "game_sticks", "game_coin", "game_board" },
     points = {
         { coords = vector3(-1036.42, -2735.78, 20.17), radius = 2.0, heading = 330.0 },
     },
@@ -71,9 +71,9 @@ AddMachine({
 
 --@ Someone who sells for donate points, press the key next to them
 AddMachine({
-    name = "black_dealer",
+    name = "stand_black",
     label = "Black market",
-    sets = { "black_market" },
+    sets = { "shop_black" },
     points = {
         { coords = vector3(-1171.42, -1572.05, 4.66), radius = 1.8, heading = 125.0 },
     },
@@ -84,7 +84,7 @@ AddMachine({
 
 --@ The front of the shop, for a server that wants it at a counter
 AddMachine({
-    name = "shop_counter",
+    name = "stand_counter",
     label = "Game shop",
     store = true,
     points = {
@@ -97,9 +97,9 @@ AddMachine({
 
 --@ Only there for the holidays. The crates and keys of machines.lua open here and nowhere else
 AddMachine({
-    name = "holiday_stand",
+    name = "stand_holiday",
     label = "Holiday stand",
-    sets = { "holiday_crate", "holiday_keys" },
+    sets = { "box_holiday", "shop_keys" },
     points = {
         { coords = vector3(195.17, -933.77, 30.69), radius = 2.0, heading = 145.0 },
     },

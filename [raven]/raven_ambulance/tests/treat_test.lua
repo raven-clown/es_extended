@@ -6,15 +6,15 @@ local function start(change, hooks)
     for _, name in ipairs({ "anna", "ben", "cleo" }) do
         W.character(name, { cash = 5000 })
     end
-    W.character("doc", { job = "ambulance", items = { i_medkit = 3, i_saline = 1 } })
-    W.character("dora", { job = "ambulance", items = { i_medkit = 3 } })
+    W.character("doc", { job = "ambulance", items = { med_kit = 3, med_saline = 1 } })
+    W.character("dora", { job = "ambulance", items = { med_kit = 3 } })
     W.boot(change or function() end)
     W.enter(1, "anna")
     W.enter(11, "doc", 1.0)
 end
 
 local function kits(id)
-    return W.players[id or 11].items.i_medkit
+    return W.players[id or 11].items.med_kit
 end
 
 local function fine()
@@ -46,7 +46,7 @@ end)
 test("a cheater without the job can do nothing, and is reported", function()
     start()
     W.enter(2, "ben", 1.0)
-    W.players[2].items.i_medkit = 5
+    W.players[2].items.med_kit = 5
     W.kill(1)
     for name in pairs(MedicWire.DOES) do
         W.treat(2, name, 1, 1)
@@ -101,11 +101,11 @@ test("without the item nothing starts, and when it goes away meanwhile nothing h
     start()
     W.kill(1)
     W.treat(11, "revive", 1, 1, 3)
-    W.players[11].items.i_medkit = 0
+    W.players[11].items.med_kit = 0
     W.seconds(4)
     eq({ W.isDead(1), W.told(11) }, { true, "no_item" })
     W.treat(11, "revive", 1, 1)
-    eq({ W.isDead(1), W.value(11) }, { true, "i_medkit" })
+    eq({ W.isDead(1), W.value(11) }, { true, "med_kit" })
 end)
 
 test("a price that does not exist is refused and reported", function()
@@ -140,7 +140,7 @@ test("a group revive takes one item for each, the nearest first", function()
     start()
     W.enter(2, "ben", 3.0)
     W.enter(3, "cleo", 5.0)
-    W.players[11].items.i_medkit = 2
+    W.players[11].items.med_kit = 2
     for id = 1, 3 do
         W.kill(id)
     end
@@ -168,11 +168,11 @@ end)
 test("a drip only for who needs it, also while they are down", function()
     start()
     W.treat(11, "saline", 1)
-    eq({ W.told(11), W.players[11].items.i_saline }, { "not_needed", 1 })
+    eq({ W.told(11), W.players[11].items.med_saline }, { "not_needed", 1 })
     W.kill(1)
     W.players[1].status.hunger = 5
     W.treat(11, "saline", 1)
-    eq({ W.players[1].status.hunger, W.isDead(1), W.players[11].items.i_saline }, { 30, true, 0 })
+    eq({ W.players[1].status.hunger, W.isDead(1), W.players[11].items.med_saline }, { 30, true, 0 })
     fine()
 end)
 

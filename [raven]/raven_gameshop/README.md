@@ -65,13 +65,13 @@ ensure raven_gameshop
 
 The tables are made on the first start, or run `sql/raven_gameshop.sql` yourself.
 
-The sets in `config/sets` and the machines in `config/config.machines.lua` are examples. A set with an item your server does not have is turned off, and the console names the item at the start. An item that opens a set has to be in your items as well, `street_case` for example.
+The sets in `config/sets` and the machines in `config/config.machines.lua` are examples. A set with an item your server does not have is turned off, and the console names the item at the start. An item that opens a set has to be in your items as well, `box_street` for example.
 
 ## The shop
 
 `/gameshop` opens it, or a machine with `store = true`. It has no key at first: set `key`, or players choose one in the game settings. `anywhere = false` in `config/config.store.lua` leaves only the machines. The same file has the sections, what is big on the first page and which points stand on the left. A set of another script joins with `store = "boxes"`.
 
-A set with `token = true` needs no item. What a player has of it is kept like points, and `{ box = "surprise_box", count = 3 }` gives some of them in a prize, a price or a package. For a script it is the name `box_surprise_box` in `addPoints`.
+A set with `token = true` needs no item. What a player has of it is kept like points, and `{ box = "lucky", count = 3 }` gives some of them in a prize, a price or a package. For a script it is the name `box_lucky` in `addPoints`.
 
 ## Top up
 
@@ -119,7 +119,7 @@ Try every way with a small amount of your own before players see it.
 Give a package the command for the console of your server:
 
 ```
-shoppackage {id} starter_pack {transaction}
+shoppackage {id} pack_starter {transaction}
 ```
 
 `{id}` is a player id or an identifier, also for somebody who is not here. `{transaction}` is the number of the payment in the web shop, the same one never counts twice. `exports.raven_gameshop:grantPackage` does the same from a script.
@@ -135,7 +135,7 @@ AddSet({
     kind = "random",
     style = "reel",
     prizes = {
-        { item = "bread", count = 3, weight = 60 },
+        { item = "food_bread", count = 3, weight = 60 },
         { account = "money", count = { 1000, 5000 }, weight = 35, rarity = "rare" },
         { vehicle = "sultan", weight = 5, rarity = "legendary", announce = true },
     },
@@ -211,15 +211,15 @@ A `pick` set where every prize has a price. Each prize says how long it is there
 
 ```lua
 AddSet({
-    name = "point_shop",
+    name = "shop_points",
     label = "Point exchange",
     kind = "pick",
     style = "shop",
     item = false,
     rotate = { show = 3, every = "week", on = "mon", at = "06:00" },
     prizes = {
-        { item = "bandage", cost = { points = 20 }, fixed = true },
-        { item = "medikit", cost = { points = 60 }, limit = { count = 3, every = "week" } },
+        { item = "med_bandage", cost = { points = 20 }, fixed = true },
+        { item = "med_kit", cost = { points = 60 }, limit = { count = 3, every = "week" } },
         { item = "trophy", cost = { points = 500 }, open = { after = "2026-12-24", before = "2027-01-03" } },
         { vehicle = "sultan", cost = { points = 2500 }, once = 0 },
         -- more than rotate shows
@@ -238,7 +238,7 @@ AddSet({
 
 ### Only at an event
 
-`atMachine = true` in a set with an item: using the item tells the player where to go, and it only opens at a machine that has the set. With `open` in the machine it is an event, and `ped` or `object` is what stands there. `holiday_crate` with its key and `holiday_stand` are an example. The items `holiday_crate` and `holiday_key` have to be on your server.
+`atMachine = true` in a set with an item: using the item tells the player where to go, and it only opens at a machine that has the set. With `open` in the machine it is an event, and `ped` or `object` is what stands there. `box_holiday` with its key and `stand_holiday` are an example. The items `box_holiday` and `key_holiday` have to be on your server.
 
 ### Guarantee
 
@@ -289,7 +289,7 @@ Machines are in `config/config.machines.lua`, with one set or several as tabs:
 
 ```lua
 AddMachine({
-    name = "gachapon",
+    name = "stand_gacha",
     label = "Gachapon",
     sets = { "gacha_street", "gacha_crown" },
     points = { { coords = vector3(-1206.35, -1561.62, 4.61), radius = 1.5, heading = 35.0 } },
@@ -375,7 +375,7 @@ The page is built from `web` with three (MIT), qrcode-generator (MIT) and jsQR (
 | `/shoporders` | The top ups that wait for the staff |
 | `/shoporders 12 ok` | The money of order 12 is there. `ok 50` when it was 50, `ok 50 015123456789ABC` with the number of the transfer |
 | `/shoporders 12 no` | Refuses it |
-| `/shoppackage 12 starter_pack 8841` | Gives a package that was paid somewhere else, 8841 is the number of the payment |
+| `/shoppackage 12 pack_starter 8841` | Gives a package that was paid somewhere else, 8841 is the number of the payment |
 | `/shopreset crown` | Shows what the server still has of the set |
 | `/shopreset crown all` | Starts its stock, guarantee and limits over for everybody |
 | `/shopreset crown 12` | Starts the guarantee and limits of one player over. An identifier works for a player who is offline |

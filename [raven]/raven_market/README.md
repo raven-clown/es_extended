@@ -92,7 +92,7 @@ AddShop("mechanic", {
         { name = "parts", label = "Parts", icon = "car" },
     },
     goods = {
-        { item = "repairkit", price = 800, category = "tools", max = 10 },
+        { item = "tool_fixkit", price = 800, category = "tools", max = 10 },
         { item = "tyre", count = 4, price = 1200, category = "parts" },
         { weapon = "WEAPON_WRENCH", price = 300, category = "tools", jobs = { mechanic = 2 } },
     },

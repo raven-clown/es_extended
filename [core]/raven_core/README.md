@@ -52,6 +52,7 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
    The core resource is `raven_core`. raven_core answers `exports.es_extended:getSharedObject()` itself. Older scripts that load `@es_extended/` files or declare `dependency 'es_extended'`, including the ESX Legacy menus and notify resources, need the small `[compat]/es_extended` resource. Start it right after `raven_core` and before every other script. The database can keep its `es_extended` name.
 
 3. Start the server. With `Config.Database.AutoMigrate = true` the tables are created on first start.
+4. No items and jobs of your own yet? Import [`examples.sql`](docs/installation.md#example-items-and-jobs), or the example shops and boxes stay closed.
 
 Full steps, upgrading from ESX Legacy and Discord webhook setup are in [Installation](docs/installation.md).
 

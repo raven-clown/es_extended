@@ -22,7 +22,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 - [raven_inventory](../raven_inventory/README.md) for the instant start. Other inventories work through the core's `esx:useItem`, with one more round trip before the animation
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_logs](../raven_logs/README.md) is optional, every use is written to the `useitems` category
-- [raven_skin](../raven_skin/README.md) is optional, `card_reskin` opens its character creator. Without raven_skin the slider menu of the core opens. The card is taken when the creator opens, and comes back when it can not, also when the creator is turned off with `creation = false`
+- [raven_skin](../raven_skin/README.md) is optional, `card_look` opens its character creator. Without raven_skin the slider menu of the core opens. The card is taken when the creator opens, and comes back when it can not, also when the creator is turned off with `creation = false`
 
 ## Install
 

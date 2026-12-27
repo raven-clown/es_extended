@@ -17,7 +17,7 @@
 --@              a ped on every point
 --@ title        text floating over the points: { text = "Shop", distance = 15.0, offset = 0.85, scale = 0.35, font = 4,
 --@              outline = true, idle = { 103, 177, 186 }, active = { 62, 199, 88 } }
---@ require      who may open it, core format: { jobs = { police = 0 }, ranks = { vip = 1 }, items = { vip_card = 1 } }
+--@ require      who may open it, core format: { jobs = { police = 0 }, ranks = { vip = 1 }, items = { card_vip = 1 } }
 --@ hidden       true keeps the shop out of the price guide
 --@ rotation     { pick = 2, reset = "daily", resetAt = "06:00" }, offers with rotate = true take turns, pick at a time
 --@
@@ -42,32 +42,32 @@
 --@ rotate      true puts it in the shop rotation
 
 AddShop({
-    id = "economy",
-    label = "ECONOMY",
-    description = "Seafood buyer. Bring a full set of all five for the set price",
+    id = "buyer_seafood",
+    label = "Seafood buyer",
+    description = "Bring a full set of all five for the set price",
     icon = "fish",
     account = "money",
     points = {
         { coords = vector3(-3022.29, 82.58, 11.62), heading = 141.32, radius = 2.0 },
     },
-    blip = { enable = true, sprite = 622, color = 0, scale = 1.0, name = "ECONOMY" },
+    blip = { enable = true, sprite = 622, color = 0, scale = 1.0, name = "Seafood buyer" },
     object = { model = "dx_seacity_reception", ground = true },
     offers = {
-        { sell = "work_shellfish", price = 25 },
-        { sell = "work_shrimp", price = 25 },
-        { sell = "work_seaweed", price = 25 },
-        { sell = "work_crab", price = 25 },
-        { sell = "work_squid", price = 25 },
+        { sell = "sea_shellfish", price = 25 },
+        { sell = "sea_shrimp", price = 25 },
+        { sell = "sea_seaweed", price = 25 },
+        { sell = "sea_crab", price = 25 },
+        { sell = "sea_squid", price = 25 },
         {
-            id = "seafood_set",
+            id = "set_seafood",
             label = "Seafood set",
             description = "One of each, 400% set bonus",
             give = {
-                { item = "work_shellfish", count = 1 },
-                { item = "work_shrimp", count = 1 },
-                { item = "work_seaweed", count = 1 },
-                { item = "work_crab", count = 1 },
-                { item = "work_squid", count = 1 },
+                { item = "sea_shellfish", count = 1 },
+                { item = "sea_shrimp", count = 1 },
+                { item = "sea_seaweed", count = 1 },
+                { item = "sea_crab", count = 1 },
+                { item = "sea_squid", count = 1 },
             },
             get = {
                 { account = "money", count = 625 },

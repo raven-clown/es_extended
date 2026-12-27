@@ -1,4 +1,4 @@
---@ One job. Copy this file for another one, every .lua file in this folder is loaded. An item is written { item = "bread", count = 2 }
+--@ One job. Copy this file for another one, every .lua file in this folder is loaded. An item is written { item = "food_bread", count = 2 }
 --@ or with count = { 1, 3 } for one to three of it, a weapon { weapon = "WEAPON_PISTOL", ammo = 24 }, money
 --@ { account = "money", count = 500 }. A list takes one of them or several.
 --@
@@ -93,9 +93,9 @@ AddJob({
     effects = { work = "rummage", success = "done" },
     pick = 1,
     gives = {
-        { item = "plastic", count = { 1, 3 }, chance = 60 },
-        { item = "glass", count = { 1, 2 }, chance = 30 },
-        { item = "iron", count = 1, chance = 10 },
+        { item = "mat_plastic", count = { 1, 3 }, chance = 60 },
+        { item = "mat_glass", count = { 1, 2 }, chance = 30 },
+        { item = "mat_iron", count = 1, chance = 10 },
     },
     bonus = {
         { account = "money", count = { 5, 40 }, chance = 15 },

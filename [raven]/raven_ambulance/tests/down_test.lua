@@ -5,7 +5,7 @@ local function start(change, hooks)
     W.hooks = hooks
     W.character("anna", { cash = 5000 })
     W.character("ben", { cash = 5000 })
-    W.character("doc", { job = "ambulance", items = { i_medkit = 3, i_saline = 2 } })
+    W.character("doc", { job = "ambulance", items = { med_kit = 3, med_saline = 2 } })
     W.character("dora", { job = "ambulance" })
     W.character("dan", { job = "ambulance" })
     W.boot(change or function() end)

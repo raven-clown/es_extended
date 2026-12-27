@@ -59,6 +59,8 @@ You need an FXServer with OneSync Infinity, [oxmysql](https://github.com/overext
 
 <p align="center"><img src="docs/media/ui/console.webp" width="860" alt="The start of the server in the console, with the version of every script"></p>
 
+A new database has no items yet, so most example shops stay closed. [`examples.sql`](%5Bcore%5D/raven_core/docs/installation.md#example-items-and-jobs) fills in the items and jobs they need.
+
 Coming from ESX Legacy? Your database stays. [Installation](%5Bcore%5D/raven_core/docs/installation.md#upgrading-from-esx-legacy) goes through it step by step.
 
 ## A look around

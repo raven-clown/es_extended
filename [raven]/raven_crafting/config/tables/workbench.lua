@@ -1,5 +1,5 @@
 --@ One table of the server. Copy this file for another one, every .lua file in this folder is loaded.
---@ An item is written { item = "bread", count = 2 }, a weapon { weapon = "WEAPON_PISTOL", ammo = 24 }, money
+--@ An item is written { item = "food_bread", count = 2 }, a weapon { weapon = "WEAPON_PISTOL", ammo = 24 }, money
 --@ { account = "money", count = 500 }, points of another script { custom = "exp", count = 50 } (see Config.Customs). A list takes
 --@ one of them or several.
 --@
@@ -8,7 +8,7 @@
 --@ label       what players read
 --@ points      { { coords = vector3(...), radius = 1.5, heading = 0.0 } }. No points: only scripts can start it
 --@ recipes     see below
---@ categories  { { name = "tools", label = "Tools", icon = "wrench", recipes = { "lockpick", "WEAPON_BAT" } } }. A recipe is
+--@ categories  { { name = "tools", label = "Tools", icon = "wrench", recipes = { "tool_lockpick", "WEAPON_BAT" } } }. A recipe is
 --@             named by its name or by what it makes, and can be in several
 --@ hide        { all = true, categories = true, recipes = true, locked = true } hides the category All, the categories, the list of
 --@             recipes, or the recipes this player may not craft
@@ -50,7 +50,7 @@
 --@ name         the id of the recipe. Left out it is the name of what it makes
 --@ label, description
 --@ image        a picture of your own: a whole address, or a file in Config.ImagePath. Left out it is the picture of what it makes
---@ gives        what it makes. The first one is the recipe itself, others can have a chance: { item = "scrap", chance = 20 }.
+--@ gives        what it makes. The first one is the recipe itself, others can have a chance: { item = "mat_scrap", chance = 20 }.
 --@              Left out it gives nothing by itself, then it needs send and a label. image is its picture
 --@ send         tells another script: { export = "my_exp:add", args = { 50 } }, { event = "name" } on the server or
 --@              { clientEvent = "name" }. It gets the player (not a clientEvent), args, the craft and the outcome. on = "success" (when left out),
@@ -63,7 +63,7 @@
 --@              false turns that off for the method
 --@ uses         used up every time. It can be left out when the recipe has a limit, or with free = true
 --@ cost         money for every craft: 500, or { account = "bank", count = 500 }
---@ needs        has to be there but stays: { item = "hammer", onFail = "break" }. onSuccess and onFail take it ("break") or turn
+--@ needs        has to be there but stays: { item = "tool_hammer", onFail = "break" }. onSuccess and onFail take it ("break") or turn
 --@              it into something: onSuccess = { weapon = "WEAPON_PISTOL_MK2" }
 --@ chance       1 to 100, 100 when left out. hideChance = true does not tell the player
 --@ boost        the player can add these to raise the chance: { item = "lucky_charm", count = 1, chance = 10, most = 3 }.
@@ -117,40 +117,40 @@ AddTable({
         { source = "raven_vault", vault = "family", label = "Family vault" },
     },
     categories = {
-        { name = "tools", label = "Tools", icon = "wrench", recipes = { "lockpick", "fixkit" } },
-        { name = "medical", label = "Medical", icon = "heart", recipes = { "bandage" } },
+        { name = "tools", label = "Tools", icon = "wrench", recipes = { "tool_lockpick", "tool_fixkit" } },
+        { name = "medical", label = "Medical", icon = "heart", recipes = { "med_bandage" } },
     },
     recipes = {
         {
-            gives = { item = "bandage", count = 2 },
-            uses = { { item = "fabric", count = 3 } },
+            gives = { item = "med_bandage", count = 2 },
+            uses = { { item = "mat_fabric", count = 3 } },
             duration = 2500,
         },
         {
-            gives = { { item = "lockpick" }, { item = "iron", chance = 15 } },
-            uses = { { item = "iron", count = 2 } },
-            needs = { item = "hammer" },
+            gives = { { item = "tool_lockpick" }, { item = "mat_iron", chance = 15 } },
+            uses = { { item = "mat_iron", count = 2 } },
+            needs = { item = "tool_hammer" },
             chance = 80,
             act = "hammer",
             effects = { work = "hammering", failed = { "broken", "facepalm" } },
         },
         {
-            gives = { item = "fixkit" },
+            gives = { item = "tool_fixkit" },
             duration = 6000,
             most = 10,
             methods = {
                 {
                     name = "scrap",
                     label = "From scrap",
-                    uses = { { item = "iron", count = 5 }, { item = "copper", count = 3 } },
+                    uses = { { item = "mat_iron", count = 5 }, { item = "mat_copper", count = 3 } },
                     chance = 60,
-                    boost = { item = "blowtorch", chance = 20, most = 1 },
-                    guarantee = { name = "fixkit", after = 4 },
+                    boost = { item = "tool_blowtorch", chance = 20, most = 1 },
+                    guarantee = { name = "tool_fixkit", after = 4 },
                 },
                 {
                     name = "parts",
                     label = "From new parts",
-                    uses = { { item = "iron", count = 5 }, { item = "copper", count = 3 } },
+                    uses = { { item = "mat_iron", count = 5 }, { item = "mat_copper", count = 3 } },
                     cost = 750,
                 },
             },

@@ -14,7 +14,7 @@ Config.Prizes = {
     each = 3,
 
     --@ What everybody of the side that won gets, and what the best player gets on top. { account = "money", count = 5000 } is money of an
-    --@ account of your framework, { item = "bread", count = 5 } an item. {} gives nothing. Nobody wins a walkover
+    --@ account of your framework, { item = "food_bread", count = 5 } an item. {} gives nothing. Nobody wins a walkover
     winner = {
         { account = "money", count = 5000 },
     },

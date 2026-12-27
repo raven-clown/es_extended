@@ -2,7 +2,7 @@
 --@ everything on it
 Config.Models = {
     {
-        item = "phone_pro_max",
+        item = "tool_phone",
         label = "R18 Pro Max",
         --@ What others see in the hand. A model of your own goes into stream/ of any resource
         prop = "prop_npc_phone_02",

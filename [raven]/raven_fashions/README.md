@@ -59,7 +59,7 @@ The resource `provide`s `r5x_fashions`, so the old client export `exports.r5x_fa
 An item entry:
 
 ```lua
-Config.Items["fas_police_wings"] = {
+Config.Items["wear_police_wings"] = {
     {
         Model = "wing_left",
         Bone = 24818,

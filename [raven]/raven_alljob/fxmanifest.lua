@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_alljob"
 description "Gathering jobs with levels, perks, VIP and level gates and trunk delivery, gathered by hand"
 author "raven-clown"
-version "2.1.4"
+version "2.1.5"
 
 dependencies {
     "raven_core",

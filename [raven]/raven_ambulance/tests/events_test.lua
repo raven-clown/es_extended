@@ -24,7 +24,7 @@ local function start(change, hooks)
     for _, name in ipairs({ "anna", "ben", "cleo" }) do
         W.character(name, { cash = 5000 })
     end
-    W.character("doc", { job = "ambulance", items = { i_medkit = 3 } })
+    W.character("doc", { job = "ambulance", items = { med_kit = 3 } })
     W.boot(change or function() end)
     W.enter(1, "anna")
     W.enter(2, "ben", 40.0)

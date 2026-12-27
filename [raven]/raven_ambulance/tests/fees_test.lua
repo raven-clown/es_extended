@@ -3,7 +3,7 @@ load_module("raven_ambulance/tests/world.lua")
 local function start(cash, state, change)
     W.fresh()
     W.character("anna", { cash = cash or 5000 })
-    W.character("doc", { job = "ambulance", items = { i_medkit = 9 } })
+    W.character("doc", { job = "ambulance", items = { med_kit = 9 } })
     for name, value in pairs(state or {}) do
         W.state[name] = value
     end

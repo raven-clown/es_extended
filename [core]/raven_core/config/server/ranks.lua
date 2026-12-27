@@ -20,7 +20,7 @@ Config.Ranks = {
     --@   days   lifetime in days, left out = permanent. Using it on the same level extends the expiry
     --@   upgrade  true = still usable when the current level is higher (only extends, never lowers the level)
     Items = {
-        -- vip_card_30d = { rank = 'vip', level = 1, days = 30 },
+        -- card_vip_30d = { rank = 'vip', level = 1, days = 30 },
         -- outfit_ticket_gold = { rank = 'outfit_gold', level = 1 },
     },
 

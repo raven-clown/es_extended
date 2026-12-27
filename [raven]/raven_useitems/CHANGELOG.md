@@ -2,6 +2,12 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `tool_fixkit` for `i_repair`, `ammo_shotgun` for `i_ammo_shotgun` and `card_look` for `card_reskin`. Keep your own config when your server has the old names, or rename the items yourself
+- The texts of the progress bar are written like the rest of the suite
+
 ## [2.6.1] - 2026-12-27
 
 ### Changed

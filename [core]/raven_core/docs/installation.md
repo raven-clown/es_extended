@@ -44,7 +44,55 @@ These are the requirements for raven_core.
 
    A few seconds later a table shows what every raven resource loaded, see [Console output](console.md).
 
-5. Add your items to the `items` table and your jobs to `jobs` and `job_grades`, or let your job resources create them.
+5. Add your items to the `items` table and your jobs to `jobs` and `job_grades`, or let your job resources create them. To look around first, take the [example items and jobs](#example-items-and-jobs).
+
+## Example items and jobs
+
+A new database has no items and one job, `unemployed`. The shops, boxes, crafting tables and robberies that come with the raven scripts name items such as `food_bread` and `tool_lockpick`, so they stay closed, and the console lists what is missing. [`examples.sql`](../examples.sql) adds these items and the jobs `police`, `ambulance`, `council` and `mechanic` with their grades.
+
+1. Start the server once, so the tables are there, and stop it.
+2. Import the file into the database of the server, with HeidiSQL or on the command line:
+
+   ```sh
+   mysql --default-character-set=utf8mb4 -u user -p es_extended < examples.sql
+   ```
+
+3. Start the server again.
+
+Nothing runs the file by itself. An item or a job you have already keeps its label and its weight, a job with grades keeps exactly those, and importing the file twice changes nothing. Every item weighs 0 or 1, change that to what fits your server.
+
+The first word of a name says what the thing is, and the example configs keep to it:
+
+| Word | What it is | For example |
+| --- | --- | --- |
+| `food_` | Eat and drink | `food_bread` |
+| `med_` | Treatment | `med_bandage`, `med_kit` |
+| `tool_` | Things to work with | `tool_phone`, `tool_fixkit` |
+| `gear_`, `wear_`, `ammo_` | Equipment, props to wear, rounds | `gear_armor`, `wear_backpack`, `ammo_shotgun` |
+| `mat_` | Material | `mat_iron`, `mat_wood` |
+| `farm_`, `sea_`, `drug_` | What the jobs give | `farm_rice`, `sea_crab`, `drug_coca` |
+| `card_` | For whoever has it, or used once | `card_vip` |
+| `box_` | Opens, with how long it lasts at the end | `box_starter`, `box_vip_7d` |
+| `coin_`, `key_`, `ticket_` | Small things | `coin_exp`, `key_gate`, `ticket_scratch` |
+
+raven_inventory sorts the bag by this word, see `Config.PrefixCategory` in its `config/config.items.lua`. Your own names work as well, write them into the configs instead. A server that started with 1.0.0 finds its names in [Item names](item-names.md).
+
+The file only makes the items known. Which of them do something when a player uses them is decided by the scripts: `food_bread` and `food_water` work through `config/status.lua`, and `med_bandage` has a line there that only has to be switched on. `tool_phone` opens raven_phone, `tool_fixkit` repairs a vehicle, `tool_lockpick` is for the vending machines of raven_stealjobs, and `med_kit` and `med_saline` are for the medics of raven_ambulance.
+
+These do nothing yet when they are used, until a script or a line in raven_useitems does: `med_pain`, `med_aed`, `gear_armor` and `tool_radio` (raven_radiolist asks for a radio when `Config.Item` is set). `card_premium`, `card_premium2`, `card_booster` and `card_unlock` are given and run out, and `coin_exp` comes from the jobs, but what they are good for is up to your own scripts. These need a resource that is not part of this repository, connected in `raven_useitems/config/functions/config.functions.client.lua`: `card_unjail_*`, `wear_costume`, `gear_dive` and `med_bodybag`. The jail cards and the body bag are used up without it, so take them out of the config when you have none.
+
+Weapons are not in the database. A few examples name some that [`config/weapons.lua`](../config/weapons.lua) does not list. A set of raven_gameshop with one of them stays closed, a shop or a crafting table leaves out that one thing, until you add them to `Config.Weapons`:
+
+```lua
+{ name = "WEAPON_KNIFE", label = "Knife", components = {} },
+{ name = "WEAPON_NIGHTSTICK", label = "Nightstick", components = {} },
+{ name = "WEAPON_FLASHLIGHT", label = "Flashlight", components = {} },
+{ name = "WEAPON_STUNGUN", label = "Taser", components = {} },
+{ name = "WEAPON_PISTOL", label = "Pistol", components = {}, ammo = { label = "Rounds", hash = `AMMO_PISTOL` } },
+{ name = "WEAPON_COMBATPISTOL", label = "Combat pistol", components = {}, ammo = { label = "Rounds", hash = `AMMO_PISTOL` } },
+```
+
+`ammo_shotgun` and `ammo_revolver` fill `WEAPON_PUMPSHOTGUN` and `WEAPON_REVOLVER_RT`, which are not in that list either.
 
 ## Upgrading from ESX Legacy
 

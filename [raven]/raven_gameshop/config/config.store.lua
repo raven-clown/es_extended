@@ -20,14 +20,14 @@ Config.Store = {
     purse = { "donate", "points" },
 
     --@ The big pictures on the first page next to the promotions, names of sets
-    featured = { "surprise_box", "black_market", "point_shop" },
+    featured = { "lucky", "shop_black", "shop_points" },
 
     --@ The parts of the shop, each with its sets in this order. icon is a name of the icons in the README. A set can also say
     --@ store = "boxes" itself, that works for the sets of other scripts as well
     sections = {
-        { name = "boxes", label = "Boxes", icon = "gift", sets = { "surprise_box", "gacha_crown", "gacha_star", "gacha_street" } },
-        { name = "luck", label = "Luck", icon = "dice", sets = { "coin_toss", "fortune_wheel", "scratch_ticket" } },
-        { name = "market", label = "Market", icon = "tag", sets = { "black_market", "point_shop" } },
+        { name = "boxes", label = "Boxes", icon = "gift", sets = { "lucky", "gacha_crown", "gacha_star", "gacha_street" } },
+        { name = "luck", label = "Luck", icon = "dice", sets = { "game_coin", "game_wheel", "ticket_scratch" } },
+        { name = "market", label = "Market", icon = "tag", sets = { "shop_black", "shop_points" } },
     },
 }
 

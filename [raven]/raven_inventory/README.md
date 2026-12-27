@@ -62,7 +62,7 @@ Settings live in `config/`, one file per topic. Every setting has a comment abov
 | --- | --- |
 | `config.general.lua` | Open key and command, hotbar, picture folder, give distance, vehicle keys tab, double click, clicks and keys that move things (`MoveClicks`, `MoveKeys`, `StoreAll`), search box, cooldowns, sounds, animations, messages (`Notify`), size and colours (`Look`), logs (`LogName`, `Logs`) |
 | `config.filters.lua` | Filter tabs with their icons, sort order |
-| `config.items.lua` | Item categories, which buttons items get, drop countdowns, items that close the UI on use, descriptions, rarity, entries of your own (`CustomItems`) |
+| `config.items.lua` | Item categories, by the first word of a name (`mat_iron` is work) or for a single item, which buttons items get, drop countdowns, items that close the UI on use, descriptions, rarity, entries of your own (`CustomItems`) |
 | `config.accounts.lua` | Hidden accounts (bank by default), account buttons |
 | `config.weapons.lua` | Weapon categories, weapon buttons, draw and holster animations |
 | `config.search.lua` | Which jobs may search, from which grade, and what they may move |

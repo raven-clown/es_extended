@@ -1623,7 +1623,7 @@ local function start(before)
         time = 100000, handlers = {}, sent = {}, logs = {}, api = {}, threads = {}, console = {}, commands = {}, dead = {}, guarded = {}, texts = {}, usable = {},
         files = {}, web = {}, asked = {}, net = {}, state = {}, reads = 0,
         players = {
-            [1] = { identifier = "char:one", items = { phone_pro_max = 1 }, job = { name = "taxi", grade = 1 } },
+            [1] = { identifier = "char:one", items = { tool_phone = 1 }, job = { name = "taxi", grade = 1 } },
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
@@ -1722,7 +1722,7 @@ end)
 test("many_players_at_once_are_read_in_one_query", function()
     start(function()
         for i = 3, 80 do
-            world.players[i] = { identifier = "char:" .. i, items = { phone_pro_max = 1 } }
+            world.players[i] = { identifier = "char:" .. i, items = { tool_phone = 1 } }
         end
     end)
     eq(world.reads, 1)
@@ -1742,7 +1742,7 @@ end)
 
 test("contacts_are_checked_and_show_the_card_of_the_other", function()
     start()
-    world.players[2].items.phone_pro_max = 1
+    world.players[2].items.tool_phone = 1
     local other = world.api.getNumber(2) or (pass(1000) and nil) or world.api.getNumber(2)
     ask(2, "self", "profile", "Mint", "Taxi driver", false)
     eq(ask(1, "self", "contact", other, "My driver", "", false, 1, false), { "Mint", "Taxi driver", false })
@@ -1915,7 +1915,7 @@ end
 
 test("albums_and_favourites_hold_own_pictures_only", function()
     start()
-    world.players[2].items.phone_pro_max = 1
+    world.players[2].items.tool_phone = 1
     fire(1, "open", true, 1, false, true)
     fire(2, "open", true, 1, false, true)
     local a, b, theirs = shot(1), shot(1), shot(2)
@@ -1964,7 +1964,7 @@ end)
 
 test("the_trash_empties_by_hand_by_time_and_when_it_is_full", function()
     start()
-    world.players[2].items.phone_pro_max = 1
+    world.players[2].items.tool_phone = 1
     fire(1, "open", true, 1, false, true)
     fire(2, "open", true, 1, false, true)
     local a, b = shot(1), shot(1)
@@ -2424,7 +2424,7 @@ test("another_resource_adds_an_app_and_takes_it_along_when_it_stops", function()
     eq(ask(1, "app", "page", "taxi", "rides", 4).title, "Rides")
     eq(seen, { 1, "rides", 4 })
     eq(ask(1, "app", "action", "taxi", "take", 3).say, "take3")
-    world.players[2].items.phone_pro_max = 1
+    world.players[2].items.tool_phone = 1
     eq({ ask(2, "app", "page", "taxi") }, { false, "app_job" })
     eq({ ask(1, "app", "page", "nothing") }, { false, "app_gone" })
     for _, fn in ipairs(world.handlers.onResourceStop) do
@@ -2497,7 +2497,7 @@ end)
 local function town(before)
     start(function()
         for i = 2, 5 do
-            world.players[i] = { identifier = "char:" .. i, items = { phone_pro_max = 1 }, job = { name = "none", grade = 0 } }
+            world.players[i] = { identifier = "char:" .. i, items = { tool_phone = 1 }, job = { name = "none", grade = 0 } }
         end
         if before then
             before()
@@ -3280,7 +3280,7 @@ test("who_leaves_dies_or_loses_the_phone_is_out_of_the_call", function()
         how()
         during(4000)
         eq({ #line(1), world.voice }, { 0, {} })
-        world.dead, world.guarded, world.players[2].items = {}, {}, { phone_pro_max = 1 }
+        world.dead, world.guarded, world.players[2].items = {}, {}, { tool_phone = 1 }
     end
 end)
 
@@ -3893,7 +3893,7 @@ test("a_new_bill_is_told_by_the_phone_or_by_the_bills_and_not_by_both", function
     eq(#pushed(1, "due"), 1)
     world.players[1].items = {}
     eq(world.billing.changed("new", bill), false)
-    world.players[1].items = { phone_pro_max = 1 }
+    world.players[1].items = { tool_phone = 1 }
     Config.Billing.notify.new = false
     eq(world.billing.changed("new", bill), false)
     bill.player = "char:away"

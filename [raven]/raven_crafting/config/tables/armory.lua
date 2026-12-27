@@ -31,7 +31,7 @@ AddTable({
         {
             name = "battleaxe",
             gives = { weapon = "WEAPON_BATTLEAXE" },
-            uses = { { weapon = "WEAPON_BAT" }, { item = "iron", count = 10 } },
+            uses = { { weapon = "WEAPON_BAT" }, { item = "mat_iron", count = 10 } },
             cost = { account = "bank", count = 2500 },
             chance = 70,
             onFail = { weapon = "WEAPON_BAT" },

@@ -2,6 +2,12 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.5] - 2026-12-27
+
+### Changed
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `mat_stone` for `work_stone` and `card_new` for `card_newplayer`. Keep your own config when your server has the old names, or rename the items yourself
+- The job with the soy beans says so. The ids of the jobs are the same as before, the experience of players is kept under them
+
 ## [2.1.4] - 2026-12-27
 
 ### Changed

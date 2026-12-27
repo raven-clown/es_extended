@@ -73,7 +73,7 @@ Config.Topup = {
 --@ price        in your money: 99 or 99.50
 --@ points       how many of Config.Topup.custom
 --@ first        points on top the first time a player buys it
---@ gives        what comes with it, like the prizes of a set but without a chance: { { item = "bread", count = 5 }, { box = "surprise_box", count = 3 } }
+--@ gives        what comes with it, like the prizes of a set but without a chance: { { item = "food_bread", count = 5 }, { box = "lucky", count = 3 } }
 --@ limit        { count = 1, ever = true }, { count = 2, every = "week" }, with per = "server" for everybody together
 --@ open         when it is there: { after = "2026-12-24", before = "2027-01-02" }
 --@ tag          a short word on the card, like "Popular"
@@ -85,22 +85,22 @@ AddPackage({ name = "points_500", label = "Case of points", price = 500, points 
 AddPackage({ name = "points_1000", label = "Vault of points", price = 1000, points = 1200, tag = "Best value" })
 
 AddPackage({
-    name = "starter_pack",
+    name = "pack_starter",
     label = "Starter pack",
     description = "Once for every player",
     price = 59,
     points = 50,
-    gives = { { box = "surprise_box", count = 3 }, { account = "money", count = 10000 } },
+    gives = { { box = "lucky", count = 3 }, { account = "money", count = 10000 } },
     limit = { count = 1, ever = true },
 })
 
 AddPackage({
-    name = "holiday_pack",
+    name = "pack_holiday",
     label = "Holiday pack",
     description = "Only during the holidays",
     price = 199,
     points = 220,
-    gives = { { box = "surprise_box", count = 10 } },
+    gives = { { box = "lucky", count = 10 } },
     limit = { count = 2, every = "week" },
     open = { after = "2026-12-20", before = "2027-01-04" },
     color = "#ffb340",
@@ -117,7 +117,7 @@ AddPackage({
 --@ go           where the banner leads: "topup", the name of a section or of a set
 
 AddPromotion({
-    name = "holidays",
+    name = "sale_holiday",
     label = "Holiday bonus",
     description = "20 percent more points on every top up",
     bonus = 20,
@@ -127,8 +127,8 @@ AddPromotion({
 })
 
 AddPromotion({
-    name = "night_sale",
+    name = "sale_night",
     label = "Black market",
     description = "New offers every week, turn a card to see yours",
-    go = "black_market",
+    go = "shop_black",
 })

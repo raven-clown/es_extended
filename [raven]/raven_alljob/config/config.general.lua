@@ -95,7 +95,7 @@ Config.PointMargin = 4.0
 --@ A job with boost = false ignores them
 Config.Boosters = {
     { item = "card_x2", multiplier = 2 },
-    { item = "card_newplayer", multiplier = 2 },
+    { item = "card_new", multiplier = 2 },
 }
 
 --@ Trunk of the player's own vehicle. When Config.Hooks.CanUseTrunk allows it, gathered items go

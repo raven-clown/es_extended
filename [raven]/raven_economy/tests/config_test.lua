@@ -37,18 +37,18 @@ test("examples_build_when_enabled", function()
     local all, p = Catalog.build(list, { max = 100 })
     eq(p, {})
     eq(#all.list, 6)
-    local missions = all.byId.harbor_missions
+    local missions = all.byId.daily_harbor
     eq(missions.rotation.pick, 2)
     eq(missions.byId.deliver_vip.kind, "mission")
-    eq(all.byId.fence.byId.fence_phone.get[1].name, "black_money")
-    eq(all.byId.fence.byId.fence_phone.reset, "weekly")
-    eq(all.byId.workshop_exchange.byId.steel_parts.max, 10)
+    eq(all.byId.buyer_fence.byId.fence_phone.get[1].name, "black_money")
+    eq(all.byId.buyer_fence.byId.fence_phone.reset, "weekly")
+    eq(all.byId.swap_workshop.byId.make_parts.max, 10)
 end)
 
 test("seafood_set_pays_the_old_400_percent_bonus", function()
-    local set = catalog.byId.economy.byId.seafood_set
+    local set = catalog.byId.buyer_seafood.byId.set_seafood
     local single = 0
-    for _, o in ipairs(catalog.byId.economy.offers) do
+    for _, o in ipairs(catalog.byId.buyer_seafood.offers) do
         if o.kind == "sell" and #o.give == 1 then
             single = single + o.get[1].count
         end
@@ -58,11 +58,11 @@ test("seafood_set_pays_the_old_400_percent_bonus", function()
 end)
 
 test("fish_prices_match_the_old_resource", function()
-    local o = catalog.byId.economy_fish.byId
-    eq(o["sell:work_fish_1:>:money"].get[1].count, 200)
-    eq(o["sell:work_fish_2:>:money"].get[1].count, 50)
-    eq(o["sell:work_fish_3:>:money"].get[1].count, 240)
-    eq(o["sell:work_tree:>:money"].get[1].count, 3000)
+    local o = catalog.byId.buyer_fish.byId
+    eq(o["sell:sea_mackerel:>:money"].get[1].count, 200)
+    eq(o["sell:sea_sardine:>:money"].get[1].count, 50)
+    eq(o["sell:sea_bass:>:money"].get[1].count, 240)
+    eq(o["sell:mat_wood:>:money"].get[1].count, 3000)
 end)
 
 test("every_ui_string_used_by_refusals_exists", function()
