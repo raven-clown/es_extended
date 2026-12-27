@@ -2,6 +2,11 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] - 2026-12-27
+
+### Added
+- Export `getPast` with the gangs somebody is in and those they were in before, for the player page of raven_logs 1.22.0. In a `config/config.database.lua` you already changed take the new `Config.DatabasePast`, without it an old gang has no link to its logs
+
 ## [1.9.2] - 2026-12-26
 
 ### Fixed

@@ -50,6 +50,27 @@ exports("getGang", function(player, kind)
     return member and describe(member, gang) or nil
 end)
 
+--@ The gangs somebody is in and those they were in before, the last one first. Also for somebody who is away. Waits for the database
+---@param limit integer|nil How many old ones, 50 without it
+---@return table|nil { now = { the same as of getGang, ... }, past = { { id, type, name, tag, color, joined, left, why = "left", "kicked", "disbanded" or "removed", by, reason }, ... } }
+exports("getPast", function(player, limit)
+    local identifier = State.find(player)
+    if not identifier then
+        return nil
+    end
+    local out = { now = {}, past = {} }
+    for i, member in ipairs(book:of(identifier)) do
+        out.now[i] = describe(member, book.gangs[member.gang])
+    end
+    for i, old in ipairs(Config.DatabasePast(identifier, math.max(1, math.min(200, math.tointeger(tonumber(limit)) or 50)))) do
+        out.past[i] = {
+            id = old.gang, type = old.type, name = old.name, tag = old.tag, color = old.color, joined = old.joined, left = old.left_at, why = GangDeeds.WHY[old.why],
+            by = old.by_name ~= "" and old.by_name or nil, reason = old.reason ~= "" and old.reason or nil,
+        }
+    end
+    return out
+end)
+
 exports("hasRight", function(player, right)
     local identifier = State.find(player)
     for _, member in ipairs(identifier and book:of(identifier) or {}) do
