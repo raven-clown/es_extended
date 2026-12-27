@@ -71,15 +71,15 @@ The first word of a name says what the thing is, and the example configs keep to
 | `gear_`, `wear_`, `ammo_` | Equipment, props to wear, rounds | `gear_armor`, `wear_backpack`, `ammo_shotgun` |
 | `mat_` | Material | `mat_iron`, `mat_wood` |
 | `farm_`, `sea_`, `drug_` | What the jobs give | `farm_rice`, `sea_crab`, `drug_coca` |
-| `card_` | Works while the player has it, or once | `card_vip` |
+| `card_` | For whoever has it, or used once | `card_vip` |
 | `box_` | Opens, with how long it lasts at the end | `box_starter`, `box_vip_7d` |
 | `coin_`, `key_`, `ticket_` | Small things | `coin_exp`, `key_gate`, `ticket_scratch` |
 
-raven_inventory sorts the bag by this word, see `Config.PrefixCategory` in its `config/config.items.lua`. Your own names work as well, write them into the configs instead.
+raven_inventory sorts the bag by this word, see `Config.PrefixCategory` in its `config/config.items.lua`. Your own names work as well, write them into the configs instead. A server that started with 1.0.0 finds its names in [Item names](item-names.md).
 
 The file only makes the items known. Which of them do something when a player uses them is decided by the scripts: `food_bread` and `food_water` work through `config/status.lua`, and `med_bandage` has a line there that only has to be switched on. `tool_phone` opens raven_phone, `tool_fixkit` repairs a vehicle, `tool_lockpick` is for the vending machines of raven_stealjobs, and `med_kit` and `med_saline` are for the medics of raven_ambulance.
 
-These do nothing yet when they are used, until a script or a line in raven_useitems does: `med_pain`, `med_aed`, `gear_armor` and `tool_radio` (raven_radiolist asks for a radio when `Config.Item` is set). These need a resource that is not part of this repository, connected in `raven_useitems/config/functions/config.functions.client.lua`: `card_unjail_*`, `wear_costume`, `gear_dive` and `med_bodybag`. The jail cards and the body bag are used up without it, so take them out of the config when you have none.
+These do nothing yet when they are used, until a script or a line in raven_useitems does: `med_pain`, `med_aed`, `gear_armor` and `tool_radio` (raven_radiolist asks for a radio when `Config.Item` is set). `card_premium`, `card_premium2`, `card_booster` and `card_unlock` are given and run out, and `coin_exp` comes from the jobs, but what they are good for is up to your own scripts. These need a resource that is not part of this repository, connected in `raven_useitems/config/functions/config.functions.client.lua`: `card_unjail_*`, `wear_costume`, `gear_dive` and `med_bodybag`. The jail cards and the body bag are used up without it, so take them out of the config when you have none.
 
 Weapons are not in the database. A few examples name some that [`config/weapons.lua`](../config/weapons.lua) does not list. A set of raven_gameshop with one of them stays closed, a shop or a crafting table leaves out that one thing, until you add them to `Config.Weapons`:
 

@@ -97,7 +97,7 @@ test("a_name_starts_with_its_kind_and_is_short", function()
     local labels = {}
     for name, item in pairs(items) do
         eq(WORDS[name:match("^(%l+)_%w")], true, name)
-        eq(#name <= 18 and #item.label <= 24, true, name)
+        eq(#name <= 20 and #item.label <= 26, true, name)
         eq(labels[item.label], nil, name .. " has the label of another one")
         labels[item.label] = true
     end
@@ -181,7 +181,7 @@ end)
 --@ A vehicle that is not in the game and two weapons config/weapons.lua does not have: whoever opens one gets nothing out of it
 local EMPTY <const> = {
     box_car_shabu_1d = true, box_car_shabu_3d = true, box_car_shabu_7d = true, box_car_shabu_15d = true, box_car_shabu_30d = true,
-    box_weapon_bottle = true, box_weapon_cue = true,
+    box_bottle_10d = true, box_cue_10d = true,
 }
 
 test("every_box_with_something_in_it_is_there", function()

@@ -10,9 +10,9 @@
 --@ garage vehicles only: garage it is parked in, default Config.DefaultGarage
 
 Config.Boxes = {
-    box_car_fmj = { { type = "vehicle", name = "fmj", vtype = "car", time = { "day", 14 } } },
-    box_car_sandking = { { type = "vehicle", name = "sandking", vtype = "car", time = { "day", 14 } } },
-    box_car_gtb = { { type = "vehicle", name = "italigtb2", vtype = "car", time = { "day", 14 } } },
+    box_car_fmj_14d = { { type = "vehicle", name = "fmj", vtype = "car", time = { "day", 14 } } },
+    box_car_sandking_14d = { { type = "vehicle", name = "sandking", vtype = "car", time = { "day", 14 } } },
+    box_car_gtb_14d = { { type = "vehicle", name = "italigtb2", vtype = "car", time = { "day", 14 } } },
     box_car_shabu_30d = { { type = "vehicle", name = "shabulightfuryfly", vtype = "car", time = { "day", 30 } } },
     box_car_shabu_15d = { { type = "vehicle", name = "shabulightfuryfly", vtype = "car", time = { "day", 15 } } },
     box_car_shabu_7d = { { type = "vehicle", name = "shabulightfuryfly", vtype = "car", time = { "day", 7 } } },
@@ -39,15 +39,15 @@ Config.Boxes = {
     box_booster_30d = { { type = "item", name = "card_booster", time = { "day", 30 } } },
     box_premium_31d = { { type = "item", name = "card_premium", time = { "day", 31 } } },
     box_premium2_31d = { { type = "item", name = "card_premium2", time = { "day", 31 } } },
-    box_premium_max = {
+    box_premium_max_31d = {
         { type = "item", name = "card_premium", time = { "day", 31 } },
         { type = "item", name = "card_unlock" },
     },
-    box_premium2_max = {
+    box_premium2_max_31d = {
         { type = "item", name = "card_premium2", time = { "day", 31 } },
         { type = "item", name = "card_unlock" },
     },
 
-    box_weapon_bottle = { { type = "weapon", name = "WEAPON_BOTTLE_LV1", time = { "day", 10 } } },
-    box_weapon_cue = { { type = "weapon", name = "WEAPON_POOLCUE_LV1", time = { "day", 10 } } },
+    box_bottle_10d = { { type = "weapon", name = "WEAPON_BOTTLE_LV1", time = { "day", 10 } } },
+    box_cue_10d = { { type = "weapon", name = "WEAPON_POOLCUE_LV1", time = { "day", 10 } } },
 }

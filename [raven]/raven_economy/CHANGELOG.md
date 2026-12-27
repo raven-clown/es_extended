@@ -5,7 +5,7 @@ All notable changes to raven_economy. Versions follow [semantic versioning](http
 ## [1.7.2] - 2026-12-27
 
 ### Changed
-- The examples in the config use the new item names of `examples.sql` in raven_core, `sea_mackerel` for `work_fish_1` and `mat_scrap` for both kinds of scrap steel. A config of your own keeps the names it has
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `sea_mackerel` for `work_fish_1` and `mat_scrap` for both kinds of scrap steel. Keep your own config when your server has the old names, or rename the items yourself
 - The shops are called Seafood buyer and Fish buyer, with the ids `buyer_seafood` and `buyer_fish`. The other examples have ids of the same kind, like `shop_corner` and `buyer_fence`
 - Limits, stock and tickets are kept under the id of a shop and an offer, so a server that is running keeps its ids
 

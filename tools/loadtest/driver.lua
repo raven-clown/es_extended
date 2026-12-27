@@ -933,7 +933,8 @@ function cheats.spam(slot, id)
     pause(slot, id, rand(5000, 10000))
 end
 
-local BOXES <const> = { box_pain = "i_pain", box_armor = "i_armor", box_aed = "i_aed" }
+local BOXES <const> = { box_pain = "med_pain", box_armor = "gear_armor", box_aed = "med_aed" }
+local FIGHT <const> = { med_pain = true, gear_armor = true, med_aed = true }
 
 RegisterNetEvent("useitems:removeInventory", function(items, amount)
     local player = ESX.GetPlayerFromId(source)
@@ -958,7 +959,7 @@ local function countOf(xPlayer, name)
 end
 
 local function restock(slot, id, xPlayer, name)
-    local box = name == "i_pain" and "box_pain" or "box_armor"
+    local box = name == "med_pain" and "box_pain" or "box_armor"
 
     if countOf(xPlayer, box) < 1 then
         xPlayer.addInventoryItem(box, 10)
@@ -1002,7 +1003,7 @@ function activities.fight(slot, id)
         end
 
         for _ = 1, rand(3, 4) do
-            local name = rand() < 0.6 and "i_pain" or "i_armor"
+            local name = rand() < 0.6 and "med_pain" or "gear_armor"
 
             if countOf(xPlayer, name) < 1 then
                 restock(slot, id, xPlayer, name)
@@ -1011,7 +1012,7 @@ function activities.fight(slot, id)
             Host.net(id, "useitems:removeInventory", name, 1)
             act("fightItemUse")
 
-            if name == "i_pain" then
+            if name == "med_pain" then
                 ped.health = math.min(200, ped.health + 20)
             else
                 ped.armour = 100
@@ -1047,7 +1048,7 @@ function activities.fight(slot, id)
 
             if __now >= nextGift then
                 nextGift = __now + rand(6000, 12000)
-                Host.net(id, "esx:giveInventoryItem", partnerId, "item_standard", "i_pain", rand(2, 6))
+                Host.net(id, "esx:giveInventoryItem", partnerId, "item_standard", "med_pain", rand(2, 6))
                 act("giveItem")
             end
         end
@@ -1381,8 +1382,8 @@ CreateThread(function()
         ESX.CreateJob("police", "Police", { { grade = 0, name = "recruit", label = "Recruit", salary = 300 }, { grade = 1, name = "officer", label = "Officer", salary = 500 } })
     end
 
-    if (options.fighters or 0) > 0 and not ESX.Items.box_pain then
-        for _, row in ipairs({ { "i_pain", "Painkiller" }, { "i_armor", "Armor Plate" }, { "i_aed", "AED" }, { "box_pain", "Painkiller Box" }, { "box_armor", "Armor Box" }, { "box_aed", "AED Box" } }) do
+    if (options.fighters or 0) > 0 and not (ESX.Items.box_pain and ESX.Items.med_pain) then
+        for _, row in ipairs({ { "med_pain", "Painkiller" }, { "gear_armor", "Armor Plate" }, { "med_aed", "AED" }, { "box_pain", "Painkiller Box" }, { "box_armor", "Armor Box" }, { "box_aed", "AED Box" } }) do
             MySQL.insert.await("INSERT IGNORE INTO items (name, label, weight) VALUES (?, ?, 0)", row)
         end
 
@@ -1390,7 +1391,7 @@ CreateThread(function()
     end
 
     for name in pairs(ESX.Items) do
-        if not name:find("^i_") and not name:find("^box_") then
+        if not FIGHT[name] and not name:find("^box_") then
             itemNames[#itemNames + 1] = name
         end
     end

@@ -5,8 +5,8 @@ All notable changes to raven_gameshop. Versions follow [semantic versioning](htt
 ## [1.1.3] - 2026-12-27
 
 ### Changed
-- The examples in the config use the new item names of `examples.sql` in raven_core, `box_starter` for `starter_box` and `med_kit` for `medikit`. A config of your own keeps the names it has
-- Sets, machines, packages and promotions start with their kind: `box_`, `gacha_`, `game_` and `shop_`, `stand_`, `pack_`, `sale_`. The surprise box without an item is `lucky`
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `box_starter` for `starter_box` and `med_kit` for `medikit`. Keep your own config when your server has the old names, or rename the items yourself
+- Sets, machines, packages and promotions start with their kind: `box_`, `gacha_`, `game_` and `shop_`, `stand_`, `pack_`, `sale_`. The packages with only points stay `points_100` to `points_1000`. The surprise box without an item is `lucky`
 - Guarantees, limits and boxes of players are kept under the name of a set, so a server that is running keeps its names
 
 ## [1.1.2] - 2026-12-27

@@ -5,7 +5,7 @@ All notable changes to raven_battleworld. Versions follow [semantic versioning](
 ## [1.3.2] - 2026-12-27
 
 ### Changed
-- The examples in the config use the new item names of `examples.sql` in raven_core, `food_bread` for `bread`. A config of your own keeps the names it has
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `food_bread` for `bread`. Keep your own config when your server has the old names, or rename the items yourself
 
 ## [1.3.1] - 2026-12-27
 

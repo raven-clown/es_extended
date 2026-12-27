@@ -75,7 +75,7 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('key_gate', 'Gate key', 0),
     ('ticket_scratch', 'Scratch ticket', 0);
 
--- card_: works while the player has it, or once when it is used
+-- card_: for whoever has it, or used once
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('card_vip', 'VIP card', 0),
     ('card_x2', 'Double card', 0),
@@ -123,11 +123,11 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('box_booster_30d', 'Booster box, 30 days', 0),
     ('box_premium_31d', 'Premium box, 31 days', 0),
     ('box_premium2_31d', 'Premium box 2, 31 days', 0),
-    ('box_premium_max', 'Premium max box', 0),
-    ('box_premium2_max', 'Premium max box 2', 0),
-    ('box_car_fmj', 'Car box, FMJ', 0),
-    ('box_car_sandking', 'Car box, Sandking', 0),
-    ('box_car_gtb', 'Car box, Itali GTB', 0),
+    ('box_premium_max_31d', 'Premium max, 31 days', 0),
+    ('box_premium2_max_31d', 'Premium max 2, 31 days', 0),
+    ('box_car_fmj_14d', 'Car box, FMJ, 14 days', 0),
+    ('box_car_sandking_14d', 'Car box, Sandking, 14 days', 0),
+    ('box_car_gtb_14d', 'Car box, GTB, 14 days', 0),
     ('box_boat_3d', 'Boat box, 3 days', 0),
     ('box_boat_5d', 'Boat box, 5 days', 0),
     ('box_boat_7d', 'Boat box, 7 days', 0);

@@ -9,7 +9,7 @@ Release 1.0.0. **6,308 tests passed, 0 failed**, in 401 files. The page is writt
 | Compile | Every Lua file loads | 1648 files compiled, 0 failed |
 | Architecture | Rules without natives, one place for the framework and the database, no calls around it | 38 resources checked, 0 allowlisted files, 0 problems |
 | Notes for owners | Every function in `config/functions` says what it gets and gives back | 1513 functions checked, 0 with something missing |
-| Documents | No dead link, and no setting, file or export that does not exist | 104 documents checked, 0 problems |
+| Documents | No dead link, and no setting, file or export that does not exist | 105 documents checked, 0 problems |
 | The checks themselves | Each check finds a mistake that was put in on purpose | 18 passed, 0 failed |
 
 ## Tests of each resource

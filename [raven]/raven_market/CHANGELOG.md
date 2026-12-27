@@ -5,7 +5,7 @@ All notable changes to raven_market. Versions follow [semantic versioning](https
 ## [1.0.2] - 2026-12-27
 
 ### Changed
-- The examples in the config use the new item names of `examples.sql` in raven_core, `food_water` for `water` and `tool_fixkit` for `repairkit`. A config of your own keeps the names it has
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `food_water` for `water` and `tool_fixkit` for `repairkit`. Keep your own config when your server has the old names, or rename the items yourself
 - The phone in the general store is the one that opens raven_phone
 - A good without a picture whose name starts with `food_` is drawn as a drink when it is one
 

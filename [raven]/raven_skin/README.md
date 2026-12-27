@@ -45,7 +45,7 @@ These are used when they run:
 | [raven_gangsystem](../raven_gangsystem/README.md) | Locks and shops for a gang. Without it nobody is in one |
 | [raven_notify](../raven_notify/README.md) | Messages and the text at a shop |
 | [raven_logs](../raven_logs/README.md) | Logs, from 1.21.0 in a category `clothes` of their own. Without it they go to the Discord logs of the core |
-| [raven_useitems](../raven_useitems/README.md) 2.6.0 | The item `card_reskin` opens the creator again |
+| [raven_useitems](../raven_useitems/README.md) 2.6.0 | The item `card_look` opens the creator again |
 
 ## Install
 

@@ -5,7 +5,7 @@ All notable changes to raven_ambulance. Versions follow [semantic versioning](ht
 ## [1.2.2] - 2026-12-27
 
 ### Changed
-- The examples in the config use the new item names of `examples.sql` in raven_core, `med_kit` for `i_medkit` and `med_saline` for `i_saline`. A config of your own keeps the names it has. `sql/items.sql` adds the new ones
+- The examples in the config use the item names of `examples.sql` in raven_core, all of them are in [Item names](../../%5Bcore%5D/raven_core/docs/item-names.md), `med_kit` for `i_medkit` and `med_saline` for `i_saline`. Keep your own config when your server has the old names, or rename the items yourself. `sql/items.sql` adds the new ones
 
 ## [1.2.1] - 2026-12-27
 

@@ -65,7 +65,7 @@ Config.Jobs = {
         blip = { sprite = 616, colour = 0, scale = 1.0 },
     },
     {
-        id = "soy",
+        id = "shoyu",
         label = "Soy beans",
         icon = "drop",
         coords = vector3(2532.63, 4356.85, 40.12),
@@ -146,7 +146,7 @@ Config.Jobs = {
         blip = { sprite = 620, colour = 0, scale = 1.0 },
     },
     {
-        id = "scrap",
+        id = "steel",
         label = "Scrap steel",
         icon = "gear",
         coords = vector3(2487.77, 3113.55, 48.22),
@@ -181,7 +181,7 @@ Config.Jobs = {
         blip = { sprite = 612, colour = 0, scale = 1.0 },
     },
     {
-        id = "coca",
+        id = "cocaine",
         label = "Coca field",
         icon = "flask",
         coords = vector3(-386.13, 4323.60, 54.09),
