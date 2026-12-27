@@ -20,6 +20,7 @@
 --@   { type = "repair" }                    needs target = "vehicle"
 --@   { type = "revive" }                    needs target = "dead_player"
 --@   { type = "revive_near", radius = n }   every dead player around
+--@   { type = "reskin" }                    the character creator, see Config.Hooks.Reskin
 --@   { type = "client", name = "x", args = {} }  runs Config.ClientEffects.x on the user's client
 
 local repairAnim = { dict = "mini@repair", clip = "fixing_a_player", flag = 49 }
@@ -109,7 +110,8 @@ Config.Items = {
     },
     card_reskin = {
         duration = 0,
-        effect = { type = "client", name = "reskin" },
+        onFoot = true,
+        effect = { type = "reskin" },
     },
     box_pain = box("i_pain"),
     box_aed = box("i_aed"),

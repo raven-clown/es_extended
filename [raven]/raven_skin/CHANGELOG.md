@@ -2,6 +2,11 @@
 
 All notable changes to raven_skin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-27
+
+### Changed
+- The manual: raven_logs 1.21.0 has the category `clothes`, and raven_useitems 2.6.0 opens the creator with `card_reskin`
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

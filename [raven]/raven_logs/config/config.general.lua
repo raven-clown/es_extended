@@ -46,6 +46,7 @@ Config.Categories = {
     council = { webhook = "raven_logs_council", color = "yellow", discord = false, keep = 180 },
     gang = { webhook = "raven_logs_gang", color = "orange", discord = false, keep = 180 },
     phone = { webhook = "raven_logs_phone", color = "white", discord = false, keep = 60 },
+    clothes = { webhook = "raven_logs_clothes", color = "blue", discord = false, keep = 90 },
     alljob = { webhook = "raven_logs_alljob", color = "lightgreen", discord = false, keep = 30 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
     --@ Characters coming in and leaving with what they hold, jobs, duty, groups and ranks (Config.Record)
@@ -77,6 +78,7 @@ Config.About = {
     market = { refs = { gang = "gang", order = "order", plate = "plate" } },
     gameshop = { target = { "identifier" }, refs = { set = "itemset" } },
     phone = { refs = { shop = "phone_shop", post = "post", story = "story", chat = "chat", account = "account" } },
+    clothes = { target = { "target" }, refs = { lock = "clothes_lock" } },
 }
 
 Config.Colors = {

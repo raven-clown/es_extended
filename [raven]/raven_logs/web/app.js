@@ -132,7 +132,8 @@
 
   var REF = { raven_vault: "Vault", raven_trunk: "Trunk", plate: "Plate", job: "Job", group: "Group", rank: "Rank", command: "Command", dimension: "Dimension",
     account: "Bank account", bill: "Bill", police_case: "Police case", charge: "Charge", curfew: "Curfew", service: "Community service", payroll: "Payroll",
-    medic_case: "Medic case", match: "Match", gang: "Gang", order: "Order", itemset: "Item set", phone_shop: "Phone shop", post: "Post", story: "Story", chat: "Chat" };
+    medic_case: "Medic case", match: "Match", gang: "Gang", order: "Order", itemset: "Item set", phone_shop: "Phone shop", post: "Post", story: "Story", chat: "Chat",
+    clothes_lock: "Clothes lock" };
   // A vault or an account on the other side of an item record, and not a player
   function isPlace(peer) { return /^[\w-]+:/.test(peer) && !/^(char\d+|license2?|steam|discord|fivem|live|xbl|ip):/.test(peer); }
 

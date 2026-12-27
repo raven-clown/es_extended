@@ -50,3 +50,13 @@ test("every rule of the config makes links the page can open", function()
     end
     assert(checked > 15)
 end)
+
+test("clothes: who got an outfit is the target, a lock is a link", function()
+    Config = {}
+    load_module("raven_logs/config/config.general.lua")
+    eq(Config.Categories.clothes ~= nil, true)
+    local rule = Config.About.clothes
+    eq(read(rule, { target = "char1:b" }, "char1:a"), { "char1:b", {} })
+    eq(read(rule, { part = "torso", piece = 55, colour = -1, sex = 0, lock = 12 }, 3), { nil, { "clothes_lock:12" } })
+    eq(read(rule, { shop = "barber", parts = "hair", price = 40, account = "money" }, 3), { nil, {} })
+end)

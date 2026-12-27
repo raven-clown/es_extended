@@ -168,6 +168,13 @@ kinds.revive_near = {
     end,
 }
 
+kinds.reskin = {
+    apply = function(ctx)
+        local ok, answer = pcall(Hooks.Reskin, ctx.src)
+        return ok and answer ~= false
+    end,
+}
+
 kinds.client = {
     apply = function(ctx)
         TriggerClientEvent("raven_useitems:effect", ctx.src, ctx.name, ctx.target)

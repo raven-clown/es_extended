@@ -38,13 +38,8 @@ These are used when they run:
 | [raven_admin](../raven_admin/README.md) 1.13.0 | Rights for the staff menu by role and rank, and buttons that open it. Without it the groups in `config.staff.lua` count |
 | [raven_gangsystem](../raven_gangsystem/README.md) | Locks and shops for a gang. Without it nobody is in one |
 | [raven_notify](../raven_notify/README.md) | Messages and the text at a shop |
-| [raven_logs](../raven_logs/README.md) | Logs. Without it they go to the Discord logs of the core |
-
-raven_logs has no category `clothes` yet, the lines are under `default`. For a page of their own add this to `Config.Categories` in its `config/config.general.lua`:
-
-```lua
-clothes = { webhook = "raven_logs_clothes", color = "blue", discord = false, keep = 90 },
-```
+| [raven_logs](../raven_logs/README.md) | Logs, from 1.21.0 in a category `clothes` of their own. Without it they go to the Discord logs of the core |
+| [raven_useitems](../raven_useitems/README.md) 2.6.0 | The item `card_reskin` opens the creator again |
 
 ## Install
 

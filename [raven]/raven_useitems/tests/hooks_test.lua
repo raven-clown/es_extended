@@ -30,6 +30,30 @@ test("a_revive_goes_to_raven_ambulance_when_it_runs", function()
     eq(Config.Hooks.Revive(7, 1), false)
 end)
 
+test("the_reskin_card_opens_the_creator_of_raven_skin_and_the_sliders_of_the_core_without_it", function()
+    local core, saved = {}, resources.raven_core
+    local running, creator, at = true, { true }, false
+    GetResourceState = function(name) return running and name == "raven_skin" and "started" or "missing" end
+    resources.raven_core = { openSkinSession = function(_, playerId, options)
+        core[#core + 1] = { playerId, options }
+        return playerId == 7
+    end }
+    resources.raven_skin = {
+        isOpen = function() return at end,
+        openCreation = function() return table.unpack(creator) end,
+    }
+    eq({ Config.Hooks.Reskin(7), #core }, { true, 0 })
+    creator = { false, "not_ready" }
+    eq({ Config.Hooks.Reskin(7), #core }, { false, 0 })
+    at, creator = "clothes", { true }
+    eq({ Config.Hooks.Reskin(7), #core }, { false, 0 })
+    at, creator = false, { false, "not_here" }
+    eq({ Config.Hooks.Reskin(7), core[1] }, { true, { 7, { keys = "all", menu = true } } })
+    running = false
+    eq({ Config.Hooks.Reskin(7), Config.Hooks.Reskin(8), #core }, { true, false, 3 })
+    resources.raven_core = saved
+end)
+
 test("guarded_player_is_refused", function()
     answer = function(playerId) return playerId == 4 end
     eq(Config.Hooks.ItemGuarded(4), true)
