@@ -4,7 +4,10 @@
 <p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 <p align="center"><img src="../../docs/media/ui/banking.webp" width="860" alt="The window of a branch"></p>
-<p align="center"><sub>The window of a branch. The names and numbers are samples.</sub></p>
+<p align="center">
+  <img src="../../docs/media/ui/banking-atm.webp" width="380" alt="An ATM">
+</p>
+<p align="center"><sub>The window of a branch, an ATM. The names and numbers are samples.</sub></p>
 
 The bank of a server on raven_core: a main account for every player, savings accounts with their own number, accounts for couples, families, friends and jobs, ATMs and branches, transfers to players who are not here, and a history of all of it.
 

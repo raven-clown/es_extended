@@ -7,8 +7,10 @@
 <p align="center">
   <img src="../../docs/media/ui/gameshop-capsule.webp" width="426" alt="A capsule machine in 3D">
   <img src="../../docs/media/ui/gameshop-wheel.webp" width="426" alt="A wheel">
+  <img src="../../docs/media/ui/gameshop-cards.webp" width="426" alt="Cards">
+  <img src="../../docs/media/ui/gameshop-reel.webp" width="426" alt="A reel">
 </p>
-<p align="center"><sub>The store front, a capsule machine in 3D, a wheel. The names and numbers are samples.</sub></p>
+<p align="center"><sub>The store front, a capsule machine in 3D, a wheel, cards, a reel. The names and numbers are samples.</sub></p>
 
 The shop of a server on raven_core: a store front with boxes, packages, promotions and a top up, and boxes and prize machines in the world. A box gives everything in it, one of your choice, or a draw by weight. Sixteen looks, guarantees, shops with changing offers, a fixed number of tickets for the whole server, and prizes there is only one of.
 

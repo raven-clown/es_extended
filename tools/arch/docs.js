@@ -44,7 +44,7 @@ function anchorsOf(text) {
 /** Links and pictures of a document that lead nowhere */
 function deadLinks(file, text, read = (name) => fs.readFileSync(name, "utf8"), there = fs.existsSync) {
     const plain = text.replace(/^```[\s\S]*?^```/gm, "").replace(/`[^`\n]*`/g, "");
-    const found = [...plain.matchAll(/\]\(([^)\s]+)\)/g), ...plain.matchAll(/\b(?:src|srcset|href)="([^"]+)"/g)].map((m) => m[1]);
+    const found = [...plain.matchAll(/\]\(\s*<?([^)\s>]+)[^)\n]*\)/g), ...plain.matchAll(/\b(?:src|srcset|href)="([^"]+)"/g)].map((m) => m[1]);
     const dead = [];
     for (const link of new Set(found)) {
         if (/^(https?:|mailto:|nui:)/.test(link)) continue;
@@ -61,7 +61,7 @@ function unknownSettings(text, code) {
     const wrong = [];
     for (const [whole, names] of text.matchAll(/\bConfig\.((?:\w+\.)*\w+)/g)) {
         const parts = names.split(".");
-        const known = parts.every((part) => /^\d+$/.test(part) || new RegExp(`\\b${part}\\b`).test(code));
+        const known = new RegExp(`\\bConfig\\.${parts[0]}\\b`).test(code) && parts.every((part) => /^\d+$/.test(part) || new RegExp(`\\b${part}\\b`).test(code));
         if (!known) wrong.push(whole);
     }
     return [...new Set(wrong)];
@@ -71,6 +71,16 @@ const EXPORT = /\bexports\.(\w+)[:.](\w+)|\bexports\[\s*["']([^"']+)["']\s*\][:.
 
 function calledExports(text) {
     return [...text.matchAll(EXPORT)].map((m) => ({ resource: m[1] || m[3], name: m[2] || m[4] }));
+}
+
+/** Exports a document calls that no script has, codeOf gives the code of a script or nothing for one of somebody else */
+function missingExports(text, codeOf) {
+    const missing = [];
+    for (const { resource, name } of calledExports(text)) {
+        const own = codeOf(resource);
+        if (own === undefined ? /^raven_/.test(resource) : !new RegExp(`["']${name}["']|\\b${name}\\s*=`).test(own)) missing.push(`${resource} has no export ${name}`);
+    }
+    return [...new Set(missing)];
 }
 
 function check(all) {
@@ -90,11 +100,11 @@ function check(all) {
         if (OLD.test(rel)) continue;
 
         const owner = [...found].find(([, dir]) => file.startsWith(dir + path.sep));
-        for (const { resource, name } of calledExports(text)) {
-            const own = code.get(CORE_NAMES.includes(resource) ? core : resource);
-            if (own && !new RegExp(`\\b${name}\\b`).test(own)) problems.push(`${rel}: ${resource} has no export ${name}`);
+        for (const missing of missingExports(text, (name) => code.get(CORE_NAMES.includes(name) ? core : name))) problems.push(`${rel}: ${missing}`);
+        if (!owner) {
+            for (const setting of unknownSettings(text, [...code.values()].join("\n"))) problems.push(`${rel}: ${setting} is not in any config`);
+            continue;
         }
-        if (!owner) continue;
         const [name, dir] = owner;
         const others = [...text.matchAll(/\braven_\w+/g)].map((m) => code.get(m[0]) || "").join("\n");
         for (const setting of unknownSettings(text, code.get(name) + others)) problems.push(`${rel}: ${setting} is not in the config`);
@@ -112,11 +122,11 @@ function check(all) {
     return { files: files.length, problems };
 }
 
-module.exports = { deadLinks, unknownSettings, calledExports, anchorsOf };
+module.exports = { deadLinks, unknownSettings, calledExports, missingExports, anchorsOf };
 
 if (require.main === module) {
     const { files, problems } = check(process.argv.includes("--all"));
     for (const problem of problems) console.log(problem);
     console.log(`${files} documents checked, ${problems.length} problems`);
-    process.exit(problems.length ? 1 : 0);
+    process.exit(problems.length || !files ? 1 : 0);
 }

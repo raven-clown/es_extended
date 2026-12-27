@@ -281,7 +281,7 @@ Each player is acted on once until they leave. Staff are never banned this way, 
 | --- | --- | --- |
 | `isOnDuty(playerId)` | server | Whether somebody of the staff has switched on duty |
 | `setWeather(name)`, `setTime(hour, minute)` | server | For the whole server, `true` when it was done. With raven_weather running it does the work |
-| `getWorld()` | server | `{ weather, hour, minute, freeze, blackout, types }`, nil while `Config.World.Enabled` is off |
+| `getWorld()` | server | `{ weather, hour, minute, freeze, blackout, types }`. This one and the two above are only there while `Config.World.Enabled` is on |
 | `pauseWorld(on)` | client | `true` keeps this player out of the weather and the time of the server, for example inside a scene, until it gets `false` |
 
 ## Tables

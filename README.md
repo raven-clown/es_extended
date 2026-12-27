@@ -39,6 +39,13 @@ You need an FXServer with OneSync Infinity, [oxmysql](https://github.com/overext
 2. Copy [`server.cfg.example`](server.cfg.example) and fill in the lines marked `CHANGE`. The shortest version is:
 
    ```cfg
+   set steam_webApiKey "..."
+   set mysql_connection_string "mysql://user:password@localhost/es_extended?charset=utf8mb4"
+
+   add_ace resource.raven_core command.add_ace allow
+   add_ace resource.raven_core command.add_principal allow
+   add_ace resource.raven_core command.remove_principal allow
+
    ensure oxmysql
    ensure raven_core
    ensure es_extended

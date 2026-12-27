@@ -31,15 +31,21 @@ function find(dir, wanted, out = []) {
     return out;
 }
 
+// A file without a single test is broken, not passed
+function counted(passed, failed) {
+    const got = { passed: Number(passed || 0), failed: Number(failed || 0) };
+    return got.passed + got.failed ? got : null;
+}
+
 function luaOf(text) {
     const [, passed, failed] = /(\d+) passed, (\d+) failed\s*$/.exec(text.trim()) || [];
-    return passed === undefined ? null : { passed: Number(passed), failed: Number(failed) };
+    return counted(passed, failed);
 }
 
 function pageOf(text) {
     const [, passed] = /^(?:#|ℹ) pass (\d+)/m.exec(text) || [];
     const [, failed] = /^(?:#|ℹ) fail (\d+)/m.exec(text) || [];
-    return passed === undefined ? null : { passed: Number(passed), failed: Number(failed) };
+    return counted(passed, failed);
 }
 
 function pageText(rows, checks, release) {

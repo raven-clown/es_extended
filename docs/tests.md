@@ -1,6 +1,6 @@
 # Test results
 
-Release 1.0.0. **6,292 tests passed, 0 failed**, in 399 files. The page is written by `node tools/release/tests.js`, the same tests run for every pull request.
+Release 1.0.0. **6,295 tests passed, 0 failed**, in 399 files. The page is written by `node tools/release/tests.js`, the same tests run for every pull request.
 
 ## Checks of the whole repo
 
@@ -10,7 +10,7 @@ Release 1.0.0. **6,292 tests passed, 0 failed**, in 399 files. The page is writt
 | Architecture | Rules without natives, one place for the framework and the database, no calls around it | 38 resources checked, 0 allowlisted files, 0 problems |
 | Notes for owners | Every function in `config/functions` says what it gets and gives back | 1513 functions checked, 0 with something missing |
 | Documents | No dead link, and no setting, file or export that does not exist | 104 documents checked, 0 problems |
-| The checks themselves | Each check finds a mistake that was put in on purpose | 17 passed, 0 failed |
+| The checks themselves | Each check finds a mistake that was put in on purpose | 18 passed, 0 failed |
 
 ## Tests of each resource
 
@@ -45,7 +45,7 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | raven_market | 1.0.1 | 103 | 16 | 0 |
 | raven_menu | 1.0.2 | 45 | 31 | 0 |
 | raven_minigames | 1.5.0 | 45 | 41 | 0 |
-| raven_notify | 1.5.0 | 89 | 44 | 0 |
+| raven_notify | 1.5.0 | 90 | 44 | 0 |
 | raven_optimize | 1.1.1 | 30 |  | 0 |
 | raven_phone | 1.9.1 | 274 | 75 | 0 |
 | raven_playersname | 1.3.0 | 51 |  | 0 |
@@ -57,8 +57,8 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | raven_trunk | 1.14.1 | 39 |  | 0 |
 | raven_useitems | 2.6.1 | 44 |  | 0 |
 | raven_vault | 2.14.1 | 160 |  | 0 |
-| raven_weather | 1.7.0 | 45 |  | 0 |
-| **All** | | **5,694** | **598** | **0** |
+| raven_weather | 1.7.0 | 47 |  | 0 |
+| **All** | | **5,697** | **598** | **0** |
 
 ## What these tests do not cover
 

@@ -5,9 +5,11 @@
 
 <p align="center"><img src="../../docs/media/ui/battleworld-summary.webp" width="860" alt="The table after a match"></p>
 <p align="center">
-  <img src="../../docs/media/ui/battleworld.webp" width="860" alt="A room before it starts">
+  <img src="../../docs/media/ui/battleworld.webp" width="284" alt="A room before it starts">
+  <img src="../../docs/media/ui/battleworld-fight.webp" width="284" alt="During a round">
+  <img src="../../docs/media/ui/battleworld-ranking.webp" width="284" alt="The ranking">
 </p>
-<p align="center"><sub>The table after a match, a room before it starts. The names and numbers are samples.</sub></p>
+<p align="center"><sub>The table after a match, a room before it starts, during a round, the ranking. The names and numbers are samples.</sub></p>
 
 Fights between two sides that run by themselves: a room, two bases, rounds with breaks for buffs, a limit for each weapon, a winner. From 1 to 30 people on each side. The server sees every kill itself and writes every match down.
 

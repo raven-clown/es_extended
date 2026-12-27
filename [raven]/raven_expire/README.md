@@ -3,7 +3,7 @@
 <p align="center">Items, weapons and vehicles that run out.</p>
 <p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Items, weapons and vehicles that expire, for raven_core. It takes the place of `raven_rented` and answers its exports, so resources that call them keep working.
+Items, weapons and vehicles that expire, for raven_core. It takes the place of `raven_rented`, and scripts that call the exports of `Undg_itemexpired` keep working.
 
 ## Features
 
