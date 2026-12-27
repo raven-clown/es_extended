@@ -165,6 +165,35 @@ test("searching opens the page of the inventory, from close enough", function()
     clean()
 end)
 
+test("the logs say whom it happened to, and which vehicle it was", function()
+    scene()
+    W.car(5000, { at = 2.0, plate = "ABC 123" })
+    W.garage["ABC 123"] = { owner = "thief", issued = 5000 }
+    W.act(1, "card", 2)
+    W.act(1, "search", 2)
+    W.cuff(2)
+    W.about = {}
+    W.act(1, "escort", 2)
+    W.act(1, "enter", 2, 5000)
+    W.act(1, "exit", 2)
+    local seen = {}
+    for i, log in ipairs(W.about) do
+        seen[i] = { log.title, log.actor, log.data }
+    end
+    eq(seen, { { "Escort", 1, { target = "thief" } }, { "Vehicle", 1, { target = "thief", plate = "ABC 123" } }, { "Vehicle", 1, { target = "thief", plate = "ABC 123" } } })
+    W.about = {}
+    W.act(1, "card", 2)
+    W.act(1, "search", 2)
+    W.act(1, "owner", nil, 5000)
+    W.act(1, "impound", nil, 5000)
+    seen = {}
+    for i, log in ipairs(W.about) do
+        seen[i] = { log.title, log.data }
+    end
+    eq(seen, { { "Identity card", { target = "thief" } }, { "Search", { target = "thief" } }, { "Vehicle owner", { plate = "ABC 123" } }, { "Impound", { plate = "ABC 123" } } })
+    clean()
+end)
+
 test("whose vehicle: somebody here, somebody who is away, a gang, nobody", function()
     scene()
     W.car(5000, { at = 2.0, plate = "ABC 123" })

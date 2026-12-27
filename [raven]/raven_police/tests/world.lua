@@ -698,9 +698,10 @@ local function framework()
         assert(not text or pcall(string.format, text, ...), "the text does not fit its values: " .. key)
         W.said[#W.said + 1] = { to = id, key = key, kind = kind, args = { ... } }
     end
-    function Config.FrameworkLog(title, message)
+    function Config.FrameworkLog(title, message, actor, _, data)
         assert(Config.Logs[title] ~= nil, "there is no log " .. title)
         W.logs[#W.logs + 1] = message
+        W.about[#W.about + 1] = { title = title, actor = actor, data = data }
     end
 end
 
@@ -1007,7 +1008,7 @@ local SERVER <const> = {
 function W.boot(change)
     W.change = change or W.change
     handlers, stateHandlers = {}, {}
-    W.events, W.flags, W.said, W.sent, W.heard, W.logs, W.out, W.console, W.moves = {}, {}, {}, {}, {}, {}, {}, {}, {}
+    W.events, W.flags, W.said, W.sent, W.heard, W.logs, W.about, W.out, W.console, W.moves = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
     vector4 = function(x, y, z, w)
         return { x = x, y = y, z = z, w = w }
     end
