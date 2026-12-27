@@ -2,10 +2,10 @@
 ---@param id integer the server id of the player
 ---@param quiet boolean true turns them off
 ---@param talking boolean false when the call is over
+---@return nil
 function Config.VoiceQuiet(id, quiet, talking)
     if quiet then
-        MumbleSetVolumeOverrideByServerId(id, 0.0)
-        return
+        return MumbleSetVolumeOverrideByServerId(id, 0.0)
     end
     local player = GetPlayerFromServerId(id)
     local near = player ~= -1 and #(GetEntityCoords(GetPlayerPed(player)) - GetEntityCoords(PlayerPedId())) < 4.0

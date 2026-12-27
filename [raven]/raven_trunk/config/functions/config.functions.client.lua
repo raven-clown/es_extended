@@ -25,6 +25,7 @@ end
 ---@param vehicle integer the handle of the vehicle
 ---@param plate string the plate of the vehicle
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(vehicle, plate)
     return true
 end

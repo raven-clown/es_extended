@@ -71,7 +71,7 @@ Config.Hooks.WriteBill = function()
 end
 
 --@ Whether the entry for it is there
----@return boolean|nil false refuses it
+---@return boolean true shows it, false and nil hide it
 Config.Hooks.CanBill = function()
     return GetResourceState("raven_billing") == "started"
 end

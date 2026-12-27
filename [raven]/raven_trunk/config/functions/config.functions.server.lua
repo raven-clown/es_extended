@@ -38,6 +38,7 @@ end
 ---@param owner string|nil the identifier of the owner, nil for a vehicle of nobody
 ---@param via string "owner", "admin", "job", "unlocked" or "remote"
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(playerId, plate, owner, via)
     if GetResourceState("raven_garage") ~= "started" then
         return true

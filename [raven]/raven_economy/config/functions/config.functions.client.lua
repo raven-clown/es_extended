@@ -7,6 +7,7 @@ Config.Hooks = Config.Hooks or {}
 --@ For example while handcuffed or farming
 ---@param shopId string the id of the shop
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(shopId)
     return true
 end

@@ -90,7 +90,7 @@ end
 --@ Add your own states here
 --@ Checked again every second while the robbery lasts, so keep it cheap
 ---@param targetId integer the server id of the other player
----@return boolean|nil false refuses it
+---@return boolean only true lets others rob them, false and nil refuse it
 Config.Hooks.CanBeRobbed = function(targetId)
     return Config.Hooks.IsDead(targetId) or IsHandsUp(targetId) or Config.Hooks.IsCuffed(targetId)
 end
@@ -100,6 +100,7 @@ end
 ---@param robberId integer the server id of the player who robs
 ---@param targetId integer the server id of the other player
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanRob = function(robberId, targetId)
     return true
 end

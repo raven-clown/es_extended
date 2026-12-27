@@ -11,6 +11,7 @@ Config.Hooks = Config.Hooks or {}
 ---@param playerId integer the server id of the player
 ---@param tableName string the name of the table
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanUse = function(playerId, tableName)
     return true
 end

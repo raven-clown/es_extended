@@ -94,13 +94,13 @@ function Config.GangReturn(ref)
 end
 
 --@ A new vehicle for the gang
----be on its way
 ---@param playerId integer the server id of the player
 ---@param gangId integer the id of the gang
 ---@param model string the name of the model
 ---@param opts table { type, garage, plate }
 ---@return boolean|nil done nil when nobody knows, then the garage is asked for the plate
 ---@return string|nil why "buyer" with done when the gang could not have it and the buyer got it. Without one next to nil it can still
+--- be on its way
 ---@return string|nil plate
 function Config.GangVehicle(playerId, gangId, model, opts)
     local ok, plate, why = ask("giveGangVehicle", playerId, gangId, model, opts)
@@ -153,10 +153,10 @@ function Config.GangTypes()
     return out
 end
 
----the citizens
 ---@param playerId integer the server id of the player
 ---@param gangId integer|nil nil for what the player won without a gang
 ---@return table[]|nil rows { { id, thing, month, board, place, why, at, till }, ... }. month is 202611, board a type of gangs or "*" for
+--- the citizens
 function Config.GangRewards(playerId, gangId)
     local ok, list = ask("getRewards", playerId, gangId)
     return ok and type(list) == "table" and type(list.rows) == "table" and list.rows or nil

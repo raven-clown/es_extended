@@ -85,7 +85,7 @@ end
 
 --@ The time that is left before a restart, once, Config.Restarts.Countdown minutes before it. seconds is false when the
 --@ restart was cancelled or moved. How it looks is in Config.Countdowns.restart of raven_notify
----@param seconds integer the time in seconds
+---@param seconds integer|false the time in seconds, false when it was cancelled or moved
 Config.Hooks.RestartCountdown = function(seconds)
     if GetResourceState("raven_notify") ~= "started" then
         return

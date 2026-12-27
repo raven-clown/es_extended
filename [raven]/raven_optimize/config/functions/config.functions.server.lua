@@ -2,6 +2,7 @@ Config.Hooks = Config.Hooks or {}
 
 --@ Before old rows of a table are deleted on schedule. name is the key in Config.Clean. Return false to skip it this time
 ---@param name string the key in Config.Clean
+---@return boolean|nil false skips it this time
 Config.Hooks.WillClean = function(name)
     -- return #GetPlayers() < 200
 end

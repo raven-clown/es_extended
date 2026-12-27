@@ -159,7 +159,7 @@ end
 --@ Lists ---------------------------------------------------------------------------------------------------------------
 
 --@ { [name] = { label } }
----@return table|nil { [name] = anything }, nil while they are still loading
+---@return table { [name] = { label } }, empty while they are still loading
 function Config.FrameworkItems()
     return ESX.GetItems() or {}
 end

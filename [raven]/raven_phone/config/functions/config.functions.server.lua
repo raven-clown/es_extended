@@ -6,6 +6,7 @@ Config.Hooks = Config.Hooks or {}
 --@ Before the phone opens
 ---@param playerId integer the server id of the player
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(playerId)
     return true
 end
@@ -46,8 +47,7 @@ end
 --@ Before a notification of a script goes out. notice = { app, title, text }. Not asked for one that goes to everybody (-1)
 ---@param playerId integer the server id of the player
 ---@param notice table { app, title, text }
----@return boolean|nil false stops it
----@return string|nil why, a text or a key of config.locale.lua
+---@return boolean|nil false stops it, nobody is told why
 Config.Hooks.WillNotify = function(playerId, notice)
     return true
 end

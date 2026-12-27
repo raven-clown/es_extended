@@ -7,6 +7,7 @@ Config.Hooks = Config.Hooks or {}
 --@ Before the window opens
 ---@param playerId integer the server id of the player
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(playerId)
     return true
 end
@@ -74,6 +75,7 @@ end
 ---@param match table { code, mode, arena, size, a, b and so on }
 ---@param side integer 1 or 2
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanJoin = function(playerId, match, side)
     return true
 end
@@ -118,8 +120,7 @@ end
 ---@param identifier string the identifier of the character
 ---@param match table { code, mode, arena, size, a, b and so on }
 ---@param things table[] { kind, name, count }
----@return boolean|nil false stops it
----@return string|nil why, a text or a key of config.locale.lua
+---@return boolean|nil false gives them nothing, they are not told
 Config.Hooks.WillPrize = function(identifier, match, things)
     return true
 end
@@ -146,6 +147,7 @@ end
 ---@param playerId integer the server id of the player
 ---@param match table { code, mode, arena, size, a, b }
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanSpectate = function(playerId, match)
     return true
 end

@@ -92,9 +92,9 @@ end
 
 --@ Plays a sound of config.effects.lua. coords is where it comes from, nil when only this player hears it. loop = true goes on
 --@ until StopSound gets what this returned
----@param sound string the name of the sound
----@param volume number 0.0 to 1.0
----@param coords vector3 the place in the world
+---@param sound string|table the name of the sound of raven_notify, or { name, set } of the game
+---@param volume number|nil 0.0 to 1.0
+---@param coords vector3|nil the place in the world, nil when only this player hears it
 ---@param distance number|nil how far it can be heard, in metres
 ---@param loop boolean|nil true goes on until StopSound
 ---@return any what StopSound gets to end it

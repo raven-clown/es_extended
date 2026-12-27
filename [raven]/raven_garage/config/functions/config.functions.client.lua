@@ -56,6 +56,7 @@ end
 ---@param kind string "garage" or "pound"
 ---@param def table its entry in config/garages or config/pounds
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(kind, def)
     return true
 end

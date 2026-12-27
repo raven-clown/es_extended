@@ -104,7 +104,7 @@ test("lua files at the resource root are layer code, the manifest and adapters f
     assert.deepStrictEqual(found.map((e) => e.file), ["storage.lua"]);
 });
 
-const { missingNotes } = require(path.join(__dirname, "notes.js"));
+const { missingNotes, answers } = require(path.join(__dirname, "notes.js"));
 const open = (text) => missingNotes(text).filter((f) => f.missing.length).map((f) => `${f.name}: ${f.missing.join(", ")}`);
 
 test("a function without notes says what is missing, one with all of them does not", () => {
@@ -123,12 +123,21 @@ test("values nobody uses, comments and strings are left out, functions in tables
     assert.deepStrictEqual(open("Config.X = {\n    take = function(_, amount)\n        local s = 'return 1'\n        -- return 1\n    end,\n}"), ["take: amount"]);
 });
 
+test("a hook whose answer is used needs a note for it, also when its own body is empty", () => {
+    const wanted = answers('local ok, why = RavenHooks.allow("CanOpen", id)\nif RavenHooks.ask("Photo", nil, id) then end\nRavenHooks.run("Opened", id)\nRavenHooks.ask("Stopped")\n-- x = RavenHooks.ask("Gone")');
+    assert.deepStrictEqual([...wanted], [["CanOpen", 2], ["Photo", 1]]);
+    const said = (text) => missingNotes(text, wanted).flatMap((f) => f.missing);
+    assert.deepStrictEqual(said("Config.Hooks.Photo = function()\nend\nConfig.Hooks.Opened = function()\nend"), ["return"]);
+    assert.deepStrictEqual(said("---@return boolean|nil false refuses it\nConfig.Hooks.CanOpen = function()\n    return true\nend"), ["the second return"]);
+    assert.deepStrictEqual(said("---be on its way\n---@return string|nil\nConfig.Hooks.Photo = function()\nend").length, 1);
+});
+
 const { versions } = require(path.join(__dirname, "..", "release", "versions.js"));
 
 test("the list of versions has every resource and refuses a version without three numbers", () => {
     const core = "name 'raven_core'\nversion '3.0.0'\nraven_release '1.0.0'";
     const files = { "[core]/raven_core/fxmanifest.lua": core, "[core]/raven_core/core.lua": "", "[core]/raven_core/locale.lua": "", "[core]/raven_core/shared/x.lua": "" };
-    const good = versions(fixture({ ...files, "[raven]/raven_x/fxmanifest.lua": "version '1.2.3'" }));
+    const good = versions(fixture({ ...files, "[raven]/raven_x/fxmanifest.lua": "version '1.2.3'", "[compat]/old_logs/fxmanifest.lua": "version '9.0.0'" }));
     assert.deepStrictEqual(good, { data: { release: "1.0.0", resources: { raven_core: "3.0.0", raven_x: "1.2.3" } }, wrong: [] });
     assert.strictEqual(versions(fixture({ ...files, "[raven]/raven_x/fxmanifest.lua": "version '1.2'" })).wrong.length, 1);
 });
@@ -152,6 +161,7 @@ test("the page of results counts what the runs said, and a run without an answer
     assert.deepStrictEqual(luaOf("ok   a\n12 passed, 1 failed\n"), { passed: 12, failed: 1 });
     assert.deepStrictEqual(pageOf("# tests 3\n# pass 3\n# fail 0\n"), { passed: 3, failed: 0 });
     assert.strictEqual(luaOf("Error: it broke"), null);
+    assert.strictEqual(luaOf("0 passed, 0 failed"), null);
     const rows = [{ name: "raven_x", version: "1.0.0", lua: 1200, page: 0, failed: 0, files: 2 }, { name: "raven_y", version: "2.0.0", lua: 1, page: 4, failed: 1, files: 2 }];
     const text = pageText(rows, [{ name: "Compile", what: "x", said: "ok" }], "1.0.0");
     assert.ok(text.includes("**1,205 tests passed, 1 failed**, in 4 files"));

@@ -95,6 +95,7 @@ end
 ---@param job string the id of the job
 ---@param items table[] { item, count }
 ---@param level integer their level in the job
+---@return table[]|nil items { item, count }, the main item first. nil keeps what it was, an empty list gives nothing
 Config.Hooks.GatherItems = function(playerId, job, items, level)
 end
 

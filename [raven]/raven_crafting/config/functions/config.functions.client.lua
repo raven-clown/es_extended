@@ -83,6 +83,7 @@ end
 --@ craft = { table, recipe, method, count, round }
 ---@param craft table { table, recipe, method, count, round }
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanCraft = function(craft)
     return true
 end

@@ -8,6 +8,7 @@ Config.Hooks = Config.Hooks or {}
 ---@param playerId integer the server id of the player
 ---@param page string "mine", "board", "rank", "story" or "council"
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(playerId, page)
     return true
 end

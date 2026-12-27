@@ -66,6 +66,7 @@ end
 
 --@ Runs before the job board opens
 ---@return boolean|nil false refuses it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpenBoard = function()
     return true
 end

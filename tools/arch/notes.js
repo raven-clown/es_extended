@@ -42,8 +42,20 @@ function notesAbove(lines, line) {
     return notes;
 }
 
+/** Which hooks the code of one side waits for, 2 when it also reads why. RavenHooks.run gives nothing back */
+function answers(text) {
+    const wanted = new Map();
+    const { bare, code } = lex(text);
+    for (const m of (code || text).matchAll(/(?:([\w.]+)\s*,\s*[\w.]+\s*=\s*)?RavenHooks\.(\w+)\(\s*["'](\w+)["']/g)) {
+        const alone = !bare.slice(bare.lastIndexOf("\n", m.index) + 1, m.index).trim() && !m[1];
+        if (m[2] === "run" || alone || !/\S/.test(bare.slice(m.index, m.index + 10))) continue;
+        wanted.set(m[3], Math.max(wanted.get(m[3]) || 0, m[1] && m[2] === "allow" ? 2 : 1));
+    }
+    return wanted;
+}
+
 /** What the notes above the functions of a config file leave out: every value a function gets, and what it gives back */
-function missingNotes(text) {
+function missingNotes(text, wanted = new Map()) {
     const { bare } = lex(text);
     const lines = text.split("\n");
     const found = [];
@@ -55,7 +67,11 @@ function missingNotes(text) {
             const named = new Set(notes.map((n) => (/^---@param\s+([\w.]+)/.exec(n) || [])[1]));
             const missing = m[2].split(",").map((p) => p.trim()).filter((p) => p && !p.startsWith("_") && !named.has(p));
             const gives = /\breturn\s+(?!nil\s*(?:end|$|\n)|(?:end|else|elseif|until)\b)[^\s;]/.test(bodyOf(bare, m.index + m[0].length));
-            if (gives && !notes.some((n) => n.startsWith("---@return"))) missing.push("return");
+            const told = notes.filter((n) => n.startsWith("---@return")).length;
+            const hook = /^Config\.Hooks\.(\w+)$/.exec(m[1]);
+            const waits = (hook && wanted.get(hook[1])) || 0;
+            if (told < Math.max(gives ? 1 : 0, waits)) missing.push(told ? "the second return" : "return");
+            if (notes.some((n) => /^---[^@\s-]/.test(n))) missing.push("the start of a line that begins with ---");
             found.push({ name: m[1], line, missing });
         }
     }
@@ -67,7 +83,21 @@ function filesOf(dir) {
     return fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => f.endsWith(".lua")).sort().map((f) => path.join(folder, f)) : [];
 }
 
-module.exports = { missingNotes };
+// client and server have hooks of the same name, lib and shared run on both sides
+function wantedOf(dir, side) {
+    const text = [];
+    const read = (folder) => {
+        for (const entry of fs.existsSync(folder) ? fs.readdirSync(folder, { withFileTypes: true }) : []) {
+            const full = path.join(folder, entry.name);
+            if (entry.isDirectory()) read(full);
+            else if (entry.name.endsWith(".lua")) text.push(fs.readFileSync(full, "utf8"));
+        }
+    };
+    for (const folder of [side, "shared", "lib", "adapters"]) read(path.join(dir, folder));
+    return answers(text.join("\n"));
+}
+
+module.exports = { missingNotes, answers };
 
 if (require.main === module) {
     const repo = path.resolve(__dirname, "..", "..");
@@ -77,7 +107,8 @@ if (require.main === module) {
     for (const [name, dir] of [...resources(repo)].sort(([a], [b]) => a.localeCompare(b))) {
         if (isCoreRoot(dir) || (only && only !== name)) continue;
         for (const file of filesOf(dir)) {
-            for (const one of missingNotes(fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n"))) {
+            const wanted = wantedOf(dir, /\.client\.lua$/.test(file) ? "client" : "server");
+            for (const one of missingNotes(fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n"), wanted)) {
                 functions++;
                 if (!one.missing.length) continue;
                 open++;
@@ -86,5 +117,5 @@ if (require.main === module) {
         }
     }
     console.log(`${functions} functions checked, ${open} with something missing`);
-    process.exit(open ? 1 : 0);
+    process.exit(open || !functions ? 1 : 0);
 }

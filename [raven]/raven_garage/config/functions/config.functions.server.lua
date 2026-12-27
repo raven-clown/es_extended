@@ -138,7 +138,7 @@ end
 
 --@ The impound command. plate is nil for a vehicle without a readable plate
 ---@param playerId integer the server id of the player
----@param plate string the plate of the vehicle
+---@param plate string|nil the plate of the vehicle, nil when nobody can read it
 ---@param entity integer the handle of the entity
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua

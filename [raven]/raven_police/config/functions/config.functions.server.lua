@@ -81,7 +81,7 @@ end
 --@ Before somebody goes to jail or gets more time there. officerId is nil for a script
 ---@param targetId integer the server id of the other player
 ---@param minutes integer the time in minutes
----@param officerId integer the server id of the officer
+---@param officerId integer|nil the server id of the officer, nil for a script
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillJail = function(targetId, minutes, officerId)
@@ -90,9 +90,9 @@ end
 
 --@ playerId is nil for somebody who is not here
 ---@param identifier string the identifier of the character
----@param playerId integer the server id of the player
+---@param playerId integer|nil the server id of the player, nil when they are not here
 ---@param minutes integer the time in minutes
----@param officerId integer the server id of the officer
+---@param officerId integer|nil the server id of the officer, nil for a script
 Config.Hooks.Jailed = function(identifier, playerId, minutes, officerId)
 end
 
@@ -167,6 +167,7 @@ end
 
 --@ The address of a picture for the identity card, nil shows the first letters of the name. player = { source, identifier, name() }
 ---@param player table { source, identifier, name() }
+---@return string|nil address of the picture, it starts with http:// or https://
 Config.Hooks.Photo = function(player)
     return nil
 end
