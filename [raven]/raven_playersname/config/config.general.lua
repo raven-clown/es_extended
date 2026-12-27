@@ -1,5 +1,11 @@
 Config = {}
 
+--@ The raven and the versions in the server console when raven_core is not on the server. With raven_core its config/console.lua decides
+--@   Mark       the small raven in front of the start report
+--@   Updates    asks the release page once whether a newer version is out. Nothing is downloaded
+--@ false instead of the table prints no start report
+Config.StartReport = { Mark = true, Updates = true }
+
 --@ A rule says which players something is for. It is used all over these files:
 --@   true                                        everyone
 --@   false                                       nobody

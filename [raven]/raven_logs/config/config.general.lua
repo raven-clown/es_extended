@@ -1,5 +1,11 @@
 Config = Config or {}
 
+--@ The raven and the versions in the server console when raven_core is not on the server. With raven_core its config/console.lua decides
+--@   Mark       the small raven in front of the start report
+--@   Updates    asks the release page once whether a newer version is out. Nothing is downloaded
+--@ false instead of the table prints no start report
+Config.StartReport = { Mark = true, Updates = true }
+
 --@ Framework used for the character name and identifier, weapon names and anti-cheat flags
 --@ 'raven_core' | 'esx'. Default | 'raven_core' @string
 Config.Framework = "raven_core"

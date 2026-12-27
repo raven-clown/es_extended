@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_minigames"
 description "Twenty four short games other scripts start and wait for: won or lost"
 author "raven-clown"
-version "1.4.0"
+version "1.5.0"
 
 dependencies {
     "raven_lib",
@@ -29,7 +29,7 @@ client_scripts {
 }
 
 server_scripts {
-    "@raven_core/console.lua",
+    "server/console.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "server/main.lua",

@@ -69,10 +69,27 @@ return {
         Quiet = 3,
         --@ And after this many seconds in any case. What is ready later gets a line of its own
         Longest = 60,
+        --@ The raven with the release, how many scripts run and whether there is an update, above the table.
+        --@ false puts one plain line there
+        Mark = true,
+        --@ The name next to the raven, for example the name of your server
+        Name = "raven core",
+    },
+
+    --@ Whether there is a newer version of a script. One request when the server starts, for all of them together.
+    --@ It asks for a list of version numbers and sends nothing about your server. Nothing is downloaded or changed
+    Updates = {
+        Check = true,
+        Url = "https://github.com/raven-clown/es_extended/releases/latest/download/versions.json",
+        --@ The start table waits at most this many seconds longer for the answer
+        Wait = 5,
+        --@ Where the new version is, shown when there is one
+        Page = "github.com/raven-clown/es_extended/releases",
     },
 
     --@ The command in the server console that switches lines until the next restart, false for none
     --@   console                        what is on and off
+    --@   console versions               every script with its version, asks for the newest ones again
     --@   console save off               the same names as in Show
     --@   console raven_logs:discord on
     --@   console only raven_garage      only this, more names with a space between them

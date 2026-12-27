@@ -89,6 +89,18 @@ end
 local start <const> = group("Start")
 config.Start.Quiet = pick("Start.Quiet", start.Quiet, "number", 3, isPositive)
 config.Start.Longest = pick("Start.Longest", start.Longest, "number", 60, isPositive)
+config.Start.Mark = pick("Start.Mark", start.Mark, "boolean", true)
+config.Start.Name = pick("Start.Name", start.Name, "string", "raven core")
+
+local updates <const> = group("Updates")
+config.Updates = {
+    Check = pick("Updates.Check", updates.Check, "boolean", true),
+    Url = pick("Updates.Url", updates.Url, "string", "https://github.com/raven-clown/es_extended/releases/latest/download/versions.json", function(value)
+        return value:match("^https?://") ~= nil
+    end),
+    Wait = pick("Updates.Wait", updates.Wait, "number", 5, isPositive),
+    Page = pick("Updates.Page", updates.Page, "string", "github.com/raven-clown/es_extended/releases"),
+}
 
 local repeats <const> = group("Repeat")
 config.Repeat = {

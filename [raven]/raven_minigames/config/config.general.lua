@@ -1,5 +1,11 @@
 Config = {}
 
+--@ The raven and the versions in the server console when raven_core is not on the server. With raven_core its config/console.lua decides
+--@   Mark       the small raven in front of the start report
+--@   Updates    asks the release page once whether a newer version is out. Nothing is downloaded
+--@ false instead of the table prints no start report
+Config.StartReport = { Mark = true, Updates = true }
+
 --@ Where a game shows when a script does not say: "top-left", "top-center", "top-right", "middle-left", "middle-center",
 --@ "middle-right", "bottom-left", "bottom-center", "bottom-right", or "random" for another place every time
 Config.Position = "bottom-center"
