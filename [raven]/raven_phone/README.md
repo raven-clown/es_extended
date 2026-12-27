@@ -159,6 +159,8 @@ Opening the app puts the phone away. The player looks through the camera with th
 - Messages and calls are deleted after some days, at the time of `Config.CleanAt`
 - Who blocks a number gets no calls and no messages from it. Hiding a number works for calls only
 - A report goes to the hook `Reported` and to the log, with the text and the number that wrote it
+- The staff can read chats and calls through a script such as raven_logs, which decides who may and writes down each reading. `staffRead` in `config.features.lua` closes that. With `staffKeep` a message that was taken back and a call that was taken out of the list are kept for the staff as long as the others
+- A group that everybody left is deleted, for the staff too
 
 A service is a number that rings at everybody with a job. Add one in `config.calls.lua` and its name as `service_<name>` in `config.locale.lua`.
 
@@ -332,6 +334,11 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `addShop(playerId, { coords, name, account, price, hours })` | Pins a shop for a player with every rule of the phone. Without `price` the customer types it. Gives the id, or `false` and why |
 | `getShops(playerId)` | The shops there are now, of one player or of all: `id`, `uid`, `account`, `name`, `price`, `coords`, `till` |
 | `removeShop(id, by)` | Takes a shop away |
+| `getTalk(identifier)` | For the staff, also while the player is away: `{ number, calls, seconds, people }`, the people they talk to most first, each with `number`, `name`, `identifier`, `messages`, `calls`, `seconds` and `last`. Without an answer it gives `nil` and why, like the three below: `"no_phone"`, `"off"` with `staffRead` turned off, or `"not_ready"` while the script starts |
+| `canStaffRead()` | Whether `staffRead` lets scripts of the staff use the four around this line |
+| `getCalls(identifier, { before, count })` | Their calls, the newest first: `id`, `at`, `state` (`out`, `in` or `missed`), `number`, `name`, `identifier`, `seconds`, `hidden` and `removed` |
+| `getChats(identifier)` | Their chats, the last used first: `id`, `kind` (`pair`, `group` or `service`), `name`, `number`, `identifier`, `people`, `messages`, `last` |
+| `readChat(identifier, chat, { before, count })` | The messages of one of those chats and who is in it. Check who asks before you show it to somebody, and write it down |
 | `sendBill(playerId, bill, chat)` | Sends a bill of a player to a chat, by the number of the chat or the phone number of somebody, with every rule of the phone |
 
 The server event `raven_phone:serviceCalled` has `(playerId, service, call)` when somebody calls a service of `Config.Calls.services`, with `call = { number, hidden, rings }`. `number` is the one of the caller, `hidden` says that they do not want to show it, and `rings` is at how many phones it rings, 0 when nobody is there.
@@ -381,7 +388,7 @@ The server event `raven_phone:serviceCalled` has `(playerId, service, call)` whe
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua`, `config/config.database.pictures.lua` | Tables and queries |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.staff.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua`, `config/config.database.pictures.lua` | Tables and queries |
 | `config/functions` | Framework, voice, bank, bills, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.

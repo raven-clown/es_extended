@@ -626,7 +626,7 @@ end
 
 --@ The gangs somebody was in before, the last one first
 function Config.DatabasePast(identifier, limit)
-    return MySQL.query.await(sql([[SELECT p.`joined`, p.`left_at`, p.`why`, p.`by_name`, p.`reason`, g.`type`, g.`name`, g.`tag`, g.`color`, g.`shape`, g.`logo`
+    return MySQL.query.await(sql([[SELECT p.`gang`, p.`joined`, p.`left_at`, p.`why`, p.`by_name`, p.`reason`, g.`type`, g.`name`, g.`tag`, g.`color`, g.`shape`, g.`logo`
         FROM `$past` p JOIN `$gangs` g ON g.`id` = p.`gang` WHERE p.`identifier` = ? ORDER BY p.`id` DESC LIMIT ?]]), { identifier, limit }) or {}
 end
 

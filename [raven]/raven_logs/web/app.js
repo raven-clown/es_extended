@@ -39,9 +39,13 @@
     });
   }
 
+  // The key was turned away and lock() already said so. Anything else, also a connection that dropped, needs a word of its own
+  function locked(e) { return e.message === "unauthorized" || e.message === "blocked" || e.message === "closed"; }
+
   function lock(message) {
     sessionStorage.removeItem(KEY);
     state.key = "";
+    window.RavenCity.close();
     stopLive();
     $("app").hidden = true;
     $("gate").hidden = false;
@@ -333,6 +337,9 @@
       document.title = (m.server || "raven") + " logs";
       $("stat-discord").textContent = "Discord " + (m.discord || 0);
       $("stat-buffer").textContent = "SQL " + (m.buffer || 0);
+      var reader = m.reader || {};
+      $("stat-reader").hidden = !reader.name;
+      $("stat-reader").textContent = reader.name ? reader.name + ", " + reader.role : "";
       return m;
     });
   }
@@ -379,6 +386,7 @@
       $("switch-economy").hidden = !eco.on;
       if (hist.on) dayChoices(m.history);
       if (eco.on) window.RavenEconomy.start(eco, m.economy);
+      window.RavenCity.start(city, m.city);
       route();
       search();
     }).catch(function () {});
@@ -1549,6 +1557,7 @@
 
   function route() {
     if (!state.key) return;
+    window.RavenCity.close();
     var at = new URLSearchParams(location.hash.slice(1));
     if (at.has("items")) { itemsOf(at); return; }
     var player = at.get("player"), link = at.get("link");
@@ -1623,7 +1632,8 @@
     $("s-title").textContent = at.link ? refText(at.link) : "";
     $("s-sub").textContent = at.link ? "Every log, item and car record that names it" : "";
     kinds();
-    if (at.player) overview();
+    $("s-city").hidden = true;
+    if (at.player) { window.RavenCity.wait(); overview(true); }
     timeline(false);
   }
 
@@ -1733,26 +1743,30 @@
     same: function (w) { return [w.n + (w.n === 1 ? " other license uses" : " other licenses use") + " the same Steam, Discord, FiveM or address", null]; },
   };
 
-  function factCard(title, note, list, draw) {
-    var SHOWN = 6;
-    var card = el("section", "fact");
-    card.appendChild(el("h4", null, title));
-    if (!list.length) { card.appendChild(el("p", "muted", note)); return card; }
+  function factRows(card, list, draw, shown, note) {
+    if (!list.length) { if (note) card.appendChild(el("p", "muted", note)); return; }
     var box = el("div", "fact-rows");
     var fill = function (n) { box.replaceChildren(); list.slice(0, n).forEach(function (x) { box.appendChild(draw(x)); }); };
-    fill(SHOWN);
+    fill(shown);
     card.appendChild(box);
-    if (list.length > SHOWN) {
+    if (list.length > shown) {
       var all = false;
-      var more = el("button", "fact-more", list.length - SHOWN + " more");
+      var more = el("button", "fact-more", list.length - shown + " more");
       more.type = "button";
       more.addEventListener("click", function () {
         all = !all;
-        fill(all ? list.length : SHOWN);
-        more.textContent = all ? "Fewer" : list.length - SHOWN + " more";
+        card.classList.toggle("open", all);
+        fill(all ? list.length : shown);
+        more.textContent = all ? "Fewer" : list.length - shown + " more";
       });
       card.appendChild(more);
     }
+  }
+
+  function factCard(title, note, list, draw) {
+    var card = el("section", "fact");
+    card.appendChild(el("h4", null, title));
+    factRows(card, list, draw, 6, note);
     return card;
   }
 
@@ -1779,8 +1793,14 @@
     return out.sort(function (a, b) { return b.got + b.gave - a.got - a.gave; });
   }
 
-  function overview() {
-    var ask = hist.ask, at = hist.at;
+  // The city belongs to one character, without a choice it is the one used last
+  function cityOf(chars, one, at) {
+    var c = one || chars[0] || {}, several = chars.length > 1 && !one;
+    window.RavenCity.load({ char: c.identifier, name: c.char_name || $("s-title").textContent, note: several ? "As " + (c.char_name || c.identifier) + ", the character used last. Choose another one above." : "" });
+  }
+
+  function overview(fresh) {
+    var at = hist.at;
     var p = new URLSearchParams({ player: at.player, days: hist.days });
     if (at.char) p.set("char", at.char);
     if (eco.on) window.RavenEconomy.player($("s-charts"), at.char || at.player, hist.days);
@@ -1791,9 +1811,14 @@
       $("s-title").textContent = (one && one.char_name) || who.char_name || (chars[0] && chars[0].char_name) || who.name || o.key;
       $("s-sub").textContent = [who.name, o.online ? "online, id " + o.online : who.last_seen ? "seen " + when(who.last_seen) : "", who.first_seen ? "first seen " + when(who.first_seen) : ""].filter(Boolean).join("  ·  ");
       characters(chars, at);
+      if (fresh) cityOf(chars, one, at);
       watch(o.watch || []);
       facts(o, who);
-    }).catch(function (e) { if (ask <= hist.ask && at === hist.at && e.message.indexOf("HTTP") === 0) toast("Could not load the overview"); });
+    }).catch(function (e) {
+      if (at !== hist.at || locked(e)) return;
+      if (fresh) window.RavenCity.load({});
+      toast("Could not load the overview");
+    });
   }
 
   function characters(chars, at) {
@@ -1911,6 +1936,12 @@
     },
   };
 
+  // What the city parts of a player need of this page
+  var city = {
+    api: api, locked: locked, el: el, when: when, num: num, cash: cash, hex: hex, toast: toast, show: show, factRows: factRows,
+    openLink: openLink, openPlayer: openPlayer, openStory: openStory,
+  };
+
   function itemsOf(at) {
     ["item", "player", "resource", "place"].forEach(function (k) { $("i-" + k).value = at.get(k) || ""; });
     $("i-kind").value = at.get("items");
@@ -1993,6 +2024,7 @@
   $("trace-close-bg").addEventListener("click", closeTrace);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    if (!$("talk").hidden) { window.RavenCity.close(); return; }
     if (!$("trace").hidden) { closeTrace(); return; }
     if (!$("story").hidden) { closeStory(); return; }
     if (!$("graph").hidden) {

@@ -419,6 +419,7 @@ A member of the council can not change the gang they are in, found one for thems
 | --- | --- |
 | `isReady()` | True once all gangs were read. The event `raven_gangsystem:ready` says the same |
 | `getGang(player, type)` | The gang somebody is in with their rank, or `nil`. `type` is optional |
+| `getPast(player, limit)` | `now` with every gang somebody is in and `past` with the ones before: when they came and went, why, by whom. Waits for the database, `nil` until `isReady` |
 | `hasRight(player, right)` | |
 | `hasRightIn(player, gangId, right)` | For `Config.OnePerType`, where somebody can be in more than one |
 | `areTogether(a, b)` | Whether two players are in the same gang |

@@ -11,6 +11,22 @@ for _, name in ipairs({ "general", "models", "apps", "pictures", "sounds" }) do
     load_module(("raven_phone/config/config.%s.lua"):format(name))
 end
 
+test("a_message_read_outside_the_phone_has_names_for_what_is_in_it", function()
+    local Plain = load_module("raven_phone/shared/domain/plain.lua")
+    eq(Plain.read(1, "2 5 hi"), { kind = "text", text = "2 5 hi" })
+    eq(Plain.read(2, "abcdefghij12 640 480 look at this"), { kind = "picture", picture = "abcdefghij12", width = 640, height = 480, text = "look at this" })
+    eq(Plain.read(2, "abcdefghij12 640 480 "), { kind = "picture", picture = "abcdefghij12", width = 640, height = 480 })
+    eq(Plain.read(3, "-12.5 300.0"), { kind = "place", x = -12.5, y = 300.0 })
+    eq(Plain.read(4, "0812345678 Kit Arden"), { kind = "contact", number = "0812345678", name = "Kit Arden" })
+    eq(Plain.read(5, "add Kit Arden"), { kind = "event", event = "add", text = "Kit Arden" })
+    eq(Plain.read(5, "made"), { kind = "event", event = "made" })
+    eq(Plain.read(6, "12 1767225600 At the pier"), { kind = "date", starts = 1767225600, text = "At the pier" })
+    eq(Plain.read(8, "3 500 2 lunch"), { kind = "bill", amount = 500, text = "lunch" })
+    eq(Plain.read(9, "T12 4 500 "), { kind = "paid", amount = 500 })
+    eq(Plain.read(11, "7 900 Police"), { kind = "due", bill = 7, amount = 900, text = "Police" })
+    eq({ Plain.read(0, "").kind, Plain.read(99, "x").kind, Plain.read(3, "broken") }, { "gone", "gone", { kind = "place" } })
+end)
+
 test("a_text_loses_what_is_not_text_and_never_gets_longer_than_allowed", function()
     eq(Text.clean("  hi\0 there\27 ", 20), "hi there")
     eq(Text.clean("a\226\128\174b", 20), "ab")

@@ -75,9 +75,12 @@ local function asked(officerId, what, target)
     return Officers.may(officerId, RIGHT[what]) ~= nil, "no_right"
 end
 
-local function told(officerId, what, target, title, text)
+---@param target integer|string|nil a player id, or the plate of a vehicle
+---@param plate string|nil the vehicle somebody was put into or taken out of
+local function told(officerId, what, target, title, text, plate)
+    local player = type(target) == "number" and Config.FrameworkPlayer(target)
     RavenHooks.run("Acted", officerId, what, target)
-    Config.FrameworkLog(title, text, officerId)
+    Config.FrameworkLog(title, text, officerId, nil, { target = player and player.identifier or nil, plate = plate or type(target) == "string" and target or nil })
 end
 
 --@ Whom officers look for shows only to a job with somebody who can look people up. The council checks cards too, and is not told
@@ -292,7 +295,7 @@ function RUN.enter(officerId, targetId, netId)
     if why then
         return false, why
     end
-    told(officerId, "enter", targetId, "Vehicle", ("%s put %s into %s"):format(name(officerId), name(targetId), car.plate))
+    told(officerId, "enter", targetId, "Vehicle", ("%s put %s into %s"):format(name(officerId), name(targetId), car.plate), car.plate)
     return true
 end
 
@@ -330,7 +333,7 @@ function RUN.exit(officerId, targetId)
     if why then
         return false, why
     end
-    told(officerId, "exit", targetId, "Vehicle", ("%s took %s out of %s"):format(name(officerId), name(targetId), car.plate))
+    told(officerId, "exit", targetId, "Vehicle", ("%s took %s out of %s"):format(name(officerId), name(targetId), car.plate), car.plate)
     return true
 end
 

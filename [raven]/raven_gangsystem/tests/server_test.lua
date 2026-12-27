@@ -154,7 +154,7 @@ local function database(db)
             local p = db.past[i]
             if p.identifier == identifier then
                 local g = db.gangs[p.gang]
-                out[#out + 1] = { joined = p.joined, left_at = p.left_at, why = p.why, by_name = p.by_name, reason = p.reason, type = g.type, name = g.name, tag = g.tag, color = g.color, shape = g.shape }
+                out[#out + 1] = { gang = p.gang, joined = p.joined, left_at = p.left_at, why = p.why, by_name = p.by_name, reason = p.reason, type = g.type, name = g.name, tag = g.tag, color = g.color, shape = g.shape }
             end
         end
         return out
@@ -771,6 +771,22 @@ test("a_gang_is_founded_and_saved_with_its_leader", function()
     eq({ world.exported.create({ type = "gang", name = "the  hawks", tag = "AAA" }, 2) }, { false, "name_taken" })
     eq({ world.exported.create({ type = "gang", name = "Other", tag = "hwk" }, 2) }, { false, "tag_taken" })
     eq({ world.exported.create({ type = "gang", name = "Other", tag = "OTH" }, 1) }, { false, "in_other" })
+end)
+
+test("the_gangs_of_somebody_now_and_before_are_there_for_other_scripts", function()
+    boot(PEOPLE())
+    local id = found(1)
+    act(1, "invite", id, 2)
+    act(2, "answer", true)
+    local now = world.exported.getPast("char2")
+    eq({ #now.now, now.now[1].id, now.now[1].tag, now.now[1].rankName, now.now[1].joined ~= nil, now.past }, { 1, id, "HWK", "member", true, {} })
+    eq((world.exported.removeMember(id, "char2", "too loud", nil, "Rules")), true)
+    local after = world.exported.getPast("char2")
+    local old = after.past[1]
+    eq({ #after.now, #after.past, old.id, old.name, old.why, old.reason, old.left ~= nil }, { 0, 1, id, "The Hawks", "kicked", "too loud", true })
+    eq({ world.exported.getPast(nil), world.exported.getPast("nobody") }, { nil, { now = {}, past = {} } })
+    GangState.ready = false
+    eq(world.exported.getPast("char2"), nil)
 end)
 
 test("an_invitation_needs_a_yes_and_is_checked_again", function()

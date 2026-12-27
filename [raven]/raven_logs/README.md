@@ -27,6 +27,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Network. Press Network on a record, or on a player or place, to see every flow around it as a web: who split a stack to whom, which trunk or vault many people fed or emptied, which script made it and which took it out. Money shows cash, bank and black money as separate wallets of one person, with deposits and withdrawals between them, and a shared vault or society account as one place many players touch. Thicker lines carry more, a dot marks where Expand reaches further, and any line opens its records
 - Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
 - Player history. The Players view opens one player and shows everything they did in one list, newest first: logs, items, money, weapons and cars together, with filters for each, a search and a time range. See [Player history](#player-history)
+- Who a player is in the city, on the same page: gang and job now and before, the phone with calls and chats, police, bank and bills, vehicles. Every staff member can have a key and a role of their own. See [Who a player is in the city](#who-a-player-is-in-the-city)
 - Economy. Charts of the money, items and weapons of the whole city or of one player: how much came in and went out, from which script, when, and who has the most. See [Economy](#economy)
 - Everything around one thing. Click a vault, trunk, plate, bank account, bill, case, match, gang, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
 - Records by itself, with raven_core: characters coming in and leaving with the money, items and weapons they hold, new jobs and grades, duty, groups, ranks, staff commands and on whom they were used, and rolled weapon skins (`Config.Record`)
@@ -71,6 +72,9 @@ The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_it
 | File | What is in it |
 | --- | --- |
 | `config/config.general.lua` | Framework, categories, Discord, pictures, guard, days kept and labels |
+| `config/config.city.lua` | What the page of a player shows of gang, job, phone, police, money and vehicles, the roles and the people with a key of their own |
+| `config/functions/config.city.server.lua` | Which script each of those parts is asked from. Change it for another phone, bank or garage |
+| `config/config.database.city.lua` | The queries for the job of a player |
 | `config/config.capture.lua` | The resource that takes pictures and clips |
 | `config/config.events.lua` | Framework event names |
 | `config/config.database.lua` | The tables and every query. Change this file to use other table names or another database library |
@@ -93,6 +97,7 @@ With `Config.Framework = "esx"` the character name, identifier and weapon names 
 | `Config.Vehicles` | Vehicle history on or off, days kept (0 keeps it forever), days take-outs and stores are kept (`MoveKeepDays`, 30) and memory buffer |
 | `Config.Record` | What is written down when the framework says it happened, one switch per kind |
 | `Config.History` | The Players view on or off, lines per page, days in the overview, logs that would show twice (`Covered`) and what is marked for a closer look (`Watch`) |
+| `Config.City`, `Config.Roles`, `Config.Staff` | The cards on the page of a player, what each role sees of them and who has a key of their own |
 | `Config.Economy` | The Economy view on or off, how often it is updated, days shown and kept, the clock of the city, scripts that only move things (`Moves`) and the count of what everybody has (`Held`) |
 | `Config.Http` | Failed logins before an address is locked and for how long (`LockSeconds`), and the addresses of your own proxy (`Proxies`) |
 | `Config.Labels` | Every text shown in Discord |
@@ -126,6 +131,43 @@ exports.raven_logs:log({
 `Config.About` does the same for resources that already send `data` with their logs: it names what in the data is the player it happened to and what is a link. That is how a fine shows up on the page of who got it. A list in the data is a link for each entry. What a resource does not send can not be linked. Add a line for a category of your own, `false` turns one off.
 
 `plate:ABC 123` and `raven_trunk:ABC 123` are shown together. The `place` of an item record counts as such a name too.
+
+## Who a player is in the city
+
+The page of a player starts with a card for each part below. With more than one character the page shows the one used last until another is chosen.
+
+| Part | What it shows | Asked from |
+| --- | --- | --- |
+| `gang` | The gang now with rank and date, and every one before with when, whether they left or were kicked, by whom and why | raven_gangsystem 1.10.0 |
+| `job` | The job now, every change of it with who gave or took it, and hours on duty | The framework and the logs of the job category |
+| `phone` | The number now and before, and who they talk to most | raven_phone 1.9.0 |
+| `calls` | Whom they called, when and for how long, also calls they took out of their list | raven_phone 1.9.0 |
+| `messages` | Their chats with pictures and places, also messages that were taken back | raven_phone 1.9.0 |
+| `police` | Records, fines, time in jail and whether they are wanted | raven_police |
+| `money` | Bank accounts and open bills | raven_banking and raven_billing |
+| `vehicles` | The vehicles in their garages, with a click to the story of each | raven_garage |
+
+A part whose script does not run is not on the page. `Config.City.Parts` turns one off for everybody. Another phone, bank or garage is connected in `config/functions/config.city.server.lua`.
+
+What there is depends on how long it is kept: changes of the job as long as the job category (`keep`, 365 days), chats and calls as long as raven_phone keeps them (60 and 30 days, set there). The balance of the main account is only known while the player is in the game.
+
+### Keys and roles
+
+`raven_logs_token` is one key for the whole team. It has the role `shared` and can not read chats, because nobody could say who read them. Give people a key of their own in `Config.Staff`, with a role from `Config.Roles`:
+
+```lua
+Config.Staff = {
+    kit = "lead",
+    nora = "staff",
+}
+```
+
+```
+set raven_logs_key_kit "a long random key, 24 characters or more"
+set raven_logs_key_nora "another one"
+```
+
+Only a role with `messages = true` reads chats, `lead` in the default config. Each chat that is opened is written to the log first, with the reader, the chat and the player, and it stays closed when that line did not reach the disk or SQL. Opening the same chat again within `Config.City.ReadAgain` seconds is not written again. Take the key out of `server.cfg` and the line out of the config when somebody leaves the team.
 
 ## Economy
 
@@ -283,6 +325,7 @@ Scripts written for nc_discordlogs or azael_dc-serverlogs keep working with [`[c
 
 - Webhook links are read from `set` convars on the server and never reach a client
 - The page is closed until `raven_logs_token` is set. Wrong keys are counted per address and blocked after `Config.Http.MaxFails`
+- Every key reads the logs, items, vehicles and economy of everybody, so give one only to people who may see all of that. The role decides about the cards of a player, their calls and their chats, checked on the server for every request. Chats need a key of a person, and every reading is in the log
 - The page uses only text bindings for log content and sends a strict Content Security Policy
 - Screenshot and clip files have random 32 character names. Anyone with a link can open that one file, as with a Discord attachment
 - The client script only answers the server's random number. It holds no webhook and cannot write logs

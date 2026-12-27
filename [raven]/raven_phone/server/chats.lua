@@ -439,7 +439,13 @@ function ASK.unsend(person, id, message)
     if os.time() - Chat.secondsOf(message) > M.unsend then
         return false, "chat_late"
     end
-    if not Outbox.flush() or not Config.DatabaseUnsend(id, message, person.uid) then
+    if not Outbox.flush() then
+        return false, "chat_late"
+    end
+    if Config.Features.staffKeep then
+        Config.DatabaseKeepUnsent(id, message, person.uid, os.time())
+    end
+    if not Config.DatabaseUnsend(id, message, person.uid) then
         return false, "chat_late"
     end
     if Chats.unpin(room, message) then
@@ -882,7 +888,6 @@ function ASK.blocked(person)
     return out
 end
 
---@ Only what somebody reports is read by the staff
 function ASK.report(person, id, message)
     local room, me = enter(person, id)
     if not room or not Chat.isId(message) then

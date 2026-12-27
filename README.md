@@ -32,7 +32,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family, job and gang vaults with upgrades, sharing and history, shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
 | [raven_garage](%5Braven%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
-| [raven_logs](%5Braven%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |
+| [raven_logs](%5Braven%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page, and a page for every player with gang, job, phone, police, money and vehicles, by the role of each staff member |
 | [raven_admin](%5Braven%5D/raven_admin/README.md) | Staff panel: roles by rank, bans with hardware IDs, player search and profiles |
 | [raven_weather](%5Braven%5D/raven_weather/README.md) | Weather, blackout and a day and night clock in GlobalState, automatic weather cycle |
 | [raven_keys](%5Braven%5D/raven_keys/README.md) | Vehicle locks on U for owners, renters and given keys, locked by the server |

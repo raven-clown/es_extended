@@ -2,6 +2,14 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-27
+
+### Added
+- The logs of a search, an escort, an identity card and of putting somebody into a vehicle or taking them out name the person it happened to, so raven_logs shows them on the page of that player. The logs of vehicles name the plate
+
+### Changed
+- `Identity card`, `Escort` and `Vehicle` are written down in a new config. In a `config/config.general.lua` you already have they are `false`, give them a color in `Config.Logs` to have them
+
 ## [1.2.1] - 2026-12-26
 
 ### Changed
