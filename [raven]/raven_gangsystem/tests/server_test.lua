@@ -785,6 +785,8 @@ test("the_gangs_of_somebody_now_and_before_are_there_for_other_scripts", functio
     local old = after.past[1]
     eq({ #after.now, #after.past, old.id, old.name, old.why, old.reason, old.left ~= nil }, { 0, 1, id, "The Hawks", "kicked", "too loud", true })
     eq({ world.exported.getPast(nil), world.exported.getPast("nobody") }, { nil, { now = {}, past = {} } })
+    GangState.ready = false
+    eq(world.exported.getPast("char2"), nil)
 end)
 
 test("an_invitation_needs_a_yes_and_is_checked_again", function()

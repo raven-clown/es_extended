@@ -73,7 +73,7 @@
   var HOW = { joined: "hired", rank: "new grade", kicked: "fired", left: "left", set: "set by staff" };
 
   function byWhom(r) {
-    if (!r.how) return "by a script or a command";
+    if (!r.how) return "the logs do not say who did it";
     if (!r.by) return r.how === "joined" ? "joined" : HOW[r.how] || r.how;
     return r.how === "set" ? "set by staff, " + r.by : (HOW[r.how] || r.how) + " by " + r.by;
   }
@@ -118,7 +118,7 @@
   draw.money = function (card, d) {
     var accounts = list(d.accounts), bills = list(d.bills);
     now(card, d.debt ? "Owes " + app.cash(d.debt) : d.bills ? "Owes nothing" : count(accounts.length, "account", "accounts"),
-      joined([d.accounts && d.bills ? count(accounts.length, "account", "accounts") : "", d.bills ? count(bills.length, "open bill", "open bills") : ""]), null, d.debt ? "warn" : "");
+      joined([d.accounts && d.bills ? count(accounts.length, "account", "accounts") : "", d.bills ? count(d.open || bills.length, "open bill", "open bills") : ""]), null, d.debt ? "warn" : "");
     app.factRows(card, accounts.map(function (a) { return { account: a }; }).concat(bills.map(function (b) { return { bill: b }; })), function (x) {
       var a = x.account, b = x.bill;
       if (a) return line(a.name || "Account", "Account " + a.number, typeof a.balance === "number" ? app.cash(a.balance) : "shown while in the game", function () { app.openLink("account:" + a.number); });
@@ -196,7 +196,7 @@
         return card;
       });
     }).catch(function (e) {
-      if (mine !== ask || e.message.indexOf("HTTP") !== 0) return;
+      if (mine !== ask || app.locked(e)) return;
       $("s-city").hidden = true;
       if (e.message !== "HTTP 404") app.toast("Could not load the page of the city");
     });
@@ -231,11 +231,19 @@
     $("talk-close").focus();
   }
 
-  function close() { $("talk").hidden = true; T.ask += 1; }
+  // Nothing of a chat stays in the page behind the sheet
+  function close() {
+    if ($("talk").hidden) return;
+    $("talk").hidden = true;
+    T.ask += 1;
+    T.rows = [];
+    T.chat = null;
+    ["talk-rows", "talk-chats", "talk-calls-list"].forEach(function (id) { $(id).replaceChildren(); });
+  }
 
   function failed(mine, text) {
     return function (e) {
-      if (mine === T.ask && e.message.indexOf("HTTP") === 0) app.toast(e.message === "HTTP 403" ? "Your key may not read this" : text);
+      if (mine === T.ask && !app.locked(e)) app.toast(e.message === "HTTP 403" ? "Your key may not read this" : text);
     };
   }
 
@@ -344,11 +352,11 @@
   }
 
   function read(c, before) {
-    var mine = T.ask, box = $("talk-rows");
+    var mine = T.ask, turn = T.turn = (T.turn || 0) + 1, box = $("talk-rows");
     T.chat = c.id;
     if (!before) box.classList.add("waiting");
     app.api("api/chat?char=" + encodeURIComponent(T.who.char) + "&chat=" + encodeURIComponent(c.id) + (before ? "&before=" + before : "")).then(function (d) {
-      if (mine !== T.ask || T.chat !== c.id) return;
+      if (mine !== T.ask || turn !== T.turn) return;
       box.classList.remove("waiting");
       T.rows = before ? T.rows.concat(list(d.rows)) : list(d.rows);
       var people = Object.keys(d.people || {}).map(function (k) { return d.people[k].name || d.people[k].number; });
@@ -357,9 +365,10 @@
       $("talk-chat-people").title = people.join(", ");
       paint(c, d, !!before);
     }).catch(function (e) {
-      if (T.chat === c.id) box.classList.remove("waiting");
+      if (mine !== T.ask || turn !== T.turn) return;
+      box.classList.remove("waiting");
       failed(mine, "Could not load the chat")(e);
-      if (mine === T.ask && T.chat === c.id && !before) noChat("This chat could not be opened.");
+      if (!before) noChat("This chat could not be opened.");
       var older = box.querySelector(".talk-older");
       if (older) older.disabled = false;
     });

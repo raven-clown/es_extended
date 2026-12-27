@@ -167,7 +167,7 @@ set raven_logs_key_kit "a long random key, 24 characters or more"
 set raven_logs_key_nora "another one"
 ```
 
-Only a role with `messages = true` reads chats, `lead` in the default config. Each chat that is opened is written to the log first, with the reader, the chat and the player, and it stays closed when that line can not be written. Opening the same chat again within `Config.City.ReadAgain` seconds is not written again. Take the key out of `server.cfg` and the line out of the config when somebody leaves the team.
+Only a role with `messages = true` reads chats, `lead` in the default config. Each chat that is opened is written to the log first, with the reader, the chat and the player, and it stays closed when that line did not reach the disk or SQL. Opening the same chat again within `Config.City.ReadAgain` seconds is not written again. Take the key out of `server.cfg` and the line out of the config when somebody leaves the team.
 
 ## Economy
 
@@ -325,7 +325,7 @@ Scripts written for nc_discordlogs or azael_dc-serverlogs keep working with [`[c
 
 - Webhook links are read from `set` convars on the server and never reach a client
 - The page is closed until `raven_logs_token` is set. Wrong keys are counted per address and blocked after `Config.Http.MaxFails`
-- A key of a person opens only what their role allows, checked on the server for every request. Chats need such a key, and every reading is in the log
+- Every key reads the logs, items, vehicles and economy of everybody, so give one only to people who may see all of that. The role decides about the cards of a player, their calls and their chats, checked on the server for every request. Chats need a key of a person, and every reading is in the log
 - The page uses only text bindings for log content and sends a strict Content Security Policy
 - Screenshot and clip files have random 32 character names. Anyone with a link can open that one file, as with a Discord attachment
 - The client script only answers the server's random number. It holds no webhook and cannot write logs

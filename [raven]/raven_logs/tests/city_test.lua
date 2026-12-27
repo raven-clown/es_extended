@@ -52,6 +52,17 @@ test("who_gave_a_job_is_found_next_to_the_change", function()
     eq({ rows[3].kind, rows[3].by, rows[3].how, rows[3].before }, { "job", "Ann", "joined", "unemployed" })
 end)
 
+test("one_change_with_several_logs_is_one_line", function()
+    local hired = { { at = 100, moved = true, job = "police", grade = 1, before = "unemployed", gradeBefore = 0 } }
+    local rows = Career.read(hired, { { at = 100, kind = "joined", job = "police", grade = 1 }, { at = 101, kind = "set", job = "police", name = "Boss" } })
+    eq({ #rows, rows[1].how, rows[1].by }, { 1, "set", "Boss" })
+    local moved = { { at = 100, moved = true, job = "taxi", grade = 0, before = "police", gradeBefore = 1 } }
+    rows = Career.read(moved, { { at = 100, kind = "left", job = "police" }, { at = 100, kind = "joined", job = "taxi", name = "Zoe" } })
+    eq({ #rows, rows[1].how, rows[1].by, rows[1].before }, { 1, "joined", "Zoe", "police" })
+    rows = Career.read(moved, { { at = 103, kind = "joined", job = "mechanic", name = "Zoe" } })
+    eq({ #rows, rows[1].job, rows[2].how }, { 2, "mechanic", nil })
+end)
+
 test("one_line_of_a_leader_belongs_to_one_change", function()
     local rows = Career.read({
         { at = 100, moved = true, job = "a", grade = 0, before = "b", gradeBefore = 0 },
@@ -63,12 +74,15 @@ end)
 local world
 
 local function city(config)
-    world = { now = 1700000000, written = {}, asked = {}, logs = {}, running = {}, errors = {}, write = true }
+    world = { now = 1700000000, written = {}, asked = {}, logs = {}, running = {}, errors = {}, write = true, journal = true, waited = 0 }
+    world.raven_phone = { canStaffRead = function() return true end }
+    Wait = function(ms) world.waited = world.waited + ms end
+    Config = {}
     os.time = function() return world.now end
     json = { decode = function(value) return value end, encode = function() return "{}" end }
     Console = { error = function(_, text, ...) world.errors[#world.errors + 1] = text:format(...) end, warning = function() end }
     GetResourceState = function(name) return world.running[name] and "started" or "missing" end
-    Config = {}
+    Config.DatabaseLogsById = function() return world.stored and { {} } or {} end
     load_module("raven_logs/config/config.city.lua")
     for key, value in pairs(config or {}) do
         Config.City[key] = value
@@ -82,7 +96,7 @@ local function city(config)
     People = { online = function() return nil end }
     Logs = { write = function(entry)
         world.written[#world.written + 1] = entry
-        return world.write and #world.written or nil
+        return world.write and #world.written or nil, world.journal
     end }
     Config.DatabaseQuery = function(sql, params)
         world.asked[#world.asked + 1] = { sql, params }
@@ -147,6 +161,32 @@ test("the_job_page_says_who_did_it", function()
     eq({ job.rows[3].how, job.rows[3].by, job.rows[3].job }, { "joined", nil, "taxi" })
 end)
 
+test("a_part_that_can_not_say_whether_it_runs_is_off", function()
+    city()
+    world.running = { raven_gangsystem = true, raven_phone = true }
+    world.raven_phone.canStaffRead = function() return false end
+    eq(City.may(LEAD), { job = true, gang = true })
+    world.raven_phone.canStaffRead = function() error("no such export") end
+    eq(City.may(LEAD), { job = true, gang = true })
+end)
+
+test("a_phone_that_can_not_be_read_yet_is_not_somebody_without_one", function()
+    city()
+    world.running = { raven_phone = true }
+    world.raven_phone.getTalk = function() return nil, "not_ready" end
+    eq({ City.view(LEAD, { char = "char1:a" }).parts.phone, City.view(LEAD, { char = "char1:a" }).failed }, { nil, { "phone" } })
+    world.raven_phone.getTalk = function() return nil, "no_phone" end
+    eq(City.view(LEAD, { char = "char1:a" }).failed, {})
+end)
+
+test("why_somebody_was_thrown_out_is_a_field_of_the_log", function()
+    city()
+    local kicked = log(2000, "agency:kicked", { agency = "taxi", member = "char1:a" }, { char = "Zoe", identifier = "char1:z" }, { identifier = "char1:a" })
+    kicked.data.f = { { name = "Member", value = "Ann" }, { name = "Reason", value = "asleep" } }
+    world.logs = { kicked }
+    eq(City.view(LEAD, { char = "char1:a" }).parts.job.rows[1].reason, "asleep")
+end)
+
 test("only_the_parts_of_the_role_are_read", function()
     city()
     world.running = { raven_gangsystem = true, raven_garage = true }
@@ -169,11 +209,20 @@ test("one_part_that_fails_leaves_the_others", function()
     eq({ out.failed, out.parts.job ~= nil, #world.errors }, { { "police" }, true, 1 })
 end)
 
+test("many_open_bills_are_counted_and_the_first_ones_shown", function()
+    city({ Rows = 5 })
+    Config.CityParts.money.running = function() return true end
+    Config.CityParts.money.read = function() return { bills = { { id = 1 }, { id = 2 }, { id = 3 }, { id = 4 }, { id = 5 }, { id = 6 }, { id = 7 } }, debt = 9 } end
+    local money = City.view(LEAD, { char = "char1:a" }).parts.money
+    eq({ #money.bills, money.open, money.debt }, { 5, 7, 9 })
+end)
+
 local function phone()
     city()
     world.running = { raven_phone = true }
     world.raven_phone = {
-        readChat = function(_, chat, options)
+        canStaffRead = function() return true end,
+        readChat =function(_, chat, options)
             world.options = options
             return chat == 5 and { id = 5, kind = "pair", more = false, people = { ["1"] = { name = "Ann", identifier = "char1:a" }, ["2"] = { name = "Zoe", identifier = "char1:z" } },
                 rows = { { id = 90, from = 2, kind = "picture", picture = "abc" }, { id = 80, from = 1, kind = "text", text = "hi", ref = 70 } } } or nil
@@ -209,7 +258,12 @@ test("without_a_line_in_the_log_or_a_name_there_is_no_chat", function()
     world.write = false
     eq((pcall(City.chat, LEAD, { char = "char1:a", chat = "5" })), false)
     eq((pcall(City.chat, LEAD, { char = "char1:a", chat = "5" })), false)
-    world.write, world.written = true, {}
+    world.write, world.journal = true, false
+    eq((pcall(City.chat, LEAD, { char = "char1:a", chat = "5" })), false)
+    eq(world.waited, 5000)
+    world.stored = true
+    eq(City.chat(LEAD, { char = "char1:a", chat = "5" }) ~= nil, true)
+    world.written = {}
     eq(City.chat({ may = ALL }, { char = "char1:a", chat = "5" }), nil)
     eq(City.chat({ name = "nora", may = {} }, { char = "char1:a", chat = "5" }), nil)
     eq({ City.chat(LEAD, { char = "char1:a", chat = "6" }), City.chat(LEAD, { char = "char1:a", chat = "x" }) }, {})

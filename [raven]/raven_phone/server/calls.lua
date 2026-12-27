@@ -575,8 +575,11 @@ end
 function ASK.list(person)
     Outbox.flush()
     local out = {}
-    for i, c in ipairs(Config.DatabaseCalls(person.uid, C.history) or {}) do
-        out[i] = { c.id, c.number, c.state, c.seconds, c.name or false, c.picture or false }
+    for _, c in ipairs(Config.DatabaseCalls(person.uid, C.history) or {}) do
+        --@ The query of an older config.database.talk.lua also gives the calls that were taken out
+        if c.state < Config.CallGone then
+            out[#out + 1] = { c.id, c.number, c.state, c.seconds, c.name or false, c.picture or false }
+        end
     end
     if (person.missed or 0) > 0 then
         person.missed = 0

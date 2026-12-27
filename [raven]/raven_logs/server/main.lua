@@ -242,6 +242,8 @@ local function floodKey(entry)
     return a and (a.license or a.identifier or a.src) or nil
 end
 
+---@return integer|nil id
+---@return boolean|nil onDisk true when the journal has it already, otherwise it is in memory until the next write to SQL
 function Logs.write(input)
     local entry, cat = normalize(input)
     if not entry then
@@ -271,8 +273,9 @@ function Logs.write(input)
     end
     entry.sent = entry.quiet and 2 or Logs.status(entry.category)
     Journal.append(entry)
+    local onDisk = entry.seg ~= nil
     media(entry, cat)
-    return entry.id
+    return entry.id, onDisk
 end
 
 local function summarize(k)
@@ -332,7 +335,9 @@ AddEventHandler("raven_logs:log", function(input)
     Logs.write(input)
 end)
 
-exports("log", Logs.write)
+exports("log", function(input)
+    return (Logs.write(input))
+end)
 
 exports("player", function(src, categoryName, event, message, extra)
     return Logs.write({ category = categoryName, event = event, message = message, actor = src, data = extra })

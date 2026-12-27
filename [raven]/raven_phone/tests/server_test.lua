@@ -954,7 +954,7 @@ local function talk(D, by)
         return out
     end
     function D.Calls(uid)
-        return sorted(calls, function(c) return c.owner == uid and c.state < 5 end)
+        return sorted(calls, function(c) return c.owner == uid and (world.oldTalk or c.state < 5) end)
     end
     local unsent = {}
     db.unsent = unsent
@@ -982,10 +982,11 @@ local function talk(D, by)
         return out
     end
     --@ Large numbers and sums the way the driver gives them back
-    function D.StaffRooms(uid)
+    function D.StaffRooms(uid, _, kind)
         local out = {}
         for _, r in ipairs(D.Rooms(uid)) do
             local count, people, u = 0, 0, r.other and db.users[r.other] or {}
+            if kind and r.kind ~= kind then goto next end
             for _, x in ipairs(messages) do
                 count = count + (x.chat == r.chat and x.kind ~= 5 and 1 or 0)
             end
@@ -993,6 +994,7 @@ local function talk(D, by)
                 people = people + (m.chat == r.chat and 1 or 0)
             end
             out[#out + 1] = { chat = r.chat + 0.0, kind = r.kind, name = r.name, last_id = r.last_id + 0.0, number = u.number, shown = u.name, identifier = u.identifier, messages = count + 0.0, people = people }
+            ::next::
         end
         return out
     end
@@ -2706,6 +2708,9 @@ test("a_call_taken_out_of_the_list_and_a_hidden_number_are_there_for_the_staff",
     pass(60000)
     ask(2, "call", "forget")
     eq(#ask(2, "call", "list"), 0)
+    world.oldTalk = true
+    eq(#ask(2, "call", "list"), 0)
+    world.oldTalk = nil
     local calls = world.api.getCalls("char:2")
     eq({ #calls, calls[1].state, calls[1].hidden, calls[1].removed, calls[1].identifier, calls[1].number }, { 1, "missed", true, true, "char:one", n[1] })
     eq({ world.api.getCalls("char:one")[1].state, world.api.getCalls("char:one")[1].identifier }, { "out", "char:2" })
@@ -2715,10 +2720,14 @@ end)
 test("without_the_switches_nothing_is_read_or_kept", function()
     local n = town(function() Config.Features.staffRead = false end)
     local id = ask(1, "chat", "send", n[2], 1, "hi", false)[1]
-    eq({ world.api.getChats("char:one"), world.api.readChat("char:one", id), world.api.getCalls("char:one"), world.api.getTalk("char:one") }, {})
+    for _, name in ipairs({ "getChats", "readChat", "getCalls", "getTalk" }) do
+        eq({ world.api[name]("char:one", id) }, { nil, "off" })
+    end
+    eq(world.api.canStaffRead(), false)
     n = town(function() Config.Features.staffKeep = false end)
     local sent = ask(1, "chat", "send", n[2], 1, "oops", false)
     ask(1, "chat", "unsend", sent[1], sent[2])
+    eq({ world.api.canStaffRead(), select(2, world.api.getTalk("char:nobody")) }, { true, "no_phone" })
     eq(next(world.db.unsent), nil)
     eq(world.api.readChat("char:one", sent[1]).rows[1].kind, "gone")
     ask(1, "call", "dial", n[2])

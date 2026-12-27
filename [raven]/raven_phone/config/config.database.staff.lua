@@ -57,7 +57,8 @@ function Config.DatabaseStaffCards(by, values)
 end
 
 --@ The rooms of one character with how much was written there, the last used first
-function Config.DatabaseStaffRooms(uid, most)
+---@param kind integer|nil only rooms of this kind, 1 is a chat of two
+function Config.DatabaseStaffRooms(uid, most, kind)
     return MySQL.query.await(([[
         SELECT m.`chat`, c.`kind`, c.`name`, c.`last_id`, u.`number`, u.`name` AS `shown`, u.`identifier`,
             (SELECT COUNT(*) FROM `%s` x WHERE x.`chat` = m.`chat` AND x.`kind` <> 5) AS `messages`,
@@ -66,8 +67,8 @@ function Config.DatabaseStaffRooms(uid, most)
         JOIN `%s` c ON c.`id` = m.`chat`
         LEFT JOIN `%s` o ON c.`kind` = 1 AND o.`chat` = m.`chat` AND o.`uid` <> m.`uid`
         LEFT JOIN `%s` u ON u.`uid` = o.`uid`
-        WHERE m.`uid` = ? ORDER BY c.`last_id` DESC LIMIT ?
-    ]]):format(MESSAGES, MEMBERS, MEMBERS, ROOMS, MEMBERS, USERS), { uid, most }) or {}
+        WHERE m.`uid` = ? AND (? = 0 OR c.`kind` = ?) ORDER BY c.`last_id` DESC LIMIT ?
+    ]]):format(MESSAGES, MEMBERS, MEMBERS, ROOMS, MEMBERS, USERS), { uid, kind or 0, kind or 0, most }) or {}
 end
 
 --@ Messages of a room before one of them, the newest first. unsent is when it was taken back

@@ -14,15 +14,25 @@ local function whole(value)
     return math.tointeger(tonumber(value) or 0) or 0
 end
 
+---@return integer|nil uid
+---@return string|nil why "off" with staffRead turned off, "not_ready" while the script starts, "no_phone" for somebody who never had one
 local function uidOf(identifier)
-    if not Config.Features.staffRead or type(identifier) ~= "string" or identifier == "" or not People.ready then
-        return nil
+    if not Config.Features.staffRead then
+        return nil, "off"
+    elseif not People.ready then
+        return nil, "not_ready"
     end
-    local uid = Config.DatabaseUid(identifier)
-    if uid then
-        Outbox.flush()
+    local uid = type(identifier) == "string" and identifier ~= "" and Config.DatabaseUid(identifier)
+    if not uid then
+        return nil, "no_phone"
     end
+    Outbox.flush()
     return uid
+end
+
+---@return boolean on whether staffRead lets scripts of the staff read
+function Staff.open()
+    return Config.Features.staffRead and true or false
 end
 
 local function page(options)
@@ -53,9 +63,9 @@ end
 
 ---@return table|nil { number, calls, seconds, people = { { number, name, identifier, messages, calls, seconds, last }, ... } } the most talked to first
 function Staff.talk(identifier)
-    local uid = uidOf(identifier)
+    local uid, why = uidOf(identifier)
     if not uid then
-        return nil
+        return nil, why
     end
     local out, by = { number = Config.DatabaseNumberOf(identifier), calls = 0, seconds = 0, people = {} }, {}
     local function person(number)
@@ -75,8 +85,8 @@ function Staff.talk(identifier)
             one.calls, one.seconds, one.last = whole(row.calls), whole(row.seconds), Chat.secondsOf(whole(row.last))
         end
     end
-    for _, room in ipairs(Config.DatabaseStaffRooms(uid, MOST_ROOMS)) do
-        if room.kind == Chat.PAIR and room.number and whole(room.messages) > 0 then
+    for _, room in ipairs(Config.DatabaseStaffRooms(uid, MOST_ROOMS, Chat.PAIR)) do
+        if room.number and whole(room.messages) > 0 then
             local one = person(room.number)
             one.name, one.identifier, one.messages = room.shown, room.identifier, whole(room.messages)
             one.last = math.max(one.last, Chat.secondsOf(whole(room.last_id)))
@@ -95,9 +105,9 @@ end
 ---@param options table|nil { before = id of the last call you have, count = 50 }
 ---@return table[]|nil calls { id, at, state = "out", "in" or "missed", number, name, identifier, seconds, hidden, removed }, the newest first
 function Staff.calls(identifier, options)
-    local uid = uidOf(identifier)
+    local uid, why = uidOf(identifier)
     if not uid then
-        return nil
+        return nil, why
     end
     local rows, unknown = Config.DatabaseStaffCalls(uid, page(options)), {}
     for _, row in ipairs(rows) do
@@ -128,9 +138,9 @@ end
 
 ---@return table[]|nil chats { id, kind = "pair", "group" or "service", name, number, identifier, people, messages, last }, the last used first
 function Staff.chats(identifier)
-    local uid = uidOf(identifier)
+    local uid, why = uidOf(identifier)
     if not uid then
-        return nil
+        return nil, why
     end
     local out = {}
     for i, room in ipairs(Config.DatabaseStaffRooms(uid, MOST_ROOMS)) do
@@ -147,9 +157,12 @@ end
 ---@return table|nil chat { id, kind, name, people = { [uid as text] = { name, number, identifier, left } }, rows = { { id, at, from, kind, ..., unsent, ref }, ... }, more, files }
 ---@   files is the address the pictures are under when it is not http://<server>/raven_phone/p
 function Staff.read(identifier, chat, options)
-    local uid = uidOf(identifier)
+    local uid, why = uidOf(identifier)
+    if not uid then
+        return nil, why
+    end
     chat = math.tointeger(tonumber(chat))
-    if not uid or not chat or not Chat.isId(chat) then
+    if not chat or not Chat.isId(chat) then
         return nil
     end
     local room, members = Config.DatabaseRoom(chat)
@@ -184,6 +197,7 @@ function Staff.read(identifier, chat, options)
     return { id = chat, kind = Plain.ROOMS[room.kind], name = room.name, people = people, rows = rows, more = more, files = Config.Pictures.public }
 end
 
+exports("canStaffRead", Staff.open)
 exports("getTalk", Staff.talk)
 exports("getCalls", Staff.calls)
 exports("getChats", Staff.chats)

@@ -334,7 +334,8 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `addShop(playerId, { coords, name, account, price, hours })` | Pins a shop for a player with every rule of the phone. Without `price` the customer types it. Gives the id, or `false` and why |
 | `getShops(playerId)` | The shops there are now, of one player or of all: `id`, `uid`, `account`, `name`, `price`, `coords`, `till` |
 | `removeShop(id, by)` | Takes a shop away |
-| `getTalk(identifier)` | For the staff, also while the player is away: `{ number, calls, seconds, people }`, the people they talk to most first, each with `number`, `name`, `identifier`, `messages`, `calls`, `seconds` and `last`. `nil` for somebody without a phone or with `staffRead` turned off, like the three below |
+| `getTalk(identifier)` | For the staff, also while the player is away: `{ number, calls, seconds, people }`, the people they talk to most first, each with `number`, `name`, `identifier`, `messages`, `calls`, `seconds` and `last`. Without an answer it gives `nil` and why, like the three below: `"no_phone"`, `"off"` with `staffRead` turned off, or `"not_ready"` while the script starts |
+| `canStaffRead()` | Whether `staffRead` lets scripts of the staff use the four around this line |
 | `getCalls(identifier, { before, count })` | Their calls, the newest first: `id`, `at`, `state` (`out`, `in` or `missed`), `number`, `name`, `identifier`, `seconds`, `hidden` and `removed` |
 | `getChats(identifier)` | Their chats, the last used first: `id`, `kind` (`pair`, `group` or `service`), `name`, `number`, `identifier`, `people`, `messages`, `last` |
 | `readChat(identifier, chat, { before, count })` | The messages of one of those chats and who is in it. Check who asks before you show it to somebody, and write it down |

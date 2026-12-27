@@ -39,9 +39,13 @@
     });
   }
 
+  // The key was turned away and lock() already said so. Anything else, also a connection that dropped, needs a word of its own
+  function locked(e) { return e.message === "unauthorized" || e.message === "blocked" || e.message === "closed"; }
+
   function lock(message) {
     sessionStorage.removeItem(KEY);
     state.key = "";
+    window.RavenCity.close();
     stopLive();
     $("app").hidden = true;
     $("gate").hidden = false;
@@ -1553,6 +1557,7 @@
 
   function route() {
     if (!state.key) return;
+    window.RavenCity.close();
     var at = new URLSearchParams(location.hash.slice(1));
     if (at.has("items")) { itemsOf(at); return; }
     var player = at.get("player"), link = at.get("link");
@@ -1563,7 +1568,6 @@
       return;
     }
     if (!hist.on) return;
-    window.RavenCity.close();
     if (!player && !link) { subject(null); return; }
     ["trace", "graph", "story"].forEach(function (id) { $(id).hidden = true; });
     subject(player ? { player: player, char: at.get("char") || "" } : { link: link });
@@ -1811,7 +1815,7 @@
       watch(o.watch || []);
       facts(o, who);
     }).catch(function (e) {
-      if (at !== hist.at || e.message.indexOf("HTTP") !== 0) return;
+      if (at !== hist.at || locked(e)) return;
       if (fresh) window.RavenCity.load({});
       toast("Could not load the overview");
     });
@@ -1934,7 +1938,7 @@
 
   // What the city parts of a player need of this page
   var city = {
-    api: api, el: el, when: when, num: num, cash: cash, hex: hex, toast: toast, show: show, factRows: factRows,
+    api: api, locked: locked, el: el, when: when, num: num, cash: cash, hex: hex, toast: toast, show: show, factRows: factRows,
     openLink: openLink, openPlayer: openPlayer, openStory: openStory,
   };
 

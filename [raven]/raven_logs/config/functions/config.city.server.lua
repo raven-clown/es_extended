@@ -16,6 +16,16 @@ local function known(value, why)
     return value
 end
 
+--@ raven_phone lets the staff read only with staffRead in its config.features.lua. Without it nothing of the phone is on the page
+local function phoneOpen()
+    return GetResourceState("raven_phone") == "started" and exports.raven_phone:canStaffRead()
+end
+
+--@ "no_phone" is somebody who never had one
+local function phone(value, why)
+    return value or why == "no_phone" and {} or known(nil, why)
+end
+
 local CORE <const> = Config.Framework == "esx" and "es_extended" or "raven_core"
 
 local function gangOf(gang)
@@ -60,24 +70,23 @@ Config.CityParts = {
         end,
     },
     phone = {
-        running = started("raven_phone"),
+        running = phoneOpen,
         read = function(who)
-            --@ nil for somebody who never had a phone
-            return exports.raven_phone:getTalk(who.identifier) or {}
+            return phone(exports.raven_phone:getTalk(who.identifier))
         end,
     },
     calls = {
-        running = started("raven_phone"),
+        running = phoneOpen,
         ---@param options table { before = id of the last call the page has, count }
         read = function(who, options)
-            return exports.raven_phone:getCalls(who.identifier, options) or {}
+            return phone(exports.raven_phone:getCalls(who.identifier, options))
         end,
     },
     messages = {
-        running = started("raven_phone"),
+        running = phoneOpen,
         --@ The chats without a word of what was said
         list = function(who)
-            return exports.raven_phone:getChats(who.identifier) or {}
+            return phone(exports.raven_phone:getChats(who.identifier))
         end,
         --@ image is shown on the page and has to be on this server, link opens in a tab of its own
         read = function(who, chat, options)

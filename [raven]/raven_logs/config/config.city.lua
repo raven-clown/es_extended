@@ -23,7 +23,8 @@ Config.City = {
     JobEvents = { ["agency:joined"] = "joined", ["agency:rank"] = "rank", ["agency:kicked"] = "kicked", ["agency:left"] = "left", ["admin:set_job"] = "set" },
 }
 
---@ What a role sees of the parts above. A part that is not there is not seen
+--@ What a role sees of the parts above. A part that is not there is not seen. The logs themselves are open to every key, whatever its role:
+--@ without money the bank accounts are not on the page, but the logs about money still are
 --@ shared is everybody with raven_logs_token. That key has no name, so messages stay closed for it, whatever stands here
 Config.Roles = {
     shared = { gang = true, job = true, phone = true, calls = true, police = true, money = true, vehicles = true },

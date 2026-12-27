@@ -25,13 +25,26 @@ end
 table.sort(jobEvents)
 table.move(jobEvents, 1, #jobEvents, 3, everyJob)
 
+--@ A part whose running() fails is off, and that is said once
+local said = {}
+local function runs(part)
+    local source = sources[part]
+    local ok, answer = pcall(function()
+        return source ~= nil and source.running()
+    end)
+    if not ok and not said[part] then
+        said[part] = true
+        Console.warning("city", "%s is not on the page of a player: %s", part, tostring(answer))
+    end
+    return ok and answer == true
+end
+
 --@ The parts somebody sees at the moment
 ---@return table<string, boolean>
 function City.may(reader)
     local out = {}
     for _, part in ipairs(LogAccess.PARTS) do
-        local source = sources[part]
-        out[part] = City.enabled and reader.may[part] and source ~= nil and source.running() == true or nil
+        out[part] = City.enabled and reader.may[part] and runs(part) or nil
     end
     return out
 end
@@ -54,6 +67,14 @@ local function logs(identifier, did, got, limit)
     return rows
 end
 
+local function field(fields, name)
+    for _, one in ipairs(type(fields) == "table" and fields or {}) do
+        if one.name == name then
+            return one.value
+        end
+    end
+end
+
 local function careerOf(who)
     local changes, told = {}, {}
     for _, log in ipairs(logs(who.identifier, everyJob, jobEvents, ROWS * 2)) do
@@ -70,7 +91,7 @@ local function careerOf(who)
             end
             told[#told + 1] = {
                 at = log.at, kind = kind, job = job, grade = data.grade, name = not own and (by.char or by.name or by.identifier or by.license) or nil,
-                identifier = not own and by.identifier or nil, reason = data.reason,
+                identifier = not own and by.identifier or nil, reason = data.reason or field(log.fields, "Reason"),
             }
         end
     end
@@ -136,6 +157,14 @@ local read <const> = {
         end
         for i = #(out.people or {}), ROWS + 1, -1 do
             out.people[i] = nil
+        end
+        return out
+    end,
+    money = function(who, source)
+        local out = source.read(who)
+        out.open = out.bills and #out.bills or nil
+        for i = #(out.bills or {}), ROWS + 1, -1 do
+            out.bills[i] = nil
         end
         return out
     end,
@@ -210,6 +239,17 @@ end
 
 local opened, swept = {}, 0
 
+--@ Without the journal a log is safe once it is in SQL, which takes about Config.FlushInterval
+local function stored(id)
+    for _ = 1, 20 do
+        Wait(250)
+        if #(Config.DatabaseLogsById({ id }) or {}) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 --@ Who read which chat is written down before anything of it is shown
 ---@return boolean
 local function noted(reader, who, chat, name)
@@ -225,7 +265,7 @@ local function noted(reader, who, chat, name)
     if opened[key] and now - opened[key] < AGAIN then
         return true
     end
-    local id = Logs.write({
+    local id, onDisk = Logs.write({
         category = LINE.category or "admin",
         event = "logs:chat_read",
         title = LINE.title or "Chat read",
@@ -238,7 +278,7 @@ local function noted(reader, who, chat, name)
         screenshot = false,
         video = false,
     })
-    if not id then
+    if not id or not onDisk and not stored(id) then
         return false
     end
     opened[key] = now

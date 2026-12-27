@@ -52,9 +52,9 @@ end)
 
 --@ The gangs somebody is in and those they were in before, the last one first. Also for somebody who is away. Waits for the database
 ---@param limit integer|nil How many old ones, 50 without it
----@return table|nil { now = { the same as of getGang, ... }, past = { { id, type, name, tag, color, joined, left, why = "left", "kicked", "disbanded" or "removed", by, reason }, ... } }
+---@return table|nil nil until every gang was read. { now = { the same as of getGang, ... }, past = { { id, type, name, tag, color, joined, left, why = "left", "kicked", "disbanded" or "removed", by, reason }, ... } }
 exports("getPast", function(player, limit)
-    local identifier = State.find(player)
+    local identifier = State.ready and State.find(player)
     if not identifier then
         return nil
     end
