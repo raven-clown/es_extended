@@ -46,6 +46,20 @@ local function server(change)
     load_module("raven_notify/server/main.lua")
 end
 
+test("messages_to_a_job_still_arrive_after_raven_core_was_started_again", function()
+    server()
+    local answer = { 3, 4 }
+    GetResourceState = function() return "started" end
+    exports.raven_core = { getSharedObject = function()
+        local mine = answer
+        return { GetExtendedPlayers = function() return mine end }
+    end }
+    eq(Config.Hooks.JobPlayers("police", 0), { 3, 4 })
+    answer = { 5 }
+    world.events.onResourceStart("raven_core")
+    eq(Config.Hooks.JobPlayers("police", 0), { 5 })
+end)
+
 local function step()
     if world.loop and coroutine.status(world.loop) == "suspended" then
         assert(coroutine.resume(world.loop))

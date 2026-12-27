@@ -68,7 +68,7 @@ local MARK <const> = {
 
 local marked = false
 
----@return string[] every script of the suite that runs, sorted. raven_lib and the shims have no start report but a version
+---@return string[] every script of the suite that runs, sorted. raven_lib has no start report but a version
 local function scriptsRunning()
     local names, seen = {}, {}
     for i = 0, GetNumResources() - 1 do

@@ -143,7 +143,7 @@ local function alone(name, answer)
 end
 
 --@ Every name is a script of its own, with the console it would have
-local function boot(names, answer, options)
+local function boot(names, answer, options, change, rounds)
     handlers, threads, clock, states, asked = {}, {}, 1000, states or {}, 0
     local lines, before, kept = {}, print, Console
     for _, name in ipairs(names) do
@@ -155,8 +155,9 @@ local function boot(names, answer, options)
     end
     Config = Config or {}
     Config.StartReport = options
+    if change then change() end
     print = function(text) lines[#lines + 1] = (text:gsub("%^%d", "")) end
-    for _ = 1, 2 do
+    for _ = 1, rounds or 2 do
         for i = 1, #threads do pcall(threads[i]) end
     end
     print, Console, states = before, kept, nil
@@ -195,6 +196,48 @@ test("the_report_is_off_with_raven_core_and_with_its_switches", function()
     local lines = boot({ "raven_weather" }, { resources = { raven_weather = "2.0.0" } }, { Mark = false, Updates = false })
     eq(asked, 0)
     eq(#lines, 1)
+end)
+
+--@ Each script reads its own config, whoever prints
+local function choices(list)
+    return function()
+        local asks = handlers["raven:start:ask"]
+        for i, options in ipairs(list) do
+            local ask = asks[i]
+            asks[i] = function()
+                local before = Config.StartReport
+                Config.StartReport = options
+                ask()
+                Config.StartReport = before
+            end
+        end
+    end
+end
+
+test("each_script_decides_for_itself_what_the_shared_report_says_about_it", function()
+    local three, newer = { "raven_weather", "raven_logs", "raven_notify" }, { resources = { raven_logs = "2.0.0", raven_notify = "2.0.0", raven_weather = "2.0.0" } }
+    local lines = boot(three, newer, nil, choices({ {}, false, { Updates = false, Mark = false } }))
+    eq(asked, 1)
+    eq(#lines, 8)
+    eq(table.concat(lines, "\n"):find("raven_logs", 1, true), nil)
+    eq(lines[4]:find("1 script has an update", 1, true) ~= nil, true, lines[4])
+    eq(lines[7]:find("raven_notify +1.2.3 +12 ms") ~= nil, true, lines[7])
+
+    lines = boot(three, newer, nil, choices({ { Updates = false, Mark = false }, { Updates = false, Mark = false }, { Updates = false, Mark = false } }))
+    eq({ asked, #lines }, { 0, 3 })
+end)
+
+test("when_the_script_that_prints_stops_before_it_is_done_another_one_prints", function()
+    local lines = boot({ "raven_weather", "raven_logs", "raven_notify" }, nil, nil, function()
+        local waits = Citizen.Await
+        Citizen.Await = function(one)
+            Citizen.Await = waits
+            threads[1] = function() end
+            coroutine.yield()
+        end
+    end, 4)
+    eq(#lines, 9)
+    eq(lines[3]:find("3 scripts", 1, true) ~= nil, true, lines[3])
 end)
 
 test("without_raven_core_the_lines_are_plain", function()

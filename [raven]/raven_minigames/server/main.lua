@@ -116,7 +116,7 @@ RegisterNetEvent("raven_minigames:over", function(id, place, perfect, misses)
             flagged = suspect(player, ("won %s with more mistakes than it allows and counts as lost"):format(note.name))
         elseif ms < fastest then
             stats.reason = "refused"
-            flagged = suspect(player, ("won %s in %s, it takes at least %s and counts as lost"):format(note.name, Console.time(ms), Console.time(fastest)))
+            flagged = suspect(player, ("won %s in %d ms, it takes at least %d ms and counts as lost"):format(note.name, ms, math.ceil(fastest)))
         end
         if stats.reason == "refused" then
             if Config.Log then

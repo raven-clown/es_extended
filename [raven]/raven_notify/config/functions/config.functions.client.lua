@@ -32,6 +32,7 @@ end
 
 --@ The picture of an item, nil uses the folder in Config.Items
 ---@param name string the name of the item
+---@return string|nil address of the picture
 Config.Hooks.ItemImage = function(name)
     return nil
 end

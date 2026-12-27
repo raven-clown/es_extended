@@ -17,6 +17,8 @@ function versions(repo) {
     const list = {};
     const wrong = [];
     for (const [name, dir] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
+        // They carry the name of another script, a server that runs that one would be told about an update
+        if (path.relative(repo, dir).startsWith("[compat]")) continue;
         const version = field(dir, "version");
         if (/^\d+\.\d+\.\d+$/.test(version || "")) list[name] = version;
         else wrong.push(`${name} has the version ${version}, it needs three numbers`);

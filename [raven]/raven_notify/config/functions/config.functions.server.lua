@@ -36,6 +36,12 @@ end
 
 --@ The ids of everyone in a job from a grade up, for messages to { job = "police", grade = 2 }
 local core
+AddEventHandler("onResourceStart", function(name)
+    if name == "raven_core" then
+        core = nil
+    end
+end)
+
 ---@param job string the name of the job
 ---@param grade integer the lowest grade that counts
 ---@return integer[] the server ids

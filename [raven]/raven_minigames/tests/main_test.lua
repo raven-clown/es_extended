@@ -42,6 +42,7 @@ local function boot(side, change)
     exports = setmetatable({ raven_core = { flag = function() world.banned = true end, report = not world.oldCore and function(_, ...) world.flag = { ... } return true end or nil } }, { __call = function(_, name, fn) world.exported[name] = fn end })
     Console.warning = function(part, text, ...) world.told[#world.told + 1] = part .. ": " .. text:format(...) end
     Console.cheat = Console.warning
+    Console.time = function(ms) return { ms } end
     Config = nil
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua", "raven_lib/adapters/act.lua",

@@ -5,7 +5,7 @@ All notable changes to raven_playersname. Versions follow [semantic versioning](
 ## [1.3.0] - 2026-12-27
 
 ### Added
-- On a server without raven_core the console says at the start which version runs, what was loaded and whether a newer version is out, next to a small raven. Several scripts share one report. `Config.StartReport` in `config/config.general.lua` turns the raven, the question for updates or all of it off
+- On a server without raven_core the console says at the start which version runs, what was loaded and whether a newer version is out, next to a small raven. Several scripts share one report. `Config.StartReport` in `config/config.general.lua` turns the raven or the question for updates off, or leaves the script out of the report
 
 ### Changed
 - Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back
