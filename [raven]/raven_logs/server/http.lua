@@ -3,8 +3,10 @@ if not Config.Http or not Config.Http.Enabled then
 end
 
 local RESOURCE <const> = GetCurrentResourceName()
-local token = GetConvar("raven_logs_token", "")
-local enabled = #token >= 24
+local readers <const>, wrong <const> = LogAccess.readers({ roles = Config.Roles, staff = Config.Staff, parts = Config.City and Config.City.Parts }, function(name)
+    return GetConvar(name and "raven_logs_key_" .. name or "raven_logs_token", "")
+end)
+local enabled = #readers > 0
 local fails, swept = {}, 0
 local WINDOW <const> = math.max(1, tonumber(Config.Http.LockSeconds) or 600)
 local STATIC <const> = {
@@ -14,6 +16,8 @@ local STATIC <const> = {
     ["/charts.js"] = { "web/charts.js", "application/javascript; charset=utf-8" },
     ["/economy.js"] = { "web/economy.js", "application/javascript; charset=utf-8" },
     ["/economy.css"] = { "web/economy.css", "text/css; charset=utf-8" },
+    ["/city.js"] = { "web/city.js", "application/javascript; charset=utf-8" },
+    ["/city.css"] = { "web/city.css", "text/css; charset=utf-8" },
     ["/app.css"] = { "web/app.css", "text/css; charset=utf-8" },
     ["/tokens.css"] = { "web/tokens.css", "text/css; charset=utf-8" },
 }
@@ -26,6 +30,9 @@ local SECURITY <const> = {
 
 if not enabled then
     Console.warning("page", "the log page is closed, set raven_logs_token in server.cfg (24 characters or more)")
+end
+for _, line in ipairs(wrong) do
+    Console.warning("page", "config.city.lua: %s", line)
 end
 
 local function headers(extra)
@@ -44,17 +51,6 @@ local function reply(res, status, body, kind, extra)
     h["Content-Type"] = kind or "application/json; charset=utf-8"
     res.writeHead(status, h)
     res.send(body)
-end
-
-local function same(a, b)
-    if type(a) ~= "string" or #a ~= #b then
-        return false
-    end
-    local diff = 0
-    for i = 1, #a do
-        diff = diff | (a:byte(i) ~ b:byte(i))
-    end
-    return diff == 0
 end
 
 local proxies = {}
@@ -103,16 +99,16 @@ local function failed(ip)
     f.count = f.count + 1
 end
 
+---@return table|nil reader see LogAccess
 local function authorized(req, ip)
     local h = req.headers or {}
     local value = h.Authorization or h.authorization or ""
-    local given = value:match("^Bearer%s+(.+)$")
-    if same(given, token) then
+    local reader = LogAccess.find(readers, value:match("^Bearer%s+(.+)$"))
+    if reader then
         fails[ip] = nil
-        return true
+        return reader
     end
     failed(ip)
-    return false
 end
 
 local function unescape(s)
@@ -232,7 +228,15 @@ local ECONOMY <const> = {
     end,
 }
 
-local function meta()
+--@ part is what the role of the reader needs for it
+local CITY <const> = {
+    ["/api/city"] = { read = City.view },
+    ["/api/calls"] = { part = "calls", read = City.calls },
+    ["/api/chats"] = { part = "messages", read = City.chats },
+    ["/api/chat"] = { part = "messages", read = City.chat },
+}
+
+local function meta(reader)
     local cats = {}
     for name in pairs(Config.Categories) do
         cats[#cats + 1] = name
@@ -244,6 +248,7 @@ local function meta()
         economy = { days = Economy.days, maxDays = Economy.maxDays, hoursUpTo = Economy.hoursUpTo, offset = offset, today = today }
     end
     return {
+        reader = { name = reader.name, role = reader.role }, city = City.enabled and City.may(reader) or nil,
         economy = economy,
         server = Config.ServerName, categories = cats, discord = Discord.backlog(), buffer = Store.backlog(),
         history = History.enabled and { days = History.days, maxDays = History.maxDays } or nil,
@@ -283,15 +288,25 @@ SetHttpHandler(function(req, res)
     if blocked(ip) then
         return reply(res, 429, json.encode({ error = "too_many_attempts" }))
     end
-    if not authorized(req, ip) then
+    local reader = authorized(req, ip)
+    if not reader then
         return reply(res, 401, json.encode({ error = "unauthorized" }))
     end
 
     if path == "/api/meta" then
-        return reply(res, 200, json.encode(meta()))
+        return reply(res, 200, json.encode(meta(reader)))
     end
 
     local ask = History.enabled and HISTORY[path] or Economy.enabled and ECONOMY[path]
+    local city = City.enabled and CITY[path]
+    if city then
+        if city.part and not City.may(reader)[city.part] then
+            return reply(res, 403, json.encode({ error = "not_allowed" }))
+        end
+        ask = function(f)
+            return city.read(reader, f)
+        end
+    end
     if ask then
         local f = query(raw)
         CreateThread(function()

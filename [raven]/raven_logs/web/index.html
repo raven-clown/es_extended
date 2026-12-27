@@ -8,12 +8,13 @@
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="economy.css">
+  <link rel="stylesheet" href="city.css">
 </head>
 <body>
   <section class="gate" id="gate" hidden>
     <form class="gate-card" id="gate-form" autocomplete="off">
       <div class="brand"><span class="brand-dot"></span><span id="gate-title">raven_logs</span></div>
-      <p class="muted">Enter the log key from <code>raven_logs_token</code> in server.cfg.</p>
+      <p class="muted">Enter the log key from <code>raven_logs_token</code> in server.cfg, or your own key when you have one.</p>
       <input class="field" id="gate-key" type="password" placeholder="Log key" required>
       <p class="error" id="gate-error" hidden></p>
       <button class="btn btn-accent" type="submit">Open logs</button>
@@ -34,6 +35,7 @@
         </div>
       </div>
       <div class="top-right">
+        <span class="chip" id="stat-reader" title="The key you came in with, and its role" hidden></span>
         <span class="chip" id="stat-discord" title="Logs waiting for Discord">Discord 0</span>
         <span class="chip" id="stat-buffer" title="Logs waiting for SQL">SQL 0</span>
         <button class="btn btn-ghost" id="live" type="button" aria-pressed="false">Live</button>
@@ -134,6 +136,10 @@
         </header>
         <div class="people-chips" id="s-chars" hidden></div>
         <div class="watch" id="s-watch" hidden></div>
+        <div class="city" id="s-city" hidden>
+          <p class="city-who" id="s-city-who"></p>
+          <div class="facts" id="s-city-cards"></div>
+        </div>
         <div class="eco-player" id="s-charts" hidden></div>
         <div class="facts" id="s-facts" hidden></div>
         <form class="filters filters-line" id="s-filters" autocomplete="off">
@@ -191,6 +197,37 @@
       </div>
       <ol class="pipe" id="story-pipe"></ol>
       <div class="story-shared" id="story-shared" hidden></div>
+    </section>
+  </div>
+
+  <div class="sheet" id="talk" hidden>
+    <div class="sheet-backdrop" id="talk-close-bg"></div>
+    <section class="sheet-card talk-card" role="dialog" aria-modal="true" aria-labelledby="talk-title">
+      <header class="sheet-head">
+        <h3 id="talk-title">Phone</h3>
+        <button class="btn btn-ghost" id="talk-close" type="button">Close</button>
+      </header>
+      <div class="talk-bar">
+        <div class="talk-tabs" role="tablist" aria-label="What to read">
+          <button class="kind" id="talk-tab-messages" type="button" role="tab">Chats</button>
+          <button class="kind" id="talk-tab-calls" type="button" role="tab">Calls</button>
+        </div>
+        <p class="muted" id="talk-note"></p>
+      </div>
+      <div class="talk-messages" id="talk-messages">
+        <div class="talk-chats" id="talk-chats"></div>
+        <div class="talk-chat">
+          <header>
+            <h4 id="talk-chat-name"></h4>
+            <p class="muted" id="talk-chat-people"></p>
+          </header>
+          <div class="talk-rows" id="talk-rows" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="talk-calls" id="talk-calls" hidden>
+        <div id="talk-calls-list"></div>
+        <div class="more"><button class="btn" id="talk-calls-more" type="button" hidden>Load older</button></div>
+      </div>
     </section>
   </div>
 
@@ -254,6 +291,7 @@
   <div class="toast" id="toast" role="status"></div>
   <script src="charts.js"></script>
   <script src="economy.js"></script>
+  <script src="city.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

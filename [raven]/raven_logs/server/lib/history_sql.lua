@@ -266,6 +266,27 @@ function Sql.events(who, f, names)
     return ("SELECT `event`, MAX(`title`) AS `title`, COUNT(*) AS `n`, MAX(`id`) AS `last` FROM `raven_logs` WHERE %s GROUP BY `event` ORDER BY `n` DESC LIMIT 20"):format(table.concat(where, " AND ")), params
 end
 
+---Some events of one character, those they did and those that happened to them
+---@param did string[]
+---@param got string[] also when somebody else did it
+function Sql.told(identifier, did, got, limit)
+    local parts = { part("`actor_identifier` = ?", identifier, {}, function(where, params)
+        where[2], params[2] = "`event` IN (?)", did
+    end) }
+    if #got > 0 then
+        parts[2] = part("`target_identifier` = ?", identifier, {}, function(where, params)
+            where[2], params[2] = "`event` IN (?)", got
+        end)
+    end
+    return newest(LogSql.SELECT, "`raven_logs`", parts, limit)
+end
+
+---What the models of some vehicles are called
+---@param vids string[]
+function Sql.modelNames(vids)
+    return "SELECT `vid`, MAX(`model_name`) AS `model` FROM `raven_logs_vehicles` WHERE `vid` IN (?) AND `model_name` IS NOT NULL GROUP BY `vid`", { vids }
+end
+
 function Sql.counts(who, f)
     local where, params = acted(who, f)
     return ("SELECT `category`, COUNT(*) AS `n`, MAX(`id`) AS `last` FROM `raven_logs` WHERE %s GROUP BY `category` ORDER BY `n` DESC LIMIT 40"):format(table.concat(where, " AND ")), params

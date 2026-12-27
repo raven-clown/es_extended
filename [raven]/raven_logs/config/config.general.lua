@@ -69,7 +69,7 @@ Config.Categories = {
 Config.About = {
     banking = { target = { "owner", "player" }, refs = { account = "account", from = "account", to = "account" } },
     billing = { target = { "player", "target" }, refs = { bill = "bill", bills = "bill", agency = "job" } },
-    police = { target = { "target" }, refs = { case = "police_case", record = "charge", curfew = "curfew" } },
+    police = { target = { "target" }, refs = { case = "police_case", record = "charge", curfew = "curfew", plate = "plate" } },
     council = { target = { "target" }, refs = { service = "service" } },
     agency = { target = { "member" }, refs = { agency = "job", run = "payroll" } },
     ambulance = { target = { "patient" }, refs = { case = "medic_case" } },

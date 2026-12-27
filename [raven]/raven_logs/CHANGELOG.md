@@ -2,6 +2,18 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.22.0] - 2026-12-27
+
+In a config you already changed:
+- `Config.About.police` in `config/config.general.lua` has the new link `plate`. Without it a vehicle an officer put somebody into is not linked
+- Three config files are new: `config/config.city.lua`, `config/config.database.city.lua` and `config/functions/config.city.server.lua`
+
+### Added
+- The page of a player shows who they are in the city: gang now and before with when, why and by whom, job now and every change with who gave it and hours on duty, phone numbers and who they talk to most, police records and whether they are wanted, bank accounts and open bills, and their vehicles. A click opens the logs of that gang, job, account, bill or vehicle
+- Calls and chats of a player, read from raven_phone 1.9.0, with pictures, places and messages that were taken back
+- A key of their own for each staff member (`Config.Staff`, `raven_logs_key_<name>`) with a role that says what they see (`Config.Roles`). Chats can only be read with such a key, and each reading is written to the log with the name
+- Every part has its own switch in `Config.City.Parts`, and a part whose script does not run is not on the page
+
 ## [1.21.0] - 2026-12-27
 
 In a config you already changed:
