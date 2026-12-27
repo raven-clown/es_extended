@@ -1,4 +1,10 @@
-# raven_crafting
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_crafting</h1>
+<p align="center">Crafting tables with several ways to make a thing, chances, boosters and guarantees.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/crafting.webp" width="860" alt="A workbench"></p>
+<p align="center"><sub>A workbench. The names and numbers are samples.</sub></p>
 
 Crafting tables, exchanges and deliveries for raven_core. Several ways to make the same thing, a chance to fail, boosters, protection, a guarantee after enough failures, and ingredients that come from vaults.
 

@@ -1,6 +1,9 @@
-# raven_useitems
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_useitems</h1>
+<p align="center">Usable items that feel instant and are decided by the server.</p>
+<p align="center"><a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Usable items that feel instant but are decided by the server. It replaces the old `raven_useitems`.
+Usable items that feel instant but are decided by the server.
 
 ## How a use works
 
@@ -12,12 +15,6 @@ Usable items that feel instant but are decided by the server. It replaces the ol
 The 50 to 100 ms round trip hides inside the animation, so the player feels no delay. An item with `duration = 0` is checked and used in one round trip.
 
 Pressing X, dying or the server saying no cancels a use, and the item is kept. If an effect fails after the item was taken, the item is given back.
-
-## Changes from the old version
-
-- `raven_useitems:addInventory`, `raven_useitems:addAmmo` and `raven_useitems:removeInventory` are gone. Anyone could fire them to get items or ammo, or to delete any item. Item boxes, ammo and the item cost are now handled on the server
-- The item is taken when the use finishes, not when it starts, so a cancelled repair no longer loses the kit
-- Jobs, the council area, ammo caps and distances are checked on the server
 
 ## Requirements
 

@@ -1,4 +1,7 @@
-# raven_stealjobs
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_stealjobs</h1>
+<p align="center">Stealing from bins, machines, cables and whatever else you add.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 Stealing jobs for raven_core: bins, vending machines, cables, anything a player can take something from. Every job is one file.
 

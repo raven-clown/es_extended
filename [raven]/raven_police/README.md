@@ -1,4 +1,10 @@
-# raven_police
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_police</h1>
+<p align="center">Handcuffs, cards, cases on a map, charges, jail, warrants and curfews.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/police.webp" width="860" alt="The board of cases"></p>
+<p align="center"><sub>The board of cases. The names and numbers are samples.</sub></p>
 
 What officers do on raven_core: handcuffs, identity cards, walking somebody along, searching, vehicles, a board of cases that everything reported ends up on, charges with fines, jail, records and warrants, and curfews. The server decides all of it, and what an officer worked on is written down for their pay.
 

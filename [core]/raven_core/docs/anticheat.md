@@ -1,4 +1,6 @@
-# Anti-cheat
+<p align="center"><a href="../../../README.md"><img src="../../../docs/media/mark.svg" width="64" alt="raven core"></a></p>
+<h1 align="center">Anti-cheat</h1>
+<p align="center"><a href="installation.md">Installation</a> | <a href="configuration.md">Configuration</a> | <a href="api.md">API</a> | <a href="saving-and-data-safety.md">Saving</a> | <b>Anti-cheat</b> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="network-and-desync.md">Network</a> | <a href="benchmarks.md">Benchmarks</a></p>
 
 Configured in `config/server/anticheat.lua`. Every check runs on the server from the state the game syncs (positions, health, armour, weapons, network events). Nothing depends on a client script, so a cheat menu that stops client scripts does not stop the checks.
 

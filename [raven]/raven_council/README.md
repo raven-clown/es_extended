@@ -1,4 +1,7 @@
-# raven_council
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_council</h1>
+<p align="center">The menu of the city council, and community service that goes on after leaving the game.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 The menu of the city council, and community service: somebody picks up rubbish on a beach until they are done, also after leaving the game and after a restart of the server.
 

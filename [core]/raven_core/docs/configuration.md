@@ -1,4 +1,6 @@
-# Configuration
+<p align="center"><a href="../../../README.md"><img src="../../../docs/media/mark.svg" width="64" alt="raven core"></a></p>
+<h1 align="center">Configuration</h1>
+<p align="center"><a href="installation.md">Installation</a> | <b>Configuration</b> | <a href="api.md">API</a> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="network-and-desync.md">Network</a> | <a href="benchmarks.md">Benchmarks</a></p>
 
 Every file in `config/` is commented. This page maps the files and points out the settings most servers change. Comments starting with `--@` describe a setting and its default.
 
@@ -129,4 +131,4 @@ Works for core commands and for commands other resources register through `ESX.R
 
 ## Language
 
-The core ships `locales/en.lua`. Copy it to a new file, for example `locales/th.lua`, translate the values and set `Config.Locale = 'th'`.
+The core ships `locales/en.lua`. Copy it to a file with the name of your language, translate the values and set `Config.Locale = 'th'`.

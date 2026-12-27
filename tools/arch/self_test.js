@@ -104,6 +104,60 @@ test("lua files at the resource root are layer code, the manifest and adapters f
     assert.deepStrictEqual(found.map((e) => e.file), ["storage.lua"]);
 });
 
+const { missingNotes } = require(path.join(__dirname, "notes.js"));
+const open = (text) => missingNotes(text).filter((f) => f.missing.length).map((f) => `${f.name}: ${f.missing.join(", ")}`);
+
+test("a function without notes says what is missing, one with all of them does not", () => {
+    assert.deepStrictEqual(open("function Config.A(id, name)\n    return id\nend"), ["Config.A: id, name, return"]);
+    assert.deepStrictEqual(open("--@ Something\n---@param id integer\n---@param name string\n---@return integer\nfunction Config.A(id, name)\n    return id\nend"), []);
+    assert.deepStrictEqual(open("---@param id integer\n\nConfig.Hooks.B = function(id)\nend"), ["Config.Hooks.B: id"]);
+});
+
+test("leaving early, giving nil and the functions inside do not count as giving something back", () => {
+    assert.deepStrictEqual(open("function Config.A()\n    if x then return end\n    if y then\n        return\n    end\n    return nil\nend"), []);
+    assert.deepStrictEqual(open("function Config.A()\n    each(function(v) return v end)\nend"), []);
+    assert.deepStrictEqual(open("function Config.A()\n    each(function(v) return v end)\n    return 1\nend"), ["Config.A: return"]);
+});
+
+test("values nobody uses, comments and strings are left out, functions in tables are not", () => {
+    assert.deepStrictEqual(open("Config.X = {\n    take = function(_, amount)\n        local s = 'return 1'\n        -- return 1\n    end,\n}"), ["take: amount"]);
+});
+
+const { versions } = require(path.join(__dirname, "..", "release", "versions.js"));
+
+test("the list of versions has every resource and refuses a version without three numbers", () => {
+    const core = "name 'raven_core'\nversion '3.0.0'\nraven_release '1.0.0'";
+    const files = { "[core]/raven_core/fxmanifest.lua": core, "[core]/raven_core/core.lua": "", "[core]/raven_core/locale.lua": "", "[core]/raven_core/shared/x.lua": "" };
+    const good = versions(fixture({ ...files, "[raven]/raven_x/fxmanifest.lua": "version '1.2.3'" }));
+    assert.deepStrictEqual(good, { data: { release: "1.0.0", resources: { raven_core: "3.0.0", raven_x: "1.2.3" } }, wrong: [] });
+    assert.strictEqual(versions(fixture({ ...files, "[raven]/raven_x/fxmanifest.lua": "version '1.2'" })).wrong.length, 1);
+});
+
+const { deadLinks, unknownSettings, calledExports } = require(path.join(__dirname, "docs.js"));
+
+test("a document may only link to files and headings that are there", () => {
+    const text = '# One\n## My `thing` (server)\n[a](#my-thing-server) [b](#gone) [c](there.md#two) [d](there.md#gone) [e](gone.md)\n<img src="gone.webp"> `[f](code.md)`\n```\n[g](code.md)\n```\n[h](https://example.com/x)';
+    const dead = deadLinks(path.join("docs", "a.md"), text, () => "# Two", (name) => /there\.md$|a\.md$/.test(name));
+    assert.deepStrictEqual(dead, ["#gone", "there.md#gone", "gone.md", "gone.webp"]);
+});
+
+test("a setting or an export that does not exist is found in a document", () => {
+    assert.deepStrictEqual(unknownSettings("`Config.Rob.time` and `Config.Rob.gone`", "Config.Rob = { time = 1 }"), ["Config.Rob.gone"]);
+    assert.deepStrictEqual(calledExports('exports.raven_x:one(1) exports["raven_y"]:two()'), [{ resource: "raven_x", name: "one" }, { resource: "raven_y", name: "two" }]);
+});
+
+const { luaOf, pageOf, pageText } = require(path.join(__dirname, "..", "release", "tests.js"));
+
+test("the page of results counts what the runs said, and a run without an answer is no pass", () => {
+    assert.deepStrictEqual(luaOf("ok   a\n12 passed, 1 failed\n"), { passed: 12, failed: 1 });
+    assert.deepStrictEqual(pageOf("# tests 3\n# pass 3\n# fail 0\n"), { passed: 3, failed: 0 });
+    assert.strictEqual(luaOf("Error: it broke"), null);
+    const rows = [{ name: "raven_x", version: "1.0.0", lua: 1200, page: 0, failed: 0, files: 2 }, { name: "raven_y", version: "2.0.0", lua: 1, page: 4, failed: 1, files: 2 }];
+    const text = pageText(rows, [{ name: "Compile", what: "x", said: "ok" }], "1.0.0");
+    assert.ok(text.includes("**1,205 tests passed, 1 failed**, in 4 files"));
+    assert.ok(text.includes("| raven_x | 1.0.0 | 1,200 |  | 0 |"));
+});
+
 let failed = 0;
 for (const [name, fn] of cases) {
     try { fn(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message.split("\n").join("\n     ")}`); }

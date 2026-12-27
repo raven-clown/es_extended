@@ -1,4 +1,7 @@
-# raven_weather
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_weather</h1>
+<p align="center">Weather, blackout and the clock in one value, also the real weather of a real place.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 Weather, blackout and the game clock for every player, kept in one `GlobalState` value. It runs on its own, with any framework or none, and replaces `raven_syns`.
 
@@ -43,7 +46,7 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Weather types, blend time, clock start and speeds, blackout, cycle, the real place, fixed time areas, personal weather, commands, ACE, log category |
+| `config.general.lua` | Weather types, blend time, clock start and speeds, blackout, cycle, the real place, fixed time areas, personal weather, commands, ACE, log category, how the start of a server without raven_core looks in the console (`StartReport`) |
 | `config.locale.lua` | Messages |
 | `functions/config.functions.client.lua` | `Config.Notify(text, kind, code)`, how a player sees a message. Put another notification script here |
 | `functions/config.functions.server.lua` | `Config.Log`, where admin changes are recorded |

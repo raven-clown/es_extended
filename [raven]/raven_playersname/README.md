@@ -1,4 +1,10 @@
-# raven_playersname
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_playersname</h1>
+<p align="center">Names over heads, and who may see which part of whom.</p>
+<p align="center"><a href="#install">Install</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/playersname.webp" width="860" alt="Four of the styles"></p>
+<p align="center"><sub>Four of the styles. The names and numbers are samples.</sub></p>
 
 Names over the heads of players, with their number, job, ping, health and armor. Every part has its own rules: who sees it, and whose part shows, by group, job and grade.
 
@@ -46,6 +52,7 @@ The settings that take a rule:
 | `Config.Parts.<part>.see` and `.of` | Who sees a part, and whose part shows |
 | `Config.Self`, `Config.ThroughWalls` | The own name, and names through walls |
 | `Config.Commands.server.who` and `.hide.who` | Who may use the two staff commands |
+| `Config.StartReport` | How the start of a server without raven_core looks in the console |
 
 Some examples:
 

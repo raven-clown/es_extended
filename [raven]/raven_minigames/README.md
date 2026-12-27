@@ -1,4 +1,10 @@
-# raven_minigames
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_minigames</h1>
+<p align="center">Twenty four short games a script starts and waits for.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/minigames.webp" width="860" alt="Six of the games: ring, pins, wires, safe, welding and bolts"></p>
+<p align="center"><sub>Six of the games: ring, pins, wires, safe, welding and bolts. The names and numbers are samples.</sub></p>
 
 Twenty four short games for the screen. A script starts one, waits, and gets back whether the player won: picking a lock, cracking a safe, breaking into a computer, repairing a car, cooking, fishing. From the client or from the server.
 
@@ -56,8 +62,8 @@ Presets that come with it: `lockpick` (`pins`), `hotwire` (`keys`), `safe` (`dia
 
 ## Requirements
 
-- [raven_lib](../../[core]/raven_lib/README.md) 1.4.0 or newer
-- raven_core 3.7.0 or newer for the console lines
+- [raven_lib](../../[core]/raven_lib/README.md) 1.13.0 or newer
+- raven_core is optional. With it the lines in the console follow its switches, and a win that was not possible reaches its anti-cheat
 
 ## Install
 
@@ -135,7 +141,7 @@ Numbers are kept inside sensible limits, and a mistake in the config is named in
 
 | File | What is in it |
 | --- | --- |
-| `config/config.general.lua` | Position, delay, difficulties, giving up, what ends a game, walking, sounds, look, colours, texts |
+| `config/config.general.lua` | Position, delay, difficulties, giving up, what ends a game, walking, sounds, look, colours, texts, how the start of a server without raven_core looks in the console (`StartReport`) |
 | `config/config.features.lua` | Which games and looks there are |
 | `config/config.games.lua` | The defaults of every game |
 | `config/config.presets.lua` | Games under your own names |

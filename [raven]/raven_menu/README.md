@@ -1,4 +1,10 @@
-# raven_menu
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_menu</h1>
+<p align="center">The menus scripts open with <code>ESX.UI.Menu.Open</code>, in one resource.</p>
+<p align="center"><a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/menu.webp" width="640" alt="A menu with sliders"></p>
+<p align="center"><sub>A menu with sliders. The names and numbers are samples.</sub></p>
 
 The menus scripts open with `ESX.UI.Menu.Open`: rows to choose from (`default`), a field to type in (`dialog`) and a table with buttons (`list`). One resource in place of esx_menu_default, esx_menu_dialog and esx_menu_list. Scripts that use them work without a change.
 

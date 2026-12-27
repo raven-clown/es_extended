@@ -1,4 +1,6 @@
-# Security policy
+<p align="center"><a href="README.md"><img src="docs/media/mark.svg" width="64" alt="raven core"></a></p>
+<h1 align="center">Security policy</h1>
+<p align="center"><a href="README.md">All resources</a> | <a href="CONTRIBUTING.md">Contributing</a> | <a href="docs/tests.md">Test results</a> | <a href="tools/README.md">Tools</a> | <a href="ui/README.md">UI tokens</a></p>
 
 ## Reporting a vulnerability
 

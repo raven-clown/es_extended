@@ -1,6 +1,21 @@
-# Measurement tools
+<p align="center"><a href="../README.md"><img src="../docs/media/mark.svg" width="64" alt="raven core"></a></p>
+<h1 align="center">Tools</h1>
+<p align="center"><a href="../README.md">All resources</a> | <a href="../CONTRIBUTING.md">Contributing</a> | <a href="../SECURITY.md">Security</a> | <a href="../docs/tests.md">Test results</a> | <a href="../ui/README.md">UI tokens</a></p>
 
-Tools used to produce the numbers in [benchmarks.md](../%5Bcore%5D/raven_core/docs/benchmarks.md). They live outside the resource and are never loaded by FXServer.
+Nothing in here is loaded by FXServer.
+
+| Tool | What it does |
+| --- | --- |
+| `unit/run.js [file ...]` | Runs the Lua tests of all resources, or only these files |
+| `loadtest/compile_check.js` | Loads every Lua file once |
+| `arch/check.js` | Rules of the code: where the framework, the database and exports may be called |
+| `arch/notes.js [resource]` | Every function in `config/functions` says what it gets and what it gives back |
+| `arch/docs.js [--all]` | Links that lead nowhere, and settings, files and exports a document names that do not exist. With `--all` also exports no document names |
+| `arch/self_test.js` | Puts mistakes in front of these checks and looks whether they find them |
+| `release/tests.js [file] [processes]` | Runs every test and check side by side and writes [docs/tests.md](../docs/tests.md) |
+| `release/versions.js [file]` | The list of versions a server compares with at its start. It is attached to every release as `versions.json` |
+
+The rest of this page is about the measurements behind [benchmarks.md](../%5Bcore%5D/raven_core/docs/benchmarks.md).
 
 Both tools create, fill and drop databases. Point them only at a throwaway MariaDB instance, never at the server's real database. The default target is `127.0.0.1:3399`, user `root`, no password.
 

@@ -1,6 +1,9 @@
-# raven_expire
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_expire</h1>
+<p align="center">Items, weapons and vehicles that run out.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Items, weapons and vehicles that expire, for raven_core. It replaces the old item expiry script and `raven_rented`, and answers the old script's exports so resources that call them keep working.
+Items, weapons and vehicles that expire, for raven_core. It takes the place of `raven_rented` and answers its exports, so resources that call them keep working.
 
 ## Features
 
@@ -22,7 +25,7 @@ Items, weapons and vehicles that expire, for raven_core. It replaces the old ite
 
 ## Install
 
-1. Stop the old item expiry script and `raven_rented`.
+1. Stop `raven_rented` and any other script that lets items expire.
 2. Run `raven_garage/sql/migrate_from_raven_vehicles.sql` if you have not already, then `sql/migrate_from_undg_and_rented.sql`. Both can run more than once.
 3. Add it to `server.cfg` after the resources above:
 

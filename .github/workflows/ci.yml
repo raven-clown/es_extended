@@ -34,6 +34,12 @@ jobs:
       - name: Architecture check
         if: ${{ !cancelled() }}
         run: node tools/arch/check.js
+      - name: Every function of an owner says what it gets and gives
+        if: ${{ !cancelled() }}
+        run: node tools/arch/notes.js
+      - name: Documents name nothing that is not there
+        if: ${{ !cancelled() }}
+        run: node tools/arch/docs.js
       - name: Architecture check self test
         if: ${{ !cancelled() }}
         run: node tools/arch/self_test.js

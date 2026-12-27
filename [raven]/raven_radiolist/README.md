@@ -1,4 +1,10 @@
-# raven_radiolist
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_radiolist</h1>
+<p align="center">Join a channel, see who is on it and who talks.</p>
+<p align="center"><a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/radiolist.webp" width="700" alt="The radio and the list of a channel"></p>
+<p align="center"><sub>The radio and the list of a channel. The names and numbers are samples.</sub></p>
 
 The radio of a player: join a channel, see who is on it and who talks. One resource for both, on top of [pma-voice](https://github.com/AvarianKnight/pma-voice).
 

@@ -1,4 +1,13 @@
-# raven_gangsystem
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_gangsystem</h1>
+<p align="center">Gangs, families and clubs with ranks, stories, a monthly ranking and a council.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/gangsystem.webp" width="860" alt="The page of a gang"></p>
+<p align="center">
+  <img src="../../docs/media/ui/gangsystem-ranking.webp" width="860" alt="The ranking of the month">
+</p>
+<p align="center"><sub>The page of a gang, the ranking of the month. The names and numbers are samples.</sub></p>
 
 Gangs, families, clubs and other groups next to the job. Each has a tier, ranks with rights, a badge, a history and a page of its own. A council looks after all of them from the same window, and other scripts ask who is in which gang and what they may do.
 

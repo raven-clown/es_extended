@@ -1,6 +1,12 @@
-# raven_trunk
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_trunk</h1>
+<p align="center">Vehicle trunks that open next to the bag.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Vehicle trunks for raven_core, split out of the old raven_garage. The trunk opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
+<p align="center"><img src="../../docs/media/ui/inventory-trunk.webp" width="860" alt="A trunk next to the bag"></p>
+<p align="center"><sub>A trunk next to the bag. The names and numbers are samples.</sub></p>
+
+Vehicle trunks for raven_core. The trunk opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
 
 ## Features
 

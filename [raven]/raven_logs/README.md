@@ -1,4 +1,10 @@
-# raven_logs
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_logs</h1>
+<p align="center">Every log in SQL first, a copy for Discord, and a page for every player.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/logs.webp" width="860" alt="The page of a player"></p>
+<p align="center"><sub>The page of a player. The names and numbers are samples.</sub></p>
 
 One place for every log on the server. Logs are written to SQL first, so none are lost when Discord is slow or down. Discord gets a rate limited copy, screenshots and video clips are attached where they help, and a search page is served by the resource itself.
 
@@ -71,7 +77,7 @@ The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_it
 
 | File | What is in it |
 | --- | --- |
-| `config/config.general.lua` | Framework, categories, Discord, pictures, guard, days kept and labels |
+| `config/config.general.lua` | Framework, categories, Discord, pictures, guard, days kept and labels, how the start of a server without raven_core looks in the console (`StartReport`) |
 | `config/config.city.lua` | What the page of a player shows of gang, job, phone, police, money and vehicles, the roles and the people with a key of their own |
 | `config/functions/config.city.server.lua` | Which script each of those parts is asked from. Change it for another phone, bank or garage |
 | `config/config.database.city.lua` | The queries for the job of a player |

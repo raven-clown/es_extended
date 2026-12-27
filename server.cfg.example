@@ -265,6 +265,9 @@ ensure raven_menu
 add_ace group.admin raven_notify.announce allow
 ensure raven_notify
 
+## Short games other scripts start and wait for, such as picking a lock. Optional, start it before the scripts that use them.
+ensure raven_minigames
+
 ## Names over the heads of players with id, ping, health and armor. Optional. Who sees what of whom is set by group
 ## and job in its config, L turns the names on and off for a player and /names does it for the whole server.
 ensure raven_playersname
@@ -279,8 +282,11 @@ ensure raven_vault
 ensure raven_trunk
 ensure raven_garage
 
-## Vehicle locks on U for owners, renters and given keys (replaces the old vehicle key script). Needs raven_garage.
+## Vehicle locks on U for owners, renters and given keys. Needs raven_garage.
 ensure raven_keys
+
+## Items, weapons and vehicles that run out. Optional. Its table is made when it starts.
+ensure raven_expire
 
 ## Usable items: instant animation, the server checks and takes the item when the time is up.
 ## Start it after raven_inventory.
@@ -290,7 +296,7 @@ ensure raven_useitems
 ## so the staff panel's World tab drives it.
 ensure raven_weather
 
-## Gathering jobs with levels and trunk delivery (replaces the old gathering jobs script). Start it after raven_trunk
+## Gathering jobs with levels and trunk delivery. Start it after raven_trunk
 ## and raven_garage so gathered items can go into the player's parked vehicle.
 ensure raven_alljob
 
@@ -298,11 +304,10 @@ ensure raven_alljob
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.
 ensure raven_admin
 
-## Props worn through items (rings, wings, bags), checked by the server. Replaces the old fashion props script.
+## Props worn through items (rings, wings, bags), checked by the server.
 ensure raven_fashions
 
-## Shops, sell points, item exchanges and daily missions, one config per shop point. Replaces
-## the old seafood and fish shop scripts (stop both). Needs oxmysql, raven_lib and raven_inventory, start it after them.
+## Shops, sell points, item exchanges and daily missions, one config per shop point. Needs oxmysql, raven_lib and raven_inventory, start it after them.
 ## Item pictures come from raven_inventory unless you point this replicated convar elsewhere:
 # setr raven_item_images "nui://my_images/items"
 ensure raven_economy
@@ -321,6 +326,14 @@ ensure raven_banking
 # add_ace group.admin command.cancelbill allow
 ensure raven_billing
 
+## Crafting tables with chances, boosters and guarantees. Optional. Needs oxmysql and raven_lib, takes ingredients from raven_vault
+## and games from raven_minigames. The tables in its config are examples.
+ensure raven_crafting
+
+## The shop of the server: packages, top up, and boxes and prize machines. Optional. Needs oxmysql and raven_lib, vehicles need raven_garage.
+## Its sets and machines are examples, look at them before players do.
+ensure raven_gameshop
+
 ## A phone with messages, calls, contacts, photos, clock, weather, notes and an app store. Optional. Add the item of sql/raven_phone.sql
 ## first. Players load its pictures through the port of this server. Resources with apps for it start after it.
 ensure raven_phone
@@ -333,6 +346,17 @@ ensure raven_gangsystem
 ## Needs oxmysql and raven_lib. The gang popups need raven_gangsystem, vehicles in the gang shop raven_garage.
 ensure raven_market
 
+## Members of a job or a team on the map for each other. Optional.
+ensure raven_squad
+
+## The radio, only with pma-voice. Take out any other radio script.
+# setr voice_enableRadios 1
+# ensure pma-voice
+# ensure raven_radiolist
+
+## Carrying other players: bodies, and living people who said yes. Optional. Take out any other script for it.
+ensure raven_hold
+
 ## Being down, the death screen and the medics. Optional. Replaces esx_ambulancejob, stop that one first. Needs oxmysql and raven_lib, and the
 ## items of sql/items.sql. Fees go out through raven_billing, calling the gang needs raven_gangsystem.
 ensure raven_ambulance
@@ -340,6 +364,21 @@ ensure raven_ambulance
 ## The jobs people work for together: duty and its hours, invitations, ranks and members. Optional. Needs oxmysql and raven_lib. Its tables are
 ## made when it starts. Each job needs a line in Config.Duty.Jobs of raven_core. The account needs raven_banking.
 ensure raven_agency
+
+## Handcuffs, cards, cases on a map, charges, jail and curfews. Optional. Needs oxmysql and raven_lib. Its tables are made when it starts.
+## Who may do what is in its config.jobs.lua, and each job needs a line in Config.Duty.Jobs of raven_core.
+ensure raven_police
+
+## Stealing from bins, machines and cables. Optional. Needs oxmysql and raven_lib. Its jobs are examples. raven_police gets the alerts.
+ensure raven_stealjobs
+
+## Matches between two sides with arenas, kits and rankings. Optional. Needs oxmysql and raven_lib, matches between gangs need raven_gangsystem.
+## Look at the arenas in the game before the first match.
+ensure raven_battleworld
+
+## Character creator, shops for clothes, hair and faces, and a wardrobe. Optional. Stop every other script for clothes, barbers and wardrobes.
+## Needs oxmysql and raven_lib. Without it raven_core opens its own simple editor for new characters.
+ensure raven_skin
 
 ## The menu of the job "council", and community service on a beach. Optional. Needs oxmysql and raven_lib. Its tables are made when it starts.
 ## The menu needs raven_menu, texts and bars raven_notify. Lines for raven_police, raven_billing, raven_gangsystem and raven_agency are there
