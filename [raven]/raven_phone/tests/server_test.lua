@@ -954,7 +954,85 @@ local function talk(D, by)
         return out
     end
     function D.Calls(uid)
-        return sorted(calls, function(c) return c.owner == uid end)
+        return sorted(calls, function(c) return c.owner == uid and c.state < 5 end)
+    end
+    local unsent = {}
+    db.unsent = unsent
+    function D.CreateStaff() end
+    function D.KeepUnsent(chat, id, sender, now)
+        local m = D.MessagesOf(chat, { id }, 0)[1]
+        if m and m.sender == sender and m.kind > 0 and m.kind < 5 then
+            unsent[id] = { kind = m.kind, body = m.body, at = now }
+        end
+    end
+    function D.CleanUnsent()
+        world.cleaned = (world.cleaned or "") .. "unsent "
+        return 0
+    end
+    function D.HideCalls(uid, id)
+        for _, c in ipairs(calls) do
+            c.state = c.owner == uid and c.state < 10 and (not id or c.id == id) and c.state + 10 or c.state
+        end
+    end
+    function D.StaffCards(key, list)
+        local out = {}
+        for _, value in ipairs(list) do
+            out[#out + 1] = by(key, value)
+        end
+        return out
+    end
+    --@ Large numbers and sums the way the driver gives them back
+    function D.StaffRooms(uid)
+        local out = {}
+        for _, r in ipairs(D.Rooms(uid)) do
+            local count, people, u = 0, 0, r.other and db.users[r.other] or {}
+            for _, x in ipairs(messages) do
+                count = count + (x.chat == r.chat and x.kind ~= 5 and 1 or 0)
+            end
+            for _, m in ipairs(members) do
+                people = people + (m.chat == r.chat and 1 or 0)
+            end
+            out[#out + 1] = { chat = r.chat + 0.0, kind = r.kind, name = r.name, last_id = r.last_id + 0.0, number = u.number, shown = u.name, identifier = u.identifier, messages = count + 0.0, people = people }
+        end
+        return out
+    end
+    function D.StaffMessages(chat, before, most)
+        local out = {}
+        for i, m in ipairs(cut(sorted(messages, function(x) return x.chat == chat and x.id < before end), most)) do
+            local was = m.kind == 0 and unsent[m.id] or {}
+            out[i] = { id = m.id + 0.0, sender = m.sender, ref = m.ref, kind = m.kind, body = m.body, was = was.kind, said = was.body, unsent = was.at }
+        end
+        return out
+    end
+    function D.StaffCalls(uid, before, most)
+        local out = {}
+        for i, c in ipairs(cut(sorted(calls, function(x) return x.owner == uid and x.id < before end), most)) do
+            out[i] = { id = c.id + 0.0, number = c.number, state = c.state, seconds = c.seconds }
+        end
+        return out
+    end
+    function D.StaffTalked(uid)
+        local of, out = {}, {}
+        for _, c in ipairs(sorted(calls, function(x) return x.owner == uid end)) do
+            local row = of[c.number]
+            if not row then
+                row = { number = c.number, calls = 0, seconds = 0.0, last = c.id + 0.0 }
+                of[c.number], out[#out + 1] = row, row
+            end
+            row.calls, row.seconds = row.calls + 1, row.seconds + c.seconds
+        end
+        return out
+    end
+    function D.StaffCallers(ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+            for _, c in ipairs(calls) do
+                if c.id == id and c.state % 10 == 1 then
+                    out[#out + 1] = { id = id + 0.0, owner = c.owner }
+                end
+            end
+        end
+        return out
     end
     function D.DropCall(uid, id)
         for i = #calls, 1, -1 do
@@ -968,13 +1046,17 @@ local function talk(D, by)
             c.state = c.owner == uid and c.state == 3 and 4 or c.state
         end
     end
-    function D.WipeTalk(uid)
+    function D.WipeTalk(uid, keep)
         for _, m in ipairs(members) do
             if m.uid == uid then
                 m.clear_id, m.unread = rooms[m.chat].last_id, 0
             end
         end
-        D.DropCall(uid)
+        if keep then
+            D.HideCalls(uid)
+        else
+            D.DropCall(uid)
+        end
         return true
     end
     function D.Clean(what)
@@ -2577,6 +2659,74 @@ test("somebody_blocked_can_not_write_or_call", function()
     eq(ask(1, "chat", "send", id, 1, "why", false)[4], true)
 end)
 
+test("the_staff_reads_a_chat_as_it_was_written", function()
+    local n = town()
+    local id = ask(1, "chat", "send", n[2], 1, "meet me", false)[1]
+    local oops = ask(1, "chat", "send", id, 1, "at the pier", false)[2]
+    ask(2, "chat", "send", id, 3, "10.0 20.0", false)
+    ask(1, "chat", "unsend", id, oops)
+    ask(2, "chat", "clear", id)
+    eq(#ask(2, "chat", "room", id).messages, 0)
+    local chat = world.api.readChat("char:2", id)
+    eq({ chat.kind, chat.more, #chat.rows }, { "pair", false, 3 })
+    eq({ chat.rows[1].kind, chat.rows[1].x, chat.rows[1].from }, { "place", 10.0, 2 })
+    eq({ chat.rows[2].text, chat.rows[2].unsent ~= nil, chat.rows[2].from }, { "at the pier", true, 1 })
+    eq({ chat.rows[3].text, chat.rows[3].unsent }, { "meet me" })
+    eq({ chat.people["1"].identifier, chat.people["2"].number }, { "char:one", n[2] })
+    local first = world.api.readChat("char:2", id, { count = 1 })
+    eq({ #first.rows, first.more }, { 1, true })
+    eq(world.api.readChat("char:2", id, { count = 1, before = first.rows[1].id }).rows[1].text, "at the pier")
+    eq({ world.api.readChat("char:3", id), world.api.readChat("char:2", 12), world.api.readChat("char:nobody", id), world.api.readChat("char:2", "x") }, {})
+end)
+
+test("the_staff_sees_the_chats_and_who_somebody_talks_to_most", function()
+    local n = town()
+    local id = ask(1, "chat", "send", n[2], 1, "hi", false)[1]
+    ask(1, "chat", "send", id, 1, "there", false)
+    ask(1, "chat", "send", n[3], 1, "hello", false)
+    ask(1, "chat", "group", "Crew", false, { n[2], n[3] })
+    ask(1, "call", "dial", n[4])
+    pass(60000)
+    local chats = world.api.getChats("char:one")
+    eq(#chats, 3)
+    local seen = {}
+    for _, chat in ipairs(chats) do
+        seen[#seen + 1] = { chat.kind, chat.identifier or chat.name, chat.people, chat.messages }
+    end
+    table.sort(seen, function(a, b) return a[2] < b[2] end)
+    eq(seen, { { "group", "Crew", 3, 0 }, { "pair", "char:2", 2, 2 }, { "pair", "char:3", 2, 1 } })
+    local talk = world.api.getTalk("char:one")
+    eq({ talk.number, talk.calls, #talk.people }, { n[1], 1, 3 })
+    eq({ talk.people[1].identifier, talk.people[1].messages, talk.people[1].calls }, { "char:2", 2, 0 })
+end)
+
+test("a_call_taken_out_of_the_list_and_a_hidden_number_are_there_for_the_staff", function()
+    local n = town()
+    ask(1, "call", "dial", n[2], true)
+    pass(60000)
+    ask(2, "call", "forget")
+    eq(#ask(2, "call", "list"), 0)
+    local calls = world.api.getCalls("char:2")
+    eq({ #calls, calls[1].state, calls[1].hidden, calls[1].removed, calls[1].identifier, calls[1].number }, { 1, "missed", true, true, "char:one", n[1] })
+    eq({ world.api.getCalls("char:one")[1].state, world.api.getCalls("char:one")[1].identifier }, { "out", "char:2" })
+    eq(world.api.getCalls("char:2", { before = calls[1].id }), {})
+end)
+
+test("without_the_switches_nothing_is_read_or_kept", function()
+    local n = town(function() Config.Features.staffRead = false end)
+    local id = ask(1, "chat", "send", n[2], 1, "hi", false)[1]
+    eq({ world.api.getChats("char:one"), world.api.readChat("char:one", id), world.api.getCalls("char:one"), world.api.getTalk("char:one") }, {})
+    n = town(function() Config.Features.staffKeep = false end)
+    local sent = ask(1, "chat", "send", n[2], 1, "oops", false)
+    ask(1, "chat", "unsend", sent[1], sent[2])
+    eq(next(world.db.unsent), nil)
+    eq(world.api.readChat("char:one", sent[1]).rows[1].kind, "gone")
+    ask(1, "call", "dial", n[2])
+    pass(60000)
+    ask(1, "call", "forget")
+    eq(world.api.getCalls("char:one"), {})
+end)
+
 test("a_message_can_be_taken_back_hidden_and_reacted_to", function()
     local n = town()
     local sent = ask(1, "chat", "send", n[2], 1, "oops", false)
@@ -3286,7 +3436,7 @@ test("old_messages_and_calls_are_cleaned_once_a_day", function()
     town()
     Config.CleanAt = "00:00"
     pass(200000)
-    eq(world.cleaned, "messages reactions calls plans bills payers posts marks stories songs ")
+    eq(world.cleaned, "messages reactions calls unsent plans bills payers posts marks stories songs ")
 end)
 
 local function bank(id, what, ...)

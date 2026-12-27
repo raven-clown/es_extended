@@ -2,6 +2,17 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-27
+
+In a config you already changed:
+- Add `staffRead` and `staffKeep` to `config/config.features.lua`
+- Take `Config.DatabaseCalls` and `Config.DatabaseWipeTalk` from the new `config/config.database.talk.lua`. With the old ones a call a player took out of their list comes back on their phone
+- `config/config.database.staff.lua` is new
+
+### Added
+- Exports `getTalk`, `getCalls`, `getChats` and `readChat` for scripts of the staff: who a player talks to most, their calls, their chats and what is in them. raven_logs 1.22.0 shows them on the page of a player to the people its config allows. `staffRead = false` closes all four
+- A message that was taken back and a call that was taken out of the list stay readable for the staff until they are as old as everything else that is deleted. On the phones they are gone as before. `staffKeep = false` deletes them at once. The table `raven_phone_unsent` is made on start
+
 ## [1.8.0] - 2026-12-26
 
 ### Added

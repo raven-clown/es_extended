@@ -39,6 +39,12 @@ Config.Features = {
     read = true,
     report = true,
 
+    --@ Scripts for the staff can read who somebody talks to, their calls and their chats, such as raven_logs 1.22.0 for the people
+    --@ its config allows. staffKeep keeps a message somebody took back, and a call they took out of their list, for the staff until it
+    --@ is as old as the days of config.messages.lua and config.calls.lua. On the phones it is gone either way
+    staffRead = true,
+    staffKeep = true,
+
     --@ In the bank app: sending money, to a phone number and not only to the number of an account, the people of the last transfers,
     --@ and a slip for everything that came or went
     transfer = true,

@@ -61,7 +61,7 @@ local TABLES <const> = {
             KEY `message` (`message`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(REACTIONS),
-    --@ state: 1 called, 2 was called, 3 missed, 4 missed and seen
+    --@ state: 1 called, 2 was called, 3 missed, 4 missed and seen. 11 to 14 is the same for a call that was taken out of the list
     ([[
         CREATE TABLE IF NOT EXISTS `%s` (
             `owner` INT UNSIGNED NOT NULL,
@@ -350,7 +350,7 @@ end
 
 --@ The newest first, with what the other one shows of themselves
 function Config.DatabaseCalls(uid, most)
-    return MySQL.query.await(("SELECT c.`id`, c.`number`, c.`state`, c.`seconds`, u.`name`, u.`picture` FROM `%s` c LEFT JOIN `%s` u ON c.`number` <> '' AND u.`number` = c.`number` WHERE c.`owner` = ? ORDER BY c.`id` DESC LIMIT ?")
+    return MySQL.query.await(("SELECT c.`id`, c.`number`, c.`state`, c.`seconds`, u.`name`, u.`picture` FROM `%s` c LEFT JOIN `%s` u ON c.`number` <> '' AND u.`number` = c.`number` WHERE c.`owner` = ? AND c.`state` < 5 ORDER BY c.`id` DESC LIMIT ?")
         :format(CALLS, USERS), { uid, most })
 end
 
@@ -367,10 +367,11 @@ function Config.DatabaseSeeCalls(uid)
 end
 
 --@ Empties the messages and calls of one character on their side. The others keep theirs
-function Config.DatabaseWipeTalk(uid)
+---@param keep boolean|nil the calls stay for the staff
+function Config.DatabaseWipeTalk(uid, keep)
     return MySQL.transaction.await({
         { query = ("UPDATE `%s` m JOIN `%s` c ON c.`id` = m.`chat` SET m.`clear_id` = c.`last_id`, m.`read_id` = c.`last_id`, m.`unread` = 0 WHERE m.`uid` = ?"):format(MEMBERS, ROOMS), values = { uid } },
-        { query = ("DELETE FROM `%s` WHERE `owner` = ?"):format(CALLS), values = { uid } },
+        { query = (keep and "UPDATE `%s` SET `state` = `state` + 10 WHERE `owner` = ? AND `state` < 5" or "DELETE FROM `%s` WHERE `owner` = ?"):format(CALLS), values = { uid } },
         { query = ("DELETE FROM `%s` WHERE `owner` = ?"):format(BLOCKS), values = { uid } },
     })
 end

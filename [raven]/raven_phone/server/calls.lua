@@ -591,7 +591,8 @@ function ASK.forget(person, id)
         return false, "call_gone"
     end
     Outbox.flush()
-    Config.DatabaseDropCall(person.uid, id or nil)
+    local drop = Config.Features.staffKeep and Config.DatabaseHideCalls or Config.DatabaseDropCall
+    drop(person.uid, id or nil)
     return true
 end
 

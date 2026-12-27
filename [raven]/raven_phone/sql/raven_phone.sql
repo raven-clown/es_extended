@@ -320,6 +320,16 @@ CREATE TABLE IF NOT EXISTS `raven_phone_trash` (
     KEY `gone` (`gone`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_unsent` (
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `id` BIGINT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `body` VARCHAR(560) NOT NULL DEFAULT '',
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`chat`, `id`),
+    KEY `id` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS `raven_phone_leftovers` (
     `name` CHAR(12) CHARACTER SET ascii NOT NULL,
     PRIMARY KEY (`name`)

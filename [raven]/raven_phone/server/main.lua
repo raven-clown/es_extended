@@ -334,7 +334,7 @@ SELF.wipe = inTurn(function(person, value)
         return false, wait > 0 and "code_wait" or "code_wrong"
     end
     Outbox.flush()
-    if not Pictures.wipe(person) or not Config.DatabaseWipeTalk(person.uid) then
+    if not Pictures.wipe(person) or not Config.DatabaseWipeTalk(person.uid, Config.Features.staffKeep) then
         return false, "failed"
     end
     Config.DatabaseWipePlans(person.uid)
@@ -580,6 +580,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateShops()
         Config.DatabaseCreateBilling()
         Config.DatabaseCreateAlbums()
+        Config.DatabaseCreateStaff()
         Pictures.sweep()
         Shops.start()
     end)
@@ -625,10 +626,16 @@ end)
 
 --@ Old messages, calls and appointments go at the time of Config.CleanAt, a few at a time so nobody notices
 local function clean()
-    local jobs = { { "messages", Config.Messages.keep }, { "reactions", Config.Messages.keep }, { "calls", Config.Calls.keep } }
+    local jobs = { { "messages", Config.Messages.keep }, { "reactions", Config.Messages.keep }, { "calls", Config.Calls.keep }, { "unsent", Config.Messages.keep } }
     for _, job in ipairs(jobs) do
         while job[2] > 0 do
-            local ok, gone = pcall(Config.DatabaseClean, job[1], Chat.idOf(os.time() - job[2] * 86400), 1000)
+            local before = Chat.idOf(os.time() - job[2] * 86400)
+            local ok, gone
+            if job[1] == "unsent" then
+                ok, gone = pcall(Config.DatabaseCleanUnsent, before, 1000)
+            else
+                ok, gone = pcall(Config.DatabaseClean, job[1], before, 1000)
+            end
             if not ok then
                 return Console.error("database", "old %s could not be deleted: %s", job[1], tostring(gone))
             end
