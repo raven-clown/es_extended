@@ -16,6 +16,15 @@ function Config.FrameworkPreview(changes)
     exports.raven_core:previewSkin(changes)
 end
 
+--@ Before a panel takes the mouse. An inventory that is still open could not be closed behind it
+function Config.FrameworkMakeRoom()
+    if GetResourceState("raven_inventory") == "started" then
+        pcall(function()
+            exports.raven_inventory:close()
+        end)
+    end
+end
+
 ---@return boolean
 function Config.FrameworkEditing()
     return exports.raven_core:isSkinSessionOpen()

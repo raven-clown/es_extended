@@ -287,6 +287,26 @@ test("the creator does not go away before it is done", function()
     eq(W.core[1], { sliders = true })
 end)
 
+test("scripts hear whether a character is new or made again, also after the creator had to open once more", function()
+    for _, again in ipairs({ false, true }) do
+        W.fresh()
+        W.character(ANNA)
+        W.boot()
+        W.enter(1, ANNA)
+        local heard = {}
+        AddEventHandler("raven_skin:created", function(...) heard[#heard + 1] = { ... } end)
+        Config.Hooks.Created = function(...) heard[#heard + 1] = { ... } end
+        eq({ W.out.openCreation(1, again) }, { true })
+        eq(W.last("window", 1).args[8], again or nil)
+        W.shut(1)
+        W.run(500)
+        eq({ W.out.isOpen(1), W.last("window", 1).args[8] }, { "creation", again or nil })
+        eq({ W.buy(1, { torso_1 = 5 }) }, { true })
+        eq(heard, { { 1, again }, { 1, again } })
+        eq({ W.users[ANNA].skin.torso_1, W.out.isOpen(1) }, { 5, false })
+    end
+end)
+
 local function newcomer()
     W.fresh()
     W.character(ANNA)

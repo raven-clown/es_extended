@@ -75,10 +75,6 @@ Config.ClientEffects.unjail = function(args)
     end
 end
 
-Config.ClientEffects.reskin = function()
-    TriggerEvent("sm_skin:OpenMenuSkin")
-end
-
 Config.ClientEffects.ped = function(args)
     if started("raven_pedmenu") then
         exports.raven_pedmenu:ChangePed(args.ped)

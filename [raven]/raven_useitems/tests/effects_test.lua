@@ -167,6 +167,45 @@ test("a_revive_that_did_not_work_is_a_failed_use", function()
     Config.Hooks.Revive = before
 end)
 
+test("a_reskin_that_did_not_open_is_a_failed_use", function()
+    reset()
+    local answer
+    Config.Hooks.Reskin = function(id)
+        if answer == "error" then
+            error("boom")
+        end
+        world.sent[#world.sent + 1] = { "reskin", id }
+        return answer
+    end
+    for _, case in ipairs({ { nil, true }, { true, true }, { false, false }, { "error", false } }) do
+        answer = case[1]
+        local _, ctx = Effects.check(player(1), 1, "card_reskin", { effect = { type = "reskin" } })
+        eq(Effects.apply(ctx), case[2])
+    end
+    eq(world.sent[1], { "reskin", 1 })
+    --@ A config from before has no such hook, the console has to say so
+    Config.Hooks.Reskin = nil
+    local told, before = 0, Console
+    Console = { error = function() told = told + 1 end }
+    local _, ctx = Effects.check(player(1), 1, "card_reskin", { effect = { type = "reskin" } })
+    eq({ Effects.apply(ctx), told }, { false, 1 })
+    Console = before
+end)
+
+test("every_item_of_the_config_has_an_effect_that_exists", function()
+    local before = Config
+    Config = { Agency = {}, ClientEffects = {}, Locale = {} }
+    load_module("raven_useitems/config/config.items.lua")
+    load_module("raven_useitems/config/functions/config.functions.client.lua")
+    local items, client = Config.Items, Config.ClientEffects
+    Config = before
+    for name, def in pairs(items) do
+        assert(Effects.kinds[def.effect.type], name .. " has no effect")
+        assert(def.effect.type ~= "client" or client[def.effect.name], name .. " has no effect on the client")
+    end
+    eq(items.card_reskin.effect.type, "reskin")
+end)
+
 test("moving_away_during_a_blocking_use_is_refused", function()
     reset()
     local def = { block = { move = true }, effect = { type = "heal" } }

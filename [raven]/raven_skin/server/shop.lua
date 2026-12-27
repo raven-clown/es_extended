@@ -109,7 +109,7 @@ end
 
 --@ The first look of a character. It is written even when nothing was changed, or the character would count as new again
 ---@return boolean done, string|nil why, any extra
-function Shop.create(playerId, wanted)
+function Shop.create(playerId, wanted, again)
     local player = Config.FrameworkPlayer(playerId)
     if not player then
         return false, "offline"
@@ -128,9 +128,9 @@ function Shop.create(playerId, wanted)
     if not done then
         return false, why, extra
     end
-    Config.FrameworkLog("Character created", ("%s made a character"):format(player.name()), playerId)
-    TriggerEvent("raven_skin:created", playerId)
-    RavenHooks.run("Created", playerId)
+    Config.FrameworkLog("Character created", (again and "%s made their character again" or "%s made a character"):format(player.name()), playerId)
+    TriggerEvent("raven_skin:created", playerId, again == true)
+    RavenHooks.run("Created", playerId, again == true)
     return true
 end
 

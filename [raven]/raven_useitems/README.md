@@ -25,6 +25,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 - [raven_inventory](../raven_inventory/README.md) for the instant start. Other inventories work through the core's `esx:useItem`, with one more round trip before the animation
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_logs](../raven_logs/README.md) is optional, every use is written to the `useitems` category
+- [raven_skin](../raven_skin/README.md) is optional, `card_reskin` opens its character creator. Without raven_skin the slider menu of the core opens. The card is taken when the creator opens, and comes back when it can not, also when the creator is turned off with `creation = false`
 
 ## Install
 
@@ -48,10 +49,10 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 | `config.locale.lua` | Messages |
 | `config.events.lua` | Event names of the framework |
 | `functions/config.framework.server.lua` | How the player, items, money, messages and logs are reached in the framework |
-| `functions/config.functions.server.lua` | Who counts as down, how to revive, area check, item guard (players being robbed cannot use items), before and after a use |
-| `functions/config.functions.client.lua` | Messages, client checks, client effects (unjail, skin menu, ped menu, oxygen, body bag), the progress bar, before, at the start and at the end of a use |
+| `functions/config.functions.server.lua` | Who counts as down, how to revive, what makes a character again, area check, item guard (players being robbed cannot use items), before and after a use |
+| `functions/config.functions.client.lua` | Messages, client checks, client effects (unjail, ped menu, oxygen, body bag), the progress bar, before, at the start and at the end of a use |
 
-Effects: `give`, `ammo`, `heal`, `armour`, `repair`, `revive`, `revive_near` and `client`. The header of `config.items.lua` lists every field.
+Effects: `give`, `ammo`, `heal`, `armour`, `repair`, `revive`, `revive_near`, `reskin` and `client`. The header of `config.items.lua` lists every field.
 
 ## Your own notifications
 

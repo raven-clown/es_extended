@@ -39,8 +39,9 @@ Config.Hooks.WillUnlock = function(staffId, lock)
     return true
 end
 
---@ A new character is finished. Example: a starter outfit in the wardrobe, or the way to the first place in the city
-Config.Hooks.Created = function(playerId)
+--@ A character is finished. again is true when it was finished before, for example with a reskin card
+--@ Example: a starter outfit in the wardrobe, only for a new one: if not again then ... end
+Config.Hooks.Created = function(playerId, again)
 end
 
 Config.Hooks.Bought = function(playerId, what)

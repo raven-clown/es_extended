@@ -2,6 +2,19 @@
 
 All notable changes to raven_skin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-27
+
+In a config you already changed, copy `Config.FrameworkMakeRoom` from `config/functions/config.framework.client.lua`. Without it an open inventory stays open behind a panel
+
+### Added
+- `openCreation(player, again)`: with `again = true` the hooks `Creating` and `Created` and the event `raven_skin:created` say that the character was finished before, so a starter outfit is given only once. raven_useitems 2.6.0 uses it for `card_reskin`
+
+### Changed
+- raven_logs 1.21.0 has the category `clothes`, it does not have to be added by hand any more
+
+### Fixed
+- An open inventory is closed before a panel opens
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

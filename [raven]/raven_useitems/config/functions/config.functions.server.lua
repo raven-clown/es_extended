@@ -18,6 +18,21 @@ Config.Hooks.Revive = function(playerId, by)
     TriggerClientEvent(Config.EventRoute.revive, playerId)
 end
 
+--@ Lets a player make their character again. Return false when nothing opened, then the item comes back
+--@ The default is the creator of raven_skin. The slider menu of raven_core knows nothing of its locks, it opens only without raven_skin
+Config.Hooks.Reskin = function(playerId)
+    if GetResourceState("raven_skin") == "started" then
+        if exports.raven_skin:isOpen(playerId) then
+            return false
+        end
+        return exports.raven_skin:openCreation(playerId, true) == true
+    end
+    if exports.raven_core:isSkinSessionOpen(playerId) then
+        return false
+    end
+    return exports.raven_core:openSkinSession(playerId, { keys = "all", menu = true }) == true
+end
+
 --@ True when the player may not use items right now, for example with hands up or while being robbed.
 --@ The default asks raven_core's item guards. A stopped core or an error never blocks
 Config.Hooks.ItemGuarded = function(playerId)

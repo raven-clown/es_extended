@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.21.0] - 2026-12-27
+
+In a config you already changed:
+- Copy the line `clothes` of `Config.Categories` and of `Config.About` from `config/config.general.lua` when you use raven_skin. Without it the logs stay under `default`
+
+### Added
+- Category `clothes` for raven_skin, kept for 90 days and not sent to Discord. An outfit that was sent, given or copied shows up on the page of the player it was about too, and a locked piece has a page with who locked and unlocked it
+
 ## [1.20.1] - 2026-12-26
 
 ### Fixed

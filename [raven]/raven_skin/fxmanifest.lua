@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_skin"
 description "Characters: a creator for new ones, shops for clothes, hair, masks, hats, glasses, jewellery and faces, a wardrobe with outfits to wear and to send, pieces only for a job, a gang, a rank or an item, and a staff menu to lock pieces while looking at them"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",

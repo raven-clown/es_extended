@@ -136,7 +136,7 @@ end
 
 ---@param shop table of the book
 ---@param far boolean|nil true from anywhere, for scripts
----@param extra any for the staff menu: the player it opens with
+---@param extra any for the staff menu: the player it opens with. For the creator: true when the character was finished before
 ---@return boolean done, string|nil why
 function Desk.open(playerId, shop, far, extra)
     local player, why = enter(playerId, shop, far)
@@ -169,7 +169,7 @@ function Desk.open(playerId, shop, far, extra)
         return false, "refused"
     end
     last = last + 1
-    local session = { number = last, shop = shop, far = far == true or creating, ends = GetGameTimer() + seconds * 1000, answers = {}, order = {} }
+    local session = { number = last, shop = shop, far = far == true or creating, ends = GetGameTimer() + seconds * 1000, answers = {}, order = {}, again = creating and extra == true }
     session.cash, session.bank = balances(player)
     sessions[playerId] = session
     watch()
@@ -178,7 +178,7 @@ function Desk.open(playerId, shop, far, extra)
         local jobs, gangs, ranks = Config.FrameworkLists()
         staff = { Staff.rights(playerId), Staff.list(), jobs, gangs, ranks, math.type(extra) == "integer" and extra or nil }
     end
-    reply(playerId, "window", shop.index, session.number, Parts.pack(skin), { session.cash, session.bank }, locksFor(player, shop), closet, staff)
+    reply(playerId, "window", shop.index, session.number, Parts.pack(skin), { session.cash, session.bank }, locksFor(player, shop), closet, staff, session.again or nil)
     return true
 end
 
@@ -197,11 +197,12 @@ function Desk.staff(playerId, target)
     return Desk.open(playerId, SCREENS.staff, true, target)
 end
 
-function Desk.create(playerId)
+---@param again boolean|nil true for a character that was finished before
+function Desk.create(playerId, again)
     if not book.creation then
         return false, "not_here"
     end
-    return Desk.open(playerId, book.creation, true)
+    return Desk.open(playerId, book.creation, true, again == true)
 end
 
 ---@param tell string|nil Key of a text that says why
@@ -222,7 +223,7 @@ end
 
 --@ Nobody goes into the city without a character. Whoever is down waits for the panel, the sliders of raven_core only come when it
 --@ really can not open
-function Desk.begin(playerId)
+function Desk.begin(playerId, again)
     CreateThread(function()
         local tries, ok, done, why = 0, nil, nil, nil
         repeat
@@ -235,7 +236,7 @@ function Desk.begin(playerId)
             end
             --@ A script can have opened a wardrobe for them first
             Desk.close(playerId)
-            ok, done, why = pcall(Desk.create, playerId)
+            ok, done, why = pcall(Desk.create, playerId, again)
             if ok and done then
                 return
             end
@@ -256,10 +257,10 @@ tick = function()
         end
     end
     for _, playerId in ipairs(late) do
-        local creating = sessions[playerId].shop == book.creation
+        local creating, again = sessions[playerId].shop == book.creation, sessions[playerId].again
         Desk.close(playerId, not creating and "time_over" or nil)
         if creating then
-            Desk.begin(playerId)
+            Desk.begin(playerId, again)
         end
     end
     if next(sessions) then
@@ -420,7 +421,7 @@ function does.buy(playerId, session, raw, way)
             return false, "refused"
         end
         session.busy = true
-        local ok, done, why, extra = pcall(Shop.create, playerId, wanted)
+        local ok, done, why, extra = pcall(Shop.create, playerId, wanted, session.again)
         session.busy = nil
         if not ok then
             error(done, 0)
@@ -557,7 +558,7 @@ Config.FrameworkEvent("raven_skin:close", function(playerId, number)
         end
         sessions[playerId] = nil
         Config.FrameworkCloseSkin(playerId)
-        return Desk.begin(playerId)
+        return Desk.begin(playerId, session.again)
     end
     sessions[playerId] = nil
     Config.FrameworkCloseSkin(playerId)
@@ -604,7 +605,7 @@ Config.FrameworkEvent("raven_skin:do", function(playerId, request, what, ...)
         elseif session.left and not session.busy then
             sessions[playerId] = nil
             Config.FrameworkCloseSkin(playerId)
-            Desk.begin(playerId)
+            Desk.begin(playerId, session.again)
         end
         return
     end

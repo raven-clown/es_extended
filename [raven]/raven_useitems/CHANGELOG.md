@@ -2,6 +2,16 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.0] - 2026-12-27
+
+In a config you already changed, copy `card_reskin` from the new `config.items.lua` and `Config.Hooks.Reskin` from the new `config.functions.server.lua`. The effect `reskin` in `config.functions.client.lua` is gone. When another script makes your characters, open it in `Config.Hooks.Reskin`
+
+### Added
+- Effect `reskin`: the character creator of [raven_skin](../raven_skin/README.md), or the slider menu of raven_core without it
+
+### Fixed
+- `card_reskin` was used up when no menu opened. Now it comes back, and it is not used inside a vehicle
+
 ## [2.5.0] - 2026-12-25
 
 ### Added
