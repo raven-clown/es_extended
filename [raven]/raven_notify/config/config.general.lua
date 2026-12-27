@@ -1,5 +1,11 @@
 Config = {}
 
+--@ The raven and the versions in the server console when raven_core is not on the server. With raven_core its config/console.lua decides
+--@   Mark       the small raven in front of the start report. Scripts that start together share one report, it is there while one of them has it on
+--@   Updates    whether a newer version of this script is out, one question to the release page for all of them. Nothing is downloaded
+--@ false instead of the table leaves this script out of the report
+Config.StartReport = { Mark = true, Updates = true }
+
 --@ Where messages show when a script does not say: "top-left", "top-center", "top-right", "middle-left", "middle-right",
 --@ "bottom-left", "bottom-center" or "bottom-right"
 Config.Position = "top-right"

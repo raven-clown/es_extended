@@ -14,6 +14,7 @@ local function ask(name, ...)
     return table.unpack(out, 1, out.n)
 end
 
+---@return boolean true while the garage runs
 function Config.GarageOn()
     return GetResourceState(RESOURCE) == "started"
 end
@@ -26,6 +27,7 @@ function Config.GaragePlate()
 end
 
 --@ Whether there is a vehicle with this plate, whoever it belongs to, or with an owner whether it is theirs
+---@param plate string the plate of the vehicle
 ---@param owner string|nil
 ---@return boolean|nil there nil when nobody can say it now
 function Config.GarageHas(plate, owner)
@@ -41,6 +43,9 @@ function Config.GarageHas(plate, owner)
 end
 
 --@ A new vehicle that is in a garage and belongs to this player
+---@param identifier string the identifier of the character
+---@param plate string the plate of the vehicle
+---@param model string the name of the model
 ---@param opts table { type, garage }
 ---@return boolean|nil done nil when nobody knows, it can still be on its way
 function Config.GarageNew(identifier, plate, model, opts)

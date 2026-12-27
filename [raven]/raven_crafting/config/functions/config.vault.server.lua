@@ -22,24 +22,54 @@ Config.VaultSources = {
     --@ what may be stored and its hooks, and writes the history of the vault. Lists every vault of that name the player created or
     --@ was let into
     raven_vault = {
+        ---@return boolean true while the script runs
         ready = function()
             return GetResourceState("raven_vault") == "started"
         end,
+        ---@param playerId integer the server id of the player
+        ---@param player table the player as Config.FrameworkPlayer reads them
+        ---@param spec table the entry of the recipe with every field in it
+        ---@return table[] { id, label }
         list = function(playerId, player, spec)
             return exports.raven_vault:usableVaults(playerId, spec.vault) or {}
         end,
+        ---@param id string|integer the id of the vault
+        ---@param spec table the entry of the recipe
+        ---@return table|nil { items = { [name] = count }, accounts = { [name] = amount } }, nil when it can not be read
         read = function(id, spec)
             return exports.raven_vault:getVault(id, spec.vault or "personal")
         end,
+        ---@param id string|integer the id of the vault
+        ---@param kind string "item" or "account"
+        ---@param name string its name
+        ---@param count integer how many
+        ---@param playerId integer the server id of the player
+        ---@param spec table the entry of the recipe
+        ---@param logged boolean false: the vault should write it down
+        ---@return boolean true when all of it was taken
         remove = function(id, kind, name, count, playerId, spec, logged)
             return exports.raven_vault:takeFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
         end,
+        ---@param id string|integer the id of the vault
+        ---@param kind string "item" or "account"
+        ---@param name string its name
+        ---@param count integer how many
+        ---@param playerId integer the server id of the player
+        ---@param spec table the entry of the recipe
+        ---@param logged boolean false: the vault should write it down
+        ---@return boolean true when it is in the vault again
         give = function(id, kind, name, count, playerId, spec, logged)
             return exports.raven_vault:returnFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
         end,
+        ---@param id string|integer the id of the vault
+        ---@param playerId integer the server id of the player
+        ---@param spec table the entry of the recipe
+        ---@return boolean false when there is no place left
         hold = function(id, playerId, spec)
             return exports.raven_vault:holdVault(playerId, spec.vault, id) == true
         end,
+        ---@param id string|integer the id of the vault
+        ---@param playerId integer the server id of the player
         release = function(id, playerId)
             exports.raven_vault:releaseVault(playerId, id)
         end,
@@ -48,9 +78,14 @@ Config.VaultSources = {
     --@ type = "group" lists the vaults of that group the player owns, type = "society" the vault of a job: write jobs next to it,
     --@ without jobs nobody can use it
     nc_vault = {
+        ---@return boolean true while the script runs
         ready = function()
             return GetResourceState("nc_vault") == "started"
         end,
+        ---@param playerId integer the server id of the player
+        ---@param player table the player as Config.FrameworkPlayer reads them
+        ---@param spec table the entry of the recipe with every field in it
+        ---@return table[] { id, label }
         list = function(playerId, player, spec)
             local society = spec.type == "society"
             if society and not spec.jobs then
@@ -58,6 +93,8 @@ Config.VaultSources = {
             end
             return Config.DatabaseVaults(spec.group, not society and player.identifier or nil) or {}
         end,
+        ---@param id string|integer the id of the vault
+        ---@return table|nil { items = { [name] = count }, accounts = { [name] = amount } }, nil when it can not be read
         read = function(id)
             local vault = exports.nc_vault:GetVault(id)
             if not vault then
@@ -66,6 +103,11 @@ Config.VaultSources = {
             local accounts, items = vault.getStorage()
             return { items = items, accounts = accounts }
         end,
+        ---@param id string|integer the id of the vault
+        ---@param kind string "item" or "account"
+        ---@param name string its name
+        ---@param count integer how many
+        ---@return boolean true when all of it was taken
         remove = function(id, kind, name, count)
             local vault = exports.nc_vault:GetVault(id)
             local taken = vault and (kind == "account" and vault.removeAccount or vault.removeItem)(name, count)
@@ -75,6 +117,11 @@ Config.VaultSources = {
             end
             return taken == count
         end,
+        ---@param id string|integer the id of the vault
+        ---@param kind string "item" or "account"
+        ---@param name string its name
+        ---@param count integer how many
+        ---@return boolean true when it is in the vault again
         give = function(id, kind, name, count)
             local vault = exports.nc_vault:GetVault(id)
             return vault ~= nil and (kind == "account" and vault.addAccount or vault.addItem)(name, count) == count

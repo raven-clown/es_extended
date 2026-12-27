@@ -1,4 +1,10 @@
-# raven_core
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_core</h1>
+<p align="center">The core of the suite. Your ESX scripts keep working, and 2,000 players fit on one server.</p>
+<p align="center"><a href="#highlights">Highlights</a> | <a href="#quick-start">Quick start</a> | <a href="#documentation">Documentation</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/console.webp" width="860" alt="What raven_core prints when the server starts"></p>
+<p align="center"><sub>What raven_core prints when the server starts. The names and numbers are samples.</sub></p>
 
 raven_core is a FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-framework/esx_core), tuned for servers with 2,000 or more players on OneSync Infinity.
 

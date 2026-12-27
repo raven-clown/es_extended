@@ -1,4 +1,10 @@
-# raven_billing
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_billing</h1>
+<p align="center">Fines and invoices for every agency, paid in a window or taken when their time is over.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/billing.webp" width="420" alt="The bills of a player"></p>
+<p align="center"><sub>The bills of a player. The names and numbers are samples.</sub></p>
 
 Bills for a server on raven_core: fines, invoices, bills of staff and of other scripts. Players pay them in a window, and what nobody pays is taken by itself when its time is over.
 
@@ -226,6 +232,7 @@ On the server. A player is a player id, or an identifier also for somebody who i
 | `getSources(player)` | Where they can pay from: `{ { id, name, balance }, ... }`. `id` is `from` in `pay` |
 | `getInfo(channel)` | What the config offers, for a window of your own. With the name of a channel only what that one may do, `false` when there is no such channel: `{ currency, history, others, pay, dispute, plan }`. `pay` is `false` or `{ part, all, choose }`, `dispute` is `false` or `{ hours, letters }`, `plan` is `false` or `{ least, most, hours }` |
 | `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, also out of `"savings"`, or hand it over (`"hand"`), whether they get no vehicle (`"garage"`) or can not trade (`"shops"`, `amount` is the id of the shop), and a text that says why not |
+| `keepsDebt(player, account, amount)` | The same question as the core asks it before cash is handed over or dropped, see [Hiding money](#hiding-money) |
 | `request(player, channel, action, data)` | The way in for a phone, see [A phone](#a-phone) |
 | `open(player, window)` | `"bills"`, `"pad"` or `"office"` |
 | `openStaff(player)` | The window of staff, only for whoever has the right for its command |

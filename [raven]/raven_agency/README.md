@@ -1,4 +1,10 @@
-# raven_agency
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_agency</h1>
+<p align="center">Duty, ranks, members and pay for every job people work in together.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/agency.webp" width="860" alt="The overview of an agency"></p>
+<p align="center"><sub>The overview of an agency. The names and numbers are samples.</sub></p>
 
 The jobs people work for together, on raven_core: police, medics, a council, or any other job. The server counts how long everybody is on duty, leaders invite, promote and throw out in one window, also while the other person is away, and everything that happened is written down.
 

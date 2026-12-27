@@ -24,12 +24,16 @@ local CANCEL <const> = { cancel_waits = "waits", agency_poor = "poor" }
 Config.CityParts = {
     phone = {
         running = started("raven_phone"),
+        ---@param who table { identifier, src }
+        ---@return table { number }
         read = function(who)
             return { number = exports.raven_phone:getNumber(who.identifier) }
         end,
     },
     gang = {
         running = started("raven_gangsystem"),
+        ---@param who table { identifier, src }
+        ---@return table { id, tag, name, rank, leader }, empty without a gang
         read = function(who)
             local gang = exports.raven_gangsystem:getGang(who.identifier)
             return gang and { id = gang.id, tag = gang.tag, name = gang.name, rank = gang.rankLabel, leader = gang.isLeader } or {}
@@ -38,6 +42,8 @@ Config.CityParts = {
     --@ Time on duty of the last 7 days, and since when the shift they are in runs
     duty = {
         running = started("raven_agency"),
+        ---@param who table { identifier, src }
+        ---@return table the hours of this week and what else the agency knows
         read = function(who)
             local now, out = os.time(), {}
             out.week = exports.raven_agency:getHours(who.identifier, now - 7 * 86400, now) or nil
@@ -51,6 +57,8 @@ Config.CityParts = {
     },
     shop = {
         running = started("raven_gameshop"),
+        ---@param who table { identifier, src }
+        ---@return table { points }
         read = function(who)
             return { points = exports.raven_gameshop:getPoints(who.identifier) }
         end,
@@ -58,6 +66,8 @@ Config.CityParts = {
     --@ Their own accounts. The balance of the main account is only there while they are in the game
     bank = {
         running = started("raven_banking"),
+        ---@param who table { identifier, src }
+        ---@return table { accounts }
         read = function(who)
             local out = {}
             for i, account in ipairs(known(exports.raven_banking:getAccounts(who.identifier))) do
@@ -68,6 +78,8 @@ Config.CityParts = {
     },
     bills = {
         running = started("raven_billing"),
+        ---@param who table { identifier, src }
+        ---@return table { open, debt }
         read = function(who)
             local out = {}
             for i, bill in ipairs(known(exports.raven_billing:getBills(who.identifier, { state = "open" }))) do
@@ -79,11 +91,18 @@ Config.CityParts = {
         end,
         act = {
             --@ What was paid goes back
+            ---@param reason string what the staff member wrote
+            ---@param bill integer the number of the bill
+            ---@return boolean done
+            ---@return string|nil why, a key of config.locale.lua
             bill = function(_, reason, bill)
                 local ok, why = exports.raven_billing:cancel(bill, reason)
                 return ok, not ok and CANCEL[why] or nil
             end,
             --@ Nothing has to be paid any more, what was paid stays paid
+            ---@param who table { identifier, src }
+            ---@param reason string what the staff member wrote
+            ---@return boolean|integer|nil what raven_billing answered, false or nil when it did not work
             bills = function(who, reason)
                 return (exports.raven_billing:clear(who.identifier, reason))
             end,
@@ -91,6 +110,8 @@ Config.CityParts = {
     },
     police = {
         running = started("raven_police"),
+        ---@param who table { identifier, src }
+        ---@return table the record, empty without one
         read = function(who)
             local found, record = pcall(function()
                 return known(exports.raven_police:getRecord(who.identifier))
@@ -113,9 +134,14 @@ Config.CityParts = {
             return out
         end,
         act = {
+            ---@param who table { identifier, src }
+            ---@return boolean
             uncuff = function(who)
                 return (exports.raven_police:setCuffed(who.src, false))
             end,
+            ---@param who table { identifier, src }
+            ---@param reason string what the staff member wrote
+            ---@return boolean
             jail = function(who, reason)
                 return exports.raven_police:release(who.identifier, { reason = reason })
             end,
@@ -123,11 +149,15 @@ Config.CityParts = {
     },
     service = {
         running = started("raven_council"),
+        ---@param who table { identifier, src }
+        ---@return table { left, total, reason, by }, empty without service
         read = function(who)
             local service = exports.raven_council:getService(who.src or who.identifier)
             return service and { left = service.left, total = service.total, reason = service.reason, by = service.byName } or {}
         end,
         act = {
+            ---@param who table { identifier, src }
+            ---@return boolean
             service = function(who)
                 return (exports.raven_council:endService(who.src or who.identifier))
             end,
@@ -135,6 +165,8 @@ Config.CityParts = {
     },
     medic = {
         running = started("raven_ambulance"),
+        ---@param who table { identifier, src }
+        ---@return table { since, called }, empty for somebody who stands
         read = function(who)
             local down = who.src and exports.raven_ambulance:getDown(who.src)
             return down and { since = down.since, called = down.called and true or nil } or {}
@@ -142,11 +174,15 @@ Config.CityParts = {
     },
     match = {
         running = started("raven_battleworld"),
+        ---@param who table { identifier, src }
+        ---@return table { code, running }, empty outside of a match
         read = function(who)
             local room = who.src and exports.raven_battleworld:getRoom(who.src)
             return room and { code = room.code, running = room.state == "running" or nil } or {}
         end,
         act = {
+            ---@param who table { identifier, src }
+            ---@return boolean
             match = function(who)
                 return (exports.raven_battleworld:leaveRoom(who.src))
             end,
@@ -154,10 +190,14 @@ Config.CityParts = {
     },
     hold = {
         running = started("raven_hold"),
+        ---@param who table { identifier, src }
+        ---@return table { carries, carried }
         read = function(who)
             return who.src and { carries = exports.raven_hold:isCarrying(who.src) or nil, carried = exports.raven_hold:isCarried(who.src) or nil } or {}
         end,
         act = {
+            ---@param who table { identifier, src }
+            ---@return boolean
             hold = function(who)
                 return exports.raven_hold:release(who.src)
             end,

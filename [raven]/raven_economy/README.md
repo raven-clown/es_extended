@@ -1,6 +1,12 @@
-# raven_economy
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_economy</h1>
+<p align="center">Shops, sell points, exchanges and daily missions, all from one kind of offer.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#server-exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Shops, sell points, item exchanges and daily missions for raven_core, all from one resource and configured per shop point. It replaces the old seafood and fish shop scripts.
+<p align="center"><img src="../../docs/media/ui/economy.webp" width="860" alt="A buyer of seafood"></p>
+<p align="center"><sub>A buyer of seafood. The names and numbers are samples.</sub></p>
+
+Shops, sell points, item exchanges and daily missions for raven_core, all from one resource and configured per shop point.
 
 ## Features
 
@@ -60,7 +66,7 @@ The rules of the page have tests: `node --test tests/*.test.mjs` in `web/`.
 
 ## Install
 
-1. Stop the old seafood and fish shop scripts.
+1. Stop any other script that buys at the same places.
 2. Add to `server.cfg` after oxmysql, raven_lib and raven_inventory:
 
    ```
@@ -186,16 +192,12 @@ Client export `isOpen()`.
 ## Choices made
 
 - **One offer model instead of separate shop, exchange and mission code.** Selling, buying, exchanging and missions are all "give these, get those", so limits, logs, checks and the UI work the same everywhere. `sell` and `buy` are short forms of it.
-- **The old set bonus is an exchange offer.** The old seafood shop added 400% on full sets based on numbers sent by the client. Here the full set (one of each seafood) is its own offer that pays 625, the same as 5 x 25 plus 400%, and the server never takes a total or bonus from the client.
+- **A bonus for a full set is an exchange offer.** One of each seafood is an offer of its own that pays 625 instead of 5 x 25. The server never takes a total or a bonus from the client.
 - **Limits are counted in memory and written to SQL after each trade.** The count is checked and raised with no wait in between, which is what keeps concurrent trades inside the limit. Each write stores the full count from memory and keeps the higher of the stored and written count in the same period (`GREATEST(used, n)`), so a retried write never counts twice and a write that arrives late never lowers the count. Memory is the source for a player's rows because they are read once when the player first opens a shop and kept until the player leaves and every write has finished. The shared stock rows (`owner = '*'`) are read once at start, so two servers on one database do not share stock live; with `GREATEST` the stored stock is never lowered by either of them. A crash can lose at most the writes that were still in flight, and trades that were waiting for gang tickets. When this resource or raven_gangsystem is stopped during such a trade, the console and the log name it, so the staff can look whether the tickets were saved.
 - **Every give and take is checked by its result.** The trade reads the count or balance before and after each step, so a script that overrides an xPlayer method and returns nothing cannot fool it.
 - **Tickets are added before the other rewards.** The gang system saves them before it answers, so the trade waits there, and nobody gets anything until they are in. The limit and stock it uses are held during that time and are free again when the trade is undone. If added tickets ever cannot be taken back, what was given for them stays away too. When the player leaves during that moment the gang keeps the tickets, but other rewards of the offer cannot be handed over, and a trade that is undone cannot give anything back. The console and the log name what is missing in all these cases, for the staff.
 - **Weekly resets are on Monday.** Times follow the server clock unless `Config.Reset.utcOffset` is set.
-- **Example shops start disabled** so that installing the resource only brings back the two old points.
-- **Limits belong to the xPlayer identifier.** With `Config.Multicharacter = false` (this server) that is the license, so a player has one count. With multicharacter on, each character has its own count.
+- **Example shops start disabled** so that a fresh install only opens the two buyers of seafood and fish.
+- **Limits belong to the xPlayer identifier.** With `Config.Multicharacter = false` that is the license, so a player has one count. With multicharacter on, each character has its own count.
 - **The item list comes from the core after it loads.** The resource waits for the core to finish reading the `items` table and reloads when the core publishes a new item list, so offers are not dropped on a cold start. Offers that name an item missing from the table are skipped with a warning.
 - **Balances are compared with a small tolerance (0.005)** when a step is checked, so an account that keeps decimals does not fail a correct trade.
-
-## Not verified in game
-
-The logic is covered by unit tests (`cd tools/unit && node run.js`) and the UI was checked in the browser with mock data. Not yet run on a live server: the SQL table and queries, the shop props and peds, the key binding, NUI focus, item pictures through `nui://`, and gang tickets together with a running raven_gangsystem.

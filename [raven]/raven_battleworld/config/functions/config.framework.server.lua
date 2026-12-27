@@ -5,10 +5,12 @@ local function read(xPlayer)
     local self = { source = xPlayer.source, identifier = xPlayer.identifier, job = xPlayer.job and xPlayer.job.name, grade = xPlayer.job and tonumber(xPlayer.job.grade) or 0 }
     self.duty = xPlayer.job ~= nil and xPlayer.job.onDuty ~= false
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
 
+    ---@return string the group of the player, for example "admin"
     function self.group()
         return xPlayer.getGroup()
     end
@@ -17,6 +19,8 @@ local function read(xPlayer)
 end
 
 --@ The player as raven_battleworld reads them, nil without a character and while they leave
+---@param playerId integer the server id of the player
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
@@ -36,6 +40,8 @@ function Config.FrameworkPlayerOf(identifier)
     end
     local self, MONEY = { source = xPlayer.source, identifier = identifier }, BattlePrizes.MONEY
 
+    ---@param thing table { kind, name, count }
+    ---@return integer
     function self.count(thing)
         if thing.kind == MONEY then
             local account = xPlayer.getAccount(thing.name)
@@ -46,6 +52,7 @@ function Config.FrameworkPlayerOf(identifier)
     end
 
     --@ Whether all of them fit together
+    ---@param things table[] { kind, name, count }
     ---@return string|nil why
     function self.fits(things)
         local weight, most = xPlayer.getWeight(), xPlayer.getMaxWeight()
@@ -68,6 +75,9 @@ function Config.FrameworkPlayerOf(identifier)
         end
     end
 
+    ---@param thing table { kind, name, count }
+    ---@param count integer how many
+    ---@param reason string what the log says
     function self.hand(thing, count, reason)
         if thing.kind == MONEY then
             xPlayer.addAccountMoney(thing.name, count, reason)
@@ -76,6 +86,9 @@ function Config.FrameworkPlayerOf(identifier)
         end
     end
 
+    ---@param thing table { kind, name, count }
+    ---@param count integer how many
+    ---@param reason string what the log says
     function self.unhand(thing, count, reason)
         if thing.kind == MONEY then
             xPlayer.removeAccountMoney(thing.name, count, reason)
@@ -103,6 +116,7 @@ function Config.FrameworkPlayerOf(identifier)
 end
 
 --@ Saves the player now and waits for it. What it answers is no proof, the marks are read from the database afterwards
+---@param playerId integer the server id of the player
 function Config.FrameworkSave(playerId)
     local done, over = promise.new(), false
     local function finish()
@@ -117,6 +131,7 @@ function Config.FrameworkSave(playerId)
 end
 
 --@ Runs once the items of the server are loaded
+---@param run fun() called every time the items are ready or changed
 function Config.FrameworkOnItems(run)
     CreateThread(function()
         while not exports.raven_core:isReady() do
@@ -142,6 +157,7 @@ function Config.FrameworkUnknown(things)
     return out
 end
 
+---@param identifier string the identifier of the character
 ---@return integer|nil server id of somebody who is here
 function Config.FrameworkByIdentifier(identifier)
     local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
@@ -164,6 +180,7 @@ function Config.FrameworkPlayers(slowly)
     return out
 end
 
+---@param playerId integer the server id of the player
 ---@return boolean
 function Config.FrameworkAdmin(playerId)
     local ok, admin = pcall(function()
@@ -173,6 +190,8 @@ function Config.FrameworkAdmin(playerId)
 end
 
 --@ The anti-cheat leaves one thing alone. ms -1 is until 0 is said
+---@param playerId integer the server id of the player
+---@param ms integer how long, in milliseconds
 ---@param what string "movement", "godmode", "vitals", "invisible", "camera" or "abilities"
 function Config.FrameworkExempt(playerId, ms, what)
     pcall(function()
@@ -181,6 +200,7 @@ function Config.FrameworkExempt(playerId, ms, what)
 end
 
 --@ Moves somebody into another world and to a place. A vehicle stays where it is
+---@param playerId integer the server id of the player
 ---@param world integer routing bucket
 ---@param at table { x, y, z, h }
 ---@return boolean moved
@@ -192,12 +212,15 @@ function Config.FrameworkMove(playerId, world, at)
     return ok and moved ~= false
 end
 
+---@param playerId integer the server id of the player
 ---@return integer
 function Config.FrameworkWorld(playerId)
     return GetPlayerRoutingBucket(playerId)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+---@param name string the name of the event
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 ---@param more table|nil { args, string, depth, entries } when it carries more than a few numbers
 function Config.FrameworkEvent(name, run, more)
     local payload = { args = 4, string = 64, depth = 1, entries = 8 }
@@ -219,6 +242,8 @@ local printed = {}
 
 --@ Something the window and the keys can never send. The anti-cheat of the core writes it down, and does more once Actions there names
 --@ "battleworld"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
     local ok = pcall(function()
         return exports.raven_core:report(playerId, "battleworld", detail)
@@ -235,11 +260,17 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_battleworld:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs
@@ -266,6 +297,7 @@ function Config.FrameworkLog(title, message, actor, fields, data)
 end
 
 --@ Health and armour of a player as the server sees them, in percent
+---@param playerId integer the server id of the player
 ---@return number health, number armour
 function Config.FrameworkVitals(playerId)
     local ped = GetPlayerPed(playerId)
@@ -281,6 +313,7 @@ function Config.FrameworkVitals(playerId)
     return math.max(0, math.min(100, health)), math.max(0, math.min(100, GetPedArmour(ped)))
 end
 
+---@param playerId integer the server id of the player
 ---@return integer hash of the weapon in the hand
 function Config.FrameworkHand(playerId)
     local ped = GetPlayerPed(playerId)
@@ -288,6 +321,7 @@ function Config.FrameworkHand(playerId)
 end
 
 --@ The weapons somebody has, with what it takes to give one back
+---@param playerId integer the server id of the player
 ---@return table[] { name, ammo, tint, components }
 function Config.FrameworkArms(playerId)
     local xPlayer, out = ESX.GetPlayerFromId(playerId), {}
@@ -302,6 +336,9 @@ function Config.FrameworkArms(playerId)
 end
 
 --@ Gives a weapon of that list back
+---@param playerId integer the server id of the player
+---@param weapon table one entry of Config.FrameworkArms
+---@return boolean
 function Config.FrameworkArmsGive(playerId, weapon)
     local xPlayer = ESX.GetPlayerFromId(playerId)
     if not xPlayer or xPlayer.hasWeapon(weapon.name) then
@@ -320,6 +357,7 @@ end
 --@ What somebody had before a kit is kept under this name in their own row, next to their weapons
 local KIT <const> = "raven_battleworld_kit"
 
+---@param playerId integer the server id of the player
 ---@return table|nil
 function Config.FrameworkKitNote(playerId)
     local xPlayer = ESX.GetPlayerFromId(playerId)
@@ -327,6 +365,7 @@ function Config.FrameworkKitNote(playerId)
 end
 
 --@ Whether the framework can give this weapon to a player
+---@param name string the name of the weapon
 ---@return boolean
 function Config.FrameworkKnows(name)
     local ok, index = pcall(ESX.GetWeapon, name)
@@ -334,6 +373,7 @@ function Config.FrameworkKnows(name)
 end
 
 --@ Whether a weapon is gone from the bag once it is used up, like something to throw
+---@param name string the name of the weapon
 ---@return boolean
 function Config.FrameworkUsedUp(name)
     local ok, _, weapon = pcall(ESX.GetWeapon, name)
@@ -341,6 +381,7 @@ function Config.FrameworkUsedUp(name)
 end
 
 --@ Changes weapons in one go and without waiting. The note goes into the same row, so both are saved together or not at all
+---@param playerId integer the server id of the player
 ---@param change table { take = names, give = names, set = { { name, ammo, tint, components } } }
 ---@param note table|false|nil false takes the note away, nil leaves it alone
 ---@param fresh boolean|nil they come to the server just now and get their bullets with everything else
@@ -403,6 +444,9 @@ function Config.FrameworkArmsChange(playerId, change, note, fresh)
 end
 
 --@ Bullets for one weapon, below zero takes them
+---@param playerId integer the server id of the player
+---@param name string the name of the weapon
+---@param count integer how many
 function Config.FrameworkBullets(playerId, name, count)
     for _, weapon in ipairs(Config.FrameworkArms(playerId)) do
         if weapon.name == name then
@@ -426,6 +470,7 @@ function Config.FrameworkMoved(run)
     end)
 end
 
+---@param playerId integer the server id of the player
 ---@return boolean
 function Config.FrameworkSeated(playerId)
     local ped = GetPlayerPed(playerId)
@@ -435,6 +480,7 @@ end
 local props = nil
 
 --@ How somebody looks, for a copy of them on another screen. What is as usual is left out, it is a lot otherwise
+---@param playerId integer the server id of the player
 ---@return table|nil
 function Config.FrameworkLook(playerId)
     if not props then
@@ -458,6 +504,7 @@ function Config.FrameworkLook(playerId)
     return out
 end
 
+---@param playerId integer the server id of the player
 ---@return table|nil { x, y, z, h }
 function Config.FrameworkPlace(playerId)
     local ped = GetPlayerPed(playerId)

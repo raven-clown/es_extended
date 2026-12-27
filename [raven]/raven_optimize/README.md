@@ -1,4 +1,7 @@
-# raven_optimize
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_optimize</h1>
+<p align="center">Old rows out of the database, props on players without network objects.</p>
+<p align="center"><a href="#install">Install</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 Two things that keep a big server light:
 

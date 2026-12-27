@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_playersname"
 description "Names over the heads of players with id, job, ping, health and armor, and rules for who sees which part of whom"
 author "raven-clown"
-version "1.2.1"
+version "1.3.0"
 
 dependencies {
     "raven_lib",
@@ -32,7 +32,7 @@ client_scripts {
 }
 
 server_scripts {
-    "@raven_core/console.lua",
+    "server/console.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "shared/domain/layers.lua",

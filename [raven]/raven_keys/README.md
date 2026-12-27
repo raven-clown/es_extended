@@ -1,6 +1,9 @@
-# raven_keys
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_keys</h1>
+<p align="center">Vehicle locks for owners, renters and everyone who got a key.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the old vehicle key script.
+Vehicle locks. Press U near your vehicle to lock or unlock it.
 
 ## Features
 
@@ -27,7 +30,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 
 ## Install
 
-1. Stop the old vehicle key script.
+1. Stop any other script that locks vehicles.
 2. Add it to `server.cfg` after raven_garage:
 
    ```

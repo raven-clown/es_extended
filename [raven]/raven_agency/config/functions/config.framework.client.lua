@@ -7,6 +7,7 @@ function Config.FrameworkLoaded()
 end
 
 --@ The job of the character. raw is what a job event sent, when there is one
+---@param raw table|nil the job a job event sent
 ---@return table { name, label, duty }
 function Config.FrameworkJob(raw)
     local job = raw or (ESX.GetPlayerData() or {}).job or {}

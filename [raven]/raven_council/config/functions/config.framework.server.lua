@@ -6,6 +6,7 @@ local function read(xPlayer)
     --@ Jobs without duty are always on duty
     local self = { source = xPlayer.source, identifier = xPlayer.identifier, job = job.name, grade = tonumber(job.grade) or 0, duty = job.onDuty ~= false }
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
@@ -14,18 +15,24 @@ local function read(xPlayer)
 end
 
 --@ The player as raven_council reads them, nil without a character and while they leave
+---@param playerId integer the server id of the player
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
 --@ The same by the identifier, nil when they are not here
+---@param identifier string the identifier of the character
+---@return table|nil the player, nil when they are not in the city
 function Config.FrameworkPlayerOf(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     return playerId and Config.FrameworkPlayer(playerId) or nil
 end
 
 --@ The anti-cheat leaves the player alone for a moment, before they are moved
+---@param playerId integer the server id of the player
+---@param ms integer how long, in milliseconds
 function Config.FrameworkExempt(playerId, ms)
     pcall(function()
         exports.raven_core:setAntiCheatExempt(playerId, ms, "movement")
@@ -33,6 +40,7 @@ function Config.FrameworkExempt(playerId, ms)
 end
 
 --@ Puts the player back into the world everybody is in
+---@param playerId integer the server id of the player
 function Config.FrameworkWorld(playerId)
     if GetPlayerRoutingBucket(playerId) ~= 0 then
         pcall(function()
@@ -42,6 +50,8 @@ function Config.FrameworkWorld(playerId)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+---@param name string the name of the event
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 ---@param down boolean|nil true: also from players who are down
 ---@param longest integer|nil bytes of a text in it, 64 without. A Thai letter has 3
 function Config.FrameworkEvent(name, run, down, longest)
@@ -64,6 +74,8 @@ end
 local printed = {}
 
 --@ Something the menu and the keys can never send. The anti-cheat of the core writes it down, and does more once Actions there names "council"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
     local ok = pcall(function()
         return exports.raven_core:report(playerId, "council", detail)
@@ -80,11 +92,17 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_council:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs

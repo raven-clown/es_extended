@@ -2,6 +2,12 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.14.1] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [1.14.0] - 2026-12-25
 
 A config from before works. In one you already changed, copy `WillMove` from the new `config.functions.server.lua` when raven_billing runs on your server.

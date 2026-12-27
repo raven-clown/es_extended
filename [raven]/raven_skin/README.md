@@ -1,4 +1,10 @@
-# raven_skin
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_skin</h1>
+<p align="center">A creator, clothes, hair and faces, a wardrobe, and pieces only for some people.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/skin.webp" width="460" alt="A shop for clothes"></p>
+<p align="center"><sub>A shop for clothes. The names and numbers are samples.</sub></p>
 
 Everything a character wears, on raven_core: a creator for new characters, shops, a wardrobe, pieces only for some people, and a staff menu that locks a piece while you look at it. A panel at the side of the screen shows the parts, the character stays in full view.
 

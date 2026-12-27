@@ -1,4 +1,16 @@
-# raven_gameshop
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_gameshop</h1>
+<p align="center">The shop of the server: packages, top up, and boxes and prize machines in sixteen looks.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/gameshop.webp" width="860" alt="The store front"></p>
+<p align="center">
+  <img src="../../docs/media/ui/gameshop-capsule.webp" width="426" alt="A capsule machine in 3D">
+  <img src="../../docs/media/ui/gameshop-wheel.webp" width="426" alt="A wheel">
+  <img src="../../docs/media/ui/gameshop-cards.webp" width="426" alt="Cards">
+  <img src="../../docs/media/ui/gameshop-reel.webp" width="426" alt="A reel">
+</p>
+<p align="center"><sub>The store front, a capsule machine in 3D, a wheel, cards, a reel. The names and numbers are samples.</sub></p>
 
 The shop of a server on raven_core: a store front with boxes, packages, promotions and a top up, and boxes and prize machines in the world. A box gives everything in it, one of your choice, or a draw by weight. Sixteen looks, guarantees, shops with changing offers, a fixed number of tickets for the whole server, and prizes there is only one of.
 

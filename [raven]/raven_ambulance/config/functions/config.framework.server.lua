@@ -11,16 +11,21 @@ local function read(xPlayer)
     --@ Jobs without duty are always on duty
     self.duty = xPlayer.job ~= nil and xPlayer.job.onDuty ~= false
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
 
+    ---@param item string the name of the item
     ---@return integer count of an item
     function self.count(item)
         local held = xPlayer.getInventoryItem(item)
         return held and tonumber(held.count) or 0
     end
 
+    ---@param item string the name of the item
+    ---@param count integer how many
+    ---@param reason string what the log says
     ---@return boolean taken false when nothing was
     function self.use(item, count, reason)
         local before = self.count(item)
@@ -38,10 +43,16 @@ local function read(xPlayer)
         return entry and math.floor(tonumber(entry.money) or 0) or 0
     end
 
+    ---@param account string the account: "money", "bank" or "black_money"
+    ---@param amount integer how much
+    ---@param reason string what the log says
     function self.take(account, amount, reason)
         xPlayer.removeAccountMoney(account, amount, reason)
     end
 
+    ---@param account string the account: "money", "bank" or "black_money"
+    ---@param amount integer how much
+    ---@param reason string what the log says
     function self.give(account, amount, reason)
         xPlayer.addAccountMoney(account, amount, reason)
     end
@@ -74,18 +85,24 @@ end
 local LEAVING <const> = { "dropping" }
 
 --@ The player as raven_ambulance reads them, nil without a character and while they leave
+---@param playerId integer the server id of the player
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
 --@ The same by the identifier, nil when they are not here
+---@param identifier string the identifier of the character
+---@return table|nil the player, nil when they are not in the city
 function Config.FrameworkPlayerOf(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     return playerId and Config.FrameworkPlayer(playerId) or nil
 end
 
 --@ True while a player who left is still being saved: they are not here any more, and what their row says is not the last word yet
+---@param identifier string the identifier of the character
+---@return boolean true while their row is still being saved
 function Config.FrameworkLeaving(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId, LEAVING)
@@ -93,6 +110,7 @@ function Config.FrameworkLeaving(identifier)
 end
 
 --@ Saves the player now and waits for it. What it answers is no proof: raven_ambulance reads the marks from the database afterwards
+---@param playerId integer the server id of the player
 function Config.FrameworkSave(playerId)
     local done, over = promise.new(), false
     local function finish()
@@ -107,6 +125,7 @@ function Config.FrameworkSave(playerId)
 end
 
 --@ Hunger, thirst and other statuses are at least this much, in percent
+---@param playerId integer the server id of the player
 ---@param least table<string, number>
 function Config.FrameworkLeast(playerId, least)
     for name, percent in pairs(least) do
@@ -124,6 +143,8 @@ function Config.FrameworkLeast(playerId, least)
 end
 
 --@ Whether one of these statuses is below what it would be raised to
+---@param playerId integer the server id of the player
+---@param least table<string, number> { [status] = percent }
 ---@return boolean
 function Config.FrameworkBelow(playerId, least)
     for name, percent in pairs(least) do
@@ -138,6 +159,8 @@ function Config.FrameworkBelow(playerId, least)
 end
 
 --@ The anti-cheat leaves the player alone for a moment, before they are moved or get their health back
+---@param playerId integer the server id of the player
+---@param ms integer how long, in milliseconds
 function Config.FrameworkExempt(playerId, ms)
     pcall(function()
         exports.raven_core:setAntiCheatExempt(playerId, ms, "movement")
@@ -145,6 +168,8 @@ function Config.FrameworkExempt(playerId, ms)
 end
 
 --@ The same while their camera watches somebody else
+---@param playerId integer the server id of the player
+---@param ms integer the time in milliseconds
 function Config.FrameworkExemptCamera(playerId, ms)
     pcall(function()
         exports.raven_core:setAntiCheatExempt(playerId, ms, "camera")
@@ -152,6 +177,8 @@ function Config.FrameworkExemptCamera(playerId, ms)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+---@param name string the name of the event
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 ---@param down boolean|nil true: also from players who are down
 ---@param longest integer|nil bytes of a text in it, 64 without. A Thai letter has 3
 function Config.FrameworkEvent(name, run, down, longest)
@@ -175,6 +202,8 @@ local printed = {}
 
 --@ Something the screen and the menu can never send. The anti-cheat of the core writes it down, and does more once Actions there names
 --@ "ambulance"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
     local ok = pcall(function()
         return exports.raven_core:report(playerId, "ambulance", detail)
@@ -191,11 +220,17 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_ambulance:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs

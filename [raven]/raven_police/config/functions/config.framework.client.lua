@@ -1,11 +1,14 @@
 --@ What the client reads from the framework. All of it is only for showing, the server decides on its own
 local ESX = exports.raven_core:getSharedObject()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
 
 --@ { name, grade, onDuty } of the character. job is what a job event sent, when there is one
+---@param job table|nil the job a job event sent
+---@return table|nil { name, grade, onDuty }
 function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
@@ -46,15 +49,20 @@ function Config.FrameworkMenu(name, data, submit)
     return true
 end
 
+---@param name string its name
+---@return boolean
 function Config.FrameworkMenuOpen(name)
     return ESX.UI.Menu.IsOpen("default", GetCurrentResourceName(), name)
 end
 
+---@param name string its name
 function Config.FrameworkMenuClose(name)
     ESX.UI.Menu.Close("default", GetCurrentResourceName(), name)
 end
 
 --@ One line to type in, drawn by whatever registers "dialog"
+---@param name string what the dialog is called
+---@param title string what stands above the line
 ---@param submit fun(text: string|nil) nil when nothing was typed. Does not run when the player goes back
 ---@return boolean opened
 function Config.FrameworkInput(name, title, submit)
@@ -70,6 +78,7 @@ function Config.FrameworkInput(name, title, submit)
     return true
 end
 
+---@param name string what the dialog is called
 function Config.FrameworkInputClose(name)
     if ESX.UI.Menu.IsOpen("dialog", GetCurrentResourceName(), name) then
         ESX.UI.Menu.Close("dialog", GetCurrentResourceName(), name)

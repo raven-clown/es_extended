@@ -2,6 +2,20 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.20.0] - 2026-12-27
+
+The first release of the whole suite, 1.0.0. The suite has a number of its own, every resource keeps its version.
+
+### Added
+- The start of the server shows a small mark with the release of the suite. `Start.Mark` and `Start.Name` in `config/console.lua` change it
+- Every line of the start table says whether the script is the latest version or which one is out. One request for all scripts together, nothing about the server is sent and nothing is downloaded. `Updates` in `config/console.lua` turns it off or points it to a list of your own
+- `console versions` lists every script with its version and asks again
+
+### Changed
+- One raven resource alone gets the mark and the table too
+
+See [Console output](docs/console.md#the-start-of-the-server)
+
 ## [3.19.0] - 2026-12-26
 
 ### Added

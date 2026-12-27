@@ -1,4 +1,6 @@
-# Contributing
+<p align="center"><a href="README.md"><img src="docs/media/mark.svg" width="64" alt="raven core"></a></p>
+<h1 align="center">Contributing</h1>
+<p align="center"><a href="README.md">All resources</a> | <a href="SECURITY.md">Security</a> | <a href="docs/tests.md">Test results</a> | <a href="tools/README.md">Tools</a> | <a href="ui/README.md">UI tokens</a></p>
 
 Bug reports and pull requests are both welcome.
 
@@ -16,7 +18,7 @@ For anything bigger than a small fix, open an issue first so the approach can be
 2. Write a test that fails without your change, then make it pass.
 3. Run the checks below.
 4. For every resource you changed, bump `version` in its `fxmanifest.lua` and add an entry to its `CHANGELOG.md` if it has one.
-5. Update the docs when you add or change a config key, export or event.
+5. Update the docs when you add or change a config key, export or event. `tools/arch/docs.js` finds links that lead nowhere, and settings, files and exports a document names that do not exist.
 6. Keep one topic per pull request.
 
 CI runs the same checks on every pull request. On a first pull request from a fork, the run waits for a maintainer to approve it.
@@ -32,9 +34,13 @@ cd ../..
 node tools/unit/run.js
 node tools/loadtest/compile_check.js
 node tools/arch/check.js
+node tools/arch/notes.js
+node tools/arch/docs.js
 node tools/arch/self_test.js
 node --test '[[]raven]/*/web/tests/*.test.mjs'
 ```
+
+`node tools/release/tests.js` runs all of it side by side and writes [docs/tests.md](docs/tests.md).
 
 Tests live in a `tests` folder inside each resource, in files named `*_test.lua`. The runner gives them `test`, `eq`, `load_module` and `__read`. The load test and the SQL benchmarks need a throwaway MariaDB and are described in [tools/README.md](tools/README.md).
 
@@ -47,10 +53,11 @@ Tests live in a `tests` folder inside each resource, in files named `*_test.lua`
 - In `[raven]` resources, `client`, `server`, `lib` and root Lua files do not call ESX, xPlayer, MySQL or the core exports directly. Put those calls in the resource's config or adapter files. `shared/domain` is plain Lua: no ESX, xPlayer, MySQL, exports, `Citizen` calls or game natives. `tools/arch/check.js` enforces this.
 - Each `[raven]` resource works on its own, apart from the dependencies in its manifest. When an optional resource is missing, the parts that need it are hidden and the rest keeps running.
 - A new feature gets its own switch in the config, in `Config.Features` where the resource has it. Off means it is gone from the screen, nothing keeps running for it, and the server refuses it. New behaviour that changes how a server plays starts turned off.
+- Every function in `config/functions` has a `---@param` line for each value it gets and a `---@return` line for what is waited for, with the values that are possible. Owners edit these files. `tools/arch/notes.js` enforces this.
 - Explain every config option with `--@`, and report a mistake in the config in the console instead of failing later.
 - The server sends numbers and codes. Texts, labels and values that never change stay on the client.
 - Money and items are written down before they move, so a crash at any step neither loses nor doubles them. Add a test for that.
-- Print to the console through `@raven_core/console.lua` with the categories in [console.md](%5Bcore%5D/raven_core/docs/console.md). Routine events are not printed, they go to `raven_logs` when it is running.
+- Print to the console through `@raven_core/console.lua` with the categories in [console.md](%5Bcore%5D/raven_core/docs/console.md). Routine events are not printed, they go to `raven_logs` when it is running. A resource that also runs without raven_core has its own small `server/console.lua` for the start report, the same file in each of them.
 
 ## Interfaces
 

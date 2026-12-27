@@ -1,9 +1,11 @@
 local ESX = exports.raven_core:getSharedObject()
 
 --@ Registers a net event with the checks of raven_core: how often, how much, a loaded character
+---@param name string the name of the event
 ---@param rate table { burst, refill }
 ---@param payload table { args, string }
 ---@param dead boolean|nil true lets dead players through
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 function Config.FrameworkEvent(name, rate, payload, dead, run)
     local ok, why = exports.raven_core:secureEvent(name, { rate = rate, payload = payload, alive = not dead }, run)
     if not ok then
@@ -11,29 +13,40 @@ function Config.FrameworkEvent(name, rate, payload, dead, run)
     end
 end
 
+---@param playerId integer the server id of the player
 ---@return string|nil identifier nil without a character
 function Config.FrameworkIdentifier(playerId)
     return exports.raven_core:getIdentifier(playerId)
 end
 
+---@param identifier string the identifier of the character
+---@return table|nil the player, nil when they are not in the city
 function Config.FrameworkPlayerOf(identifier)
     return ESX.GetPlayerIdFromIdentifier(identifier)
 end
 
+---@param playerId integer the server id of the player
+---@return string|nil the name of the character, nil without one
 function Config.FrameworkName(playerId)
     return exports.raven_core:getName(playerId)
 end
 
 --@ The group of the player, for example "admin"
+---@param playerId integer the server id of the player
+---@return string
 function Config.FrameworkGroup(playerId)
     return exports.raven_core:getGroup(playerId)
 end
 
 --@ How many of each item the player has: { phone_pro_max = 1 }
+---@param playerId integer the server id of the player
+---@param names string[] the names of the items
+---@return table<string, integer>
 function Config.FrameworkCounts(playerId, names)
     return exports.raven_core:getItemCounts(playerId, names) or {}
 end
 
+---@param playerId integer the server id of the player
 ---@return string|nil name, integer grade
 function Config.FrameworkJob(playerId)
     local job = exports.raven_core:getJob(playerId)
@@ -41,12 +54,15 @@ function Config.FrameworkJob(playerId)
 end
 
 --@ The name of a job as players read it
+---@param name string the name of the job
+---@return string
 function Config.FrameworkJobLabel(name)
     local job = (ESX.GetJobs() or {})[name]
     return job and job.label or name
 end
 
 --@ The players of some jobs: { police = 0 } is everybody of the police from grade 0 up
+---@param jobs table<string, integer> { [job] = lowest grade }
 ---@param duty boolean|nil true: only who is on duty
 ---@return integer[] playerIds
 function Config.FrameworkWorkers(jobs, duty)
@@ -63,6 +79,8 @@ function Config.FrameworkWorkers(jobs, duty)
 end
 
 --@ Calls run(playerId) when the player uses the item
+---@param name string the name of the item
+---@param run fun(playerId: integer) called when a player uses it
 function Config.FrameworkUsable(name, run)
     ESX.RegisterUsableItem(name, run)
 end
@@ -71,6 +89,10 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_phone:notify", playerId, notice.pack(key, kind, ...))
 end
@@ -82,6 +104,9 @@ end
 
 --@ Tells the anti-cheat of the core that somebody listened in on a call. It is only logged there.
 --@ Return false when nobody was told, the console then has a line about it
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
+---@return boolean false when nobody was told
 function Config.FrameworkFlag(playerId, detail)
     if GetResourceState("raven_core") ~= "started" then
         return false
@@ -94,6 +119,8 @@ function Config.FrameworkFlag(playerId, detail)
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs

@@ -1,4 +1,13 @@
-# raven_inventory
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_inventory</h1>
+<p align="center">The bag, the hotbar and everything that opens next to them.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/inventory.webp" width="860" alt="The bag with its shortcuts"></p>
+<p align="center">
+  <img src="../../docs/media/ui/inventory-vaults.webp" width="860" alt="Two vaults next to the bag">
+</p>
+<p align="center"><sub>The bag with its shortcuts, two vaults next to the bag. The names and numbers are samples.</sub></p>
 
 Inventory UI, hotbar and player search for raven_core. The UI is Svelte, built with Vite.
 
@@ -108,6 +117,7 @@ Client:
 | `searchPlayer(serverId)` | Ask the server to search a player (same checks as the command) |
 | `openContainer({ id, items, block, title, label, icon })` | Open the inventory with your own items on the right. Returns false when it cannot open |
 | `refreshContainer(id, items, title)` | Replace the items of your container while it is open |
+| `patchContainer(id, payload, title)` | The same with what the storage library of raven_lib sends, only the rows that changed |
 | `openPicker({ id, names, rows, new })` | A list to pick a container from, see below |
 | `dropContainer(id)` | Take one of two containers off the screen. The last one closes the window |
 | `setContainerInfo(id, { info, label, slots })` | A new name, level, rights or slot limit |
@@ -126,6 +136,8 @@ Server:
 | `searchPlayer(searcherId, targetId, asAdmin)` | Start a search from your own script (handcuff menus, interaction menus) |
 | `endSearch(searcherId)` | End a search |
 | `isSearched(targetId)` | Is someone searching this player right now |
+| `isRobbing(playerId)` | Is this player robbing somebody, a robbery that has not begun yet included |
+| `isHandsUp(playerId)`, `setHandsUp(playerId, up)` | Whether their hands are up, and to put them up or down. They stay up while somebody robs the player |
 | `forbidRob(playerId, on)` | Nobody can rob this player and no job can search them until the same resource says `false`, for example during an event. Staff still can |
 | `isLocked(playerId)` | True while the player has their hands up, is in handcuffs or is being searched by police or robbed, a pending robbery included. An admin inspecting the player does not lock them. Reads the server's own tables, never state bags. A second value carries the notice text. Vaults and trunks refuse every move from a locked player; if the call itself fails they let the move through |
 
@@ -194,7 +206,7 @@ What the player does there comes back as `raven_inventory:containerPanel(id, act
 
 ### Shared libraries
 
-The storage library (server storages with batched saving and move checks) and the points library (markers, blips, props and one key binding) moved to [raven_lib](../../[core]/raven_lib/README.md) in raven_inventory 1.11.0. Load them from `@raven_lib/...` as its README shows. The old `@raven_inventory/lib/...` paths are gone.
+The storage library (server storages with batched saving and move checks) and the points library (markers, blips, props and one key binding) are in [raven_lib](../../[core]/raven_lib/README.md). Load them from `@raven_lib/...` as its README shows.
 
 ### Events
 

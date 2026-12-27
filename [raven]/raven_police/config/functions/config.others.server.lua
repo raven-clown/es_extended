@@ -6,6 +6,7 @@ local WAIT_MS <const> = 10000
 --@ A resource that stops never answers what it was asked before that
 ---@param resource string
 ---@param name string of the export
+---@param ... any the values for the %s of the text
 ---@return boolean answered
 ---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
 function Config.Call(resource, name, ...)
@@ -42,6 +43,9 @@ function Config.Escorting.here()
 end
 
 --@ They are not asked, they are in handcuffs
+---@param officerId integer the server id of the officer
+---@param targetId integer the server id of the other player
+---@param pose string the key of the pose
 ---@return boolean done, string|nil why
 function Config.Escorting.start(officerId, targetId, pose)
     local answered, ok, why = Config.Call("raven_hold", "carry", officerId, targetId, pose, { force = true })
@@ -49,18 +53,21 @@ function Config.Escorting.start(officerId, targetId, pose)
 end
 
 --@ Lets go, no matter which of the two is asked for
+---@param playerId integer the server id of the player
 ---@return boolean released
 function Config.Escorting.stop(playerId)
     local answered, ok = Config.Call("raven_hold", "release", playerId)
     return answered == true and ok == true
 end
 
+---@param officerId integer the server id of the officer
 ---@return integer|nil targetId whom the officer walks along
 function Config.Escorting.with(officerId)
     local answered, target = Config.Call("raven_hold", "getCarried", officerId)
     return answered and math.tointeger(target) or nil
 end
 
+---@param playerId integer the server id of the player
 ---@return boolean somebody walks or carries this player
 function Config.Escorting.led(playerId)
     local answered, on = Config.Call("raven_hold", "isCarried", playerId)
@@ -68,6 +75,7 @@ function Config.Escorting.led(playerId)
 end
 
 --@ Prisoners are not carried out of jail, and carry nobody
+---@param playerId integer the server id of the player
 ---@param on boolean
 function Config.Escorting.forbid(playerId, on)
     Config.Call("raven_hold", "forbid", playerId, on)
@@ -98,6 +106,8 @@ end
 ---@param identifier string who has to pay, also when they are not here
 ---@param lines table[] { label, amount }
 ---@param ref string
+---@param agency string the job that gets the money
+---@param minutes integer the time in minutes
 ---@return integer|false|nil bill its number, false when there will never be one, nil when nobody knows, then it is asked again
 ---@return string|nil why
 function Config.Bills.write(identifier, lines, ref, agency, minutes)
@@ -136,6 +146,10 @@ function Config.Bank.runs()
 end
 
 --@ Puts money into an account. The same ref again has to do nothing and answer like the first time
+---@param account string the account: "money", "bank" or "black_money"
+---@param amount integer how much
+---@param ref string the same one never counts twice
+---@param note string what the history says
 ---@return boolean|nil ok false when it will never work, nil when nobody knows, then it is asked again
 function Config.Bank.add(account, amount, ref, note)
     if not installed("raven_banking") then
@@ -151,6 +165,7 @@ end
 Config.Medics = {}
 
 --@ Somebody who died in jail gets up again inside
+---@param playerId integer the server id of the player
 ---@param place table { x, y, z, w }
 function Config.Medics.revive(playerId, place)
     Config.Call("raven_ambulance", "revive", playerId, { how = "script", at = { x = place.x, y = place.y, z = place.z, w = place.w } })
@@ -164,12 +179,16 @@ end
 --@ The bag, raven_inventory
 Config.Bag = {}
 
+---@param officerId integer the server id of the officer
+---@param targetId integer the server id of the other player
 ---@return boolean opened the page of the inventory says itself why it does not open
 function Config.Bag.search(officerId, targetId)
     return (Config.Call("raven_inventory", "searchPlayer", officerId, targetId))
 end
 
 --@ Ends a search that is still open. A robbery is none
+---@param officerId integer the server id of the officer
+---@param targetId integer the server id of the other player
 function Config.Bag.close(officerId, targetId)
     local answered, open = Config.Call("raven_inventory", "isSearched", targetId)
     if not answered or not open then
@@ -182,6 +201,7 @@ function Config.Bag.close(officerId, targetId)
 end
 
 --@ Handcuffs are on, nobody holds up their hands in them
+---@param playerId integer the server id of the player
 function Config.Bag.lower(playerId)
     Config.Call("raven_inventory", "setHandsUp", playerId, false)
 end
@@ -189,6 +209,7 @@ end
 --@ Matches nobody should win with handcuffs. Who goes in and out comes with matchEntered and matchLeft of config.events.lua
 Config.Matches = { resource = "raven_battleworld" }
 
+---@param playerId integer the server id of the player
 ---@return boolean
 function Config.Matches.inside(playerId)
     local answered, on = Config.Call(Config.Matches.resource, "isInMatch", playerId)
@@ -198,6 +219,7 @@ end
 Config.Vehicles = {}
 
 --@ Whose vehicle a plate is. Waits for the database
+---@param plate string the plate of the vehicle
 ---@return string|nil identifier
 ---@return table|nil gang { name, tag } of a vehicle a gang uses
 function Config.Vehicles.owner(plate)
@@ -219,6 +241,7 @@ end
 --@ Sends the vehicle to the pound and takes it off the street. A vehicle that belongs to nobody, or a copy of one, is only taken away
 ---@param entity integer
 ---@param plate string
+---@param reason string|nil what the officer wrote
 ---@return boolean done
 function Config.Vehicles.impound(entity, plate, reason)
     local answered, row = Config.Call("raven_garage", "getVehicle", plate)
@@ -248,6 +271,7 @@ end
 Config.Gangs = {}
 
 --@ What the identity card shows of the gangs and families of a player
+---@param playerId integer the server id of the player
 ---@param types string[] in this order
 ---@return table[] { tag, name, color, logo }
 function Config.Gangs.of(playerId, types)

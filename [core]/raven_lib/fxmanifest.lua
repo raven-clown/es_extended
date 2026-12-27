@@ -5,11 +5,7 @@ lua54 "yes"
 name "raven_lib"
 description "Shared libraries other raven resources load into their own scripts: storage, interaction points, animations, effects and props, short messages, store view, rob rules and money that survives a crash"
 author "raven-clown"
-version "1.12.0"
-
-dependencies {
-    "raven_core",
-}
+version "1.13.0"
 
 files {
     "adapters/act.lua",

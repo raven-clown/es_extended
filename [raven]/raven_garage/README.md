@@ -1,11 +1,17 @@
-# raven_garage
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_garage</h1>
+<p align="center">Garages, an impound lot and the police impound, with the state of every vehicle on its card.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/garage.webp" width="860" alt="A garage"></p>
+<p align="center"><sub>A garage. The names and numbers are samples.</sub></p>
 
 Garages, an impound lot and police impound for raven_core, on the standard `owned_vehicles` table. The UI is Svelte, built with Vite.
 
 ## Features
 
 - Any number of garages, pounds and store points, one file per area under `config/garages`, `config/pounds` and `config/stores`
-- The original raven_garage look, four cards per row. Each card shows the picture, plate, model, name, garage, fuel, engine, body, every tyre (OK, leaking with its health, flat or destroyed) and trunk space used and left. Vehicles that cannot be used at this point are shown in red
+- Four cards in a row. Each card shows the picture, plate, model, name, garage, fuel, engine, body, every tyre (OK, leaking with its health, flat or destroyed) and trunk space used and left. Vehicles that cannot be used at this point are shown in red
 - Star a vehicle to keep it at the top and see it under the favorites tab. Favorites are saved on the player's own game client
 - Right-click a card for its menu, double-click to run the first choice. A progress ring runs before the action (`Config.ActionDelay`), ESC cancels it
 - Per garage options, each free, priced or hidden: spawn, refuel, repair, open the trunk, rename, spawn a vehicle parked in another garage

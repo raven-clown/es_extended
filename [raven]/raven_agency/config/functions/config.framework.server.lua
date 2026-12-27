@@ -10,26 +10,33 @@ local function read(xPlayer)
     --@ Jobs without duty are always on duty
     local self = { source = xPlayer.source, identifier = xPlayer.identifier, job = job.name, grade = tonumber(job.grade) or 0, duty = job.onDuty ~= false }
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
 
     --@ Gives them another job. The framework tells everybody with its own event before this comes back
+    ---@param name string the name of the job
+    ---@param grade integer the grade of the job
     function self.setJob(name, grade)
         xPlayer.setJob(name, grade)
     end
 
+    ---@param on boolean true for on duty
     ---@return boolean changed
     function self.setDuty(on)
         return xPlayer.setDuty(on) == true
     end
 
+    ---@param item string the name of the item
     ---@return integer count of an item
     function self.count(item)
         local held = xPlayer.getInventoryItem(item)
         return held and tonumber(held.count) or 0
     end
 
+    ---@param item string the name of the item
+    ---@param count integer how many
     ---@return integer given how many of it they really got
     function self.give(item, count)
         local before = self.count(item)
@@ -37,6 +44,8 @@ local function read(xPlayer)
         return math.max(0, self.count(item) - before)
     end
 
+    ---@param item string the name of the item
+    ---@param count integer how many
     ---@return integer taken
     function self.take(item, count)
         local before = self.count(item)
@@ -45,11 +54,13 @@ local function read(xPlayer)
     end
 
     --@ { [item] = { count, moment } }
+    ---@return table the gear of the agency they still have
     function self.owed()
         local value = xPlayer.getMeta()[GEAR]
         return type(value) == "table" and value or {}
     end
 
+    ---@param value table { [item] = { count, moment } }, an empty one takes it away
     function self.setOwed(value)
         if next(value) then
             xPlayer.setMeta(GEAR, value)
@@ -64,19 +75,25 @@ end
 local LEAVING <const> = { "dropping" }
 
 --@ The player as raven_agency reads them, nil without a character and while they leave
+---@param playerId integer the server id of the player
 ---@param leaving boolean|nil true: also while they leave, as long as they are still in memory
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId, leaving)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
     return xPlayer and (leaving or not xPlayer.dropping) and read(xPlayer) or nil
 end
 
 --@ The same by the identifier, nil when they are not here
+---@param identifier string the identifier of the character
+---@return table|nil the player, nil when they are not in the city
 function Config.FrameworkPlayerOf(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     return playerId and Config.FrameworkPlayer(playerId) or nil
 end
 
 --@ True while a player who left is still being saved
+---@param identifier string the identifier of the character
+---@return boolean true while their row is still being saved
 function Config.FrameworkLeaving(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId, LEAVING)
@@ -84,6 +101,7 @@ function Config.FrameworkLeaving(identifier)
 end
 
 --@ Saves the player now and waits for it, but not forever
+---@param playerId integer the server id of the player
 function Config.FrameworkSave(playerId)
     local done, over = promise.new(), false
     local function finish()
@@ -99,17 +117,23 @@ end
 
 --@ A character who is not in the game is not loaded while they are held, so nobody comes in between reading and writing their row.
 --@ Another framework needs the same three, or changing members who are away has to be turned off
+---@param identifier string the identifier of the character
 ---@param ms integer the hold is over by itself after this time, 60000 at most
 ---@return integer|string token, or why not: "bad", "online", "loading" or "busy". online is also somebody who is still being saved
 function Config.FrameworkHold(identifier, ms)
     return exports.raven_core:holdCharacter(identifier, ms)
 end
 
+---@param identifier string the identifier of the character
+---@param token any what the hold of the character gave
+---@param ms integer the time in milliseconds
 ---@return boolean ours false when the hold is over
 function Config.FrameworkRenew(identifier, token, ms)
     return exports.raven_core:renewCharacter(identifier, token, ms) == true
 end
 
+---@param identifier string the identifier of the character
+---@param token any what the hold of the character gave
 function Config.FrameworkRelease(identifier, token)
     exports.raven_core:releaseCharacter(identifier, token)
 end
@@ -146,17 +170,22 @@ function Config.FrameworkJobs(names)
     return out
 end
 
+---@param name string the name of the job
+---@param grade integer the grade of the job
 ---@return boolean
 function Config.FrameworkHasJob(name, grade)
     return ESX.DoesJobExist(name, grade) == true
 end
 
+---@param name string the name of the item
 ---@return boolean
 function Config.FrameworkHasItem(name)
     return (ESX.GetItems() or {})[name] ~= nil
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+---@param name string the name of the event
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 ---@param down boolean|nil true: also from players who are down
 ---@param longest integer|nil bytes of a text in it, 64 without. A Thai letter has 3
 function Config.FrameworkEvent(name, run, down, longest)
@@ -179,6 +208,8 @@ end
 local printed = {}
 
 --@ Something the window can never send. The anti-cheat of the core writes it down, and does more once Actions there names "agency"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
     local ok = pcall(function()
         return exports.raven_core:report(playerId, "agency", detail)
@@ -195,11 +226,17 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_agency:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs

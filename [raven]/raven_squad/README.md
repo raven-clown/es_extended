@@ -1,4 +1,7 @@
-# raven_squad
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_squad</h1>
+<p align="center">Members of a job or a team on the map for each other.</p>
+<p align="center"><a href="#install">Install</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 Shows the members of a job or a team to each other on the map of the game: where they are, where they look, what they drive and who is down.
 

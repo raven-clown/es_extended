@@ -1,6 +1,7 @@
 --@ What the client reads from the framework. All of it is only for showing, the server decides on its own
 local ESX = exports.raven_core:getSharedObject()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
@@ -51,6 +52,10 @@ end
 
 --@ Somebody who only this player sees, dressed as Config.FrameworkLook of the server said. Waits until the game has the model
 ---@param skin table|nil
+---@param x number
+---@param y number
+---@param z number
+---@param h number the direction they look, in degrees
 ---@return integer|nil ped
 function Config.FrameworkCopy(skin, x, y, z, h)
     local known = type(skin) == "table" and ESX.Skin ~= nil

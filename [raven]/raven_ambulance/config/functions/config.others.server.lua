@@ -6,6 +6,7 @@ local WAIT_MS <const> = 10000
 --@ A resource that stops never answers what it was asked before that
 ---@param resource string
 ---@param name string of the export
+---@param ... any the values for the %s of the text
 ---@return boolean answered
 ---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
 function Config.Call(resource, name, ...)
@@ -48,7 +49,11 @@ end
 
 --@ Writes a bill. The same ref again has to write nothing and answer like the first time, that is how a bill is never written twice
 ---@param identifier string who has to pay, also when they are not here
+---@param amount integer how much
+---@param reason string what stands on the bill
 ---@param ref string
+---@param agency string the job that gets the money
+---@param minutes integer the time in minutes
 ---@return integer|false|nil bill its number, false when there will never be one, nil when nobody knows, then it is asked again
 ---@return string|nil why
 function Config.Bills.write(identifier, amount, reason, ref, agency, minutes)
@@ -91,6 +96,10 @@ end
 Config.Bank = {}
 
 --@ Puts money into an account. The same ref again has to do nothing and answer like the first time
+---@param account string the account: "money", "bank" or "black_money"
+---@param amount integer how much
+---@param ref string the same one never counts twice
+---@param note string what the history says
 ---@return boolean|nil ok false when it will never work, nil when nobody knows, then it is asked again
 function Config.Bank.add(account, amount, ref, note)
     if not installed("raven_banking") then
@@ -106,6 +115,7 @@ end
 Config.Gang = {}
 
 --@ The members of the player's gangs who are here, without the player
+---@param playerId integer the server id of the player
 ---@param types string[]
 ---@return integer[]|nil members player ids, nil without a gang
 function Config.Gang.members(playerId, types)
@@ -152,12 +162,16 @@ function Config.Carry.here()
     return GetResourceState("raven_hold") == "started"
 end
 
+---@param medicId integer the server id of the medic
+---@param targetId integer the server id of the other player
+---@param pose string the key of the pose
 ---@return boolean done, string|nil why
 function Config.Carry.pick(medicId, targetId, pose)
     local answered, ok, why = Config.Call("raven_hold", "carry", medicId, targetId, pose)
     return answered == true and ok ~= false and ok ~= nil, why
 end
 
+---@param medicId integer the server id of the medic
 ---@return boolean done
 function Config.Carry.drop(medicId)
     local answered, ok = Config.Call("raven_hold", "release", medicId)
@@ -165,6 +179,7 @@ function Config.Carry.drop(medicId)
 end
 
 --@ True while somebody carries the player, then their body is not moved
+---@param playerId integer the server id of the player
 ---@return boolean carried, integer|nil by
 function Config.Carry.carried(playerId)
     if not Config.Carry.here() then
@@ -175,6 +190,7 @@ function Config.Carry.carried(playerId)
 end
 
 --@ Whoever carries the player lets go, before they are taken somewhere else
+---@param playerId integer the server id of the player
 function Config.Carry.free(playerId)
     local carried, by = Config.Carry.carried(playerId)
     if carried and by then

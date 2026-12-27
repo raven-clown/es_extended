@@ -1,4 +1,7 @@
-# azael_dc-serverlogs (compatibility)
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">azael_dc-serverlogs</h1>
+<p align="center">Sends the logs of older scripts to raven_logs.</p>
+<p align="center"><a href="#move-over">Move over</a> | <a href="../../README.md">All resources</a></p>
 
 Scripts written for azael_dc-serverlogs keep working, and their logs go to [raven_logs](../../%5Braven%5D/raven_logs/README.md) 1.5.0 or newer. That means they are stored in SQL first and are not lost when Discord is slow or down.
 

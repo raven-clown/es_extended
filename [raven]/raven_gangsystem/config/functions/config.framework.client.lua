@@ -1,5 +1,6 @@
 local ESX = exports.raven_core:getSharedObject()
 
+---@return boolean true once the player has a character
 function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
@@ -22,6 +23,8 @@ function Config.FrameworkGoods()
 end
 
 --@ What a player reads for an item, a weapon or an account in the history of a vault. The name when there is no label
+---@param name string the name of the item
+---@return string the label, or the name when there is no such item
 function Config.FrameworkItemLabel(name)
     if type(name) ~= "string" then
         return name

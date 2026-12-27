@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="raven core">
+  <defs>
+    <linearGradient id="head" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#a8e7ff"/><stop offset=".5" stop-color="#2ebbff"/><stop offset="1" stop-color="#0a9cec"/></linearGradient>
+    <linearGradient id="tail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0aaffb"/><stop offset="1" stop-color="#0561ad"/></linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0aaffb"/><stop offset="1" stop-color="#0a69bb"/></linearGradient>
+  </defs>
+  <path fill="url(#head)" fill-rule="evenodd" d="M36 112c0-46 32-78 78-78h8c28 0 50 9 63 28 22 4 40 16 49 38-17-9-34-12-53-9-7 30-32 47-71 47H78ZM140 72c10 8 21 9 33 3-10-9-22-10-33-3Z"/>
+  <path fill="url(#tail)" d="M36 126l40 28-6 38-34 36Z"/>
+  <path fill="url(#wing)" d="M89 154h30c9 0 17-1 24-4l58 80c-35-4-64-19-84-40Z"/>
+</svg>

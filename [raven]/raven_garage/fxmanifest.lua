@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_garage"
 description "Garages, pounds, store points, rentals and vehicle keys"
 author "raven-clown"
-version "3.5.0"
+version "3.5.1"
 
 dependencies {
     "raven_core",

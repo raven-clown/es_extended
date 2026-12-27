@@ -2,6 +2,18 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-27
+
+### Added
+- On a server without raven_core the console says at the start which version runs, what was loaded and whether a newer version is out, next to a small raven. Several scripts share one report. `Config.StartReport` in `config/config.general.lua` turns the raven or the question for updates off, or leaves the script out of the report
+
+### Changed
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back
+
+### Fixed
+- Without raven_core the script did not start, although nothing in it needs the core. It needs only raven_lib 1.13.0
+- The line about a win that came too fast has the times in it
+
 ## [1.4.0] - 2026-12-25
 
 ### Added

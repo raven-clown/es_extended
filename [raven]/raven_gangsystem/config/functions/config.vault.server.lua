@@ -33,6 +33,7 @@ AddEventHandler("onServerResourceStart", function(name)
     end
 end)
 
+---@return boolean
 function Config.VaultOn()
     if GetResourceState(RESOURCE) ~= "started" then
         return false
@@ -50,6 +51,7 @@ function Config.VaultOn()
 end
 
 --@ True when nobody has to wait for it: it is not on this server, has no vaults for gangs, or was not started in the first ten minutes
+---@return boolean
 function Config.VaultMissing()
     local state = GetResourceState(RESOURCE)
     if state == "started" then
@@ -59,18 +61,22 @@ function Config.VaultMissing()
 end
 
 --@ The vaults a gang can have: { [name] = { label, icon, levels } }, nil when it does not answer
+---@return table<string, table>|nil
 function Config.VaultKinds()
     local kinds = ask("groupKinds")
     return type(kinds) == "table" and kinds or nil
 end
 
 --@ How full they are: { { key, id, empty, used, capacity, slotsUsed, slots } }, nil when it does not answer
+---@param gangId integer the id of the gang
+---@return table[]|nil
 function Config.VaultList(gangId)
     local list = ask("groupVaults", group(gangId))
     return type(list) == "table" and list or nil
 end
 
 --@ Deletes every vault of a gang that is gone for good
+---@param gangId integer the id of the gang
 ---@return boolean done
 function Config.VaultDrop(gangId)
     return ask("dropGroup", group(gangId)) == true
@@ -87,6 +93,9 @@ function Config.VaultHistory(id, before)
 end
 
 --@ Opens it where the player stands. It tells the player itself why not
+---@param playerId integer the server id of the player
+---@param key string the name of the vault in Config.Vaults of raven_vault
+---@param id string the id from VaultList
 ---@return boolean opened
 function Config.VaultOpen(playerId, key, id)
     return ask("openVault", playerId, key, id) == true

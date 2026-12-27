@@ -1,4 +1,14 @@
-# raven_ambulance
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_ambulance</h1>
+<p align="center">Down, called, treated and up again, with a dispatch for the medics.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/ambulance.webp" width="860" alt="The dispatch of the medics"></p>
+<p align="center">
+  <img src="../../docs/media/ui/ambulance-line.webp" width="426" alt="What a player who is down sees">
+  <img src="../../docs/media/ui/ambulance-ring.webp" width="426" alt="The panel of an event, with a ring that runs out">
+</p>
+<p align="center"><sub>The dispatch of the medics, what a player who is down sees, the panel of an event, with a ring that runs out. The names and numbers are samples.</sub></p>
 
 Being down and getting up again on raven_core. The server confirms a death and keeps its time, the player gets a small panel with what they can do, medics treat for a bill and see every call on a map, and every case is written down. Event scripts bring their own buttons and places.
 

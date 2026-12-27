@@ -1,8 +1,9 @@
-local lines, timers, events, convar, now, resource, configText, commands, states, threads
+local lines, timers, events, convar, now, resource, configText, commands, states, threads, requests, versions, answer
 
 local function boot(options)
     options = options or {}
     lines, timers, events, commands, threads = {}, {}, {}, {}, {}
+    requests, versions, answer = {}, { raven_release = "1.0.0" }, nil
     convar, now, resource = "", 1000, options.resource or "raven_core"
     configText = options.config or __read("raven_core/config/console.lua")
     states = { raven_garage = "started", raven_logs = "started" }
@@ -12,7 +13,9 @@ local function boot(options)
     LoadResourceFile = function(_, path) return path == "config/console.lua" and configText or nil end
     GetConvar = function() return convar end
     SetConvar = function(_, value) convar = value end
-    GetResourceMetadata = function() return "1.2.3" end
+    GetResourceMetadata = function(_, key) return versions[key] or "1.2.3" end
+    json = { decode = function() return answer end }
+    PerformHttpRequest = function(url, fn) requests[#requests + 1] = { url = url, fn = fn } end
     GetResourceState = function(name) return states[name] or "missing" end
     GetNumResources = function() return 0 end
     SetTimeout = function(ms, fn) timers[#timers + 1] = { at = now + ms, fn = fn } end
@@ -240,9 +243,12 @@ test("a_resource_reports_what_it_loaded_once_per_moment", function()
     eq(events[1], { "raven_core:console:loaded", "raven_garage", { version = "1.2.3", began = 1000, ms = 450, loaded = { { 12, "garages" }, { 3, "pounds" } }, errors = 0, warnings = 1 } })
 end)
 
-local function collector()
-    boot()
+local PLAIN <const> = [[return { Start = { Mark = false }, Updates = { Check = false }, Show = { info = false } }]]
+
+local function collector(config)
+    boot({ config = config or PLAIN })
     Core = { DatabaseConnected = true }
+    load_module("raven_core/server/modules/updates.lua")
     load_module("raven_core/server/modules/console.lua")
 end
 
@@ -272,7 +278,7 @@ test("the_start_table_comes_when_it_is_quiet_with_one_row_each", function()
     run(1500)
     eq(#lines, 3)
     eq(text(1), "START summary    2 raven resources of 0 started ones, ready after 12,000 ms")
-    eq(lines[2]:find("raven_garage +1.0.0 +450 ms +1,200 garages$") ~= nil, true, lines[2])
+    eq(lines[2]:find("▌raven_garage +1.0.0 +450 ms +1,200 garages$") ~= nil, true, lines[2])
     eq(lines[3]:find("raven_logs +1.0.0 +12,000 ms +2 errors$") ~= nil, true, lines[3])
 end)
 
@@ -310,6 +316,110 @@ test("the_core_asks_the_resources_that_were_running_before_it", function()
     run(4000)
     eq(#lines, 3)
     eq(text(1), "START summary    2 raven resources of 0 started ones, ready after 300 ms")
+end)
+
+local CHECKED <const> = [[return { Start = { Mark = true, Name = "my town" }, Show = { info = true } }]]
+
+test("versions_are_compared_by_number_and_nothing_else_is_taken", function()
+    collector()
+    eq(Updates.compare("1.9.0", "1.10.0"), -1)
+    eq(Updates.compare("2.0.0", "1.10.9"), 1)
+    eq(Updates.compare("1.2.3", "v1.2.3"), 0)
+    eq(Updates.compare("1.2", "1.2.3"), nil)
+    eq(Updates.compare(nil, {}), nil)
+
+    answer = { release = "1.1.0", resources = { raven_logs = "2.0.0", raven_garage = "^1red", raven_bank = {}, [5] = "1.0.0" } }
+    eq(Updates.read("{}"), true)
+    eq({ Updates.stateOf("raven_logs", "1.9.9") }, { "old", "2.0.0" })
+    eq(Updates.stateOf("raven_logs", "2.0.0"), "latest")
+    eq(Updates.stateOf("raven_logs", "2.0.1"), "ahead")
+    eq(Updates.stateOf("raven_garage", "1.0.0"), nil)
+    eq(Updates.newRelease(), "1.1.0")
+
+    for _, wrong in ipairs({ "text", 5, {}, { resources = "x" }, { resources = {} } }) do
+        answer = wrong
+        eq(Updates.read("{}"), false)
+    end
+    answer = { resources = { raven_logs = "9.0.0" } }
+    eq(Updates.read(("x"):rep(70000)), false)
+    eq(Updates.read(nil), false)
+    eq(Updates.stateOf("raven_logs", "2.0.0"), "latest", "a wrong answer does not replace the last good one")
+end)
+
+test("one_request_asks_for_all_and_none_is_made_when_it_is_off", function()
+    collector()
+    eq(#requests, 0)
+    eq(Updates.done(), true)
+    collector(CHECKED)
+    eq(#requests, 1)
+    Updates.ask()
+    eq(#requests, 1)
+    Updates.ask(true)
+    eq(#requests, 2)
+end)
+
+test("the_table_waits_for_the_versions_and_shows_them_under_the_raven", function()
+    collector(CHECKED)
+    commands["raven_core:console:loaded"]("raven_garage", entry(450))
+    commands["raven_core:console:loaded"]("raven_logs", entry(90))
+    run(4000)
+    eq(#lines, 0, "the answer is not here yet")
+    answer = { release = "1.0.0", resources = { raven_garage = "1.0.0", raven_logs = "1.1.0" } }
+    quiet(requests[1].fn, 200, "{}")
+    run(500)
+    eq(#lines, 8)
+    eq(lines[2]:find("my town 1.0.0", 1, true) ~= nil, true, lines[2])
+    eq(lines[3]:find("2 raven resources of 0 started ones", 1, true) ~= nil, true, lines[3])
+    eq(lines[4]:find("1 script has an update, github.com", 1, true) ~= nil, true, lines[4])
+    eq(lines[7]:find("raven_garage +1.0.0 +latest +450 ms") ~= nil, true, lines[7])
+    eq(lines[8]:find("raven_logs +1.0.0 +1.1.0 is out +90 ms") ~= nil, true, lines[8])
+end)
+
+test("one_script_gets_the_raven_too_and_raven_lib_counts_for_updates", function()
+    collector(CHECKED)
+    GetNumResources = function() return 2 end
+    GetResourceByFindIndex = function(i) return i == 0 and "raven_lib" or "a_car_pack" end
+    GetResourceState = function() return "started" end
+    answer = { release = "1.0.0", resources = { raven_logs = "1.0.0", raven_lib = "9.0.0" } }
+    quiet(requests[1].fn, 200, "{}")
+    commands["raven_core:console:loaded"]("raven_logs", entry(90))
+    run(4000)
+    eq(#lines, 7)
+    eq(lines[3]:find("1 raven resource of 2 started ones", 1, true) ~= nil, true, lines[3])
+    eq(lines[4]:find("1 script has an update", 1, true) ~= nil, true, lines[4])
+
+    lines = {}
+    commands["raven_core:console:loaded"]("raven_garage", entry(90))
+    run(4000)
+    eq(#lines, 1, "a script started later is one line")
+end)
+
+test("no_answer_holds_the_table_only_for_a_moment", function()
+    collector(CHECKED)
+    commands["raven_core:console:loaded"]("raven_garage", entry(450))
+    commands["raven_core:console:loaded"]("raven_logs", entry(90))
+    run(9000)
+    eq(#lines, 8)
+    eq(lines[4]:find("not known right now", 1, true) ~= nil, true, lines[4])
+    eq(lines[7]:find("raven_garage +1.0.0 +450 ms") ~= nil, true, lines[7])
+    quiet(requests[1].fn, 404, nil)
+    eq(#lines, 9)
+    eq(text(9), "INFO  updates    the newest versions are not known, the answer was 404")
+end)
+
+test("the_command_asks_again_and_lists_every_version", function()
+    collector(CHECKED)
+    commands["raven_core:console:loaded"]("raven_logs", entry(90))
+    commands["raven_core:console:loaded"]("raven_garage", entry(450))
+    answer = { release = "1.2.0", resources = { raven_garage = "1.0.0", raven_logs = "0.9.0" } }
+    quiet(requests[1].fn, 200, "{}")
+    run(4000)
+    lines = {}
+    quiet(commands.console, 0, { "versions" })
+    eq(#requests, 2)
+    quiet(requests[2].fn, 200, "{}")
+    run(500)
+    eq(lines, { "  ▌raven_garage         1.0.0    latest", "  ▌raven_logs           1.0.0    newer", "  release 1.2.0 is out, github.com/raven-clown/es_extended/releases" })
 end)
 
 test("the_command_switches_and_checks_the_names", function()

@@ -1,6 +1,9 @@
-# raven_fashions
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_fashions</h1>
+<p align="center">Wings, rings, bags and badges worn on the body through items.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces the old fashion props script. Clothes and hats stay on the core skin system; this resource only handles props attached to the ped.
+Props worn on the body (rings, wings, bags, badges) for raven_core. Clothes and hats stay on the core skin system; this resource only handles props attached to the ped.
 
 ## Features
 
@@ -29,7 +32,7 @@ Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces 
 
 ## Install
 
-1. Stop the old fashion props scripts.
+1. Stop any other script that puts props on players.
 2. Copy the old `configs` folders into `config/items`. Files that write `Config.LIST['name'] = {...}` work unchanged.
 3. Add it to `server.cfg` after the core:
 

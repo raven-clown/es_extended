@@ -1,4 +1,7 @@
-# es_extended
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">es_extended</h1>
+<p align="center">Keeps scripts written for es_extended working on raven_core.</p>
+<p align="center"><a href="#install">Install</a> | <a href="../../README.md">All resources</a></p>
 
 A small resource that keeps scripts written for es_extended working on raven_core. It has no code of its own.
 

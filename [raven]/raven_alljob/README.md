@@ -1,10 +1,16 @@
-# raven_alljob
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_alljob</h1>
+<p align="center">Gathering jobs by hand, with levels, perks and delivery into your own trunk.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Every job has levels that make you faster and luckier, jobs open with a VIP card and with levels in other jobs, and what you gather can go straight into the trunk of your own car parked nearby. It replaces the old gathering jobs script.
+<p align="center"><img src="../../docs/media/ui/alljob.webp" width="860" alt="The board of jobs"></p>
+<p align="center"><sub>The board of jobs. The names and numbers are samples.</sub></p>
+
+Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Every job has levels that make you faster and luckier, jobs open with a VIP card and with levels in other jobs, and what you gather can go straight into the trunk of your own car parked nearby.
 
 ## Features
 
-- Ten jobs out of the box, the same places and items as the old gathering jobs script: mine, rice, shoyu, shellfish, seaweed, shrimp, crab, scrap steel, squid and a secret coca field
+- Ten jobs out of the box: mine, rice, shoyu, shellfish, seaweed, shrimp, crab, scrap steel, squid and a secret coca field
 - Gathering by hand: walk to a spot, press E (players can rebind it), play the animation, X cancels. No helper ped walks for you
 - Levels from XP. Each job has its own level, or several jobs share one through a track (shrimp, crab and squid share the Sea level)
 - Perks by level: gather faster, more items per gather, a chance of extra items, a higher carry limit for what the job gives, faster walking and sprinting inside the job area, and any value of your own for other scripts (a sell price multiplier, for example)
@@ -13,7 +19,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 - Trunk delivery: when the trunk condition hook allows it, gathered items go into the trunk of the player's own vehicle parked within 40 m. What does not fit goes to the player
 - A trunk gauge in the work HUD: how full the trunk is, FULL, or why it is not used
 - Job board (F7 or `/jobs`): every job with its level, XP bar, rewards ladder, what is missing for locked jobs and a waypoint button
-- Booster items (`card_x2`, `card_newplayer`) double the main item, as before
+- Booster items (`card_x2`, `card_newplayer`) double the main item
 
 ## Requirements
 
@@ -26,7 +32,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 
 ## Install
 
-1. Stop the old gathering jobs script.
+1. Stop any other script for these jobs.
 2. Copy `raven_alljob` into your resources and add it to `server.cfg` after raven_trunk and raven_garage:
 
    ```
@@ -217,9 +223,9 @@ A log per gather would be thousands a minute on a full server, so single gathers
 ## Design notes
 
 - Each player has their own spots and grow back timers, so players do not fight over spots and nothing needs to be synced between them
-- The old gathering jobs script moved players to routing bucket 1 while farming. raven_alljob leaves buckets alone. Put that in your own script if you still want it
-- Every job is VIP only out of the box, as the owner asked. Set `vip = false` on a job to open it to everyone
-- The secret coca field needs Rice level 10, has no blip and does not use the trunk, close to the old hidden farm
+- Players stay in the routing bucket they are in. A world of its own for people who gather belongs into the hooks for entering and leaving a job area
+- Every job is VIP only out of the box. Set `vip = false` on a job to open it to everyone
+- The secret coca field needs Rice level 10, has no blip and does not use the trunk
 - The trunk link is dropped when the player leaves the area, unless another script linked a different plate in the meantime
 
 ## UI

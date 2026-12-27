@@ -1,16 +1,26 @@
-# raven_admin
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_admin</h1>
+<p align="center">The staff panel: players, bans, giving, reports and the live anti-cheat feed.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/admin.webp" width="860" alt="The profile of a player in the staff panel"></p>
+<p align="center"><sub>The profile of a player in the staff panel. The names and numbers are samples.</sub></p>
 
 Staff panel for raven_core. Opens with F10 or `/admin`. The server checks every action. The panel only sends requests.
 
-The panel uses the same look as raven_inventory and raven_garage: glass panels, item pictures and themed controls. It has five tabs:
+The panel uses the same look as raven_inventory and raven_garage: glass panels, item pictures and themed controls. A tab is only there for staff with a right that needs it:
 
 | Tab | What it does |
 | --- | --- |
 | Players | Search online and offline players, open a profile and act on it |
 | Give | Fill a cart with items, weapons and money, then give it to one player, a hand-picked group or everyone online |
+| Group | Bring, heal, freeze or move picked players, everyone around you or everyone online |
 | Tools | Noclip, god mode, invisible, super jump and other self tools, teleport to marker, vehicles, announcements, heal or revive everyone |
 | World | Weather and time for the whole server |
-| Staff | Everyone with a role, with their rank and status |
+| Reports | What players sent with `/report`, to claim and to answer |
+| Flags | What the anti-cheat of raven_core sees, as it happens |
+| Audit | Every action of the staff, from raven_logs |
+| Staff | Everyone with a role, with their rank, status and hours on duty |
 
 ## Features
 
@@ -22,7 +32,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
   - a banned player who comes back on a new account with an old identifier is blocked, and the new identifiers and hardware IDs are added to the same ban
   - a machine with enough matching hardware IDs is blocked, whatever account it uses
   - temporary or permanent, online or offline, lifted with a reason
-  - raven_core 3.4.0 or newer can ban through the `autoBan` export when an anti-cheat check or a secured event is set to `'ban'`, see [Automatic bans](#automatic-bans)
+  - raven_core can ban through the `autoBan` export when an anti-cheat check or a secured event is set to `'ban'`, see [Automatic bans](#automatic-bans)
 - Search by name, character name, server id, license, Steam, Discord, FiveM id, plate or ban number (`#31`)
 - Player profile:
   - Steam or Discord profile picture
@@ -266,6 +276,13 @@ Each player is acted on once until they leave. Staff are never banned this way, 
 ### Rights in other scripts
 
 `exports.raven_admin:can(playerId, permission, target)` on the server says whether a player has a permission of the panel, `true` or `false`. A script can use names of its own, add them to the roles in `Config.Roles`. With `target`, a server ID, it is only `true` for somebody ranked below the player, or for the player themself.
+
+| Export | Side | |
+| --- | --- | --- |
+| `isOnDuty(playerId)` | server | Whether somebody of the staff has switched on duty |
+| `setWeather(name)`, `setTime(hour, minute)` | server | For the whole server, `true` when it was done. With raven_weather running it does the work |
+| `getWorld()` | server | `{ weather, hour, minute, freeze, blackout, types }`. This one and the two above are only there while `Config.World.Enabled` is on |
+| `pauseWorld(on)` | client | `true` keeps this player out of the weather and the time of the server, for example inside a scene, until it gets `false` |
 
 ## Tables
 

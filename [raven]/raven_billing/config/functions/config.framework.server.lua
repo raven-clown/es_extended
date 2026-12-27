@@ -11,6 +11,7 @@ local function read(xPlayer)
     --@ Jobs without duty are always on duty
     self.duty = xPlayer.job ~= nil and xPlayer.job.onDuty ~= false
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
@@ -22,10 +23,18 @@ local function read(xPlayer)
         return entry and math.floor(entry.money) or 0
     end
 
+    ---@param account string the account: "money", "bank" or "black_money"
+    ---@param amount integer how much
+    ---@param reason string what the log says
+    ---@return boolean
     function self.take(account, amount, reason)
         return xPlayer.removeAccountMoney(account, amount, reason) == true
     end
 
+    ---@param account string the account: "money", "bank" or "black_money"
+    ---@param amount integer how much
+    ---@param reason string what the log says
+    ---@return boolean
     function self.give(account, amount, reason)
         return xPlayer.addAccountMoney(account, amount, reason) == true
     end
@@ -52,18 +61,24 @@ local LEAVING <const> = { "dropping" }
 local FIELDS <const> = { "source", "dropping", "identifier", "job", "getName", "getAccount", "addAccountMoney", "removeAccountMoney", "getMeta", "setMeta", "clearMeta" }
 
 --@ The player as raven_billing reads them, nil without a character and while they leave
+---@param playerId integer the server id of the player
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId)
     local xPlayer = ESX.GetPlayerFromId(playerId, FIELDS)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
 --@ The same by the identifier, nil when they are not here
+---@param identifier string the identifier of the character
+---@return table|nil the player, nil when they are not in the city
 function Config.FrameworkPlayerOf(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     return playerId and Config.FrameworkPlayer(playerId) or nil
 end
 
 --@ True while a player who left is still being saved: they are not here any more, and what their row says is not the last word yet
+---@param identifier string the identifier of the character
+---@return boolean true while their row is still being saved
 function Config.FrameworkLeaving(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     if not playerId then
@@ -74,6 +89,7 @@ function Config.FrameworkLeaving(identifier)
 end
 
 --@ Saves the player now and waits for it. What it answers is no proof: raven_billing reads the marks from the database afterwards
+---@param playerId integer the server id of the player
 function Config.FrameworkSave(playerId)
     local done, over = promise.new(), false
     local function finish()
@@ -88,13 +104,16 @@ function Config.FrameworkSave(playerId)
 end
 
 --@ Everybody who is here and has the job, on duty or not
+---@param job string the name of the job
 ---@return integer[] player ids
 function Config.FrameworkAtJob(job)
     return ESX.GetExtendedPlayers("job", job, true)
 end
 
 --@ True when the player carries one of the items
+---@param playerId integer the server id of the player
 ---@param items string[]
+---@return boolean
 function Config.FrameworkHas(playerId, items)
     local xPlayer = ESX.GetPlayerFromId(playerId)
     for _, name in ipairs(items) do
@@ -107,11 +126,15 @@ function Config.FrameworkHas(playerId, items)
 end
 
 --@ run(playerId) when a player uses the item
+---@param name string the name of the item
+---@param run fun(playerId: integer) called when a player uses it
 function Config.FrameworkUsable(name, run)
     ESX.RegisterUsableItem(name, run)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character, alive
+---@param name string the name of the event
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 ---@param entries integer|nil How many entries a table that is sent may have
 ---@param always boolean|nil also while they are dead
 function Config.FrameworkEvent(name, run, entries, always)
@@ -148,6 +171,7 @@ function Config.FrameworkGuard(export)
 end
 
 --@ An event nobody ever sends, except somebody who tries out names
+---@param name string the name of the event
 function Config.FrameworkDecoy(name)
     RegisterNetEvent(name, function()
         Config.FrameworkFlag(source, "sent " .. name)
@@ -157,6 +181,8 @@ end
 local printed = {}
 
 --@ Something the window can never send. The anti-cheat of the core writes it down, and does more once Actions there names "billing"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
     --@ raven_core before 3.11.0 has no report. flag would follow Action there and could ban
     local ok = pcall(function()
@@ -173,17 +199,27 @@ end
 local notice = RavenNotice.new(Config.Locale)
 
 --@ A text of config.locale.lua as the number that is sent instead of it
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
+---@return any the number of the text with its values, for the client
 function Config.FrameworkMessage(key, kind, ...)
     return notice.pack(key, kind, ...)
 end
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_billing:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs

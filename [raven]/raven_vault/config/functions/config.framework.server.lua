@@ -8,21 +8,31 @@ local function read(xPlayer)
         identifier = xPlayer.identifier,
         job = xPlayer.job and xPlayer.job.name,
         grade = xPlayer.job and xPlayer.job.grade,
+        ---@return boolean
         admin = function()
             return xPlayer.isAdmin()
         end,
+        ---@return string the name of the character
         name = function()
             return xPlayer.getName()
         end,
+        ---@param item string the name of the item
+        ---@return integer how many the player holds
         count = function(item)
             local held = xPlayer.getInventoryItem(item)
             return held and held.count or 0
         end,
         --@ False when it could not be taken
+        ---@param item string the name of the item
+        ---@param count integer how many
+        ---@return boolean false when it could not be taken
         removeItem = function(item, count)
             return xPlayer.removeInventoryItem(item, count) ~= false
         end,
         --@ How much of a price the player has. kind is "item", "account" or "weapon", a weapon is 1 or 0
+        ---@param kind string "item", "account" or "weapon"
+        ---@param name string its name
+        ---@return integer how much, a weapon is 1 or 0
         held = function(kind, name)
             if kind == "weapon" then
                 return xPlayer.hasWeapon(name) and 1 or 0
@@ -35,6 +45,8 @@ local function read(xPlayer)
             return item and item.count or 0
         end,
         --@ Takes one entry of a price: { kind, name, count }
+        ---@param thing table { kind, name, count }
+        ---@param reason string what the log says
         ---@return boolean taken, table|nil weapon What give needs to hand the same weapon back
         take = function(thing, reason)
             if thing.kind == "account" then
@@ -51,6 +63,10 @@ local function read(xPlayer)
             return xPlayer.removeInventoryItem(thing.name, thing.count, reason) ~= false
         end,
         --@ Gives back what take took a moment ago
+        ---@param thing table { kind, name, count }
+        ---@param reason string what the log says
+        ---@param weapon table|nil what take gave back for a weapon
+        ---@return boolean
         give = function(thing, reason, weapon)
             if thing.kind == "account" then
                 return xPlayer.addAccountMoney(thing.name, thing.count, reason)
@@ -71,17 +87,25 @@ local function read(xPlayer)
 end
 
 --@ True when the player meets a require of config.vaults.lua, for example { groups = { vip = true }, duty = true }
+---@param playerId integer the server id of the player
+---@param require table the rule, for example { jobs = { police = 0 } }
+---@return boolean true when the player meets it
 function Config.FrameworkAllowed(playerId, require)
     return (exports.raven_core:meetsRequirement(playerId, require)) == true
 end
 
 --@ The player as raven_vault reads them. fields limits what the core builds, nil builds everything
+---@param playerId integer the server id of the player
+---@param fields string[]|nil what to read, nil for everything
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId, fields)
     local xPlayer = ESX.GetPlayerFromId(playerId, fields)
     return xPlayer and read(xPlayer) or nil
 end
 
 --@ True for a dead player, asked when Config.UseWhileDead is false. A server that keeps the ped of a downed player alive answers here
+---@param playerId integer the server id of the player
+---@return boolean true while the player is dead
 function Config.FrameworkDead(playerId)
     local ped = GetPlayerPed(playerId)
     return ped ~= 0 and DoesEntityExist(ped) and GetEntityHealth(ped) <= 0
@@ -90,17 +114,27 @@ end
 local notice = RavenNotice.new(Config.Locale)
 
 --@ A text of config.locale.lua as the number that is sent instead of it
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
+---@return any the number of the text with its values, for the client
 function Config.FrameworkMessage(key, kind, ...)
     return notice.pack(key, kind, ...)
 end
 
 --@ Sends the number of a text of config.locale.lua, the client shows it with Config.Hooks.Notify in config.functions.client.lua
 --@ kind is "success", "error" or "info". The rest fills the %s of the text
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_vault:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ The command admins use to open a player's vault. run(admin, target, vaultKey, number)
+---@param command string the name of the command
+---@param run fun(admin: table|nil, target: table, vaultKey: string, number: integer|nil)
 function Config.FrameworkAdminCommand(command, run)
     ESX.RegisterCommand(command, Config.AdminGroup or "admin", function(xPlayer, args)
         if xPlayer then

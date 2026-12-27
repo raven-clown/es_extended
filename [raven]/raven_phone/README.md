@@ -1,4 +1,10 @@
-# raven_phone
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_phone</h1>
+<p align="center">A phone with messages, calls, a bank, music, photos and an app store for your own apps.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/phone.webp" width="860" alt="Home screen, messages, bank and music"></p>
+<p align="center"><sub>Home screen, messages, bank and music. The names and numbers are samples.</sub></p>
 
 A phone players hold in their hand. It has the apps a phone starts with, takes pictures from outside the game, and other resources put their own apps into its app store.
 

@@ -11,6 +11,7 @@ local function read(xPlayer)
     --@ Jobs without duty are always on duty
     local self = { source = xPlayer.source, identifier = xPlayer.identifier, job = { name = job.name, grade = tonumber(job.grade) or 0, onDuty = job.onDuty ~= false } }
 
+    ---@return string
     function self.name()
         return xPlayer.getName()
     end
@@ -29,10 +30,16 @@ local function read(xPlayer)
         return entry and math.floor(tonumber(entry.money) or 0) or 0
     end
 
+    ---@param account string the account: "money", "bank" or "black_money"
+    ---@param amount integer how much
+    ---@param reason string what the log says
     function self.take(account, amount, reason)
         xPlayer.removeAccountMoney(account, amount, reason)
     end
 
+    ---@param account string the account: "money", "bank" or "black_money"
+    ---@param amount integer how much
+    ---@param reason string what the log says
     function self.give(account, amount, reason)
         xPlayer.addAccountMoney(account, amount, reason)
     end
@@ -69,18 +76,24 @@ end
 local LEAVING <const> = { "dropping" }
 
 --@ The player as raven_police reads them, nil without a character and while they leave
+---@param playerId integer the server id of the player
+---@return table|nil the player, nil without a character
 function Config.FrameworkPlayer(playerId)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
     return xPlayer and not xPlayer.dropping and read(xPlayer) or nil
 end
 
 --@ The same by the identifier, nil when they are not here
+---@param identifier string the identifier of the character
+---@return table|nil the player, nil when they are not in the city
 function Config.FrameworkPlayerOf(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     return playerId and Config.FrameworkPlayer(playerId) or nil
 end
 
 --@ True while a player who left is still being saved: they are not here any more, and what their row says is not the last word yet
+---@param identifier string the identifier of the character
+---@return boolean true while their row is still being saved
 function Config.FrameworkLeaving(identifier)
     local playerId = ESX.GetPlayerIdFromIdentifier(identifier)
     local xPlayer = playerId and ESX.GetPlayerFromId(playerId, LEAVING)
@@ -88,6 +101,7 @@ function Config.FrameworkLeaving(identifier)
 end
 
 --@ Saves the player now and waits for it. What it answers is no proof: raven_police reads the marks from the database afterwards
+---@param playerId integer the server id of the player
 function Config.FrameworkSave(playerId)
     local done, over = promise.new(), false
     local function finish()
@@ -102,6 +116,8 @@ function Config.FrameworkSave(playerId)
 end
 
 --@ The anti-cheat leaves the player alone for a moment, before they are moved
+---@param playerId integer the server id of the player
+---@param ms integer how long, in milliseconds
 function Config.FrameworkExempt(playerId, ms)
     pcall(function()
         exports.raven_core:setAntiCheatExempt(playerId, ms, "movement")
@@ -109,6 +125,7 @@ function Config.FrameworkExempt(playerId, ms)
 end
 
 --@ Moves a player, into jail and out of it. Their game gets raven_police:moved right after it and waits for the ground
+---@param playerId integer the server id of the player
 ---@param place table { x, y, z, w }
 function Config.FrameworkMove(playerId, place)
     Config.FrameworkExempt(playerId, 10000)
@@ -120,6 +137,8 @@ function Config.FrameworkMove(playerId, place)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+---@param name string the name of the event
+---@param run fun(playerId: integer, ...: any) called when it passed the checks
 ---@param options table|nil { down = true also from players who are down, bytes = the longest text }
 function Config.FrameworkEvent(name, run, options)
     options = options or {}
@@ -142,6 +161,8 @@ local printed = {}
 
 --@ Something the menu and the window can never send. The anti-cheat of the core writes it down, and does more once Actions there names
 --@ "police"
+---@param playerId integer the server id of the player
+---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
     local ok = pcall(function()
         return exports.raven_core:report(playerId, "police", detail)
@@ -158,11 +179,17 @@ local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text, the client shows it with Config.Hooks.Notify in config.functions.client.lua.
 --@ kind is "success", "error" or "info". The rest fills the %s of the text. playerId -1 is everybody
+---@param playerId integer the server id of the player
+---@param key string the name of a text in config.locale.lua
+---@param kind string "success", "error" or "info"
+---@param ... any the values for the %s of the text
 function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_police:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
+---@param title string the heading, also the key in Config.Logs
+---@param message string what happened
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
 ---@param data table|nil The same for searching in raven_logs

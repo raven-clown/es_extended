@@ -1,4 +1,7 @@
-# raven_lib
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_lib</h1>
+<p align="center">The libraries every raven resource shares, so each rule exists once.</p>
+<p align="center"><a href="#install">Install</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
 Shared Lua libraries for the raven resources. Nothing runs inside raven_lib itself: each resource loads the files it needs into its own scripts with `@raven_lib/...` in its `fxmanifest.lua`, the same way `@oxmysql/lib/MySQL.lua` is loaded.
 

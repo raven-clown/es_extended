@@ -1,4 +1,13 @@
-# raven_notify
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_notify</h1>
+<p align="center">Messages, items, countdowns, prompts, progress bars and sounds in six designs.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/notify.webp" width="860" alt="The design medal"></p>
+<p align="center">
+  <img src="../../docs/media/ui/notify-rail.webp" width="860" alt="The design rail">
+</p>
+<p align="center"><sub>The design <code>medal</code>, the design <code>rail</code>. The names and numbers are samples.</sub></p>
 
 Everything a script wants to tell a player, in one place: messages, items, announcements, countdowns, key prompts, progress bars and sounds. Every one of them can be used from the client and from the server.
 
@@ -24,8 +33,8 @@ While it runs, raven_core sends its notifications, prompts and bars here: `ESX.S
 
 ## Requirements
 
-- [raven_lib](../../[core]/raven_lib/README.md) 1.4.0 or newer
-- raven_core 3.7.0 or newer, which sends its notifications, prompts, bars and items here by itself
+- [raven_lib](../../[core]/raven_lib/README.md) 1.13.0 or newer
+- raven_core is optional. 3.7.0 or newer sends its notifications, prompts, bars and items here by itself
 
 ## Install
 
@@ -243,7 +252,7 @@ Nothing makes a sound by itself. Give a kind, the items, a sender or the panels 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Position and margins (also while driving), times, limits, queue or replace, counters, kinds, items, sounds on or off, design, size and colours |
+| `config.general.lua` | Position and margins (also while driving), times, limits, queue or replace, counters, kinds, items, sounds on or off, design, size and colours, how the start of a server without raven_core looks in the console (`StartReport`) |
 | `config.panels.lua` | Announcements, senders, the automatic list, countdowns, prompts, progress bars and every text of theirs |
 | `config.sounds.lua` | Sounds by name, volume and distance |
 | `config.templates.lua` | Texts the server sends as a number |

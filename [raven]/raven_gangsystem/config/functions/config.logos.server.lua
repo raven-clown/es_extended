@@ -18,6 +18,8 @@ local folder = tostring(Config.Logo.folder or "uploads"):gsub("[^%w_%-]", "")
 local STORE <const> = GetConvar("raven_gangsystem_store", "")
 
 if STORE == "" then
+    ---@param file string the name of the file
+    ---@param data string what is in it
     ---@return boolean saved
     function Config.LogoSave(file, data)
         --@ The game answers with true or with 1
@@ -25,11 +27,13 @@ if STORE == "" then
         return saved == true or saved == 1
     end
 
+    ---@param file string the name of the file
     ---@return string|nil data
     function Config.LogoRead(file)
         return LoadResourceFile(RESOURCE, folder .. "/" .. file)
     end
 
+    ---@param file string the name of the file
     ---@return boolean gone
     function Config.LogoRemove(file)
         return os.remove(("%s/%s/%s"):format(GetResourcePath(RESOURCE), folder, file)) == true or LoadResourceFile(RESOURCE, folder .. "/" .. file) == nil
@@ -80,6 +84,8 @@ local function ask(method, file, data)
     return got.status, got.body
 end
 
+---@param file string the name of the file
+---@param data string what is in it
 ---@return boolean saved
 function Config.LogoSave(file, data)
     local status = ask("PUT", file, data)
@@ -90,12 +96,14 @@ function Config.LogoSave(file, data)
     return true
 end
 
+---@param file string the name of the file
 ---@return string|nil data
 function Config.LogoRead(file)
     local status, body = ask("GET", file)
     return status == 200 and body or nil
 end
 
+---@param file string the name of the file
 ---@return boolean gone Asked again on another day when it is not
 function Config.LogoRemove(file)
     local status = ask("DELETE", file)

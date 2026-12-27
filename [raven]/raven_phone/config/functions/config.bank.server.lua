@@ -24,6 +24,7 @@ function Config.BankSign()
 end
 
 --@ Everything for the first page of the app
+---@param playerId integer the server id of the player
 ---@return table|nil bank { accounts = { { number, name, label, color, balance = nil when they may not see it }, ... }, recent = { { number, person }, ... }, sign, format, note = letters or nil,
 ---@   sends = false when nobody sends money by phone, typed = false when nobody types the number of an account,
 ---@   signs = true when there are signs to pay at, envelope = { most, shares, random, hours, own }, schedule = { daily, weekly, monthly, least },
@@ -58,6 +59,10 @@ end
 
 --@ The rows of an account of this player, the newest first. The bank looks whether they may read them. before is the id of the last row the phone has
 --@ fee only when the bank keeps it with the row. raven_banking has a row of its own for it
+---@param playerId integer the server id of the player
+---@param number string the number of the account
+---@param before integer|nil the id of the last row the phone has
+---@param count integer how many
 ---@return table|false|nil rows { { id, at, kind, amount, after, note, number, person, fee, place }, ... }
 function Config.BankHistory(playerId, number, before, count)
     return exports[BANK]:getHistory(number, { player = playerId, channel = CHANNEL, before = before, count = count })
@@ -71,6 +76,8 @@ local function goal(to)
 end
 
 --@ Who gets the money, before it leaves
+---@param playerId integer the server id of the player
+---@param from string the number of the account it leaves
 ---@param to string|table The number of an account, { identifier } for the main account of a character, or { sign = place of Config.BankShop }
 ---@param amount integer|nil
 ---@return table|nil { number, person, own, fee }, string|nil why, any extra
@@ -81,6 +88,12 @@ function Config.BankWho(playerId, from, to, amount)
 end
 
 --@ With the owner, the limits and the fee of the bank. The same ref counts once, however often it comes
+---@param playerId integer the server id of the player
+---@param from string the number of the account it leaves
+---@param to string|table like in Config.BankWho
+---@param amount integer how much
+---@param note string|nil what the player wrote
+---@param ref string the same one never counts twice
 ---@return boolean ok, integer|string id The row in the history, or why not, any extra true while the bank still works on it, integer|nil fee
 function Config.BankPay(playerId, from, to, amount, note, ref)
     local number, sign = goal(to)
@@ -89,12 +102,16 @@ function Config.BankPay(playerId, from, to, amount, note, ref)
 end
 
 --@ The sign of a shop the player can pay at from where they stand. The bank looks again when the money leaves
+---@param playerId integer the server id of the player
 ---@return table|nil sign { place, label, person, amount = the only one it takes }
 function Config.BankShop(playerId)
     return exports[BANK]:getSign(playerId) or nil
 end
 
 --@ Puts money into an envelope. The same ref makes one envelope
+---@param playerId integer the server id of the player
+---@param from string the number of the account it leaves
+---@param amount integer how much
 ---@param what table { shares, random, wish, design, ref }
 ---@return boolean ok, integer|string id Or why not, any extra true while the bank still works on it, integer|nil fee
 function Config.BankWrap(playerId, from, amount, what)
@@ -103,12 +120,16 @@ function Config.BankWrap(playerId, from, amount, what)
 end
 
 --@ Opens one for a player, who is in the chat it was sent to
+---@param playerId integer the server id of the player
+---@param id integer the number of the envelope
 ---@return boolean ok, integer|string amount Or why not, boolean|nil again They had opened it already
 function Config.BankOpen(playerId, id)
     return exports[BANK]:openEnvelope(playerId, id)
 end
 
 --@ not_ready and database say that nobody knows at the moment, everything else that it is gone
+---@param playerId integer the server id of the player
+---@param id integer the number of the envelope
 ---@return table|nil envelope, string|nil why { state = "waiting", "open", "empty" or "over", left, shares, amount, random, own, mine, till, wish, design,
 ---@   people = { { person, amount, at, me, best }, ... } }
 function Config.BankEnvelope(playerId, id)
@@ -117,7 +138,10 @@ function Config.BankEnvelope(playerId, id)
 end
 
 --@ A transfer that repeats, the first one goes out now
+---@param playerId integer the server id of the player
+---@param from string the number of the account it leaves
 ---@param to string|table Like Config.BankWho, but no sign
+---@param amount integer how much
 ---@param what table { every = "daily", "weekly" or "monthly", times = 0 for without an end, note }
 ---@return boolean ok, integer|string id Or why not, any extra true while the bank still works on it, integer|nil next Seconds
 function Config.BankRepeat(playerId, from, to, amount, what)
@@ -133,6 +157,8 @@ function Config.BankRepeat(playerId, from, to, amount, what)
     return bank:addSchedule(playerId, from, to, amount, what)
 end
 
+---@param playerId integer the server id of the player
+---@param number string the number of the account
 ---@return table|false rows { { id, amount, number, person, who, mine, every, due, times, misses, note }, ... }, string|nil why
 function Config.BankRepeats(playerId, number)
     local rows, why = exports[BANK]:getSchedules(playerId, number, CHANNEL)
@@ -145,12 +171,17 @@ function Config.BankRepeats(playerId, number)
     return rows
 end
 
+---@param playerId integer the server id of the player
+---@param id integer the number from BankRepeats
 ---@return boolean ok, any why, any extra
 function Config.BankRepeatStop(playerId, id)
     return exports[BANK]:stopSchedule(playerId, id, CHANNEL)
 end
 
 --@ Yes or no to something that waits for a second person
+---@param playerId integer the server id of the player
+---@param id integer the number of what waits
+---@param yes boolean
 ---@return boolean ok, any why, any extra
 function Config.BankAnswer(playerId, id, yes)
     return exports[BANK]:answerApproval(playerId, id, yes, CHANNEL)
@@ -158,6 +189,7 @@ end
 
 --@ run({ identifier, number, kind, amount, after, id, note, person, own }) whenever money came into an account or left it. amount is below 0 when it left,
 --@ own is true when the owner did it. run answers true when the phone tells the player, then the bank does not. It must not wait
+---@param run fun(change: table): boolean|nil
 function Config.BankWatch(run)
     AddEventHandler("raven_banking:changed", function(c)
         --@ The account of a job has nobody to tell

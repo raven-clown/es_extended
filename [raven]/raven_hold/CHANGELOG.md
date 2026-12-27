@@ -2,6 +2,12 @@
 
 All notable changes to raven_hold. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [1.1.0] - 2026-12-26
 
 A config folder from before works as it is, only raven_police can not walk anybody along then. To have it, copy the pose `escort` from `config.poses.lua`, the text `not_cuffed` from `config.locale.lua` and the hook `IsCuffed` from `config/functions/config.functions.server.lua`.

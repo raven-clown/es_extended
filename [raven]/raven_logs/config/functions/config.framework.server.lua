@@ -14,10 +14,12 @@ AddEventHandler("onResourceStart", function(name)
     end
 end)
 
+---@return boolean true when the framework runs
 function Config.FrameworkStarted()
     return core() ~= nil
 end
 
+---@param playerId integer the server id of the player
 ---@return string|nil identifier
 ---@return string|nil characterName
 function Config.FrameworkPlayer(playerId)
@@ -33,6 +35,7 @@ function Config.FrameworkPlayer(playerId)
 end
 
 --@ Reads the player object the playerLoaded event hands over
+---@param player table the player of the event
 ---@return string|nil identifier
 ---@return string|nil characterName
 function Config.FrameworkLoadedPlayer(player)
@@ -40,6 +43,8 @@ function Config.FrameworkLoadedPlayer(player)
 end
 
 --@ What a character holds: { accounts = { money = 500 }, items = { bread = 2 }, weapons = { WEAPON_PISTOL = 30 } }, ammo for a weapon
+---@param playerId integer the server id of the player
+---@return table|nil { accounts = { money = 500 }, items = { bread = 2 }, weapons = { WEAPON_PISTOL = 30 } }, nil without a character
 function Config.FrameworkHoldings(playerId)
     local framework = core()
     if not framework then
@@ -75,6 +80,10 @@ function Config.FrameworkWeapons()
 end
 
 --@ Sends a guard finding to the anti-cheat. Return false to have it written as an anticheat log instead
+---@param playerId integer the server id of the player
+---@param reason string the short name of the finding
+---@param detail string what was seen
+---@return boolean false writes it as a log instead
 function Config.FrameworkFlag(playerId, reason, detail)
     if Config.Framework == "esx" or GetResourceState("raven_core") ~= "started" then
         return false

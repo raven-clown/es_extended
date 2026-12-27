@@ -1,6 +1,9 @@
 Config.Hooks = Config.Hooks or {}
 
 --@ The name on the map. person is what Config.FrameworkPerson returned, nil without a character
+---@param playerId integer the server id of the player
+---@param person table|nil what Config.FrameworkPerson returned
+---@return string
 Config.Hooks.Name = function(playerId, person)
     if Config.Name == "character" and GetResourceState("raven_playersname") == "started" then
         return exports.raven_playersname:getName(playerId, "character")
@@ -9,6 +12,9 @@ Config.Hooks.Name = function(playerId, person)
 end
 
 --@ Is this player down. Asked for every member once an update, so keep it short
+---@param playerId integer the server id of the player
+---@param ped integer the handle of the ped
+---@return boolean true when the player is down
 Config.Hooks.Dead = function(playerId, ped)
     return Player(playerId).state.isDead == true or GetEntityHealth(ped) <= 0
 end
@@ -26,5 +32,8 @@ end
 --@ end
 
 --@ A player came to a squad or left it
+---@param playerId integer the server id of the player
+---@param squad string the name of the squad
+---@param joined boolean true when they came, false when they left
 Config.Hooks.OnMember = function(playerId, squad, joined)
 end

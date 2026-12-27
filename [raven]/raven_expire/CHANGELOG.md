@@ -2,6 +2,12 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.1] - 2026-12-27
+
+### Changed
+
+- Every function in `config/functions` says above it which values it gets, what they are, and what it has to give back. Nothing works differently, so files you changed can stay as they are
+
 ## [2.2.0] - 2026-12-23
 
 In a config you already changed, copy `canCarryAll` and `Config.FrameworkLog` from the new `config.framework.server.lua`. Without `canCarryAll` boxes are checked item by item as before.

@@ -3,6 +3,7 @@ local config <const> = Console.config
 local CONVAR <const> = "raven_console"
 local quietMs <const> = config.Start.Quiet * 1000
 local longestMs <const> = config.Start.Longest * 1000
+local updatesMs <const> = config.Updates.Wait * 1000
 local startedAt <const> = GetGameTimer()
 
 local reports, waiting = {}, {}
@@ -32,6 +33,19 @@ local function troubleOf(entry)
     return table.concat(parts, ", ")
 end
 
+local function versionOf(name, version)
+    local state, newest = Updates.stateOf(name, version)
+
+    if state == "latest" then
+        return "^2latest"
+    elseif state == "old" then
+        return ("^3%s is out"):format(newest)
+    elseif state == "ahead" then
+        return "^7newer"
+    end
+    return "^7"
+end
+
 local function rowOf(name, entry)
     local time = Console.time(entry.ms, "start")[1]
     local details = listOf(entry.loaded)
@@ -41,7 +55,119 @@ local function rowOf(name, entry)
         details = details .. ", "
     end
 
-    return ("%-20s %-8s %12s  ^7%s%s"):format(name, entry.version, time, details, trouble)
+    return ("%s▌^7%-20s %-8s %-16s %12s  ^7%s%s"):format(config.Accent, name, entry.version, versionOf(name, entry.version), time, details, trouble)
+end
+
+--@ Only blocks that every console font has
+local MARK <const> = {
+    "^5 ▄██████▄     ",
+    "^5████▄▄█████▀▄ ",
+    "^4▄▀▀████▀      ",
+    "^4█▀  ▀▀██▄▄    ",
+}
+
+local marked = false
+
+---@return string[] every script of the suite that runs, sorted. raven_lib has no start report but a version
+local function scriptsRunning()
+    local names, seen = {}, {}
+    for i = 0, GetNumResources() - 1 do
+        local name = GetResourceByFindIndex(i)
+        if Updates.has(name) and GetResourceState(name) == "started" then
+            names[#names + 1], seen[name] = name, true
+        end
+    end
+    for name in pairs(reports) do
+        if not seen[name] then
+            names[#names + 1] = name
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+local function versionRunning(name)
+    return reports[name] and reports[name].version or GetResourceMetadata(name, "version", 0) or ""
+end
+
+local function updatesText()
+    local old = 0
+
+    if not Updates.known() then
+        return config.Updates.Check and "the newest versions are not known right now" or nil
+    end
+    for _, name in ipairs(scriptsRunning()) do
+        if Updates.stateOf(name, versionRunning(name)) == "old" then
+            old = old + 1
+        end
+    end
+
+    local release = Updates.newRelease()
+    if release then
+        return ("^3release %s is out^7, %s"):format(release, config.Updates.Page)
+    elseif old > 0 then
+        return ("^3%d %s^7, %s"):format(old, old == 1 and "script has an update" or "scripts have an update", config.Updates.Page)
+    end
+    return "^2everything is up to date^7"
+end
+
+local function printMark(summary)
+    local release = Updates.release
+    local beside = {
+        ("^7%s%s"):format(config.Start.Name, release and (" %s%s^7"):format(config.Accent, release) or ""),
+        "^7" .. summary,
+        "^7" .. (updatesText() or ""),
+        "",
+    }
+
+    print("^7")
+    for i = 1, #MARK do
+        print(("  %s  %s^7"):format(MARK[i], beside[i]))
+    end
+    print("^7")
+end
+
+local function printSummary(names)
+    local total, started = GetNumResources(), 0
+    for i = 0, total - 1 do
+        if GetResourceState(GetResourceByFindIndex(i)) == "started" then
+            started = started + 1
+        end
+    end
+
+    local first, last = math.huge, 0
+    for i = 1, #names do
+        local entry = reports[names[i]]
+        --@ Not the ones that were running long before the core was started again
+        if entry.began >= startedAt - longestMs then
+            first, last = math.min(first, entry.began), math.max(last, entry.began + entry.ms)
+        end
+    end
+    first = math.min(first, last)
+
+    local summary = Console.format("%d raven %s of %d started ones, ready after %s", #names, #names == 1 and "resource" or "resources", started, Console.time(last - first, "start"))
+    if config.Start.Mark and not marked then
+        marked = true
+        return printMark(summary)
+    end
+
+    Console.write("start", "summary", nil, summary)
+    local updates = Updates.known() and updatesText()
+    if updates then
+        Console.write("start", "updates", nil, updates)
+    end
+end
+
+local function printTable(names)
+    local first = config.Start.Mark and not marked and #names > 0
+    if (first or #names > 1) and Console.shows("start", "summary") then
+        printSummary(names)
+    end
+
+    --@ One line each through put, not held back, so the table is always whole
+    for i = 1, #names do
+        Console.row("start", rowOf(names[i], reports[names[i]]))
+    end
 end
 
 local function printReports()
@@ -55,31 +181,7 @@ local function printReports()
         end
     end
 
-    if #names > 1 then
-        local total, started = GetNumResources(), 0
-        for i = 0, total - 1 do
-            if GetResourceState(GetResourceByFindIndex(i)) == "started" then
-                started = started + 1
-            end
-        end
-
-        local first, last = math.huge, 0
-        for i = 1, #names do
-            local entry = reports[names[i]]
-            --@ Not the ones that were running long before the core was started again
-            if entry.began >= startedAt - longestMs then
-                first, last = math.min(first, entry.began), math.max(last, entry.began + entry.ms)
-            end
-        end
-        first = math.min(first, last)
-
-        Console.write("start", "summary", nil, Console.format("%d raven resources of %d started ones, ready after %s", #names, started, Console.time(last - first, "start")))
-    end
-
-    --@ One line each through put, not held back, so the table is always whole
-    for i = 1, #names do
-        Console.row("start", rowOf(names[i], reports[names[i]]))
-    end
+    printTable(names)
 end
 
 local function collect()
@@ -94,7 +196,11 @@ local function collect()
         repeat
             Wait(250)
             local now = GetGameTimer()
-            local quiet = now - lastAt >= quietMs and Core.DatabaseConnected
+            local rest = now - lastAt
+            local quiet = rest >= quietMs and Core.DatabaseConnected
+            if quiet and not Updates.done() then
+                quiet = rest >= quietMs + updatesMs
+            end
         until quiet or now - since >= longestMs
 
         running = false
@@ -184,6 +290,27 @@ local function store(show, only)
     SetConvar(CONVAR, table.concat(parts, " "))
 end
 
+--@ Asked for by hand, so it is printed whatever is switched off
+local function showVersions()
+    Updates.ask(true)
+
+    CreateThread(function()
+        local since = GetGameTimer()
+        while not Updates.done() and GetGameTimer() - since < updatesMs do
+            Wait(100)
+        end
+
+        for _, name in ipairs(scriptsRunning()) do
+            local version = versionRunning(name)
+            print(("  %s▌^7%-20s %-8s %s^7"):format(config.Accent, name, version, versionOf(name, version)))
+        end
+        local text = updatesText()
+        if text then
+            print(("  %s^7"):format(text))
+        end
+    end)
+end
+
 ---@param name string
 ---@return boolean true for a category, a resource that exists, or a part of one
 local function isName(name)
@@ -205,6 +332,10 @@ if config.Command then
         if first == "reset" then
             SetConvar(CONVAR, "")
             return describe()
+        end
+
+        if first == "versions" then
+            return showVersions()
         end
 
         local show, only = Console.parse(GetConvar(CONVAR, ""))

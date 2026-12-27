@@ -3,6 +3,9 @@ Config.Hooks = Config.Hooks or {}
 --@ Every message raven_inventory shows. kind is "success", "error" or "info", code is the key of the text in config.locale.lua
 --@ (nil for a text of your own), so one message can be handled on its own: if code == "no_money" then ... end
 --@ Example with another notification script: exports.my_notify:Show(text, kind)
+---@param text string what it says
+---@param kind string "success", "error" or "info"
+---@param code string|nil the key in config.locale.lua, nil for a text of your own
 Config.Hooks.Notify = function(text, kind, code)
     local list = Config.Notify or {}
     local look = code and list[code]
@@ -17,6 +20,10 @@ end
 
 --@ The progress bar of a robbery. Call cancel() when the player stops it
 --@ Return true when it is showing, false when it could not start (the robbery stops), nil to rob without a bar
+---@param label string the text of the bar
+---@param duration integer how long it runs, in milliseconds
+---@param cancel fun() call it when the player stops the bar
+---@return boolean|nil true when it shows, false when it could not start, nil to rob without a bar
 Config.Hooks.Progress = function(label, duration, cancel)
     local options = {
         FreezePlayer = true,
@@ -42,21 +49,28 @@ end
 
 --@ Runs before the inventory opens, kind is "self", "search" or "container". Return false to refuse
 --@ (handcuffed, in a minigame, in a menu of your own), and a text or a key of config.locale.lua to say why
+---@param kind string "self", "search" or "container"
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.CanOpen = function(kind)
     return true
 end
 
 --@ Runs after the inventory opened
+---@param kind string "self", "search" or "container"
 Config.Hooks.Opened = function(kind)
 end
 
 --@ Runs after the inventory closed
+---@param kind string "self", "search" or "container"
 Config.Hooks.Closed = function(kind)
 end
 
 --@ Runs before an item is used from the inventory or hotbar, return true when you handled it yourself
 --@ and the core should not be asked to use it. Other resources can do the same per item with
 --@ exports.raven_inventory:registerClientUse(name, function(name) ... end)
+---@param itemName string the name of the item
+---@return boolean|nil true when you handled it yourself
 Config.Hooks.ClientUse = function(itemName)
     return false
 end
@@ -64,36 +78,71 @@ end
 --@ Will hooks run before something happens. Return false to stop it, and a text or a key of config.locale.lua to say why:
 --@ return false, "locked". The hooks without Will run after the player asked for it, the server can still refuse.
 --@ kind is "items", "accounts", "weapon" or "custom"
+---@param kind string "items", "accounts", "weapon" or "custom"
+---@param name string the name of what is used
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillUse = function(kind, name)
     return true
 end
 
+---@param kind string "items", "accounts", "weapon" or "custom"
+---@param name string the name of what is used
 Config.Hooks.OnUse = function(kind, name)
 end
 
+---@param kind string "items", "accounts" or "weapon"
+---@param name string the name of what is dropped
+---@param amount integer how much
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillDrop = function(kind, name, amount)
     return true
 end
 
+---@param kind string "items", "accounts" or "weapon"
+---@param name string the name of what is dropped
+---@param amount integer how much
 Config.Hooks.OnDrop = function(kind, name, amount)
 end
 
 --@ target is the server id of the other player
+---@param target integer the server id of the other player
+---@param kind string "items", "accounts" or "weapon"
+---@param name string the name of what is given
+---@param amount integer how much
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillGive = function(target, kind, name, amount)
     return true
 end
 
+---@param target integer the server id of the other player
+---@param kind string "items", "accounts" or "weapon"
+---@param name string the name of what is given
+---@param amount integer how much
 Config.Hooks.OnGive = function(target, kind, name, amount)
 end
 
 --@ Moving between the inventory and a search or container. act is "put" or "take", where is "search" or the id of the container
+---@param where string "search" or the id of the container
+---@param act string "put" or "take"
+---@param kind string "items", "accounts" or "weapon"
+---@param name string the name of what is moved
+---@param amount integer how much
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillMove = function(where, act, kind, name, amount)
     return true
 end
 
 --@ Runs when the player starts to carry more than their limit, and when they no longer do
+---@param carried number the weight they carry
+---@param limit number the weight they may carry
 Config.Hooks.Overweight = function(carried, limit)
 end
 
+---@param carried number the weight they carry
+---@param limit number the weight they may carry
 Config.Hooks.WeightFree = function(carried, limit)
 end

@@ -1,4 +1,10 @@
-# raven_vault
+<p align="center"><a href="../../README.md"><img src="../../docs/media/mark.svg" width="72" alt="raven core"></a></p>
+<h1 align="center">raven_vault</h1>
+<p align="center">Personal, family, job and gang vaults with rights, upgrades and history.</p>
+<p align="center"><a href="#features">Features</a> | <a href="#install">Install</a> | <a href="#configuration">Config</a> | <a href="#exports">Exports</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
+
+<p align="center"><img src="../../docs/media/ui/inventory-vaults.webp" width="860" alt="Two vaults next to the bag"></p>
+<p align="center"><sub>Two vaults next to the bag. The names and numbers are samples.</sub></p>
 
 Personal, family, gang and job vaults for raven_core. They open inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
 

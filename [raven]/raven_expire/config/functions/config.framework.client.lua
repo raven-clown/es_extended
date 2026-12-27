@@ -1,6 +1,8 @@
 local ESX = exports.raven_core:getSharedObject()
 
 --@ The label of an item or weapon, or the value itself when it is neither
+---@param name string the name of an item or a weapon
+---@return string the label, or the name when there is none
 function Config.FrameworkLabel(name)
     if type(name) ~= "string" then
         return name

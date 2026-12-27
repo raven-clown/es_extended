@@ -112,11 +112,140 @@ test("the_console_has_what_staff_changed_with_and_without_raven_logs", function(
     eq(logged, {})
 end)
 
+local handlers, threads, clock, states, reply, asked
+
+local function alone(name, answer)
+    handlers, threads, clock, states, asked = handlers or {}, threads or {}, clock or 1000, states or {}, asked or 0
+    GetCurrentResourceName = function() return name or "raven_weather" end
+    GetResourceMetadata = function() return "1.2.3" end
+    GetGameTimer = function() return clock end
+    GetResourceState = function(other) return states[other] or "missing" end
+    LoadResourceFile = function() end
+    AddEventHandler = function(event, fn)
+        handlers[event] = handlers[event] or {}
+        table.insert(handlers[event], fn)
+    end
+    TriggerEvent = function(event, ...)
+        for _, fn in ipairs(handlers[event] or {}) do
+            fn(...)
+        end
+    end
+    CreateThread = function(fn) threads[#threads + 1] = coroutine.wrap(fn) end
+    Wait = function() coroutine.yield() end
+    SetTimeout = function() end
+    json = { decode = function() return answer end }
+    promise = { new = function() return { resolve = function(self, value) if self.value == nil then self.value = value end end } end }
+    PerformHttpRequest = function(_, fn)
+        asked = asked + 1
+        fn(answer and 200 or 404, answer and "{}" or nil)
+    end
+    Citizen = { Await = function(one) return one.value end }
+end
+
+--@ Every name is a script of its own, with the console it would have
+local function boot(names, answer, options, change, rounds)
+    handlers, threads, clock, states, asked = {}, {}, 1000, states or {}, 0
+    local lines, before, kept = {}, print, Console
+    for _, name in ipairs(names) do
+        alone(name, answer)
+        Console = nil
+        load_module("raven_weather/server/console.lua")
+        clock = clock + 12
+        Console.loaded(3, "things")
+    end
+    Config = Config or {}
+    Config.StartReport = options
+    if change then change() end
+    print = function(text) lines[#lines + 1] = (text:gsub("%^%d", "")) end
+    for _ = 1, rounds or 2 do
+        for i = 1, #threads do pcall(threads[i]) end
+    end
+    print, Console, states = before, kept, nil
+    return lines
+end
+
+test("one_script_without_raven_core_says_its_version_and_whether_a_newer_one_is_out", function()
+    local lines = boot({ "raven_weather" }, { resources = { raven_weather = "1.10.0" } })
+    eq(#lines, 6)
+    eq(lines[2]:find("raven_weather 1.2.3", 1, true) ~= nil, true, lines[2])
+    eq(lines[3]:find("3 things, ready after 12 ms", 1, true) ~= nil, true, lines[3])
+    eq(lines[4]:find("1 script has an update, github.com", 1, true) ~= nil, true, lines[4])
+
+    lines = boot({ "raven_weather" }, { resources = { raven_weather = "1.2.3" } })
+    eq(lines[4]:find("everything is up to date", 1, true) ~= nil, true, lines[4])
+    lines = boot({ "raven_weather" })
+    eq(lines[4]:find("update", 1, true), nil, "no answer, nothing claimed")
+    eq(#lines, 6)
+end)
+
+test("several_scripts_without_raven_core_share_one_report_and_one_request", function()
+    local lines = boot({ "raven_weather", "raven_logs", "raven_notify" }, { resources = { raven_logs = "2.0.0", raven_notify = "1.0.0" } })
+    eq(asked, 1)
+    eq(#lines, 9)
+    eq(lines[3]:find("3 scripts", 1, true) ~= nil, true, lines[3])
+    eq(lines[7]:find("raven_logs +1.2.3 +2.0.0 is out +12 ms +3 things") ~= nil, true, lines[7])
+    eq(lines[8]:find("raven_notify +1.2.3 +newer") ~= nil, true, lines[8])
+end)
+
+test("the_report_is_off_with_raven_core_and_with_its_switches", function()
+    states = { raven_core = "started" }
+    eq(boot({ "raven_weather" }), {})
+    eq(asked, 0)
+    eq(boot({ "raven_weather" }, nil, false), {})
+    eq(asked, 0)
+    local lines = boot({ "raven_weather" }, { resources = { raven_weather = "2.0.0" } }, { Mark = false, Updates = false })
+    eq(asked, 0)
+    eq(#lines, 1)
+end)
+
+--@ Each script reads its own config, whoever prints
+local function choices(list)
+    return function()
+        local asks = handlers["raven:start:ask"]
+        for i, options in ipairs(list) do
+            local ask = asks[i]
+            asks[i] = function()
+                local before = Config.StartReport
+                Config.StartReport = options
+                ask()
+                Config.StartReport = before
+            end
+        end
+    end
+end
+
+test("each_script_decides_for_itself_what_the_shared_report_says_about_it", function()
+    local three, newer = { "raven_weather", "raven_logs", "raven_notify" }, { resources = { raven_logs = "2.0.0", raven_notify = "2.0.0", raven_weather = "2.0.0" } }
+    local lines = boot(three, newer, nil, choices({ {}, false, { Updates = false, Mark = false } }))
+    eq(asked, 1)
+    eq(#lines, 8)
+    eq(table.concat(lines, "\n"):find("raven_logs", 1, true), nil)
+    eq(lines[4]:find("1 script has an update", 1, true) ~= nil, true, lines[4])
+    eq(lines[7]:find("raven_notify +1.2.3 +12 ms") ~= nil, true, lines[7])
+
+    lines = boot(three, newer, nil, choices({ { Updates = false, Mark = false }, { Updates = false, Mark = false }, { Updates = false, Mark = false } }))
+    eq({ asked, #lines }, { 0, 3 })
+end)
+
+test("when_the_script_that_prints_stops_before_it_is_done_another_one_prints", function()
+    local lines = boot({ "raven_weather", "raven_logs", "raven_notify" }, nil, nil, function()
+        local waits = Citizen.Await
+        Citizen.Await = function(one)
+            Citizen.Await = waits
+            threads[1] = function() end
+            coroutine.yield()
+        end
+    end, 4)
+    eq(#lines, 9)
+    eq(lines[3]:find("3 scripts", 1, true) ~= nil, true, lines[3])
+end)
+
 test("without_raven_core_the_lines_are_plain", function()
     logs()
     local kept, lines, before = Console, {}, print
     Console = nil
     LoadResourceFile = function() end
+    alone()
     load_module("raven_weather/server/console.lua")
     print = function(text)
         lines[#lines + 1] = text
@@ -133,8 +262,10 @@ end)
 test("the_loader_is_the_same_file_everywhere", function()
     local own = __read("raven_weather/server/console.lua")
     eq(__read("raven_logs/server/console.lua"), own)
-    eq(__read("nc_discordlogs/console.lua"), own)
-    eq(__read("azael_dc-serverlogs/console.lua"), own)
+    eq(__read("raven_notify/server/console.lua"), own)
+    eq(__read("raven_minigames/server/console.lua"), own)
+    eq(__read("raven_playersname/server/console.lua"), own)
+    eq(__read("nc_discordlogs/console.lua"), __read("azael_dc-serverlogs/console.lua"))
 end)
 
 local function shared()
