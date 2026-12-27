@@ -203,7 +203,7 @@ test("every_item_of_the_config_has_an_effect_that_exists", function()
         assert(Effects.kinds[def.effect.type], name .. " has no effect")
         assert(def.effect.type ~= "client" or client[def.effect.name], name .. " has no effect on the client")
     end
-    eq(items.card_reskin.effect.type, "reskin")
+    eq(items.card_look.effect.type, "reskin")
 end)
 
 test("moving_away_during_a_blocking_use_is_refused", function()

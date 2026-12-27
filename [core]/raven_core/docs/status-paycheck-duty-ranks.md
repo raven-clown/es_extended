@@ -27,7 +27,7 @@ Consumables are listed in `Items`:
 
 ```lua
 Items = {
-    bread = { add = { hunger = 25 }, anim = 'eat', prop = 'prop_cs_burger_01' },
+    food_bread = { add = { hunger = 25 }, anim = 'eat', prop = 'prop_cs_burger_01' },
     medicine = { clear = { 'sick' }, needs = { status = 'sick', above = 1 }, anim = 'pill' },
 }
 ```

@@ -11,13 +11,13 @@ Config.Tickets = {
     --@ exports.raven_gangsystem:addTickets(gangId, 5, "Zone held")
     trade = {
         -- { item = "gang_token", count = 1, tickets = 1 },
-        -- { item = "scrap", count = 50, tickets = 3 },
+        -- { item = "mat_scrap", count = 50, tickets = 3 },
     },
 }
 
 Config.Shop = {
     --@ What every type sells that has no shop = { ... } of its own in config/types. Each entry is one of these:
-    --@   item = "bread"            with count, how many of it are sold together
+    --@   item = "food_bread"            with count, how many of it are sold together
     --@   account = "money"         with count, money, bank or black_money
     --@   weapon = "WEAPON_BAT"     with ammo
     --@   vehicle = "sultan"        with to: "gang" puts it into the garage of the gang, "buyer" gives it to who buys it, "both" lets them
@@ -25,7 +25,7 @@ Config.Shop = {
     --@                             the garage it stands in: type = "boat", garage = "harbour"
     --@ price is in tickets. level is the `shop` a tier needs to buy it, without it every tier can. label replaces the name of the game
     goods = {
-        -- { item = "bandage", count = 10, price = 5 },
+        -- { item = "med_bandage", count = 10, price = 5 },
         { account = "money", count = 10000, price = 10 },
         { weapon = "WEAPON_BAT", price = 5 },
         { weapon = "WEAPON_KNIFE", price = 15, level = 1 },

@@ -1,127 +1,136 @@
 -- Items and jobs for the examples in the configs of the raven scripts, for a server that has none of its own yet.
 -- Nothing runs this file by itself. Start the server once, import it, start again. See docs/installation.md
 -- What is there already stays as it is, and importing it twice changes nothing.
+--
+-- The first word of a name says what kind of thing it is: food_bread, mat_iron, box_vip_7d
 
--- Food and tools of the shops, the workbench, the boxes and the robberies
+-- food_: eat and drink
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
-    ('bread', 'Bread', 1),
-    ('water', 'Water', 1),
-    ('bandage', 'Bandage', 1),
-    ('medikit', 'First aid kit', 1),
-    ('phone', 'Phone', 1),
-    ('radio', 'Radio', 1),
-    ('fixkit', 'Repair kit', 1),
-    ('repairkit', 'Car repair kit', 1),
-    ('lockpick', 'Lockpick', 1),
-    ('pliers', 'Pliers', 1),
-    ('hammer', 'Hammer', 1),
-    ('blowtorch', 'Blowtorch', 1),
-    ('iron', 'Iron', 1),
-    ('copper', 'Copper', 1),
-    ('plastic', 'Plastic', 1),
-    ('glass', 'Glass', 1),
-    ('fabric', 'Fabric', 1);
+    ('food_bread', 'Bread', 1),
+    ('food_water', 'Water', 1);
 
--- raven_gameshop: what opens a set
+-- med_: treatment
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
-    ('starter_box', 'Starter box', 1),
-    ('newcomer_set', 'Newcomer set', 1),
-    ('tool_choice', 'Tool set', 1),
-    ('surprise_bag', 'Surprise bag', 1),
-    ('supply_cards', 'Supply cards', 1),
-    ('supply_box', 'Supply box', 1),
-    ('street_case', 'Street case', 1),
-    ('weapon_crate', 'Weapon crate', 1),
-    ('holiday_crate', 'Holiday crate', 1),
-    ('holiday_key', 'Holiday key', 0),
-    ('gate_key', 'Gate key', 0),
-    ('scratch_ticket', 'Scratch ticket', 0),
-    ('tarot_deck', 'Tarot deck', 0);
+    ('med_bandage', 'Bandage', 1),
+    ('med_kit', 'First aid kit', 1),
+    ('med_saline', 'Saline drip', 1),
+    ('med_pain', 'Painkillers', 1),
+    ('med_aed', 'Defibrillator', 1),
+    ('med_aed_area', 'Area defibrillator', 1),
+    ('med_bodybag', 'Body bag', 1);
 
--- raven_alljob and raven_economy: what the jobs give and the buyers take
+-- tool_: things to work with
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
-    ('work_stone', 'Stone', 1),
-    ('work_rice', 'Rice', 1),
-    ('work_shoyu', 'Soy beans', 1),
-    ('work_shellfish', 'Shellfish', 1),
-    ('work_seaweed', 'Seaweed', 1),
-    ('work_shrimp', 'Shrimp', 1),
-    ('work_crab', 'Crab', 1),
-    ('work_squid', 'Squid', 1),
-    ('work_scr_steel', 'Scrap steel', 1),
-    ('work_fish_1', 'Mackerel', 1),
-    ('work_fish_2', 'Sardine', 1),
-    ('work_fish_3', 'Sea bass', 1),
-    ('work_salmon', 'Salmon', 1),
-    ('work_tree', 'Timber', 1),
-    ('b_cocain', 'Coca leaves', 1),
-    ('scr_steel', 'Steel plate', 1),
-    ('steel_parts', 'Steel parts', 1),
-    ('coin_exp', 'Experience coin', 0);
+    ('tool_phone', 'Phone', 1),
+    ('tool_radio', 'Radio', 1),
+    ('tool_fixkit', 'Repair kit', 1),
+    ('tool_fixkit_city', 'City repair kit', 1),
+    ('tool_lockpick', 'Lockpick', 1),
+    ('tool_pliers', 'Pliers', 1),
+    ('tool_hammer', 'Hammer', 1),
+    ('tool_blowtorch', 'Blowtorch', 1);
 
--- raven_expire: cards that run out, and the boxes they come in
+-- gear_, wear_ and ammo_: equipment, props to wear and rounds
+INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
+    ('gear_armor', 'Body armor', 1),
+    ('gear_dive', 'Diving set', 1),
+    ('wear_backpack', 'Backpack', 1),
+    ('wear_radio', 'Chest radio', 1),
+    ('wear_cuffs', 'Wrist cuffs', 1),
+    ('wear_costume', 'Costume', 1),
+    ('ammo_shotgun', 'Shotgun shells', 1),
+    ('ammo_revolver', 'Revolver rounds', 1);
+
+-- mat_: material to craft with and to sell
+INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
+    ('mat_iron', 'Iron', 1),
+    ('mat_copper', 'Copper', 1),
+    ('mat_plastic', 'Plastic', 1),
+    ('mat_glass', 'Glass', 1),
+    ('mat_fabric', 'Fabric', 1),
+    ('mat_stone', 'Stone', 1),
+    ('mat_scrap', 'Scrap steel', 1),
+    ('mat_parts', 'Steel parts', 1),
+    ('mat_wood', 'Timber', 1);
+
+-- farm_, sea_ and drug_: what the jobs give
+INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
+    ('farm_rice', 'Rice', 1),
+    ('farm_soy', 'Soy beans', 1),
+    ('sea_shellfish', 'Shellfish', 1),
+    ('sea_seaweed', 'Seaweed', 1),
+    ('sea_shrimp', 'Shrimp', 1),
+    ('sea_crab', 'Crab', 1),
+    ('sea_squid', 'Squid', 1),
+    ('sea_mackerel', 'Mackerel', 1),
+    ('sea_sardine', 'Sardine', 1),
+    ('sea_bass', 'Sea bass', 1),
+    ('sea_salmon', 'Salmon', 1),
+    ('drug_coca', 'Coca leaves', 1);
+
+-- coin_, key_ and ticket_: small things
+INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
+    ('coin_exp', 'Experience coin', 0),
+    ('key_holiday', 'Holiday key', 0),
+    ('key_gate', 'Gate key', 0),
+    ('ticket_scratch', 'Scratch ticket', 0);
+
+-- card_: works while the player has it, or once when it is used
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('card_vip', 'VIP card', 0),
     ('card_x2', 'Double card', 0),
-    ('card_newplayer', 'Newcomer card', 0),
+    ('card_new', 'Newcomer card', 0),
     ('card_premium', 'Premium card', 0),
-    ('card_premium_v2', 'Premium card 2', 0),
+    ('card_premium2', 'Premium card 2', 0),
+    ('card_booster', 'Booster card', 0),
     ('card_unlock', 'Unlock card', 0),
-    ('fas_booster', 'Booster', 0),
-    ('box_card_new', 'Newcomer card, 7 days', 0),
-    ('doo_vip_1', 'VIP card, 1 day', 0),
-    ('doo_vip_3', 'VIP card, 3 days', 0),
-    ('doo_vip_5', 'VIP card, 5 days', 0),
-    ('doo_vip_7', 'VIP card, 7 days', 0),
-    ('doo_vip_15', 'VIP card, 15 days', 0),
-    ('doo_vip_30', 'VIP card, 30 days', 0),
-    ('box_x2_3hr', 'Double card, 3 hours', 0),
-    ('box_x2_1', 'Double card, 1 day', 0),
-    ('box_x2_3', 'Double card, 3 days', 0),
-    ('box_x2_5', 'Double card, 5 days', 0),
-    ('box_x2_7', 'Double card, 7 days', 0),
-    ('box_x2_15', 'Double card, 15 days', 0),
-    ('box_x2_30', 'Double card, 30 days', 0),
-    ('box_booster', 'Booster, 30 days', 0),
-    ('doo_premium', 'Premium card, 31 days', 0),
-    ('doo_premium_v2', 'Premium card 2, 31 days', 0),
-    ('doo_premium_max', 'Premium set', 0),
-    ('doo_premium_max_v2', 'Premium set 2', 0),
-    ('box_fmj', 'FMJ, 14 days', 0),
-    ('box_sandking', 'Sandking, 14 days', 0),
-    ('box_gtb2', 'Itali GTB, 14 days', 0),
-    ('box_boat3', 'Tropic, 3 days', 0),
-    ('box_boat5', 'Tropic, 5 days', 0),
-    ('box_boat7', 'Tropic, 7 days', 0);
+    ('card_look', 'New look card', 0),
+    ('card_unjail_5', 'Jail card, 5 minutes', 0),
+    ('card_unjail_10', 'Jail card, 10 minutes', 0),
+    ('card_unjail_15', 'Jail card, 15 minutes', 0),
+    ('card_unjail_30', 'Jail card, 30 minutes', 0),
+    ('card_unjail_60', 'Jail card, 60 minutes', 0);
 
--- raven_useitems, raven_ambulance, raven_fashions and raven_phone
+-- box_: opens and gives something. The end of the name says how long that lasts, 3h or 7d
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
-    ('i_repair', 'Repair tools', 1),
-    ('i_repair_e', 'Repair tools, on duty', 1),
-    ('i_aed', 'Defibrillator', 1),
-    ('i_aed_all', 'Defibrillator, whole area', 1),
-    ('i_bodybag', 'Body bag', 1),
-    ('i_ammo_shotgun', 'Shotgun shells', 1),
-    ('i_ammo_rev', 'Revolver rounds', 1),
-    ('i_dive_e', 'Diving set', 1),
-    ('i_tomtun', 'Costume', 1),
-    ('i_pain', 'Painkillers', 1),
-    ('i_armor', 'Body armor', 1),
-    ('i_medkit', 'Medkit', 1),
-    ('i_saline', 'Saline drip', 1),
-    ('box_pain', 'Box of painkillers', 1),
-    ('box_aed', 'Box of defibrillators', 1),
-    ('box_armor', 'Box of body armor', 1),
-    ('card_reskin', 'New look card', 0),
-    ('card_unjail_5', 'Out of jail, 5 minutes', 0),
-    ('card_unjail_10', 'Out of jail, 10 minutes', 0),
-    ('card_unjail_15', 'Out of jail, 15 minutes', 0),
-    ('card_unjail_30', 'Out of jail, 30 minutes', 0),
-    ('card_unjail_60', 'Out of jail, 60 minutes', 0),
-    ('fas_example_backpack', 'Backpack', 1),
-    ('fas_example_radio', 'Chest radio', 1),
-    ('fas_example_pair', 'Wrist cuffs', 1),
-    ('phone_pro_max', 'R18 Pro Max', 1);
+    ('box_starter', 'Starter box', 1),
+    ('box_newcomer', 'Newcomer box', 1),
+    ('box_tools', 'Tool box', 1),
+    ('box_surprise', 'Surprise box', 1),
+    ('box_cards', 'Supply cards', 1),
+    ('box_supply', 'Supply box', 1),
+    ('box_street', 'Street box', 1),
+    ('box_weapon', 'Weapon box', 1),
+    ('box_holiday', 'Holiday box', 1),
+    ('box_tarot', 'Tarot deck', 0),
+    ('box_pain', 'Painkiller box', 1),
+    ('box_aed', 'Defibrillator box', 1),
+    ('box_armor', 'Armor box', 1),
+    ('box_vip_1d', 'VIP box, 1 day', 0),
+    ('box_vip_3d', 'VIP box, 3 days', 0),
+    ('box_vip_5d', 'VIP box, 5 days', 0),
+    ('box_vip_7d', 'VIP box, 7 days', 0),
+    ('box_vip_15d', 'VIP box, 15 days', 0),
+    ('box_vip_30d', 'VIP box, 30 days', 0),
+    ('box_x2_3h', 'Double box, 3 hours', 0),
+    ('box_x2_1d', 'Double box, 1 day', 0),
+    ('box_x2_3d', 'Double box, 3 days', 0),
+    ('box_x2_5d', 'Double box, 5 days', 0),
+    ('box_x2_7d', 'Double box, 7 days', 0),
+    ('box_x2_15d', 'Double box, 15 days', 0),
+    ('box_x2_30d', 'Double box, 30 days', 0),
+    ('box_new_7d', 'New player box, 7 days', 0),
+    ('box_booster_30d', 'Booster box, 30 days', 0),
+    ('box_premium_31d', 'Premium box, 31 days', 0),
+    ('box_premium2_31d', 'Premium box 2, 31 days', 0),
+    ('box_premium_max', 'Premium max box', 0),
+    ('box_premium2_max', 'Premium max box 2', 0),
+    ('box_car_fmj', 'Car box, FMJ', 0),
+    ('box_car_sandking', 'Car box, Sandking', 0),
+    ('box_car_gtb', 'Car box, Itali GTB', 0),
+    ('box_boat_3d', 'Boat box, 3 days', 0),
+    ('box_boat_5d', 'Boat box, 5 days', 0),
+    ('box_boat_7d', 'Boat box, 7 days', 0);
 
 INSERT IGNORE INTO `jobs` (`name`, `label`) VALUES
     ('police', 'Police'),

@@ -336,4 +336,4 @@ CREATE TABLE IF NOT EXISTS `raven_phone_leftovers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
-    ('phone_pro_max', 'R18 Pro Max', 1);
+    ('tool_phone', 'Phone', 1);

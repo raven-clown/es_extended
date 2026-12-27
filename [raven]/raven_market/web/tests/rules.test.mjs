@@ -2,9 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { affordable, bill, fewer, filled, fits, ladder, missing, most, nextLevel, onShelf, pace, room, stroke, thingCount, toneOf, track, worth } from "../src/lib/rules.js";
 import { board, day, digits, fill, month, num } from "../src/lib/format.js";
+import { drawingName } from "../src/lib/drawings.js";
 
 const names = (list) => list.map((good) => good.name);
 const at = (year, month_, date) => new Date(year, month_ - 1, date, 12).getTime() / 1000;
+
+test("a good without a picture is drawn as what it is", () => {
+  const drawn = ["food_water", "food_bread", "water", "tool_phone", "tool_radio", "tool_fixkit", "med_bandage", "med_kit"].map((name) => drawingName({ name }));
+  assert.deepEqual(drawn, ["drink", "food", "drink", "phone", "radio", "tools", "health", "health"]);
+});
 
 test("only the bank costs a tax, and it is rounded up to whole money", () => {
   assert.deepEqual(bill(45, "cash", 5), { sum: 45, tax: 0, total: 45 });

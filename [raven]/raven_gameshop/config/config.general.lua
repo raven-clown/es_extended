@@ -39,7 +39,7 @@ Config.PointsCommand = "shoppoints"
 --@ that it was 50, /shoporders 12 no refuses it. For the console and whoever has the ace command.shoporders. false turns it off
 Config.OrdersCommand = "shoporders"
 
---@ /shoppackage 12 starter_pack 8841 gives a package that was paid somewhere else. The number of the payment counts only once. An
+--@ /shoppackage 12 pack_starter 8841 gives a package that was paid somewhere else. The number of the payment counts only once. An
 --@ identifier in place of the id works for somebody who is not here. For the console of a web shop and whoever has the ace
 --@ command.shoppackage. false turns it off
 Config.PackageCommand = "shoppackage"

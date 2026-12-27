@@ -64,8 +64,8 @@ local function boot(change, gangs)
     Config.FrameworkLoaded = function() return true end
     Config.FrameworkJob = function(job) return job or { name = "none", grade = 0 } end
     Config.FrameworkItemLabel = function(name) return "The " .. name end
-    Config.FrameworkItemWeight = function(name) return name == "bread" and 2 or 1, name == "bread" and 40 or nil end
-    world.bag = { weight = 7, max = 30, have = { bread = 3, phone = 1 } }
+    Config.FrameworkItemWeight = function(name) return name == "food_bread" and 2 or 1, name == "food_bread" and 40 or nil end
+    world.bag = { weight = 7, max = 30, have = { food_bread = 3, tool_phone = 1 } }
     Config.FrameworkBag = function() return world.bag end
     Config.GangsHere = function() return world.gangs end
     world.gangs = gangs
@@ -133,7 +133,7 @@ test("the page gets words for the numbers", function()
     eq(world.sent[1], { "raven_market:open", 1, n = 2 })
     local page = world.page[1]
     eq({ page.screen, page.title, page.cash, page.bank, page.tax, page.pay }, { "shop", "General store", 900, 5000, 5, { cash = true, bank = true } })
-    eq(page.goods[1], { n = 1, kind = "item", name = "bread", label = "The bread", count = 1, price = 15, max = 100, category = "food", weight = 2, limit = 40 })
+    eq(page.goods[1], { n = 1, kind = "item", name = "food_bread", label = "The food_bread", count = 1, price = 15, max = 100, category = "food", weight = 2, limit = 40 })
     eq({ page.bag.weight, page.bag.max, page.bag.have[1], page.lines }, { 7, 30, { 1, 3 }, 20 })
     eq(page.goods[2].n, 3)
     eq(#page.goods, 6)
@@ -157,7 +157,7 @@ test("a click goes to the server, and its answer back to the page", function()
     eq(sent, { "raven_market:do", sent[2], MarketWire.DOES.buy, { 1, 3, 3, 2 }, 2, n = 5 })
     world.handlers["raven_market:answer"](sent[2], true)
     eq(box, { count = 1, value = { ok = true } })
-    eq({ #world.bought.goods, world.bought.goods[1] }, { 2, { kind = "item", name = "bread", count = 3 } })
+    eq({ #world.bought.goods, world.bought.goods[1] }, { 2, { kind = "item", name = "food_bread", count = 3 } })
     world.bought = nil
     box = world.nui.buy({ lines = ONE, way = "cash" })
     local notice = RavenNotice.new(Config.Locale)
@@ -181,9 +181,9 @@ test("the page hears once about a bag that changed several times", function()
     boot()
     openShop()
     local before = #world.page
-    world.bag = { weight = 9, max = 30, have = { bread = 4 } }
+    world.bag = { weight = 9, max = 30, have = { food_bread = 4 } }
     for _ = 1, 3 do
-        world.handlers["esx:addInventoryItem"]("bread", 4)
+        world.handlers["esx:addInventoryItem"]("food_bread", 4)
     end
     eq(#world.late, 1)
     world.late[1]()
@@ -295,10 +295,10 @@ end)
 
 test("the welfare and the rewards in words", function()
     boot(nil, MINE)
-    openGang(4, { signs = 1, mine = false, why = "welfare_days", names = { { "Bo", 5 } }, store = { { 1, "bread", 4 } }, levels = { { 3, true, false, false, { { 1, "bread", 50 } } }, { 9, false, true, "Cartel", {} } } })
+    openGang(4, { signs = 1, mine = false, why = "welfare_days", names = { { "Bo", 5 } }, store = { { 1, "food_bread", 4 } }, levels = { { 3, true, false, false, { { 1, "food_bread", 50 } } }, { 9, false, true, "Cartel", {} } } })
     local page = world.page[1].page
     eq(page.why, Config.Locale.welfare_days)
-    eq({ page.names[1].name, page.store[1].label, page.store[1].id, page.levels[1].goods[1].label, page.levels[2].tier }, { "Bo", "The bread", 1, "The bread", "Cartel" })
+    eq({ page.names[1].name, page.store[1].label, page.store[1].id, page.levels[1].goods[1].label, page.levels[2].tier }, { "Bo", "The food_bread", 1, "The food_bread", "Cartel" })
     world.nui.close({})
     openGang(5, { MarketWire.rewards.pack({ id = 3, kind = 4, name = "baller2", count = 1, place = 1, board = "Kills" }) })
     eq({ world.page[#world.page].page[1].thing.label, world.page[#world.page].page[1].id }, { "Baller", 3 })

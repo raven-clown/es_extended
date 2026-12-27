@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_expire"
 description "Expiring and bound items, weapons and box rewards for raven_core"
 author "raven-clown"
-version "2.2.1"
+version "2.2.2"
 
 provide "Undg_itemexpired"
 

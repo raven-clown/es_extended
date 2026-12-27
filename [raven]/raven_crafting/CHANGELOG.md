@@ -2,6 +2,11 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, `tool_fixkit` for `fixkit` and `mat_iron` for `iron`. A config of your own keeps the names it has
+
 ## [1.5.1] - 2026-12-27
 
 ### Changed

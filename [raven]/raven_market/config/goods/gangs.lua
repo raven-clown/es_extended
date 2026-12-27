@@ -5,7 +5,7 @@
 --@ garage        where new cars of this shop stand, instead of the one in Config.Garage
 --@
 --@ goods, each entry is one of these:
---@   item        "bandage", with count, how many of it are sold together
+--@   item        "med_bandage", with count, how many of it are sold together
 --@   account     "money", with count. money, bank or black_money
 --@   weapon      "WEAPON_BAT", with ammo
 --@   vehicle     "sultan", with to: "gang" puts it into the garage of the gang, "buyer" gives it to who buys it, "both" lets them choose.
@@ -18,7 +18,7 @@
 AddGangShop("gang", {
     label = "Back room",
     goods = {
-        { item = "bandage", count = 10, price = 5 },
+        { item = "med_bandage", count = 10, price = 5 },
         { account = "money", count = 10000, price = 10 },
         { weapon = "WEAPON_BAT", price = 5 },
         { weapon = "WEAPON_KNIFE", price = 15, level = 1 },

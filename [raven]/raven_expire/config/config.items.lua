@@ -13,10 +13,10 @@
 Config.Items = {
     card_vip = { mode = "pass", vault = true },
     card_x2 = { mode = "pass", vault = true },
-    card_newplayer = { mode = "pass", vault = true },
+    card_new = { mode = "pass", vault = true },
     card_premium = { mode = "pass", vault = true },
-    card_premium_v2 = { mode = "pass", vault = true },
-    fas_booster = { mode = "pass", vault = true },
+    card_premium2 = { mode = "pass", vault = true },
+    card_booster = { mode = "pass", vault = true },
 }
 
 Config.Weapons = {

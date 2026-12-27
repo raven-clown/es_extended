@@ -99,13 +99,16 @@ Config.Status = {
     --@   prop     model held during the animation
     --@   require  who may use it { jobs, ranks, groups, items, ... } same as outfits
     Items = {
+        food_bread = { add = { hunger = 25 }, anim = 'eat', prop = 'prop_cs_burger_01' },
+        food_water = { add = { thirst = 30 }, anim = 'drink', prop = 'prop_ld_flow_bottle' },
+        --@ The names older ESX databases have
         bread = { add = { hunger = 25 }, anim = 'eat', prop = 'prop_cs_burger_01' },
         water = { add = { thirst = 30 }, anim = 'drink', prop = 'prop_ld_flow_bottle' },
 
-        -- medicine = { clear = { 'sick' }, needs = { status = 'sick', above = 1 }, anim = 'pill' },
-        -- bandage = { heal = 25, anim = 'pill' },
-        -- beer = { add = { thirst = 10, drunk = 25 }, anim = 'drink', prop = 'prop_amb_beer_bottle' },
-        -- antidote = { clear = 'all', require = { jobs = { ambulance = 0 } } },
+        -- med_pain = { clear = { 'sick' }, needs = { status = 'sick', above = 1 }, anim = 'pill' },
+        -- med_bandage = { heal = 25, anim = 'pill' },
+        -- food_beer = { add = { thirst = 10, drunk = 25 }, anim = 'drink', prop = 'prop_amb_beer_bottle' },
+        -- med_antidote = { clear = 'all', require = { jobs = { ambulance = 0 } } },
     },
 
     --@ Admin commands (false = disabled)

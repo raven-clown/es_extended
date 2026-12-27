@@ -2,6 +2,12 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, `box_vip_7d` for `doo_vip_7`, `card_new` for `card_newplayer` and `card_booster` for `fas_booster`. A config of your own keeps the names it has
+- Whoever moves from the old expiry script keeps the old names in `config.items.lua`, see the top of the SQL file
+
 ## [2.2.1] - 2026-12-27
 
 ### Changed

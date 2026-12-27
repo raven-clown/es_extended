@@ -11,7 +11,7 @@ local function start(change, hooks, medics)
         W.character(name, { cash = 5000 })
     end
     for _, name in ipairs({ "doc", "dora", "dan" }) do
-        W.character(name, { job = "ambulance", items = { i_medkit = 20, i_saline = 20 }, grade = name == "dan" and 3 or 0 })
+        W.character(name, { job = "ambulance", items = { med_kit = 20, med_saline = 20 }, grade = name == "dan" and 3 or 0 })
     end
     W.boot(function(config)
         for _, name in ipairs({ "dispatch", "zones", "history", "stats", "blacklist", "calm" }) do

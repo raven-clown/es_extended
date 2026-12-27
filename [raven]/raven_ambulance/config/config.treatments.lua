@@ -26,21 +26,21 @@ Config.Prices = {
 --@   anim          { dict, clip, flag } or { scenario }
 Config.Treatments = {
     revive = {
-        item = "i_medkit", count = 1, seconds = 5, distance = 2.0, health = 20,
+        item = "med_kit", count = 1, seconds = 5, distance = 2.0, health = 20,
         anim = { dict = "mini@cpr@char_a@cpr_str", clip = "cpr_pumpchest", flag = 1 },
     },
     --@ One item and one bill for each of them, the nearest first
     group = {
-        item = "i_medkit", count = 1, seconds = 5, distance = 5.0, most = 10, health = 20, price = 1500,
+        item = "med_kit", count = 1, seconds = 5, distance = 5.0, most = 10, health = 20, price = 1500,
         anim = { dict = "mini@cpr@char_a@cpr_str", clip = "cpr_pumpchest", flag = 1 },
     },
     heal = {
-        item = "i_medkit", count = 1, seconds = 3, distance = 2.0, health = 100, price = 1000,
+        item = "med_kit", count = 1, seconds = 3, distance = 2.0, health = 100, price = 1000,
         anim = { scenario = "CODE_HUMAN_MEDIC_TEND_TO_DEAD" },
     },
     --@ status: at least this much afterwards, percent
     saline = {
-        item = "i_saline", count = 1, seconds = 3, distance = 2.0, price = 1000, status = { hunger = 30, thirst = 30 },
+        item = "med_saline", count = 1, seconds = 3, distance = 2.0, price = 1000, status = { hunger = 30, thirst = 30 },
         anim = { scenario = "CODE_HUMAN_MEDIC_TEND_TO_DEAD" },
     },
 }

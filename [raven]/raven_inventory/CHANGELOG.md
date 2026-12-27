@@ -2,6 +2,14 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.19.0] - 2026-12-27
+
+### Added
+- `Config.PrefixCategory`: the first word of an item name picks its tab, so `mat_iron` and `sea_crab` are under Work without a line for each. `Config.ItemCategory` still comes first, and an empty list turns it off
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, in the category, countdown and robbery lists. A config of your own keeps the names it has. A robbery takes the example materials, catch, food, phone, lockpick and pliers
+
 ## [1.18.2] - 2026-12-27
 
 ### Changed

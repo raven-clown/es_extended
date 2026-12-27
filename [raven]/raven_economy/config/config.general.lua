@@ -20,11 +20,11 @@ Config.Guide = {
     key = "EQUALS",
     --@ Where an item is gathered. The guide shows a Find button that sets a waypoint there
     sources = {
-        work_shellfish = vector3(1424.69, 1499.65, 113.81),
-        work_shrimp = vector3(339.79, 2465.01, 48.24),
-        work_seaweed = vector3(-625.36, 2801.06, 37.77),
-        work_crab = vector3(-1385.59, 2389.24, 30.27),
-        work_squid = vector3(-2761.05, 2438.31, 2.68),
+        sea_shellfish = vector3(1424.69, 1499.65, 113.81),
+        sea_shrimp = vector3(339.79, 2465.01, 48.24),
+        sea_seaweed = vector3(-625.36, 2801.06, 37.77),
+        sea_crab = vector3(-1385.59, 2389.24, 30.27),
+        sea_squid = vector3(-2761.05, 2438.31, 2.68),
     },
 }
 

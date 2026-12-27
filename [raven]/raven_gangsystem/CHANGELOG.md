@@ -2,6 +2,11 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, `med_bandage` for `bandage`. A config of your own keeps the names it has
+
 ## [1.10.1] - 2026-12-27
 
 ### Changed

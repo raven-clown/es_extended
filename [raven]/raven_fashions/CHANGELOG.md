@@ -2,6 +2,11 @@
 
 All notable changes to raven_fashions. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, `wear_backpack` for `fas_example_backpack`. A config of your own keeps the names it has
+
 ## [2.2.1] - 2026-12-27
 
 ### Changed

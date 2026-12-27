@@ -28,7 +28,7 @@ local MARKER <const> = { sprite = 27, size = 1.0, distance = 8.0 }
 Config.Places = {
     --@ A sign to pay at. Take enable away and put it where your shop is
     {
-        name = "mechanic_sign", enable = false, channel = "sign", label = "Mechanic", pays = "job:mechanic", points = vector3(-347.3, -133.3, 39.0), radius = 1.5, marker = MARKER,
+        name = "sign_mechanic", enable = false, channel = "sign", label = "Mechanic", pays = "job:mechanic", points = vector3(-347.3, -133.3, 39.0), radius = 1.5, marker = MARKER,
         title = { text = "Pay here", offset = 0.85 },
     },
 

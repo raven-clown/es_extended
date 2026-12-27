@@ -2,6 +2,11 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.4] - 2026-12-27
+
+### Changed
+- The example of a sign is called `sign_mechanic`
+
 ## [1.7.3] - 2026-12-27
 
 ### Changed

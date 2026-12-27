@@ -4,7 +4,7 @@
 --@ An ordinary shop: buy for cash, sell some things back
 AddShop({
     enabled = false,
-    id = "corner_store",
+    id = "shop_corner",
     label = "Corner Store",
     description = "Food, drinks and basics",
     icon = "cart",
@@ -15,10 +15,10 @@ AddShop({
     blip = { enable = true, sprite = 52, color = 2, scale = 0.7, name = "Corner Store" },
     ped = { model = "mp_m_shopkeep_01", scenario = "WORLD_HUMAN_STAND_IMPATIENT" },
     offers = {
-        { buy = "bread", price = 15 },
-        { buy = "water", price = 10 },
-        { buy = "water", price = 45, count = 5, id = "water_pack", label = "Water x5" },
-        { sell = "bread", price = 5 },
+        { buy = "food_bread", price = 15 },
+        { buy = "food_water", price = 10 },
+        { buy = "food_water", price = 45, count = 5, id = "pack_water", label = "Water x5" },
+        { sell = "food_bread", price = 5 },
     },
 })
 
@@ -26,7 +26,7 @@ AddShop({
 --@ Each player may craft 10 a day, and the whole server 300 a day
 AddShop({
     enabled = false,
-    id = "workshop_exchange",
+    id = "swap_workshop",
     label = "Workshop Exchange",
     description = "Turn raw materials into parts",
     icon = "swap",
@@ -37,15 +37,15 @@ AddShop({
     marker = { sprite = 27, size = 2.0, height = 1.0, distance = 20.0, offset = -0.95 },
     offers = {
         {
-            id = "steel_parts",
+            id = "make_parts",
             label = "Steel parts",
             give = {
-                { item = "work_stone", count = 3 },
-                { item = "scr_steel", count = 2 },
+                { item = "mat_stone", count = 3 },
+                { item = "mat_scrap", count = 2 },
                 { account = "money", count = 150 },
             },
             get = {
-                { item = "steel_parts", count = 1 },
+                { item = "mat_parts", count = 1 },
             },
             limit = 10,
             stock = 300,
@@ -55,7 +55,7 @@ AddShop({
         -- {
         --     id = "gang_scrap",
         --     label = "Scrap for the gang",
-        --     give = { { item = "scrap", count = 50 } },
+        --     give = { { item = "mat_scrap", count = 50 } },
         --     get = { { tickets = 3 } },
         --     limit = 20,
         -- },
@@ -66,7 +66,7 @@ AddShop({
 --@ The VIP delivery needs the vip rank or a vip card item and pays more
 AddShop({
     enabled = false,
-    id = "harbor_missions",
+    id = "daily_harbor",
     label = "Harbor Contracts",
     description = "Daily deliveries, new contracts every morning",
     icon = "mission",
@@ -83,8 +83,8 @@ AddShop({
             mission = true,
             rotate = true,
             resetAt = "06:00",
-            give = { { item = "work_fish_1", count = 20 }, { item = "work_fish_3", count = 10 } },
-            get = { { account = "money", count = 9000 }, { item = "bread", count = 5 } },
+            give = { { item = "sea_mackerel", count = 20 }, { item = "sea_bass", count = 10 } },
+            get = { { account = "money", count = 9000 }, { item = "food_bread", count = 5 } },
         },
         {
             id = "deliver_seafood",
@@ -92,8 +92,8 @@ AddShop({
             mission = true,
             rotate = true,
             resetAt = "06:00",
-            give = { { item = "work_crab", count = 15 }, { item = "work_squid", count = 15 }, { item = "work_shrimp", count = 15 } },
-            get = { { account = "money", count = 2500 } },
+            give = { { item = "sea_crab", count = 8 }, { item = "sea_squid", count = 8 }, { item = "sea_shrimp", count = 8 } },
+            get = { { account = "money", count = 1400 } },
         },
         {
             id = "deliver_timber",
@@ -101,7 +101,7 @@ AddShop({
             mission = true,
             rotate = true,
             resetAt = "06:00",
-            give = { { item = "work_tree", count = 5 } },
+            give = { { item = "mat_wood", count = 5 } },
             get = { { account = "money", count = 17500 } },
         },
         {
@@ -110,8 +110,8 @@ AddShop({
             description = "VIP only",
             mission = true,
             resetAt = "06:00",
-            require = { any = { { ranks = { vip = 1 } }, { items = { vip_card = 1 } } } },
-            give = { { item = "work_salmon", count = 10 } },
+            require = { any = { { ranks = { vip = 1 } }, { items = { card_vip = 1 } } } },
+            give = { { item = "sea_salmon", count = 10 } },
             get = { { account = "money", count = 12000 } },
         },
     },
@@ -120,7 +120,7 @@ AddShop({
 --@ A fence: pays dirty money, a shared weekly stock, only unemployed players and mechanics, hidden from the price guide
 AddShop({
     enabled = false,
-    id = "fence",
+    id = "buyer_fence",
     label = "Fence",
     description = "No questions asked",
     icon = "dirty",
@@ -132,7 +132,7 @@ AddShop({
     ped = { model = "g_m_y_mexgoon_01", scenario = "WORLD_HUMAN_SMOKING" },
     require = { any = { { jobs = { unemployed = 0 } }, { jobs = { mechanic = 0 } } } },
     offers = {
-        { id = "fence_phone", sell = "phone", price = 400, stock = 200, reset = "weekly" },
-        { id = "fence_steel", sell = "steel_parts", price = 900, limit = 20, level = 5 },
+        { id = "fence_phone", sell = "tool_phone", price = 400, stock = 200, reset = "weekly" },
+        { id = "fence_steel", sell = "mat_parts", price = 900, limit = 20, level = 5 },
     },
 })

@@ -215,7 +215,7 @@ A handler registered from another resource is called across resources, like an e
 ```lua
 local cash = exports.raven_core:getMoney(playerId)
 local bank = exports.raven_core:getMoney(playerId, "bank")
-local bread = exports.raven_core:getItemCount(playerId, "bread")
+local bread = exports.raven_core:getItemCount(playerId, "food_bread")
 local data = exports.raven_core:getFields(playerId, { "identifier", "job", "isAdmin" })
 ```
 

@@ -2,6 +2,12 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.5] - 2026-12-27
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, `mat_stone` for `work_stone` and `card_new` for `card_newplayer`. A config of your own keeps the names it has
+- The jobs `shoyu`, `steel` and `cocaine` are `soy`, `scrap` and `coca`
+
 ## [2.1.4] - 2026-12-27
 
 ### Changed

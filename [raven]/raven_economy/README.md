@@ -96,27 +96,27 @@ The two old resources are already set up in `config/shops/economy.lua` and `conf
 ```lua
 offers = {
     -- sell one item for 25 in the shop account
-    { sell = "work_shellfish", price = 25 },
+    { sell = "sea_shellfish", price = 25 },
 
     -- buy a pack of 5
-    { buy = "water", price = 45, count = 5, id = "water_pack", label = "Water x5" },
+    { buy = "food_water", price = 45, count = 5, id = "pack_water", label = "Water x5" },
 
     -- exchange, 10 per player per day and 300 for the whole server, resetting at 06:00
     {
-        id = "steel_parts",
-        give = { { item = "work_stone", count = 3 }, { item = "scr_steel", count = 2 }, { account = "money", count = 150 } },
-        get = { { item = "steel_parts", count = 1 } },
+        id = "make_parts",
+        give = { { item = "mat_stone", count = 3 }, { item = "mat_scrap", count = 2 }, { account = "money", count = 150 } },
+        get = { { item = "mat_parts", count = 1 } },
         limit = 10,
         stock = 300,
         resetAt = "06:00",
     },
 
-    -- a daily mission for VIP rank holders or anyone carrying a vip_card
+    -- a daily mission for VIP rank holders or anyone carrying a card_vip
     {
         id = "deliver_vip",
         mission = true,
-        require = { any = { { ranks = { vip = 1 } }, { items = { vip_card = 1 } } } },
-        give = { { item = "work_salmon", count = 10 } },
+        require = { any = { { ranks = { vip = 1 } }, { items = { card_vip = 1 } } } },
+        give = { { item = "sea_salmon", count = 10 } },
         get = { { account = "money", count = 12000 } },
     },
 }
@@ -136,7 +136,7 @@ An exchange can give tickets to the gang of the player. `{ tickets = 3 }` goes i
 {
     id = "gang_scrap",
     label = "Scrap for the gang",
-    give = { { item = "scrap", count = 50 } },
+    give = { { item = "mat_scrap", count = 50 } },
     get = { { tickets = 3 } },
     limit = 20,
 },

@@ -74,78 +74,78 @@
 --@ label, description, image
 
 AddSet({
-    name = "starter_box",
+    name = "box_starter",
     label = "Starter box",
     description = "Everything a new citizen needs",
     kind = "all",
     style = "box",
     prizes = {
-        { item = "bread", count = 5 },
-        { item = "water", count = 5 },
+        { item = "food_bread", count = 5 },
+        { item = "food_water", count = 5 },
         { account = "money", count = 2500 },
-        { item = "bandage", count = 3, rarity = "rare" },
-        { item = "medikit", chance = 25, rarity = "epic" },
+        { item = "med_bandage", count = 3, rarity = "rare" },
+        { item = "med_kit", chance = 25, rarity = "epic" },
     },
 })
 
 --@ The three plain ones: everything, one to choose, one by chance. They have no style, so they use panel, see Config.Styles
 AddSet({
-    name = "newcomer_set",
-    label = "Newcomer set",
+    name = "box_newcomer",
+    label = "Newcomer box",
     description = "All of it is yours",
     kind = "all",
     prizes = {
-        { item = "bread", count = 5 },
-        { item = "water", count = 5 },
+        { item = "food_bread", count = 5 },
+        { item = "food_water", count = 5 },
         { account = "money", count = { 1000, 3000 }, rarity = "rare" },
         { vehicle = "bmx", type = "bike", rarity = "epic", once = true },
     },
 })
 
 AddSet({
-    name = "tool_choice",
-    label = "Tool set",
+    name = "box_tools",
+    label = "Tool box",
     description = "Take the one you need",
     kind = "pick",
     prizes = {
-        { item = "fixkit", count = 2 },
-        { item = "lockpick", count = 3 },
-        { item = "medikit", rarity = "rare" },
+        { item = "tool_fixkit", count = 2 },
+        { item = "tool_lockpick", count = 3 },
+        { item = "med_kit", rarity = "rare" },
         { account = "money", count = { 1000, 2000 } },
     },
 })
 
 AddSet({
-    name = "surprise_bag",
-    label = "Surprise bag",
+    name = "box_surprise",
+    label = "Surprise box",
     description = "One thing, one to three of it",
     kind = "random",
     prizes = {
-        { item = "bread", count = { 1, 3 }, weight = 40 },
-        { item = "water", count = { 1, 3 }, weight = 40 },
-        { item = "bandage", count = { 1, 3 }, weight = 15, rarity = "rare" },
-        { item = "medikit", count = { 1, 3 }, weight = 5, rarity = "epic" },
+        { item = "food_bread", count = { 1, 3 }, weight = 40 },
+        { item = "food_water", count = { 1, 3 }, weight = 40 },
+        { item = "med_bandage", count = { 1, 3 }, weight = 15, rarity = "rare" },
+        { item = "med_kit", count = { 1, 3 }, weight = 5, rarity = "epic" },
     },
 })
 
 AddSet({
-    name = "supply_cards",
+    name = "box_cards",
     label = "Supply cards",
     description = "Five cards, all of them are yours",
     kind = "all",
     style = "cards",
     prizes = {
-        { item = "bread", count = { 2, 6 } },
-        { item = "water", count = { 2, 6 } },
-        { item = "bandage", count = { 1, 3 }, rarity = "rare" },
-        { item = "fixkit", rarity = "rare" },
+        { item = "food_bread", count = { 2, 6 } },
+        { item = "food_water", count = { 2, 6 } },
+        { item = "med_bandage", count = { 1, 3 }, rarity = "rare" },
+        { item = "tool_fixkit", rarity = "rare" },
         { account = "money", count = { 200, 2000 }, rarity = "epic" },
     },
 })
 
 AddSet({
-    name = "weapon_crate",
-    label = "Weapon crate",
+    name = "box_weapon",
+    label = "Weapon box",
     description = "Take one of these",
     kind = "pick",
     style = "choose",
@@ -159,10 +159,10 @@ AddSet({
 })
 
 --@ This one is no item. A player buys it in the shop, finds it in a package or wins it, and it lies there until they open it.
---@ { box = "surprise_box", count = 3 } gives three of them, in a prize, in a price or in a package
+--@ { box = "lucky", count = 3 } gives three of them, in a prize, in a price or in a package
 AddSet({
-    name = "surprise_box",
-    label = "Surprise box",
+    name = "lucky",
+    label = "Lucky box",
     description = "Kept in the shop, not in your bag",
     kind = "random",
     style = "lootbox",
@@ -172,10 +172,10 @@ AddSet({
     guarantee = { after = 20, rarity = "legendary" },
     announce = "legendary",
     prizes = {
-        { item = "bandage", count = { 2, 5 }, weight = 34 },
-        { item = "fixkit", weight = 26 },
+        { item = "med_bandage", count = { 2, 5 }, weight = 34 },
+        { item = "tool_fixkit", weight = 26 },
         { account = "money", count = { 2000, 6000 }, weight = 22, rarity = "rare" },
-        { item = "medikit", count = 2, weight = 10, rarity = "epic" },
+        { item = "med_kit", count = 2, weight = 10, rarity = "epic" },
         { weapon = "WEAPON_BAT", weight = 5, rarity = "epic", once = true },
         { vehicle = "bmx", type = "bike", weight = 3, rarity = "legendary", once = true },
     },

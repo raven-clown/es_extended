@@ -2,6 +2,13 @@
 
 All notable changes to raven_market. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.2] - 2026-12-27
+
+### Changed
+- The examples in the config use the new item names of `examples.sql` in raven_core, `food_water` for `water` and `tool_fixkit` for `repairkit`. A config of your own keeps the names it has
+- The phone in the general store is the one that opens raven_phone
+- A good without a picture whose name starts with `food_` is drawn as a drink when it is one
+
 ## [1.0.1] - 2026-12-27
 
 ### Changed

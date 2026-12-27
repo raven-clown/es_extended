@@ -4,7 +4,7 @@ AddList({
     name = "tools",
     label = "A tool",
     prizes = {
-        { item = "fixkit", weight = 70 },
-        { item = "lockpick", count = 2, weight = 30 },
+        { item = "tool_fixkit", weight = 70 },
+        { item = "tool_lockpick", count = 2, weight = 30 },
     },
 })

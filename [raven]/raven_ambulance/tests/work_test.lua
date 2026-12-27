@@ -7,8 +7,8 @@ local function start(state)
     W.fresh()
     W.written, W.billsAway, W.slow = nil, nil, nil
     W.character("anna", { cash = 5000 })
-    W.character("doc", { job = "ambulance", items = { i_medkit = 9 } })
-    W.character("dora", { job = "ambulance", items = { i_medkit = 9 } })
+    W.character("doc", { job = "ambulance", items = { med_kit = 9 } })
+    W.character("dora", { job = "ambulance", items = { med_kit = 9 } })
     for name, value in pairs(state or {}) do
         W.state[name] = value
     end

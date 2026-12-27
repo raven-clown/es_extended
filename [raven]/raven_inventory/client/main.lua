@@ -102,6 +102,10 @@ function Inv.Near(range)
     return out
 end
 
+function Inv.CategoryOf(name)
+    return Config.ItemCategory[name] or Config.PrefixCategory and Config.PrefixCategory[name:match("^(%w+)_")] or "items"
+end
+
 function Inv.BuildList(source)
     local list, n = {}, 0
 
@@ -122,7 +126,7 @@ function Inv.BuildList(source)
                 weight = tonumber(v.weight),
                 limit = tonumber(v.limit),
                 type = "items",
-                category = Config.ItemCategory[v.name] or "items",
+                category = Inv.CategoryOf(v.name),
             }
         end
     end

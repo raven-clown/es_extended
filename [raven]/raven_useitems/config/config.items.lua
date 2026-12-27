@@ -29,7 +29,7 @@ local cprAnim = { dict = "mini@cpr@char_a@cpr_str", clip = "cpr_pumpchest", flag
 local function unjail(minutes)
     return {
         duration = 0,
-        effect = { type = "client", name = "unjail", args = { seconds = minutes * 60, label = ("UNJAIL %d MIN"):format(minutes) } },
+        effect = { type = "client", name = "unjail", args = { seconds = minutes * 60, label = ("%d minutes less in jail"):format(minutes) } },
     }
 end
 
@@ -42,9 +42,9 @@ local function box(give)
 end
 
 Config.Items = {
-    i_repair = {
+    tool_fixkit = {
         duration = 10000,
-        label = "REPAIR VEHICLE..",
+        label = "Repairing the vehicle",
         anim = repairAnim,
         block = { move = true, combat = true, vehicle = true },
         onFoot = true,
@@ -54,9 +54,9 @@ Config.Items = {
         hood = true,
         effect = { type = "repair" },
     },
-    i_repair_e = {
+    tool_fixkit_city = {
         duration = 10000,
-        label = "REPAIR VEHICLE..",
+        label = "Repairing the vehicle",
         anim = repairAnim,
         block = { move = true, combat = true, vehicle = true },
         onFoot = true,
@@ -67,18 +67,18 @@ Config.Items = {
         require = Config.Agency,
         effect = { type = "repair" },
     },
-    i_aed_all = {
+    med_aed_area = {
         duration = 15000,
-        label = "AED REVIVE..",
+        label = "Using the defibrillator",
         anim = cprAnim,
         block = { combat = true, vehicle = true },
         onFoot = true,
         check = "on_land",
         effect = { type = "revive_near", radius = 10.0 },
     },
-    i_bodybag = {
+    med_bodybag = {
         duration = 7000,
-        label = "USE BODYBAG..",
+        label = "Closing the body bag",
         anim = { dict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@", clip = "machinic_loop_mechandplayer", flag = 9 },
         block = { move = true, combat = true, vehicle = true },
         onFoot = true,
@@ -87,35 +87,35 @@ Config.Items = {
         require = Config.Agency,
         effect = { type = "client", name = "bodybag" },
     },
-    i_ammo_shotgun = {
+    ammo_shotgun = {
         duration = 0,
         require = Config.Agency,
         effect = { type = "ammo", weapon = "WEAPON_PUMPSHOTGUN", amount = 100 },
     },
-    i_ammo_rev = {
+    ammo_revolver = {
         duration = 0,
         effect = { type = "ammo", weapon = "WEAPON_REVOLVER_RT", amount = 6, max = 48 },
     },
-    i_dive_e = {
+    gear_dive = {
         duration = 0,
         consume = false,
         require = Config.Agency,
         check = "in_water",
         effect = { type = "client", name = "oxygen" },
     },
-    i_tomtun = {
+    wear_costume = {
         duration = 0,
         consume = false,
         effect = { type = "client", name = "ped", args = { ped = "5" } },
     },
-    card_reskin = {
+    card_look = {
         duration = 0,
         onFoot = true,
         effect = { type = "reskin" },
     },
-    box_pain = box("i_pain"),
-    box_aed = box("i_aed"),
-    box_armor = box("i_armor"),
+    box_pain = box("med_pain"),
+    box_aed = box("med_aed"),
+    box_armor = box("gear_armor"),
     card_unjail_5 = unjail(5),
     card_unjail_10 = unjail(10),
     card_unjail_15 = unjail(15),

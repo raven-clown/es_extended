@@ -10,7 +10,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 
 ## Features
 
-- Ten jobs out of the box: mine, rice, shoyu, shellfish, seaweed, shrimp, crab, scrap steel, squid and a secret coca field
+- Ten jobs out of the box: mine, rice, soy beans, shellfish, seaweed, shrimp, crab, scrap steel, squid and a secret coca field
 - Gathering by hand: walk to a spot, press E (players can rebind it), play the animation, X cancels. No helper ped walks for you
 - Levels from XP. Each job has its own level, or several jobs share one through a track (shrimp, crab and squid share the Sea level)
 - Perks by level: gather faster, more items per gather, a chance of extra items, a higher carry limit for what the job gives, faster walking and sprinting inside the job area, and any value of your own for other scripts (a sell price multiplier, for example)
@@ -19,7 +19,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 - Trunk delivery: when the trunk condition hook allows it, gathered items go into the trunk of the player's own vehicle parked within 40 m. What does not fit goes to the player
 - A trunk gauge in the work HUD: how full the trunk is, FULL, or why it is not used
 - Job board (F7 or `/jobs`): every job with its level, XP bar, rewards ladder, what is missing for locked jobs and a waypoint button
-- Booster items (`card_x2`, `card_newplayer`) double the main item
+- Booster items (`card_x2`, `card_new`) double the main item
 
 ## Requirements
 
@@ -105,7 +105,7 @@ Anything a server does not use is hidden from the board and the HUD.
 ### Items a job needs
 
 ```lua
-needs = { "gloves", { item = "blowtorch", breaks = 5 } },
+needs = { "gloves", { item = "tool_blowtorch", breaks = 5 } },
 ```
 
 The player must hold every listed item to work the job. Missing ones show on the board and the HUD like the other gates. An entry with `breaks` has that percent chance of losing one on each gather, shown in the gain banner. If a needed item is gone when a gather finishes, the gather gives nothing and the next one shows the job as locked.

@@ -140,7 +140,7 @@ test("the config as it comes has nothing to complain about", function()
     local out, said = settings()
     eq(said, {})
     eq({ out.wait.need, out.wait.few, out.wait.full, out.wait.agencies.council }, { 3, 180, 2700, 300 })
-    eq({ out.treatments.revive.item, out.treatments.group.price, out.treatments.saline.status.hunger, #out.prices, #out.hospitals }, { "i_medkit", 1500, 30, 5, 3 })
+    eq({ out.treatments.revive.item, out.treatments.group.price, out.treatments.saline.status.hunger, #out.prices, #out.hospitals }, { "med_kit", 1500, 30, 5, 3 })
 end)
 
 test("mistakes in the config are said and replaced", function()
