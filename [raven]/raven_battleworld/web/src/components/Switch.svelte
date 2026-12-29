@@ -16,6 +16,7 @@
     background: rgba(255, 255, 255, 0.13);
     cursor: pointer;
     overflow: hidden;
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.1);
   }
   .switch::before {
     content: "";

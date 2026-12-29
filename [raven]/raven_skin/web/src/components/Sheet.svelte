@@ -21,7 +21,7 @@
     gap: calc(14 * var(--u));
     padding: calc(16 * var(--u));
     border-radius: inherit;
-    background: #0d1018;
+    background: radial-gradient(calc(300 * var(--u)) calc(180 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
     opacity: 0;
     visibility: hidden;
     transform: translateX(calc(14 * var(--u)));
@@ -29,6 +29,7 @@
       opacity var(--dur-fast) var(--ease),
       transform var(--dur) var(--ease),
       visibility 0s var(--dur-fast);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge);
   }
   .open {
     opacity: 1;
@@ -51,14 +52,15 @@
     height: calc(36 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
+    border-radius: 50%;
+    background: var(--surface-2);
     color: var(--text);
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   button:hover {
-    background-color: var(--control-on);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   h3 {
     margin: 0;

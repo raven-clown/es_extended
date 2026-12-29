@@ -40,14 +40,14 @@
       {#key shown}
         <div class="title" in:dissolve={{ duration: 250 }}><Arm code={shown} width={118} height={52} /><div><h3>{nameOf(shown)}</h3><p>{L.most_with}</p></div></div>
       {/key}
-      {#if book.mine.length > 0}<div class="tabs"><Segmented accent items={[{ name: SCOPE.all, label: L.scope_everybody }, { name: SCOPE.gang, label: L.scope_gang }]} value={book.users} onchange={pickUsers} /></div>{/if}
+      {#if book.mine.length > 0}<div class="tabs"><Segmented items={[{ name: SCOPE.all, label: L.scope_everybody }, { name: SCOPE.gang, label: L.scope_gang }]} value={book.users} onchange={pickUsers} /></div>{/if}
       <div class="user heads"><span></span><span></span><span class="left">{L.table_name}</span><span></span><span>{L.table_kills}</span><span>{L.col_own}</span><span>{L.col_per}</span><span>{L.col_by}</span></div>
       <div class="people">
         {#if users.length > 0}
           <div class="scroll" use:more in:dissolve={{ duration: 200 }}>
             {#each users as row (row.number)}
               <button type="button" class="user" class:me={row.number === book.me} disabled={!opens || (!book.others && row.number !== book.me)} animate:flip={moves} in:dissolve={{ duration: 200 }} onclick={() => onperson({ number: row.number, name: row.name, gang: book.weaponOf.gangs[row.gang] })}>
-                <i>{row.place}</i><Badge side={row.side} size={40} /><span class="left name"><b>{row.name}</b><small>{row.side.name}</small></span><span class="line"><u style="transform:scaleX({row.kills / most})"></u></span><strong>{num(row.kills)}</strong><span>{part(row.kills, row.all)}%</span><span>{per(row.kills, row.rounds)}</span><span class="quiet">{num(row.deaths)}</span>
+                <i>{row.place}</i><Badge side={row.side} size={40} /><span class="left name"><b>{row.name}</b><small>{row.side.name}</small></span><span class="line"><u style="transform:translateX({(row.kills / most - 1) * 100}%)"></u></span><strong>{num(row.kills)}</strong><span>{part(row.kills, row.all)}%</span><span>{per(row.kills, row.rounds)}</span><span class="quiet">{num(row.deaths)}</span>
               </button>
             {/each}
           </div>
@@ -96,14 +96,15 @@
     display: grid;
     align-items: center;
     width: 100%;
-    height: calc(72 * var(--u));
+    height: calc(66 * var(--u));
     border: 0;
-    border-top: 1px solid var(--line);
-    background: transparent;
+    background: rgba(255, 255, 255, 0.03);
     color: var(--text);
     font: 400 calc(16.5 * var(--u)) / 1.5 var(--font-body);
     text-align: right;
     transition: background-color var(--dur-fast) var(--ease);
+    border-radius: calc(14 * var(--u));
+    margin-bottom: calc(6 * var(--u));
   }
   .arm {
     grid-template-columns: calc(28 * var(--u)) calc(64 * var(--u)) minmax(0, 1fr) calc(84 * var(--u)) calc(74 * var(--u)) calc(80 * var(--u));
@@ -121,15 +122,15 @@
   }
   button.arm:hover,
   button.user:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.045);
+    background-color: rgba(255, 255, 255, 0.07);
   }
   .arm.on {
-    border-color: transparent;
-    border-radius: calc(9 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.07));
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .user.me {
-    background-color: rgba(var(--accent-rgb), 0.09);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .heads {
     flex: none;
@@ -137,6 +138,7 @@
     border: 0;
     font-size: calc(14.5 * var(--u));
     color: var(--text-2);
+    background: none;
   }
   .heads span {
     white-space: nowrap;
@@ -195,14 +197,13 @@
   .line {
     height: calc(8 * var(--u));
     overflow: hidden;
-    border-radius: calc(3 * var(--u));
+    border-radius: 999px;
   }
   u {
     display: block;
     height: 100%;
-    border-radius: calc(3 * var(--u));
+    border-radius: inherit;
     background: var(--accent);
-    transform-origin: left;
     transition: transform 250ms var(--ease);
   }
   .title {

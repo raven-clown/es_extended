@@ -57,12 +57,12 @@
 
 <div class="split shop">
   {#if !data}
-    {#if sells}<div class="scroll later" aria-label={t.loading}><div class="goods">{#each [0, 1, 2, 3, 4, 5, 6, 7] as i (i)}<div class="good"></div>{/each}</div></div>{/if}
+    {#if sells}<div class="scroll later" aria-label={t.loading}><div class="goods">{#each [0, 1, 2, 3, 4, 5, 6, 7] as i (i)}<div class="good r-card"></div>{/each}</div></div>{/if}
   {:else if sells}
     <div class="scroll" in:fade>
       <div class="goods">
         {#each rows as good (good.n)}
-          <button type="button" class="good" class:wide={good.kind === VEHICLE} class:low={good.low} disabled={!buys || good.low} onclick={() => ask("shop_buy", good)}>
+          <button type="button" class="good r-card" class:wide={good.kind === VEHICLE} class:low={good.low} disabled={!buys || good.low} onclick={() => ask("shop_buy", good)}>
             <span class="art">
               {#if good.kind === VEHICLE}<CarArt car={good} />{:else}<ItemArt item={good.name} kind={good.kind} bare />{/if}
             </span>
@@ -111,25 +111,20 @@
   }
 
   .good {
-    position: relative;
     display: flex;
     flex-direction: column;
     height: 20rem;
     padding: 1.4rem 1.6rem 1.3rem;
-    border-radius: 0.9rem;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.028));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
     text-align: left;
-    transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+    --own: var(--tone);
   }
 
   .good.wide {
     grid-column: span 2;
   }
 
-  .good:hover:not(:disabled) {
-    background-color: rgba(var(--tone), 0.13);
-    box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.5);
+  .good:hover:not(:disabled)::before {
+    opacity: 0.6;
   }
 
   .good .art {
@@ -163,10 +158,11 @@
     align-items: center;
     gap: 0.6rem;
     height: 2.9rem;
-    padding: 0 1rem 0 0.8rem;
-    border-radius: 0.6rem;
+    padding: 0 1.1rem 0 0.9rem;
+    border-radius: 999px;
     background: rgba(6, 8, 14, 0.62);
     font: 600 1.5rem var(--font-ui);
+    box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.12);
   }
 
   .price :global(.icon) {
@@ -296,7 +292,7 @@
     width: 100%;
     min-height: 6.4rem;
     padding: 0 0.8rem;
-    border-radius: 0.6rem;
+    border-radius: 1.3rem;
     text-align: left;
     transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
   }
@@ -306,7 +302,7 @@
   }
 
   .trade:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(255, 255, 255, 0.07);
   }
 
   .trade:disabled {

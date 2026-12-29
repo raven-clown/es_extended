@@ -306,6 +306,9 @@ export function toneOf(hex) {
   return out.join(", ");
 }
 
+// The light letters on a lit button, more than half way from the accent to white
+export const litOf = (hex) => `rgb(${mixed(partsOf(hex), 255, 0.56).join(", ")})`;
+
 // White letters on a light colour can not be read
 export function onAccent(hex) {
   return lightOf(partsOf(hex)) > 0.45 ? "#10131b" : "#ffffff";

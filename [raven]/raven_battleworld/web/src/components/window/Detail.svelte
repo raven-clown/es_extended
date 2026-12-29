@@ -122,11 +122,12 @@
   .detail {
     position: relative;
     min-width: 0;
-    border-radius: calc(10 * var(--u));
-    background: radial-gradient(56% 62% at 0 0, rgba(var(--a), 0.2), transparent), radial-gradient(56% 62% at 100% 0, rgba(var(--b), 0.2), transparent), rgba(255, 255, 255, 0.045);
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(56% 62% at 0 0, rgba(var(--a), 0.42), transparent), radial-gradient(56% 62% at 100% 0, rgba(var(--b), 0.42), transparent), var(--glass-panel);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .bare {
-    background: rgba(255, 255, 255, 0.045);
+    background: var(--glass-panel);
   }
   .whole {
     position: absolute;
@@ -203,8 +204,8 @@
     display: grid;
     place-items: center;
     min-width: calc(56 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: linear-gradient(180deg, rgba(var(--tone), 0.72), rgba(var(--tone), 0.5));
+    border-radius: 999px;
+    background: rgba(var(--tone), 0.5);
     font: 600 calc(16.5 * var(--u)) / 1.5 var(--font-head);
     color: #fff;
   }
@@ -223,30 +224,33 @@
     grid-template-columns: minmax(0, 1fr) calc(54 * var(--u)) calc(54 * var(--u)) calc(62 * var(--u));
     align-items: center;
     width: 100%;
-    height: calc(62 * var(--u));
+    height: calc(58 * var(--u));
     padding: 0 calc(14 * var(--u));
     border: 0;
-    border-top: 1px solid var(--line-strong);
-    background: transparent;
+    background: rgba(255, 255, 255, 0.03);
     color: var(--text);
     font: 400 calc(16.5 * var(--u)) / 1.5 var(--font-body);
     text-align: right;
     transition: background-color var(--dur-fast) var(--ease);
+    border-radius: calc(12 * var(--u));
+    margin-bottom: calc(4 * var(--u));
   }
   button.line:not(:disabled) {
     cursor: pointer;
   }
   button.line:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(255, 255, 255, 0.07);
   }
   .line.me {
-    background-color: rgba(255, 255, 255, 0.07);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .heads {
     height: calc(36 * var(--u));
     border: 0;
     font-size: calc(14.5 * var(--u));
     color: var(--text-2);
+    background: none;
   }
   .left {
     min-width: 0;
@@ -298,9 +302,9 @@
     gap: calc(12 * var(--u));
     width: calc(390 * var(--u));
     padding: calc(18 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: #1a1f2c;
-    box-shadow: 0 0 0 1px var(--line-strong), 0 calc(20 * var(--u)) calc(44 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.8);
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
   .scores {
     display: flex;

@@ -61,9 +61,9 @@
   .prize {
     margin-top: 1.2rem;
     padding: 1.3rem 1.5rem 1.5rem;
-    border-radius: 0.8rem;
-    background: linear-gradient(110deg, rgba(var(--metal, 255, 255, 255), 0.17), rgba(var(--metal, 255, 255, 255), 0.03) 75%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    border-radius: 1.5rem;
+    background: linear-gradient(180deg, rgba(var(--metal, 120, 134, 160), 0.36), rgba(var(--metal, 120, 134, 160), 0.08) 70%);
+    box-shadow: inset 0 0 0 0.1rem rgba(var(--metal, 255, 255, 255), 0.3), inset 0 0.1rem 0 rgba(255, 255, 255, 0.14);
   }
 
   .p1 {

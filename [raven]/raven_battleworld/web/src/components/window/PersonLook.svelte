@@ -64,7 +64,7 @@
     </div>
 
     <div class="line">
-      <div class="top"><h3>{line.length > 0 ? fill(L.last_matches, line.length) : L.lens_matches}</h3><Segmented accent items={Object.keys(LINES).map((entry) => ({ name: entry, label: L[{ kda: "kda", kills: "table_kills", deaths: "table_deaths", damage: "table_damage" }[entry]] }))} value={kind} onchange={(value) => (kind = value)} /></div>
+      <div class="top"><h3>{line.length > 0 ? fill(L.last_matches, line.length) : L.lens_matches}</h3><Segmented items={Object.keys(LINES).map((entry) => ({ name: entry, label: L[{ kda: "kda", kills: "table_kills", deaths: "table_deaths", damage: "table_damage" }[entry]] }))} value={kind} onchange={(value) => (kind = value)} /></div>
       {#if line.length > 0}
         <div class="plot">
           <svg viewBox="-34 -8 {W + 34} {H + 66}">
@@ -271,9 +271,9 @@
     position: absolute;
     display: grid;
     padding: calc(9 * var(--u)) calc(15 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: #232a39;
-    box-shadow: 0 0 0 1px var(--line-strong), 0 calc(10 * var(--u)) calc(24 * var(--u)) calc(-8 * var(--u)) rgba(0, 0, 0, 0.7);
+    border-radius: calc(14 * var(--u));
+    background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
     white-space: nowrap;
     opacity: 0;
     transform: translate(calc(16 * var(--u)), -10%);

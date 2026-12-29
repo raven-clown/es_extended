@@ -2,7 +2,7 @@
   --money: #8fe6bb;
   --control: rgba(255, 255, 255, 0.07);
   --control-on: rgba(255, 255, 255, 0.12);
-  --edge: calc(28 * var(--u));
+  --away: calc(28 * var(--u));
 }
 
 .stage {
@@ -13,19 +13,12 @@
 
 .glass {
   padding: calc(16 * var(--u));
-  border-radius: calc(16 * var(--u));
-  background: var(--frame);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 calc(1 * var(--u)) var(--frame-ring),
-    var(--shadow-panel);
-  backdrop-filter: blur(14px) saturate(1.15);
 }
 .well {
   min-width: 0;
-  border-radius: calc(12 * var(--u));
+  border-radius: calc(15 * var(--u));
   background: var(--glass-panel);
-  box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
 }
 
 .act {
@@ -38,43 +31,45 @@
   height: calc(44 * var(--u));
   padding: 0 calc(18 * var(--u));
   border: 0;
-  border-radius: calc(8 * var(--u));
-  background: var(--control);
+  border-radius: 999px;
+  background: var(--surface-2);
   color: var(--text);
   font-family: var(--font-head);
   font-size: calc(14.5 * var(--u));
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease),
-    opacity var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
 }
 .act:hover:not(:disabled) {
-  background-color: var(--control-on);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.3);
 }
 .act:active:not(:disabled) {
   transform: scale(0.98);
 }
 .act.go {
-  background-color: var(--accent);
-  color: #061420;
+  color: var(--lit);
+  --own: var(--accent-rgb);
+  background: linear-gradient(180deg, rgba(var(--own), 0.12), rgba(var(--own), 0.4)), #080b12;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own)), inset 0 calc(-8 * var(--u)) calc(17 * var(--u)) calc(-8 * var(--u)) rgba(var(--own), 0.7);
 }
 .act.go:hover:not(:disabled) {
-  background-color: #34bdfc;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own)), inset 0 0 calc(20 * var(--u)) rgba(var(--own), 0.55);
 }
 .act:disabled {
-  background-color: var(--control);
   color: var(--muted);
   cursor: default;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.09);
 }
 .act.done,
 .act.done:disabled,
 .act.done:hover:not(:disabled) {
-  background-color: rgba(62, 207, 142, 0.18);
   color: var(--ok);
+  background: linear-gradient(180deg, rgba(var(--ok-rgb), 0.1), rgba(var(--ok-rgb), 0.3)), #080b12;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--ok-rgb));
 }
 
 .cut {

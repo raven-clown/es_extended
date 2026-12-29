@@ -29,13 +29,13 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="veil" in:go out:go onpointerdown={(e) => e.target === e.currentTarget && onclose()} onkeydown={key}>
-  <div class="box" in:come out:go>
+  <div class="box r-win r-cap" in:come out:go>
     <b>{sides.length > 1 ? L.pick_side : L.password_ask}</b>
     {#if sides.length > 1}
       <div class="sides">
         {#each sides as number (number)}
           {@const one = number === 1 ? room.a : room.b}
-          <button type="button" class:on={side === number} onclick={() => (side = number)}><Badge side={one} size={64} tone={shade[number - 1].main} /><b>{one.name}</b><span>{fill(L.count_of, number === 1 ? room.countA : room.countB, room.size)}</span></button>
+          <button type="button" class="r-card" class:on={side === number} onclick={() => (side = number)}><Badge side={one} size={64} tone={shade[number - 1].main} /><b>{one.name}</b><span>{fill(L.count_of, number === 1 ? room.countA : room.countB, room.size)}</span></button>
         {/each}
       </div>
     {/if}
@@ -51,16 +51,13 @@
     z-index: 10;
     display: grid;
     place-items: center;
-    background: rgba(6, 8, 13, 0.62);
+    background: rgba(3, 5, 9, 0.7);
   }
   .box {
     width: calc(460 * var(--u));
     display: grid;
     gap: calc(16 * var(--u));
-    padding: calc(22 * var(--u)) calc(24 * var(--u)) calc(24 * var(--u));
-    border-radius: calc(11 * var(--u));
-    background: #171b26;
-    box-shadow: 0 0 0 1px var(--line-strong), 0 calc(24 * var(--u)) calc(60 * var(--u)) calc(-16 * var(--u)) rgba(0, 0, 0, 0.85);
+    padding: calc(28 * var(--u)) calc(26 * var(--u)) calc(24 * var(--u));
   }
   .box > b {
     font: 600 calc(19 * var(--u)) / 1.5 var(--font-head);
@@ -70,6 +67,9 @@
     grid-template-columns: 1fr 1fr;
     gap: calc(12 * var(--u));
   }
+  .sides button:hover:not(.on)::before {
+    opacity: 0.4;
+  }
   .sides button {
     display: grid;
     justify-items: center;
@@ -77,18 +77,8 @@
     min-width: 0;
     padding: calc(18 * var(--u)) calc(10 * var(--u)) calc(14 * var(--u));
     border: 0;
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
     color: var(--text);
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
-  }
-  .sides button:hover {
-    background-color: rgba(255, 255, 255, 0.09);
-  }
-  .sides .on,
-  .sides .on:hover {
-    background: linear-gradient(180deg, #1f4866, #17344b);
   }
   .sides b {
     max-width: 100%;

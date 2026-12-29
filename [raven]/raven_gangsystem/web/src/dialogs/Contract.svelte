@@ -171,9 +171,10 @@
     gap: 1.2rem;
     height: 9rem;
     padding: 0 1.2rem;
-    border-radius: 0.8rem;
-    background: linear-gradient(100deg, rgba(var(--tone), 0.36), rgba(var(--tone), 0.08));
+    border-radius: 1.6rem;
+    background: linear-gradient(100deg, rgba(var(--tone), 0.5), rgba(var(--tone), 0.1));
     font: 600 1.7rem var(--font-ui);
+    box-shadow: inset 0 0 0 0.1rem rgba(var(--tone), 0.5);
   }
 
   .link {

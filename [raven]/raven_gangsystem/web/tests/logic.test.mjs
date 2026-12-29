@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as L from "../src/lib/logic.js";
 
 const DAY = 86400;
@@ -388,4 +389,15 @@ test("a story that is over leaves the open ones", () => {
   assert.equal(open.size, 1);
   const list = [tale({ id: 1, till: 9 }), tale({ id: 2, till: 5, state: 3 }), tale({ id: 3, state: 1 })];
   assert.deepEqual([L.storiesOf(list, "running").map((s) => s.id), L.storiesOf(list, "waiting").map((s) => s.id)], [[2, 1], [3]]);
+});
+
+test("the letters on a lit button are the color of the gang, lighter", () => {
+  assert.equal(L.litOf("0aaffb"), "rgb(147, 220, 253)");
+  assert.equal(L.litOf("000000"), "rgb(143, 143, 143)");
+});
+
+test("what stands on the accent wears the color that is readable there", () => {
+  const css = readFileSync(new URL("../src/styles/gang.css", import.meta.url), "utf8");
+  assert.match(css, /\.r-disc,\n\.r-knob \{\n  color: var\(--on-accent\);/);
+  assert.equal(L.onAccent("#ffe600"), "#10131b");
 });

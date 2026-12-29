@@ -103,7 +103,7 @@
     place-items: center;
     width: 13rem;
     height: 13rem;
-    border-radius: 0.8rem;
+    border-radius: 1.6rem;
     background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0 25%, rgba(0, 0, 0, 0.16) 0 50%) 0 0 / 1.6rem 1.6rem;
     box-shadow: inset 0 0 0 1px var(--line);
     color: var(--muted);

@@ -33,13 +33,13 @@
     <g transform="skewX({LEAN})">
       {#if most > 15}
         <rect class="cell" x="100" y="4" width="286" height="26" />
-        <g class="grow" style="--part:{one.people.length ? alive(one.people) / one.people.length : 0}"><rect x="102" y="6" width="282" height="22" fill="url(#{id}h{right ? 1 : 0})" /><rect x="102" y="6" width="282" height="5" fill="#fff" opacity=".28" /></g>
+        <g class="grow" style="--part:{one.people.length ? alive(one.people) / one.people.length : 0}"><rect x="102" y="6" width="282" height="22" fill={one.shade.main} /></g>
         {#each Array.from({ length: Math.ceil(one.people.length / 5) - 1 }) as _, i (i)}<rect x={384 - (282 * 5 * (i + 1)) / one.people.length} y="6" width="2" height="22" fill="rgba(8,12,20,.55)" />{/each}
       {:else}
         {#each cells(one) as { person, w, x } (person.place)}
           <g class:out={person.out}>
             <rect class="cell" {x} y="4" width={w} height="26" />
-            <g class="grow" style="--part:{person.out ? 0 : person.health / 100}"><rect x={x + 2} y="6" width={w - 4} height="22" fill="url(#{id}h{right ? 1 : 0})" /><rect x={x + 2} y="6" width={w - 4} height="5" fill="#fff" opacity=".28" /></g>
+            <g class="grow" style="--part:{person.out ? 0 : person.health / 100}"><rect x={x + 2} y="6" width={w - 4} height="22" fill={one.shade.main} /></g>
             <g class="grow" style="--part:{person.out ? 0 : person.armour / 100}"><rect x={x + 2} y="24" width={w - 4} height="4" fill="#eef4ff" /></g>
             {#if person.out}<rect class="flash" x={x - 3} y="1" width={w + 6} height="32" fill="#fff" />{/if}
             {#if person.place === marked}<rect x={x - 1} y="2" width={w + 2} height="30" fill="none" stroke="#fff" stroke-width="2.200" opacity={person.out ? 0.55 : 1} />{/if}
@@ -78,7 +78,6 @@
 <svg class="bar" viewBox="0 0 {W} 110">
   <defs>
     {#each teams as one, i (i)}
-      <linearGradient id="{id}h{i}" x2="0" y2="1"><stop stop-color={one.shade.high} /><stop offset="1" stop-color={one.shade.main} /></linearGradient>
       <linearGradient id="{id}p{i}" x2="0" y2="1"><stop stop-color={one.shade.main} /><stop offset="1" stop-color={one.shade.low} /></linearGradient>
     {/each}
     <linearGradient id="{id}m" x2="0" y2="1"><stop stop-color="#eaf3fb" /><stop offset="1" stop-color="#5d6f8a" /></linearGradient>

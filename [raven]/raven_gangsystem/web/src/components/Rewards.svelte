@@ -99,9 +99,13 @@
     gap: 1.3rem;
     margin-bottom: 0.8rem;
     padding: 1.1rem 1.2rem;
-    border-radius: 0.8rem;
-    background: linear-gradient(100deg, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.05));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 1.5rem;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.4), rgba(var(--accent-rgb), 0.12));
+    box-shadow: inset 0 0 0 0.15rem rgba(var(--accent-rgb), 0.8);
+  }
+
+  .mine small {
+    color: var(--text);
   }
 
   .entry {

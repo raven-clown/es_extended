@@ -104,7 +104,7 @@
     flex-shrink: 0;
     align-items: center;
     height: calc(30 * var(--u));
-    border-radius: calc(6 * var(--u));
+    border-radius: 999px;
     background: var(--control);
     animation: come var(--dur) var(--ease);
   }

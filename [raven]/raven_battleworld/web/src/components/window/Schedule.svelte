@@ -94,10 +94,11 @@
     height: calc(78 * var(--u));
     margin-bottom: calc(8 * var(--u));
     padding: 0 calc(20 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(15 * var(--u));
+    background: var(--glass-card);
     font: 400 calc(16 * var(--u)) / 1.5 var(--font-body);
     color: var(--text-2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .row > span,
   .notes i {
@@ -169,7 +170,7 @@
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 50%;
     background: transparent;
     color: var(--muted);
     cursor: pointer;

@@ -40,11 +40,10 @@
     right: calc(30 * 1vh / 10.8);
     top: calc(290 * 1vh / 10.8);
     width: calc(380 * var(--u));
-    padding: calc(14 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(14, 17, 26, 0.86);
-    box-shadow: inset 0 0 0 1px var(--line-strong);
-    overflow: hidden;
+    padding: calc(15 * var(--u)) calc(18 * var(--u)) calc(16 * var(--u));
+    border-radius: calc(20 * var(--u));
+    background: var(--hud);
+    box-shadow: var(--hud-rim);
   }
   header,
   footer {
@@ -117,23 +116,24 @@
     font-size: calc(15 * var(--u));
   }
   u {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(3 * var(--u));
-    background: rgba(255, 255, 255, 0.08);
+    position: relative;
+    height: calc(6 * var(--u));
+    background: rgba(255, 255, 255, 0.14);
+    display: block;
+    margin-top: calc(14 * var(--u));
+    border-radius: 999px;
+    overflow: hidden;
   }
   s {
     position: absolute;
     inset: 0;
     background: var(--accent);
-    transform-origin: 0 50%;
     animation: shrink linear both;
+    border-radius: inherit;
   }
   @keyframes shrink {
     to {
-      transform: scaleX(0);
+      transform: translateX(-100%);
     }
   }
 </style>

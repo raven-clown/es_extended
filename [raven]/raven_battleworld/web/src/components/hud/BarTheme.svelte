@@ -43,13 +43,14 @@
     display: inline-grid;
     grid-template-columns: 1fr auto 1fr;
     height: calc(82 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: rgba(17, 20, 28, 0.93);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+    border-radius: calc(20 * var(--u));
+    background: rgba(8, 11, 18, 0.72);
+    box-shadow: var(--hud-rim);
     font: 600 calc(20 * var(--u)) / 1.2 var(--font-head);
   }
   .team {
     position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: calc(18 * var(--u));
@@ -58,19 +59,18 @@
   .team::after {
     content: "";
     position: absolute;
-    bottom: 0;
-    left: calc(12 * var(--u));
-    right: 0;
-    height: calc(2 * var(--u));
-    background: linear-gradient(90deg, transparent, var(--tone));
+    background: linear-gradient(90deg, var(--tone), transparent 72%);
+    inset: 0;
+    z-index: -1;
+    border-radius: calc(20 * var(--u)) 0 0 calc(20 * var(--u));
+    opacity: 0.34;
   }
   .right {
     flex-direction: row-reverse;
   }
   .right::after {
-    left: 0;
-    right: calc(12 * var(--u));
-    background: linear-gradient(270deg, transparent, var(--tone));
+    background: linear-gradient(270deg, var(--tone), transparent 72%);
+    border-radius: 0 calc(20 * var(--u)) calc(20 * var(--u)) 0;
   }
   .mark {
     margin: calc(-16 * var(--u)) 0 calc(-16 * var(--u)) calc(-62 * var(--u));
@@ -160,7 +160,7 @@
     display: block;
     height: calc(8 * var(--u));
     margin-top: calc(8 * var(--u));
-    border-radius: calc(4 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.13);
     overflow: hidden;
   }
@@ -168,12 +168,12 @@
     position: absolute;
     inset: 0;
     background: var(--tone);
-    transform: scaleX(var(--part));
-    transform-origin: 0 50%;
+    transform: translateX(calc((var(--part) - 1) * 100%));
     transition: transform 250ms var(--ease);
+    border-radius: inherit;
   }
   .team:not(.right) .mass s {
-    transform-origin: 100% 50%;
+    transform: translateX(calc((1 - var(--part)) * 100%));
   }
   .score {
     min-width: calc(46 * var(--u));
@@ -186,7 +186,7 @@
     align-content: center;
     width: calc(160 * var(--u));
     text-align: center;
-    background: rgba(5, 7, 12, 0.55);
+    background: rgba(3, 5, 9, 0.42);
   }
   .clock b {
     font-size: calc(40 * var(--u));

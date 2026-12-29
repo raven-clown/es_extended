@@ -58,9 +58,9 @@
     min-width: 0;
     padding: 0 calc(14 * var(--u));
     border: 0;
-    border-radius: calc(6 * var(--u));
-    background: rgba(14, 17, 26, 0.86);
-    box-shadow: inset 0 0 0 1px transparent;
+    border-radius: calc(14 * var(--u));
+    background: rgba(8, 11, 18, 0.7);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.1);
     color: var(--text);
     text-align: left;
     cursor: pointer;
@@ -70,7 +70,7 @@
     padding: 0 calc(10 * var(--u));
   }
   button:hover {
-    background-color: rgba(31, 36, 50, 0.92);
+    background-color: rgba(28, 34, 50, 0.8);
   }
   .off {
     opacity: 0.5;
@@ -80,7 +80,7 @@
     box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(236, 238, 243, 0.85);
   }
   .follow {
-    background-color: rgba(38, 45, 63, 0.94);
+    background-color: rgba(34, 44, 66, 0.86);
   }
   .right button {
     flex-direction: row-reverse;
@@ -135,7 +135,7 @@
   u {
     position: relative;
     height: calc(4 * var(--u));
-    border-radius: calc(2 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.13);
     overflow: hidden;
   }
@@ -151,12 +151,11 @@
     inset: 0;
     border-radius: inherit;
     background: var(--tone);
-    transform: scaleX(var(--part));
-    transform-origin: 0 50%;
+    transform: translateX(calc((var(--part) - 1) * 100%));
     transition: transform 250ms var(--ease);
   }
   .right s {
-    transform-origin: 100% 50%;
+    transform: translateX(calc((1 - var(--part)) * 100%));
   }
   .plate s {
     background: #dfe7f4;

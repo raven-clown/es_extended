@@ -116,8 +116,9 @@
     display: flex;
     flex-direction: column;
     padding: calc(30 * var(--u)) calc(44 * var(--u)) calc(24 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: radial-gradient(46% 100% at 0 20%, rgba(var(--a), 0.24), transparent), radial-gradient(46% 100% at 100% 20%, rgba(var(--b), 0.22), transparent), rgba(255, 255, 255, 0.03);
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(46% 100% at 0 20%, rgba(var(--a), 0.62), transparent), radial-gradient(46% 100% at 100% 20%, rgba(var(--b), 0.56), transparent), rgba(3, 5, 9, 0.5);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .top,
   .main {
@@ -239,9 +240,9 @@
     gap: calc(8 * var(--u));
   }
   .met i {
-    padding: calc(5 * var(--u)) calc(10 * var(--u));
+    padding: calc(5 * var(--u)) calc(12 * var(--u));
     white-space: nowrap;
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     background: rgba(var(--tone), 0.42);
     font: 600 calc(17 * var(--u)) / 1.4 var(--font-head);
     color: var(--text);

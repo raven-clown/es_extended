@@ -32,7 +32,7 @@
 
 <div class="history">
   <div class="side">
-    <Segmented accent width={152} items={[{ name: SCOPE.all, label: L.scope_all }, ...(book.mine.length > 0 ? [{ name: SCOPE.gang, label: L.scope_gang }] : []), { name: SCOPE.own, label: L.scope_own }]} value={book.scope} onchange={(value) => past({ scope: value })} />
+    <Segmented width={152} items={[{ name: SCOPE.all, label: L.scope_all }, ...(book.mine.length > 0 ? [{ name: SCOPE.gang, label: L.scope_gang }] : []), { name: SCOPE.own, label: L.scope_own }]} value={book.scope} onchange={(value) => past({ scope: value })} />
     <input class="field" bind:value={book.text} placeholder={L.history_search} maxlength="40" oninput={search} />
     <div class="sum">
       {#if data}{#if own}<span>{fill(L.won_lost, num(data.wins), num(data.losses))}</span><b>{fill(L.win_share, part(data.wins, data.matches))}</b>{:else}<span>{fill(L.all_matches, num(data.matches))}</span>{/if}{/if}
@@ -114,18 +114,20 @@
     margin-bottom: calc(6 * var(--u));
     padding: 0 calc(16 * var(--u));
     border: 0;
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(15 * var(--u));
+    background: var(--glass-card);
     color: var(--text);
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .row:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.24);
   }
   .row.on {
-    background-color: rgba(255, 255, 255, 0.12);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .both {
     flex: none;
@@ -157,6 +159,9 @@
   strong {
     display: block;
     font: 600 calc(21 * var(--u)) / 1.35 var(--font-head);
+  }
+  .row.on small {
+    color: var(--text);
   }
   .won {
     color: var(--ok);

@@ -2,6 +2,14 @@
 
 All notable changes to raven_battleworld. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-29
+
+### Changed
+- A deeper look for the rooms, the schedule, the rankings, the history and the dialogs: a window with two edges and light from its corners, round buttons and tabs, lit cards
+- The score, the kill feed, the table, the chat and the council panels let the game show through
+- Every bar is one plain color with round ends
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working
+
 ## [1.3.2] - 2026-12-27
 
 ### Changed

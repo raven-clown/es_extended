@@ -1,7 +1,7 @@
 <script>
   import { onMount, tick } from "svelte";
 
-  // look: "nav" has a line below, "seg" and "plain" a pill behind the chosen one. One entry alone is not drawn
+  // look: "nav" for the pages, "plain" for the parts of a page, "seg" for a choice inside one. One entry alone is not drawn
   let { items, value, onchange, look = "seg", wide = false } = $props();
 
   let bar = $state(null);
@@ -38,10 +38,10 @@
 </script>
 
 {#if items.length > 1}
-  <div class="tabs {look}" class:wide role="tablist" bind:this={bar}>
-    <span class="tabs-mark" bind:this={mark}></span>
+  <div class="tabs t-tabs r-tabs {look}" class:wide role="tablist" bind:this={bar}>
+    <span class="tabs-mark t-tabs-pill" bind:this={mark}></span>
     {#each items as item (item.id)}
-      <button type="button" class="tab" role="tab" aria-selected={item.id === value ? "true" : "false"} onclick={() => item.id !== value && onchange(item.id)}>{item.label}</button>
+      <button type="button" class="tab t-tab" role="tab" aria-selected={item.id === value ? "true" : "false"} onclick={() => item.id !== value && onchange(item.id)}>{item.label}</button>
     {/each}
   </div>
 {/if}

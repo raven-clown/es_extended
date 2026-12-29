@@ -42,7 +42,7 @@
         <button type="button" class="btn main-one" onclick={() => answer(true)}>{t.accept} <kbd>{card.yes}</kbd></button>
         <button type="button" class="btn" onclick={() => answer(false)}>{t.decline} <kbd>{card.no}</kbd></button>
       </div>
-      <span class="time" style="animation-duration:{card.seconds}s" aria-label={fill(t.invited_seconds, { seconds: left })}></span>
+      <span class="r-bar time" role="timer" aria-label={fill(t.invited_seconds, { seconds: left })}><i style="animation-duration:{card.seconds}s"></i></span>
     </div>
   </div>
 {/if}

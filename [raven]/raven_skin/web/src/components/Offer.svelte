@@ -8,14 +8,14 @@
 </script>
 
 <div class="offer" class:on={offer.on} data-panel={ui.visible ? ui.side : ""}>
-  <span class="chip"><Icon name="hanger" size={24} /></span>
+  <span class="r-disc" style="--size:46"><Icon name="hanger" size={24} /></span>
   <div class="text">
     <span class="cut">{fill(words.offer, offer.name)}</span>
     <b class="cut">{offer.outfit}</b>
   </div>
   <button type="button" class="act go" onclick={() => call("answer", { yes: true })}><kbd>{offer.yes}</kbd>{words.take}</button>
   <button type="button" class="act" onclick={() => call("answer", { yes: false })}><kbd>{offer.no}</kbd>{words.turn_down}</button>
-  <i style="animation-duration:{offer.seconds}s"></i>
+  <u><i style="animation-duration:{offer.seconds}s"></i></u>
 </div>
 
 <style>
@@ -29,10 +29,10 @@
     align-items: center;
     gap: calc(10 * var(--u));
     width: calc(540 * var(--u));
-    padding: calc(14 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(12, 14, 22, 0.86);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--frame-ring);
+    padding: calc(14 * var(--u)) calc(14 * var(--u)) calc(24 * var(--u));
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
     overflow: hidden;
     opacity: 0;
     transform: translate(var(--free, 0px), calc(-12 * var(--u)));
@@ -49,15 +49,6 @@
   .on {
     opacity: 1;
     transform: translate(var(--free, 0px), 0);
-  }
-  .chip {
-    display: grid;
-    place-items: center;
-    width: calc(46 * var(--u));
-    height: calc(46 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: var(--accent-soft);
-    color: var(--accent);
   }
   .text {
     display: grid;
@@ -82,28 +73,35 @@
     min-width: calc(26 * var(--u));
     height: calc(26 * var(--u));
     padding: 0 calc(6 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: calc(7 * var(--u));
     background: rgba(255, 255, 255, 0.12);
     font-family: var(--font-head);
     font-size: calc(14 * var(--u));
     font-weight: 700;
   }
   .go kbd {
-    background: rgba(6, 20, 32, 0.2);
+    background: rgba(var(--accent-rgb), 0.3);
+  }
+  u {
+    position: absolute;
+    left: calc(16 * var(--u));
+    right: calc(16 * var(--u));
+    bottom: calc(9 * var(--u));
+    height: calc(6 * var(--u));
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
   }
   i {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(3 * var(--u));
+    display: block;
+    height: 100%;
+    border-radius: inherit;
     background: var(--accent);
-    transform-origin: left;
     animation: run linear forwards;
   }
   @keyframes run {
     to {
-      transform: scaleX(0);
+      transform: translateX(-100%);
     }
   }
 </style>

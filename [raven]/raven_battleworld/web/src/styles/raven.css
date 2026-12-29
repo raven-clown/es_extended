@@ -10,20 +10,15 @@
   --muted: #858b9c;
   --accent-rgb: 10, 175, 251;
   --accent: rgb(var(--accent-rgb));
-  --accent-soft: rgba(var(--accent-rgb), 0.14);
   --accent-line: rgba(var(--accent-rgb), 0.42);
   --red-rgb: 255, 93, 93;
   --red-soft: rgba(var(--red-rgb), 0.2);
   --red-line: rgba(var(--red-rgb), 0.42);
-  --ok-rgb: 62, 207, 142;
   --ok: rgb(var(--ok-rgb));
 
-  --frame: rgba(14, 17, 27, 0.5);
-  --frame-ring: rgba(255, 255, 255, 0.13);
-  --glass-panel: rgba(10, 12, 18, 0.72);
-  --sunken: #0e1118;
-  --line: rgba(255, 255, 255, 0.06);
-  --line-strong: rgba(255, 255, 255, 0.11);
+  --sunken: #0a0d15;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
 
   --font-head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
   --font-body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
@@ -32,6 +27,9 @@
   --subtle-distance: 0.14em;
   --subtle-blur: 0.042em;
   --subtle-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-card: linear-gradient(180deg, rgba(50, 58, 76, 0.46), rgba(16, 19, 28, 0.62));
+  --hud: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+  --hud-rim: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
 }
 
 *,
@@ -64,7 +62,7 @@ kbd {
   min-width: calc(24 * var(--u));
   height: calc(24 * var(--u));
   padding: 0 calc(6 * var(--u));
-  border-radius: calc(5 * var(--u));
+  border-radius: calc(7 * var(--u));
   background: var(--sunken);
   box-shadow: 0 0 0 1px var(--line-strong), 0 calc(2 * var(--u)) 0 rgba(255, 255, 255, 0.07);
   font: 600 calc(13 * var(--u)) / 1 var(--font-head);

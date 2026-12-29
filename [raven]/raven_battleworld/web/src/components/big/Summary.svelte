@@ -166,8 +166,8 @@
     justify-content: space-between;
     min-width: calc(74 * var(--u));
     padding: 0 calc(14 * var(--u));
-    border-radius: calc(6 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 60%), linear-gradient(0deg, rgba(8, 12, 22, 0.42), rgba(8, 12, 22, 0.42)), var(--tone);
+    border-radius: 999px;
+    background: linear-gradient(0deg, rgba(8, 12, 22, 0.42), rgba(8, 12, 22, 0.42)), var(--tone);
     font: 400 calc(16 * var(--u)) / 1.5 var(--font-body);
   }
   .rounds b {
@@ -274,7 +274,7 @@
     color: #fff;
   }
   .me {
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     border-color: transparent;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.08));
   }
@@ -302,10 +302,11 @@
     column-gap: calc(12 * var(--u));
     min-width: 0;
     padding: calc(14 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.07);
+    border-radius: calc(16 * var(--u));
+    background: var(--glass-card);
     font: 400 calc(16 * var(--u)) / 1.5 var(--font-body);
     color: #cfd6e2;
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .awards b {
     overflow: hidden;

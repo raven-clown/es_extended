@@ -46,7 +46,7 @@
   }
 </script>
 
-<div class="picker">
+<div class="picker r-well">
   <div class="ask">
     <div class="what cut">{title}</div>
     <Search bind:value={query} hint={t.rank_find} />
@@ -57,11 +57,11 @@
       <div class="scroll" bind:this={box} onscroll={more} transition:fade>
         <div class="grid">
           {#if !app.goods}
-            {#each { length: 12 } as _, i (i)}<span class="tile wait"></span>{/each}
+            {#each { length: 12 } as _, i (i)}<span class="tile r-card wait"></span>{/each}
           {/if}
           {#each list.slice(0, most) as good (goodKey(good))}
             {@const on = picked.has(goodKey(good))}
-            <button type="button" class="tile" class:on aria-pressed={on} disabled={off || (full && !on)} onclick={() => (app.sound(), onpick(good))}>
+            <button type="button" class="tile r-card" class:on aria-pressed={on} disabled={off || (full && !on)} onclick={() => (app.sound(), onpick(good))}>
               <span class="art">{#if good.kind === VEHICLE}<CarArt car={good} />{:else}<ItemArt item={good.name} kind={good.kind} bare />{/if}</span>
               <span class="name">{goodName(good)}</span>
               {#if good.hint}<span class="hint cut">{good.hint}</span>{/if}
@@ -82,9 +82,6 @@
     gap: 1.2rem;
     min-height: 0;
     padding: 1.6rem;
-    border-radius: 0.8rem;
-    background: rgba(0, 0, 0, 0.22);
-    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.3), inset 0 0 0 1px var(--line);
   }
 
   .ask {
@@ -116,41 +113,25 @@
   }
 
   .tile {
-    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     height: 13.6rem;
     padding: 1.1rem 0.9rem 0.8rem;
-    border-radius: 0.7rem;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     text-align: center;
-    transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease);
-  }
-
-  .tile:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.05);
+    transition: opacity var(--fast) var(--ease);
   }
 
   .tile:disabled {
     opacity: 0.4;
   }
 
-  .tile::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: rgba(var(--accent-rgb), 0.12);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-    opacity: 0;
-    transition: opacity var(--fast) var(--ease);
-    pointer-events: none;
+  .tile:hover:not(:disabled):not(.on)::before {
+    opacity: 0.4;
   }
 
-  .on::after {
-    opacity: 1;
+  .on .hint {
+    color: var(--text);
   }
 
   .wait {

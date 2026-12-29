@@ -20,7 +20,7 @@
     <div class="row top"><span></span><span class="left">{L.col_weapon}</span><span></span><span>{L.table_kills}</span><span>{L.col_share}</span><span>{L.col_per}</span><span>{L.table_damage}</span>{#if heads}<span>{L.col_heads}</span>{/if}<span>{L.col_by}</span></div>
     <div class="scroll" use:more>
       {#each rows as row (row.weapon)}
-        <div class="row"><Arm code={row.weapon} width={56} height={26} /><b class="left">{nameOf(row.weapon)}</b><span class="line"><u style="transform:scaleX({row.kills / most})"></u></span><strong>{num(row.kills)}</strong><span>{part(row.kills, all)}%</span><span>{per(row.kills, row.rounds)}</span><span>{num(row.damage)}</span>{#if heads}<span>{part(row.heads, row.kills)}%</span>{/if}<span>{num(row.deaths)}</span></div>
+        <div class="row"><Arm code={row.weapon} width={56} height={26} /><b class="left">{nameOf(row.weapon)}</b><span class="line"><u style="transform:translateX({(row.kills / most - 1) * 100}%)"></u></span><strong>{num(row.kills)}</strong><span>{part(row.kills, all)}%</span><span>{per(row.kills, row.rounds)}</span><span>{num(row.damage)}</span>{#if heads}<span>{part(row.heads, row.kills)}%</span>{/if}<span>{num(row.deaths)}</span></div>
       {:else}<p>{L.no_matches_yet}</p>{/each}
     </div>
   </div>
@@ -97,14 +97,13 @@
   .line {
     height: calc(8 * var(--u));
     overflow: hidden;
-    border-radius: calc(3 * var(--u));
+    border-radius: 999px;
   }
   u {
     display: block;
     height: 100%;
-    border-radius: calc(3 * var(--u));
+    border-radius: inherit;
     background: var(--accent);
-    transform-origin: left;
     transition: transform 250ms var(--ease);
   }
   p {

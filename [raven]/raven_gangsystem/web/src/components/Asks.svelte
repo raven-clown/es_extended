@@ -45,12 +45,13 @@
   .asks {
     flex: none;
     max-height: 40rem;
-    margin-bottom: 1.4rem;
     padding: 0.4rem 2.4rem;
     overflow-y: auto;
     scrollbar-width: none;
-    background: rgba(0, 0, 0, 0.2);
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--glass-panel);
+    box-shadow: inset 0 0 0 0.1rem var(--edge);
+    margin: 1.2rem 1.6rem 1.2rem 1.4rem;
+    border-radius: 1.6rem;
   }
 
   .asks::-webkit-scrollbar {

@@ -1,6 +1,6 @@
 import { ask, send } from "./nui.js";
 import { sendLogo } from "./logo.js";
-import { applyBoard, applyChange, boardChange, datesOf, has, on, onAccent, pagesOf, rgbOf, storyMap } from "./logic.js";
+import { applyBoard, applyChange, boardChange, datesOf, has, litOf, on, onAccent, pagesOf, rgbOf, storyMap } from "./logic.js";
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -80,6 +80,7 @@ class Store {
     root.style.setProperty("--ui-scale", String(Math.min(2, Math.max(0.5, config.scale || 1))));
     root.style.setProperty("--accent-rgb", rgbOf(config.theme));
     root.style.setProperty("--on-accent", onAccent(config.theme));
+    root.style.setProperty("--lit", litOf(config.theme));
   }
 
   // A resource with rights of its own started or stopped

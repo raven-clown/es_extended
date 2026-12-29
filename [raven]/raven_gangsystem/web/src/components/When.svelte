@@ -49,8 +49,8 @@
     display: grid;
     place-items: center;
     width: 3.6rem;
-    height: 3.8rem;
-    border-radius: 0.5rem;
+    height: 3.6rem;
+    border-radius: 50%;
     color: var(--text-2);
   }
 

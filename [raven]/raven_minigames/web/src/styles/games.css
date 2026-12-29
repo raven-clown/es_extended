@@ -1,8 +1,8 @@
 :root {
-  --panel: rgba(11, 13, 19, 0.94);
+  --panel: rgba(8, 11, 18, 0.8);
   --mx: 40;
   --my: 120;
-  --well: #0a0d14;
+  --well: rgba(3, 5, 9, 0.6);
 }
 
 body {
@@ -26,23 +26,16 @@ body {
 
 /* The clear edge around the inventory and the garage */
 .card {
-  --edge: calc(5 * var(--u));
   position: relative;
   display: grid;
   gap: calc(12 * var(--u));
   width: calc(430 * var(--u));
-  padding: calc(12 * var(--u)) calc(14 * var(--u)) calc(15 * var(--u));
-  border: var(--edge) solid transparent;
-  border-radius: calc(6 * var(--u) + var(--edge));
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)) padding-box,
-    linear-gradient(var(--panel), var(--panel)) padding-box,
-    linear-gradient(var(--frame), var(--frame)) border-box;
-  box-shadow:
-    inset 0 0 0 calc(1 * var(--u)) var(--line),
-    inset 0 calc(2 * var(--u)) 0 calc(-1 * var(--u)) rgba(255, 255, 255, 0.05),
-    0 0 0 calc(1 * var(--u)) var(--frame-ring);
+  padding: calc(16 * var(--u)) calc(18 * var(--u)) calc(22 * var(--u));
+  border-radius: calc(20 * var(--u));
+  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--panel);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
 }
+.card.r-cap::before { background: var(--kind); box-shadow: 0 0 calc(19 * var(--u)) var(--kind); }
 .card.side {
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 1fr 1fr;
@@ -72,11 +65,11 @@ header {
   flex: none;
   display: grid;
   place-items: center;
-  width: calc(36 * var(--u));
-  height: calc(36 * var(--u));
-  border-radius: calc(5 * var(--u));
-  background: linear-gradient(180deg, #1b2233, #141926);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--kind);
   color: var(--kind);
   transition: color var(--dur) var(--ease);
 }
@@ -106,7 +99,7 @@ header {
 .hint {
   font-size: calc(12.5 * var(--u));
   line-height: 1.45;
-  color: var(--muted);
+  color: var(--text-2);
 }
 
 footer {
@@ -116,7 +109,7 @@ footer {
   gap: calc(6 * var(--u)) calc(14 * var(--u));
   font-size: calc(11.5 * var(--u));
   line-height: 1;
-  color: var(--faint);
+  color: var(--text-2);
 }
 .pips,
 .lives,
@@ -128,8 +121,8 @@ footer {
 .pips { flex-wrap: wrap; }
 .pips i {
   width: calc(18 * var(--u));
-  height: calc(4 * var(--u));
-  border-radius: calc(2 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   transition: background var(--dur) var(--ease);
 }
@@ -160,25 +153,23 @@ footer {
 
 .time {
   position: absolute;
-  left: calc(6 * var(--u));
-  right: calc(6 * var(--u));
-  bottom: calc(5 * var(--u));
-  height: calc(3 * var(--u));
-  border-radius: calc(2 * var(--u));
-  background: rgba(255, 255, 255, 0.07);
+  left: calc(18 * var(--u));
+  right: calc(18 * var(--u));
+  bottom: calc(9 * var(--u));
+  height: calc(5 * var(--u));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 .time div {
   height: 100%;
   border-radius: inherit;
   background: var(--kind);
-  opacity: 0.75;
-  transform-origin: 0 50%;
   animation: empty linear both;
 }
 .time.still div { animation-play-state: paused; }
 @keyframes empty {
-  to { transform: scaleX(0); }
+  to { transform: translateX(-100%); }
 }
 
 /* keys */
@@ -190,12 +181,9 @@ footer {
   min-width: calc(36 * var(--u));
   height: calc(36 * var(--u));
   padding: 0 calc(9 * var(--u));
-  border-radius: calc(5 * var(--u));
-  background: linear-gradient(180deg, #262d3f, #171c29);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 calc(-3 * var(--u)) 0 rgba(0, 0, 0, 0.35),
-    0 0 0 calc(1 * var(--u)) var(--line-strong);
+  border-radius: calc(10 * var(--u));
+  background: linear-gradient(180deg, #0a0c13, #12151e);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-family: var(--font-head);
   font-size: calc(15 * var(--u));
   font-weight: 600;
@@ -216,26 +204,21 @@ footer {
   min-width: calc(20 * var(--u));
   height: calc(19 * var(--u));
   padding: 0 calc(5 * var(--u));
-  border-radius: calc(4 * var(--u));
+  border-radius: calc(6 * var(--u));
   font-size: calc(10.5 * var(--u));
   color: var(--text-2);
 }
 .cap.now {
   color: var(--kind);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 calc(-3 * var(--u)) 0 rgba(0, 0, 0, 0.35),
-    0 0 0 calc(1.5 * var(--u)) var(--kind);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--kind);
 }
 .cap.down {
-  background: linear-gradient(180deg, #1a2030, #1d2333);
-  box-shadow:
-    inset 0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(0, 0, 0, 0.5),
-    0 0 0 calc(1.5 * var(--u)) var(--kind);
+  background: #1d2333;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--kind);
   color: var(--kind);
 }
-.cap.good { color: var(--ok); box-shadow: 0 0 0 calc(1 * var(--u)) rgba(62, 207, 142, 0.45); background: #12231f; }
-.cap.bad { color: var(--red); box-shadow: 0 0 0 calc(1.5 * var(--u)) var(--red); background: #2a151b; }
+.cap.good { color: var(--ok); box-shadow: 0 0 0 calc(1 * var(--u)) rgba(var(--ok-rgb), 0.45); background: linear-gradient(rgba(var(--ok-rgb), 0.12), rgba(var(--ok-rgb), 0.12)), #0c131b; }
+.cap.bad { color: var(--red); box-shadow: 0 0 0 calc(1.5 * var(--u)) var(--red); background: linear-gradient(rgba(var(--red-rgb), 0.14), rgba(var(--red-rgb), 0.14)), #0c131b; }
 
 /* what the games are made of */
 .stage {
@@ -255,9 +238,9 @@ footer {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  border-radius: calc(5 * var(--u));
+  border-radius: calc(12 * var(--u));
   background: var(--well);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line), inset 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
 }
 .track { height: calc(36 * var(--u)); }
 .track b {
@@ -268,12 +251,12 @@ footer {
   font-family: var(--font-head);
   font-size: calc(14 * var(--u));
 }
-.thin { height: calc(6 * var(--u)); border-radius: calc(3 * var(--u)); }
+.thin { height: calc(6 * var(--u)); border-radius: 999px; }
 .fill {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: var(--kind);
-  transform-origin: 0 50%;
 }
 .track .fill { opacity: 0.55; }
 .slide {
@@ -285,7 +268,7 @@ footer {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: calc(3 * var(--u));
+  border-radius: calc(8 * var(--u));
 }
 .target::before,
 .target::after {
@@ -381,7 +364,7 @@ footer {
   width: calc(46 * var(--u));
   height: calc(118 * var(--u));
 }
-.tube .fill { transform-origin: 50% 100%; opacity: 0.6; }
+.tube .fill { border-radius: 0; opacity: 0.6; }
 .tube .target { top: auto; left: 0; right: 0; }
 .tube .slide .marker {
   left: 0;
@@ -430,9 +413,9 @@ footer {
   position: relative;
   isolation: isolate;
   height: calc(54 * var(--u));
-  border-radius: calc(5 * var(--u));
-  background: linear-gradient(180deg, #1a202e, #131823);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+  border-radius: calc(14 * var(--u));
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   transition: box-shadow var(--dur-fast) var(--ease);
 }
 .pad::before {
@@ -479,8 +462,8 @@ footer {
   place-items: center;
   width: 100%;
   height: calc(52 * var(--u));
-  border-radius: calc(5 * var(--u));
-  background: linear-gradient(180deg, #0a0d14, #161b27 50%, #0a0d14);
+  border-radius: calc(12 * var(--u));
+  background: linear-gradient(180deg, #0a0c13, #12151e);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-size: calc(27 * var(--u));
   color: var(--text);
@@ -542,12 +525,12 @@ footer {
 .block {
   position: absolute;
   height: calc(var(--block) - 1.5 * var(--u));
-  border-radius: calc(2.5 * var(--u));
-  background: linear-gradient(180deg, rgba(64, 66, 70, 0.28), rgba(11, 13, 19, 0.38)), var(--accent);
+  border-radius: calc(5 * var(--u));
+  background: var(--accent);
 }
-.block.base { background: linear-gradient(180deg, #2c3447, #202738); }
-.block.exact { background: linear-gradient(180deg, rgba(84, 86, 90, 0.2), rgba(11, 13, 19, 0.36)), var(--ok); }
-.block.moving { background: linear-gradient(180deg, #fff, #cfd6e4); }
+.block.base { background: #3a4358; }
+.block.exact { background: var(--ok); }
+.block.moving { background: #f0f3f9; }
 .card.miss .block.moving { background: var(--red); }
 [data-game="stack"].card { width: calc(470 * var(--u)); }
 [data-game="stack"] .stage { grid-template-columns: auto auto; align-items: end; }
@@ -572,7 +555,7 @@ footer {
   box-shadow: 0 0 0 calc(4 * var(--u)) rgba(255, 255, 255, 0.16);
   transition: box-shadow var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
-.torch.hot { background: #fff6df; box-shadow: 0 0 calc(16 * var(--u)) calc(6 * var(--u)) rgba(245, 181, 69, 0.75); }
+.torch.hot { background: #fff6df; box-shadow: 0 0 calc(16 * var(--u)) calc(6 * var(--u)) rgba(var(--warn-rgb), 0.75); }
 
 /* route */
 .board {
@@ -600,13 +583,13 @@ footer {
 .bit {
   padding: 0;
   border: 0;
-  border-radius: calc(4 * var(--u));
-  background: linear-gradient(180deg, #1a202e, #131823);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+  border-radius: calc(9 * var(--u));
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   cursor: pointer;
 }
 .bit:hover { box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.25); }
-.bit.at { box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.6); }
+.bit.at { position: static; box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.6); }
 .bit svg { display: block; width: 100%; height: 100%; transition: transform var(--dur-fast) var(--ease); }
 .bit path { fill: none; stroke: #465069; stroke-width: 8; transition: stroke var(--dur-fast) var(--ease); }
 .bit.lit path { stroke: var(--kind); }
@@ -624,8 +607,8 @@ footer {
   height: calc(31 * var(--u));
   padding: 0;
   border: 0;
-  border-radius: calc(5 * var(--u));
-  background: linear-gradient(180deg, #1b2233, #141926);
+  border-radius: calc(12 * var(--u));
+  background: var(--surface-2);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   color: var(--wire);
   cursor: pointer;

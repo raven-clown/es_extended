@@ -31,7 +31,7 @@
 
 <div class="ranking">
   <div class="bar">
-    <Segmented accent width={130} items={parts.map((name) => ({ name, label: L[`rank_${name}`] }))} value={book.part} onchange={rank} />
+    <Segmented width={130} items={parts.map((name) => ({ name, label: L[`rank_${name}`] }))} value={book.part} onchange={rank} />
     <span class="grow"></span>
     <div class="sort" class:away={book.part !== "players"} inert={book.part !== "players"}><Menu groups={sorts} value={book.sort} label={fill(L.sort_by, sort)} onpick={(value) => choose({ sort: value })} /></div>
     {#if features.stats}<button type="button" class="act" onclick={() => onperson({ number: 0 })}>{L.my_page}</button>{/if}

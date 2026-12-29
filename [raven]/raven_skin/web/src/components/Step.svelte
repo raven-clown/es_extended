@@ -45,15 +45,16 @@
     grid-template-columns: calc(32 * var(--u)) calc(52 * var(--u)) calc(32 * var(--u));
     height: calc(38 * var(--u));
     padding: calc(3 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   button {
     display: grid;
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
     cursor: pointer;

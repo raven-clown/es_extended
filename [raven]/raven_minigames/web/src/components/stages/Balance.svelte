@@ -22,4 +22,4 @@
   </svg>
   <Cap key={note.keys[1]} down={view.held.includes(note.keys[1])} />
 </div>
-<div class="field thin"><div class="fill" style="transform:scaleX({view.done})"></div></div>
+<div class="field thin"><div class="fill" style="transform:translateX({(view.done - 1) * 100}%)"></div></div>

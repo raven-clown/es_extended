@@ -26,7 +26,7 @@
     {#if back}<button type="button" class="act" onclick={onback}>{L.back}</button>{/if}
     <Badge side={gang ?? nobody(L)} size={82} />
     <div class="who"><h2>{name}</h2>{#key text}<p in:dissolve={{ duration: 200 }}>{text ?? " "}</p>{/key}</div>
-    <Segmented accent items={Object.keys(LENSES).map((lens) => ({ name: lens, label: L[`lens_${lens}`] }))} value={book.lens} onchange={(lens) => (book.lens = lens)} />
+    <Segmented items={Object.keys(LENSES).map((lens) => ({ name: lens, label: L[`lens_${lens}`] }))} value={book.lens} onchange={(lens) => (book.lens = lens)} />
   </header>
   <div class="lenses">
     {#if data}

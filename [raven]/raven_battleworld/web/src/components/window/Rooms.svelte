@@ -144,8 +144,9 @@
     height: calc(300 * var(--u));
     margin-bottom: calc(18 * var(--u));
     padding: 0 calc(50 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: radial-gradient(46% 120% at 0 40%, rgba(var(--a), 0.24), transparent), radial-gradient(46% 120% at 100% 40%, rgba(var(--b), 0.22), transparent), rgba(255, 255, 255, 0.035);
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(46% 120% at 0 40%, rgba(var(--a), 0.62), transparent), radial-gradient(46% 120% at 100% 40%, rgba(var(--b), 0.56), transparent), rgba(3, 5, 9, 0.5);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .team {
     display: flex;
@@ -230,10 +231,11 @@
     height: calc(78 * var(--u));
     margin-bottom: calc(8 * var(--u));
     padding: 0 calc(18 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(15 * var(--u));
+    background: var(--glass-card);
     font: 400 calc(15.5 * var(--u)) / 1.5 var(--font-body);
     color: var(--text-2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .versus {
     display: grid;

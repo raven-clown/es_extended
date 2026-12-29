@@ -150,7 +150,7 @@
   .scroll-x {
     min-width: 0;
     overflow-x: auto;
-    border-radius: 0.7rem;
+    border-radius: 999px;
   }
 
   .scroll-x :global(.tabs) {

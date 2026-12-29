@@ -102,9 +102,9 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     padding: calc(8 * var(--u)) 0 calc(10 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: rgba(17, 20, 28, 0.94);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11), 0 calc(30 * var(--u)) calc(60 * var(--u)) calc(-24 * var(--u)) rgba(0, 0, 0, 0.8);
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(calc(540 * var(--u)) calc(290 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.86);
+    box-shadow: var(--hud-rim);
     font: 600 calc(var(--text-size) * var(--u)) / 1.1 var(--font-head);
   }
   .wing {
@@ -149,9 +149,10 @@
     border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
   .me {
-    border-radius: calc(8 * var(--u));
-    background: linear-gradient(180deg, #26324a, #1c2639);
+    border-radius: calc(12 * var(--u));
+    background: rgba(var(--accent-rgb), 0.26);
     border-color: transparent;
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .slot {
     --w: 40;
@@ -211,7 +212,7 @@
     display: block;
     height: calc(3 * var(--u));
     margin: calc(5 * var(--u)) calc(10 * var(--u)) 0;
-    border-radius: calc(2 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.1);
     overflow: hidden;
   }
@@ -219,12 +220,12 @@
     position: absolute;
     inset: 0;
     background: var(--tone);
-    transform: scaleX(var(--part));
-    transform-origin: 0 50%;
+    border-radius: inherit;
+    transform: translateX(calc((var(--part) - 1) * 100%));
     transition: transform 250ms var(--ease);
   }
   .right s {
-    transform-origin: 100% 50%;
+    transform: translateX(calc((1 - var(--part)) * 100%));
   }
   .out s {
     background: #5a6072;

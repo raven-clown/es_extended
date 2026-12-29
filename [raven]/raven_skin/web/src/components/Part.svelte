@@ -139,7 +139,7 @@
     margin-left: auto;
     padding: calc(4 * var(--u)) calc(10 * var(--u));
     border: 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
     font-size: calc(14 * var(--u));
@@ -191,26 +191,24 @@
     gap: calc(14 * var(--u));
     padding: calc(34 * var(--u)) 0 calc(24 * var(--u));
     border: 0;
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
+    border-radius: calc(18 * var(--u));
+    background: var(--glass-card);
     color: var(--text-2);
     cursor: pointer;
-    transition:
-      background-color var(--dur) var(--ease),
-      color var(--dur) var(--ease),
-      box-shadow var(--dur) var(--ease);
+    transition: color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .sexes button :global(svg) {
     stroke-width: 1.1;
   }
   .sexes button:hover {
-    background-color: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   .sexes .on,
   .sexes .on:hover {
-    background-color: rgba(var(--accent-rgb), 0.17);
-    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 0 calc(3 * var(--u)) rgba(150, 170, 200, 0.12);
     color: var(--text);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
   }
   .sexes b {
     font-family: var(--font-head);
@@ -230,8 +228,9 @@
     flex-shrink: 0;
     gap: calc(8 * var(--u));
     padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.035);
+    border-radius: calc(15 * var(--u));
+    background: var(--glass-card);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .head {
     display: flex;
@@ -244,7 +243,7 @@
     min-width: calc(44 * var(--u));
     padding: calc(3 * var(--u)) calc(8 * var(--u));
     border: 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 999px;
     background: var(--control);
     color: var(--text);
     font-family: var(--font-head);

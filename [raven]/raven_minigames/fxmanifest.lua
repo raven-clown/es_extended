@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_minigames"
 description "Twenty four short games other scripts start and wait for: won or lost"
 author "raven-clown"
-version "1.5.0"
+version "1.6.0"
 
 dependencies {
     "raven_lib",

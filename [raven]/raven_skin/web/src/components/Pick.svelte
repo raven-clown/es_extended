@@ -121,8 +121,9 @@
     gap: calc(12 * var(--u));
     height: calc(54 * var(--u));
     padding: 0 calc(8 * var(--u)) 0 calc(14 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(var(--accent-rgb), 0.12);
+    border-radius: calc(16 * var(--u));
+    background: rgba(var(--accent-rgb), 0.2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.5);
   }
   .row > div > :global(svg) {
     color: var(--accent);
@@ -146,7 +147,7 @@
     height: calc(32 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 50%;
     background: none;
     color: var(--muted);
     cursor: pointer;
@@ -169,13 +170,14 @@
   input {
     min-width: 0;
     height: calc(38 * var(--u));
-    padding: 0 calc(14 * var(--u));
+    padding: 0 calc(17 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
     color: var(--text);
     font-family: var(--font-body);
     font-size: calc(14.5 * var(--u));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   input::placeholder {
     color: var(--muted);
@@ -194,18 +196,19 @@
     align-items: center;
     gap: calc(12 * var(--u));
     height: calc(42 * var(--u));
-    padding: 0 calc(14 * var(--u));
+    padding: 0 calc(17 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: 999px;
+    background: var(--glass-card);
     color: var(--text);
     font-size: calc(15 * var(--u));
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .list button:hover {
-    background-color: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   .list small {
     color: var(--muted);
@@ -214,7 +217,8 @@
     color: var(--muted);
   }
   .list .on {
-    background-color: rgba(var(--accent-rgb), 0.12);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .list .on :global(svg) {
     color: var(--accent);

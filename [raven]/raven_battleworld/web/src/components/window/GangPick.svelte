@@ -63,9 +63,9 @@
     left: 0;
     width: calc(340 * var(--u));
     padding: calc(10 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: #1a1f2c;
-    box-shadow: 0 0 0 1px var(--line-strong), 0 calc(20 * var(--u)) calc(44 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.8);
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
   .right .menu {
     left: auto;
@@ -84,7 +84,7 @@
     height: calc(48 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: transparent;
     color: var(--text);
     text-align: left;

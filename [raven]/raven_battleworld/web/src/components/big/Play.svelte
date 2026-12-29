@@ -33,7 +33,7 @@
         <div><b>{person.name}</b><span>{deedText(play, L)}, {fill(L.round, play.round)}{play.clutch ? `, ${L.play_clutch}` : ""}</span></div>
       </div>
       <div class="line" in:dissolve={{ duration: 250 }}>
-        <div class="way"><u class="clock" style="transform:scaleX({done})"></u></div>
+        <div class="way"><u class="clock" style="transform:translateX({(done - 1) * 100}%)"></u></div>
         {#each play.deeds as [, kind, place], i (i)}
           <div class="deed" class:done={done >= line.spots[i] - 0.002} style="left:{line.spots[i] * 100}%;--w:{line.gap * 100}"><i class:up={kind === 2}></i><span>{match.people[place]?.name ?? ""}</span></div>
         {/each}
@@ -129,15 +129,15 @@
     right: 0;
     height: calc(6 * var(--u));
     overflow: hidden;
-    border-radius: calc(3 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.18);
   }
   u {
     display: block;
     height: 100%;
     background: var(--accent);
-    transform-origin: left;
     transition: transform 100ms linear;
+    border-radius: inherit;
   }
   .deed {
     position: absolute;

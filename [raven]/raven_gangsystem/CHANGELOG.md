@@ -2,6 +2,13 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-29
+
+### Changed
+- A deeper look for the window of a gang, the ranking, the stories, the shop, the welfare and the council pages: two edges and light from the corners, round buttons and tabs, lit cards, bars in one plain color with round ends
+- The banner of a running story and the invitation let the game show through
+- Nothing changes in the config, the exports or the messages to the page
+
 ## [1.10.2] - 2026-12-27
 
 ### Changed

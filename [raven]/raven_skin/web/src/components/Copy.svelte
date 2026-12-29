@@ -191,9 +191,10 @@
     gap: calc(12 * var(--u));
     height: calc(44 * var(--u));
     padding: 0 calc(14 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(13 * var(--u));
+    background: var(--glass-card);
     font-size: calc(15 * var(--u));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .rows :global(svg) {
     color: var(--muted);
@@ -222,13 +223,14 @@
   input {
     min-width: 0;
     height: calc(44 * var(--u));
-    padding: 0 calc(14 * var(--u));
+    padding: 0 calc(17 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
     color: var(--text);
     font-family: var(--font-body);
     font-size: calc(15 * var(--u));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   input::placeholder {
     color: var(--muted);

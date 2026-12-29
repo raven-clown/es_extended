@@ -57,7 +57,7 @@
 {#if Kind}
   <div class="scrim" transition:fade onmousedown={(e) => e.target === e.currentTarget && app.back()}>
     {#key app.dialog}
-      <div class="dialog" class:big class:wide role="dialog" in:rise>
+      <div class="dialog r-win r-cap" class:big class:wide role="dialog" in:rise>
         <Kind dialog={app.dialog} />
       </div>
     {/key}

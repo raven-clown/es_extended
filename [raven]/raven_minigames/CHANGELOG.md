@@ -2,6 +2,17 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-29
+
+### Changed
+- A deeper look for the games on a card: two edges, light from the corner, a card that lets the game show through, round keys and tiles
+- Every bar is one plain color with round ends, on the card and beside the drawings
+- The success, warning and danger colors of `Config.Look` also reach the tinted parts
+- Nothing changes in the config, the exports or the messages to the page
+
+### Fixed
+- On a card the chosen tile of the route game left its place on the board
+
 ## [1.5.0] - 2026-12-27
 
 ### Added

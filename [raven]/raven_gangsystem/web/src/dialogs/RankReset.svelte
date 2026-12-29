@@ -79,7 +79,7 @@
   }
 
   .sure {
-    background-color: rgba(var(--red-rgb), 0.34);
     color: #fff;
+    background: linear-gradient(180deg, rgba(var(--own), 0.3), rgba(var(--own), 0.6)), #080b12;
   }
 </style>

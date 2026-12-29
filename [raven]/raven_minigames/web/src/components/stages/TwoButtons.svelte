@@ -11,7 +11,7 @@
 <div class="line">
   {#each first as key (key)}<Cap {...cap(key)} />{/each}
   <div class="field track">
-    <div class="fill" style="transform:scaleX({view.fill})"></div>
+    <div class="fill" style="transform:translateX({(view.fill - 1) * 100}%)"></div>
     <b>{Math.round(view.fill * 100)}%</b>
   </div>
   {#if last}<Cap {...cap(last)} />{/if}

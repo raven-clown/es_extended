@@ -2,6 +2,13 @@
 
 All notable changes to raven_skin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-29
+
+### Changed
+- A deeper look for the shops, the wardrobe, the character creator and the clothes of the staff: two edges and light from the corners, round buttons, tabs and fields, lit tiles
+- The camera buttons and the offer of an outfit let the game show through
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working. The margin to the edge of the screen is `--away` there now, it was `--edge`
+
 ## [1.1.1] - 2026-12-27
 
 ### Changed
