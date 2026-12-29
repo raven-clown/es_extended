@@ -13,6 +13,7 @@
   --wash: rgba(var(--accent-rgb), 0.18);
   --edge: rgba(255, 255, 255, 0.1);
   --r-dur: 250ms;
+  --r-quick: 150ms;
 }
 
 /* Large faint shapes over the whole screen */
@@ -200,7 +201,7 @@
     inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14),
     inset 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.6);
   color: var(--text-2);
-  transition: color 150ms var(--ease);
+  transition: color var(--r-quick) var(--ease);
 }
 button.r-pill {
   cursor: pointer;
@@ -224,8 +225,8 @@ button.r-pill:hover:not(:disabled) {
   color: #ffffff;
   cursor: pointer;
   transition:
-    opacity 150ms var(--ease),
-    transform 150ms var(--ease);
+    opacity var(--r-quick) var(--ease),
+    transform var(--r-quick) var(--ease);
 }
 .r-knob:hover:not(:disabled) {
   background:
@@ -322,9 +323,9 @@ button.r-pill:hover:not(:disabled) {
   text-shadow: 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.85);
   cursor: pointer;
   transition:
-    transform 150ms var(--ease),
-    color 150ms var(--ease),
-    opacity 150ms var(--ease);
+    transform var(--r-quick) var(--ease),
+    color var(--r-quick) var(--ease),
+    opacity var(--r-quick) var(--ease);
 }
 .r-go::before {
   content: "";
@@ -334,7 +335,7 @@ button.r-pill:hover:not(:disabled) {
   background: rgba(var(--accent-rgb), 0.24);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms var(--ease);
+  transition: opacity var(--r-quick) var(--ease);
 }
 .r-go:hover:not(:disabled) {
   color: #ffffff;
@@ -468,6 +469,9 @@ button.r-pill:hover:not(:disabled) {
   border-radius: 999px;
   background: rgba(3, 5, 9, 0.7);
 }
+.r-well .r-bar {
+  background: rgba(255, 255, 255, 0.1);
+}
 .r-bar > i {
   position: absolute;
   inset: 0;
@@ -506,5 +510,6 @@ button.r-pill:hover:not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   :root {
     --r-dur: 0ms;
+    --r-quick: 0ms;
   }
 }

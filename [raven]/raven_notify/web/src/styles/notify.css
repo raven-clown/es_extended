@@ -104,7 +104,7 @@ body {
   height: calc(32 * var(--u));
   margin: calc(3 * var(--u));
   border-radius: 50%;
-  color: #fff;
+  color: var(--ink, #fff);
   box-shadow:
     0 0 0 calc(2.5 * var(--u)) var(--deep),
     0 0 0 calc(3.5 * var(--u)) var(--kind);
@@ -115,7 +115,7 @@ body {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(circle at 50% 8%, transparent 10%, rgba(7, 9, 16, 0.66) 96%), var(--kind);
+  background: radial-gradient(circle at 50% 8%, transparent 10%, rgba(7, 9, 16, var(--shade, 0.66)) 96%), var(--kind);
   box-shadow: inset 0 calc(1 * var(--u)) calc(1 * var(--u)) rgba(255, 255, 255, 0.5);
 }
 
@@ -127,6 +127,7 @@ body {
 .tile img {
   width: 82%;
   height: 82%;
+  border-radius: 50%;
   object-fit: contain;
 }
 .chip::before {
@@ -560,18 +561,17 @@ body {
   height: 100%;
   border-radius: inherit;
   background: var(--kind);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
+  transform: translateX(-100%);
   transition: transform var(--dur) var(--ease);
 }
 .bar-run.down {
-  transform: scaleX(1);
+  transform: none;
   transition: transform var(--length) linear;
 }
 .bar-run.running { animation: bar-run var(--length) linear both; }
 @keyframes bar-run {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+  from { transform: translateX(-100%); }
+  to { transform: none; }
 }
 
 /* Over a place in the world. The point is the bottom of the card */

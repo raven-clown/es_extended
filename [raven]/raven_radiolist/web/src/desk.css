@@ -86,7 +86,7 @@
   border-radius: 999px;
   font-size: calc(11.5 * var(--u));
   line-height: 1;
-  color: var(--text-2);
+  color: var(--muted);
   background: var(--hollow);
   box-shadow: var(--rim);
 }
@@ -162,7 +162,7 @@
   font: 600 calc(50 * var(--u)) / 1 var(--font);
   font-variant-numeric: tabular-nums;
   text-align: center;
-  color: #fff;
+  color: var(--text);
   text-shadow: 0 0 calc(22 * var(--u)) rgba(var(--accent-rgb), 0.75);
   background: none;
   caret-color: var(--accent);
@@ -275,7 +275,7 @@
   border-radius: 999px;
   background: var(--hollow) !important;
   box-shadow: var(--rim);
-  color: var(--text-2) !important;
+  color: var(--text) !important;
   transition: color var(--quick) var(--ease);
 }
 .act:hover:not(:disabled) {

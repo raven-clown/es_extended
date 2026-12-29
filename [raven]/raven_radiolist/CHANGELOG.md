@@ -4,12 +4,13 @@ All notable changes to raven_radiolist. Versions follow [semantic versioning](ht
 
 ## [1.2.0] - 2026-12-29
 
-Your `config.look.lua` stays as it is. For the lighter panel of this version set `opacity = 0.62` and `radius = 16`.
+Your `config.look.lua` stays as it is. For the lighter panel of this version set `opacity = 0.62`, `radius = 16` and `muted = "#b2b8c7"`.
 
 ### Changed
 - New look for the radio and the list: two edges, light from a corner, round buttons to change the channel, and whoever talks is lit
 - The number on the channel and the choices in the radio are pills
-- A new config starts with `opacity = 0.62` and `radius = 16`
+- A new config starts with `opacity = 0.62`, `radius = 16` and a lighter `muted`
+- `muted` colors the count of players and the key caps, `text` the number of the channel and the button to leave
 
 ### Fixed
 - Everything in the color of the accent follows `accent` of the config, however the color is written

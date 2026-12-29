@@ -7,6 +7,7 @@
   flex: none;
   width: calc((var(--width) * var(--columns, 1) + 10 * (var(--columns, 1) - 1) + 12) * var(--u));
   padding: calc(6 * var(--u));
+  text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.75);
   opacity: 0;
   transform: translate(var(--from-x), var(--from-y));
   transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
@@ -86,7 +87,7 @@
   background: var(--hollow);
   box-shadow: var(--rim);
   font-size: calc(12.5 * var(--u));
-  color: var(--text-2);
+  color: var(--muted);
 }
 
 .list {
@@ -220,6 +221,18 @@
 .bare .panel::after,
 .bare .row::before {
   display: none;
+}
+.bare .r-disc {
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+}
+.bare .r-disc::before,
+.bare .r-disc::after {
+  display: none;
+}
+.bare .talking .name {
+  color: var(--accent);
 }
 .bare .count {
   background: none;

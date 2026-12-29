@@ -190,9 +190,9 @@ body {
 
 /* card */
 [data-style="card"] .label {
-  gap: calc(4 * var(--u));
+  gap: calc(3 * var(--u));
   position: relative;
-  padding: calc(7 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u)) calc(5 * var(--u));
   border-radius: calc(10 * var(--u));
   background: linear-gradient(180deg, rgba(34, 42, 60, 0.78), rgba(8, 11, 18, 0.78));
   box-shadow:

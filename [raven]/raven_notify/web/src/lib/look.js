@@ -1,8 +1,11 @@
-import { litOf, read } from "./colors.js";
+import { isLight, litOf, read } from "./colors.js";
 
 const VARS = { accent: "--accent", success: "--ok", warning: "--warn", danger: "--red", text: "--text", panel: "--panel" };
 
+const inks = new Map();
+
 export function applyLook(look, margin) {
+  inks.clear();
   const root = document.documentElement.style;
   const scale = Number(look?.scale);
   if (scale > 0) root.setProperty("--ui-scale", String(Math.min(2, Math.max(0.5, scale))));
@@ -26,6 +29,14 @@ export function applyLook(look, margin) {
 export function atEdge(design, position) {
   const side = String(position).split("-")[0];
   return design.shade && side !== "middle" ? side : "";
+}
+
+export function inkOf(color) {
+  if (!inks.has(color)) {
+    const rgb = read(color);
+    inks.set(color, rgb && isLight(rgb) ? "--ink:#131722;--shade:0.3" : "");
+  }
+  return inks.get(color);
 }
 
 export function colorOf(value) {

@@ -41,6 +41,6 @@ Config.Look = {
         accent = "#0aaffb",
         panel = "#0d1017",
         text = "#eceef3",
-        muted = "#858b9c",
+        muted = "#b2b8c7",
     },
 }

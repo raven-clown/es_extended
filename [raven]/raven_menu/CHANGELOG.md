@@ -8,7 +8,8 @@ Nothing in the config is new. A `custom.css` with the colors of the example keep
 
 ### Changed
 - New look: a menu has no panel behind it any more. Each row is a strip the game shows through, the chosen one is lit, and the keys stand in a small strip below. A list and a field keep their window, with two edges and light from the corners
-- The bar of a slider has round ends
+- The bar of a slider is one plain color with round ends
+- The small texts are lighter and keep a dark edge, so they stay readable over a bright street
 
 ## [1.0.2] - 2026-12-27
 

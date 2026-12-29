@@ -6,16 +6,20 @@
   --glide: calc(250ms * var(--motion));
   --quick: calc(150ms * var(--motion));
   --touch: calc(120ms * var(--motion));
+  --r-dur: var(--glide);
+  --r-quick: var(--quick);
   --row: calc(48 * var(--u));
 
   --panel-top: rgba(24, 31, 46, 0.62);
   --panel-bottom: rgba(8, 11, 18, 0.62);
+  --window-top: rgba(24, 31, 46, 0.84);
+  --window-bottom: rgba(8, 11, 18, 0.84);
   --plate-top: rgba(var(--accent-rgb), 0.34);
   --plate-bottom: rgba(var(--accent-rgb), 0.62);
 
   --text: #eceef3;
   --text-2: #b4b9c6;
-  --muted: #8d94a6;
+  --muted: #b2b8c7;
   --accent-rgb: 10, 175, 251;
   --accent: rgb(var(--accent-rgb));
   --red-rgb: 255, 93, 93;
@@ -39,7 +43,7 @@
   background:
     radial-gradient(calc(300 * var(--u)) calc(190 * var(--u)) at 0 0, var(--wash), transparent 72%),
     radial-gradient(calc(320 * var(--u)) calc(260 * var(--u)) at 100% 100%, var(--wash), transparent 72%),
-    linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
+    linear-gradient(180deg, var(--window-top), var(--window-bottom));
 }
 
 .r-lit::before,
@@ -186,10 +190,13 @@ svg {
 
 .in {
   border-radius: inherit;
+  /* A longer menu shows as fast as the frame grows. The room around it is for the glow of the lit row */
+  clip-path: inset(calc(-16 * var(--u)));
 }
 
 .r-win .in {
   overflow: hidden;
+  clip-path: none;
 }
 
 .views {
@@ -436,7 +443,8 @@ kbd svg {
   background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
   display: grid;
   place-items: center;
-  color: var(--muted);
+  color: var(--text-2);
+  text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.75);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--quick) var(--ease);
@@ -475,7 +483,7 @@ kbd svg {
 }
 
 .mi.on .sl i::after {
-  background-color: #dff3ff;
+  background-color: var(--text);
 }
 
 .sl svg {
@@ -637,7 +645,7 @@ textarea.af {
 }
 
 .wrong {
-  color: var(--red);
+  color: #ff8f8f;
   opacity: 0;
   transform: translateY(calc(-4 * var(--u)));
 }

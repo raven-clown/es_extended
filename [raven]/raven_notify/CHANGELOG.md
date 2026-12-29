@@ -7,7 +7,7 @@ All notable changes to raven_notify. Versions follow [semantic versioning](https
 Nothing in the config is new. A color for `panel` in `Config.Look.colors` is used as before.
 
 ### Changed
-- The design `"card"` is new: a lighter panel, light in the color of the message from the corner with its icon, a round icon and bars with round ends
+- The design `"card"` is new: a lighter panel, light in the color of the message from the corner with its icon, a round icon and bars in one plain color with round ends. On a light color the icon is dark
 - The medals of `"medal"` take light in the color of their message
 - The announcement form has the look of the other windows
 - `accent` of `Config.Look.colors` reaches the glow and the light letters as well

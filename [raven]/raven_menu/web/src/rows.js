@@ -144,7 +144,7 @@ export function createRows(message, setup, room) {
   // Gliding past thousands of rows would mean building all of them
   const leap = () => {
     jump();
-    if (!setup.still()) list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 * setup.motion, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    if (!setup.still()) slide.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 * setup.motion, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
   };
 
   const measure = () => {
