@@ -9,9 +9,9 @@
   let pct = $derived(job.max ? 100 : job.need > 0 ? Math.min(100, Math.floor((job.into / job.need) * 100)) : 0);
 </script>
 
-<button type="button" class="card" class:selected class:locked={job.locked} onclick={() => onselect?.(job.id)}>
+<button type="button" class="card r-card" class:on={selected} class:locked={job.locked} onclick={() => onselect?.(job.id)}>
   <div class="top">
-    <span class="tile">
+    <span class="r-disc" class:off={job.locked} style="--size:34">
       <Icon name={job.icon} size={18} />
       {#if job.locked}<span class="lockmark"><Icon name="lock" size={10} /></span>{/if}
     </span>
@@ -40,56 +40,24 @@
 
 <style>
   .card {
-    position: relative;
     width: 100%;
     display: flex;
     flex-direction: column;
     gap: calc(12 * var(--u));
     padding: calc(12 * var(--u));
     text-align: left;
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-card);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
-    transition: box-shadow var(--dur-fast) var(--ease);
   }
-  .card:hover {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .card.on:hover::before {
+    opacity: 1;
   }
-  .card.selected {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--accent-line),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .card:hover:not(.on)::before {
+    opacity: 0.4;
   }
   .top {
     display: flex;
     align-items: center;
     gap: calc(10 * var(--u));
     min-width: 0;
-  }
-  .tile {
-    position: relative;
-    flex-shrink: 0;
-    width: calc(34 * var(--u));
-    height: calc(34 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(9 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
-  }
-  .locked .tile {
-    background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
-    color: var(--muted);
   }
   .lockmark {
     position: absolute;
@@ -137,7 +105,7 @@
     display: inline-flex;
     align-items: center;
     padding: 0 calc(7 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: var(--accent-soft);
     color: var(--accent);
     font-family: var(--font-head);
@@ -145,8 +113,21 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .lv.max {
-    background: rgba(62, 207, 142, 0.14);
+  .on .lv {
+    background: rgba(5, 7, 12, 0.6);
+    color: var(--lit);
+  }
+  .on .sub,
+  .on .pct,
+  .on .gathered {
+    color: var(--text);
+  }
+  .on .need {
+    background: rgba(5, 7, 12, 0.6);
+  }
+  .lv.max,
+  .on .lv.max {
+    background: rgba(var(--ok-rgb), 0.16);
     color: var(--ok);
   }
   .locked .lv {
@@ -191,8 +172,8 @@
     align-items: center;
     gap: calc(4 * var(--u));
     padding: 0 calc(7 * var(--u));
-    border-radius: calc(5 * var(--u));
-    background: rgba(245, 181, 69, 0.12);
+    border-radius: 999px;
+    background: rgba(var(--warn-rgb), 0.12);
     color: var(--warn);
     font-size: calc(10.5 * var(--u));
     font-weight: 500;
@@ -215,10 +196,10 @@
     display: inline-flex;
     align-items: center;
     padding: 0 calc(6 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: var(--surface-1);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
-    color: var(--accent);
+    box-shadow: 0 0 0 calc(1.5 * var(--u)) var(--accent);
+    color: var(--lit);
     font-family: var(--font-head);
     font-size: calc(10 * var(--u));
     font-weight: 600;

@@ -220,7 +220,7 @@
     width: 100%;
     display: flex;
     align-items: center;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     transition: background-color var(--dur-fast) var(--ease);
   }
   .line:not(.head) {
@@ -240,7 +240,7 @@
     height: calc(52 * var(--u));
     padding-right: calc(8 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .to:hover,
   .line:not(.head):hover {
@@ -271,7 +271,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 50%;
     background: transparent;
     color: var(--muted);
     cursor: pointer;

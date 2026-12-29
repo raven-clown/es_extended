@@ -76,9 +76,10 @@
     height: calc(56 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(12 * var(--u));
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--text-2);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+    color: var(--lit);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 calc(15 * var(--u)) rgba(var(--accent-rgb), 0.36);
   }
   .none p {
     margin: 0;
@@ -122,9 +123,9 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(18 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     font-family: var(--font-head);
     font-size: calc(24 * var(--u));
     font-weight: 600;
@@ -139,10 +140,10 @@
     color: var(--text-2);
   }
   .keys button:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.55);
   }
   .keys button:active:not(:disabled) {
-    background-color: var(--accent-soft);
+    background-color: rgba(var(--accent-rgb), 0.24);
   }
   .keys button:disabled {
     opacity: 0.45;

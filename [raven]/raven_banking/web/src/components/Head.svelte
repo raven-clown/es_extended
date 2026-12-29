@@ -6,31 +6,21 @@
 </script>
 
 <header>
-  <span class="ic"><Icon name={icon} size={21} /></span>
+  <span class="r-disc"><Icon name={icon} size={21} /></span>
   <div class="names">
     <h1>{title}</h1>
     <p>{@render children?.()}</p>
   </div>
-  <button type="button" class="shut" onclick={() => close()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={14} /></button>
+  <button type="button" class="r-pill shut" onclick={() => close()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={14} /></button>
 </header>
 
 <style>
   header {
     display: flex;
     align-items: center;
-    gap: calc(12 * var(--u));
+    gap: calc(16 * var(--u));
     height: calc(44 * var(--u));
-  }
-  .ic {
-    flex-shrink: 0;
-    width: calc(44 * var(--u));
-    height: calc(44 * var(--u));
-    display: grid;
-    place-items: center;
-    border-radius: calc(12 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
-    color: var(--accent);
+    padding: 0 0 0 calc(5 * var(--u));
   }
   .names {
     flex: 1 1 0;
@@ -48,6 +38,7 @@
     font-size: calc(18 * var(--u));
     font-weight: 600;
     line-height: 1.45;
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
   }
   p {
     font-size: calc(12.5 * var(--u));
@@ -61,27 +52,14 @@
   }
   .shut {
     flex-shrink: 0;
-    height: calc(34 * var(--u));
-    display: flex;
-    align-items: center;
-    gap: calc(8 * var(--u));
-    padding: 0 calc(11 * var(--u)) 0 calc(6 * var(--u));
-    border: 0;
-    border-radius: 999px;
-    background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
-    color: var(--text-2);
+    padding: 0 calc(12 * var(--u)) 0 calc(6 * var(--u));
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease);
   }
-  .shut:hover {
-    background: var(--surface-3);
-    color: var(--text);
-  }
   kbd {
-    padding: calc(3 * var(--u)) calc(7 * var(--u));
+    padding: calc(3 * var(--u)) calc(9 * var(--u));
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.1);
     font-family: var(--font-head);
     font-size: calc(10 * var(--u));
     font-weight: 600;

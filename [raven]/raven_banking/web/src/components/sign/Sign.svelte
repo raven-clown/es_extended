@@ -26,7 +26,7 @@
   }
 </script>
 
-<div class="frame">
+<div class="frame r-win r-cap">
   <Head icon="qr" title={bank.title} {close}>{t("pay_here")}</Head>
   <div class="ways">
     <div class="way">
@@ -67,13 +67,13 @@
     gap: calc(12 * var(--u));
     height: calc(64 * var(--u));
     padding: 0 calc(12 * var(--u));
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(15 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .payee {
-    background: var(--accent-soft);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background: rgba(var(--accent-rgb), 0.18);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .node {
     position: absolute;
@@ -126,12 +126,12 @@
     gap: calc(4 * var(--u));
   }
   .turn button {
-    width: calc(28 * var(--u));
+    width: calc(30 * var(--u));
     height: calc(30 * var(--u));
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.06);
     color: var(--text-2);
     cursor: pointer;

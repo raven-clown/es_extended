@@ -10,12 +10,12 @@
 
 <aside style="{config.side === 'left' ? 'left' : 'right'}:calc(28 * var(--u));top:{config.top}%">
   {#if invite}
-    <div class="frame" in:rise out:dissolve={{ duration: 150 }}>
+    <div class="frame r-cap" in:rise out:dissolve={{ duration: 150 }}>
       <div class="card">
         <b>{fill(L.invite_title, { agency: invite.agency })}</b>
         <p>{invite.by ? fill(L.invite_by, { name: invite.by, rank: invite.rank }) : fill(L.invite_rank, { rank: invite.rank })}</p>
         <div><kbd>{invite.yes}</kbd><span>{L.accept}</span><kbd>{invite.no}</kbd><span>{L.decline}</span></div>
-        <i style="animation-duration:{invite.seconds}s"></i>
+        <span class="r-bar"><i style="animation-duration:{invite.seconds}s"></i></span>
       </div>
     </div>
   {/if}
@@ -25,19 +25,16 @@
   aside {
     position: absolute;
   }
+  /* The game shows through, it stands there while the player goes on */
   .frame {
+    position: relative;
     width: calc(460 * var(--u));
-    padding: calc(5 * var(--u));
-    border-radius: calc(13 * var(--u));
-    background: var(--frame);
-    box-shadow: inset 0 0 0 1px var(--frame-ring), 0 calc(18 * var(--u)) calc(44 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.7);
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   }
   .card {
-    position: relative;
-    overflow: hidden;
-    padding: calc(16 * var(--u)) calc(20 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(10, 12, 18, 0.82);
+    padding: calc(20 * var(--u)) calc(24 * var(--u));
   }
   b,
   p {
@@ -63,22 +60,21 @@
     margin-top: calc(14 * var(--u));
     font-size: calc(16 * var(--u));
   }
+  .r-bar {
+    display: block;
+    height: calc(7 * var(--u));
+    margin-top: calc(16 * var(--u));
+    background: rgba(255, 255, 255, 0.14);
+  }
   .card div span {
     margin-right: calc(18 * var(--u));
   }
   i {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(3 * var(--u));
-    background: var(--accent);
-    transform-origin: left;
     animation: drain linear both;
   }
   @keyframes drain {
     to {
-      transform: scaleX(0);
+      transform: translateX(-100%);
     }
   }
 </style>

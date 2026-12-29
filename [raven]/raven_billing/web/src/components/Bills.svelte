@@ -84,7 +84,7 @@
   }
 </script>
 
-<div class="frame">
+<div class="frame r-win r-cap">
   <Head icon="bill" title={t("bills")} {close}>{t("cash")} <b>{money(ui.cash)}</b>{t("bank")} <b>{money(ui.bank)}</b></Head>
 
   <section class="hero" class:clear={sum === 0}>
@@ -164,20 +164,23 @@
     gap: calc(16 * var(--u));
     height: calc(118 * var(--u));
     padding: 0 calc(22 * var(--u));
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(18 * var(--u));
     overflow: hidden;
-    background:
-      repeating-radial-gradient(circle at 104% 130%, rgba(255, 255, 255, 0.075) 0 calc(1 * var(--u)), transparent calc(1 * var(--u)) calc(13 * var(--u))),
-      linear-gradient(105deg, #123a5b 0%, #0f4f7d 52%, #0a7ab8 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.09);
+    background: 
+      repeating-radial-gradient(circle at 104% 130%, rgba(var(--accent-rgb), 0.24) 0 calc(1 * var(--u)), transparent calc(1 * var(--u)) calc(13 * var(--u))),
+      linear-gradient(105deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.5)),
+      #080b12;
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), inset 0 0 calc(26 * var(--u)) rgba(var(--accent-rgb), 0.3);
   }
   .hero::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, #1a2233, #202a3c);
+    background: linear-gradient(180deg, #161b27, #0a0d15);
     opacity: 0;
     transition: opacity var(--dur) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
+    border-radius: inherit;
   }
   .hero.clear::after {
     opacity: 1;
@@ -222,26 +225,12 @@
   .hero .act {
     height: calc(46 * var(--u));
     padding: 0 calc(26 * var(--u));
-    background-color: #fff;
-    box-shadow: none;
-    color: #0b3a5a;
     font-size: calc(14.5 * var(--u));
-  }
-  .hero .act:hover:not(:disabled) {
-    background-color: #dcefff;
-  }
-  .hero .act:disabled {
-    background-color: rgba(255, 255, 255, 0.6);
   }
   .hero .split,
   .hero .split:disabled {
     margin-right: calc(-6 * var(--u));
     padding: 0 calc(18 * var(--u));
-    background-color: rgba(255, 255, 255, 0.14);
-    color: #fff;
-  }
-  .hero .split:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.22);
   }
   .hero .act.away {
     opacity: 0;
@@ -295,8 +284,8 @@
     height: calc(28 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+    background: var(--surface-2);
     color: var(--text-2);
     font-family: var(--font-head);
     font-size: calc(12.5 * var(--u));
@@ -306,9 +295,9 @@
     transition:
       background-color var(--dur-fast) var(--ease),
       color var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
   }
   .old button:hover {
-    background-color: rgba(255, 255, 255, 0.13);
     color: var(--text);
   }
   .verdict {
@@ -364,8 +353,8 @@
     place-items: center;
     margin-bottom: calc(14 * var(--u));
     border-radius: 50%;
-    background: rgba(62, 207, 142, 0.13);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(62, 207, 142, 0.35);
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--ok-rgb), 0.75), 0 0 calc(15 * var(--u)) rgba(var(--ok-rgb), 0.3);
     color: var(--ok);
   }
   .none b {

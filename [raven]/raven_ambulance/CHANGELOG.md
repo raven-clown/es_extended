@@ -2,6 +2,13 @@
 
 All notable changes to raven_ambulance. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-29
+
+### Changed
+- A deeper look for the dispatch, the fees, the blacklist and the panels of a player who is down: two edges and light from the corners, round buttons, lit cards, bars in one plain color with round ends
+- What stands on the screen while you play lets the game show through
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working
+
 ## [1.2.2] - 2026-12-27
 
 ### Changed

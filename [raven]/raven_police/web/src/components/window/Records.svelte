@@ -167,10 +167,11 @@
     place-items: center;
     width: calc(44 * var(--u));
     height: calc(44 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: linear-gradient(180deg, #2f3a52, #222a3c);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
     font: 600 calc(16 * var(--u)) / 1 var(--font-head);
-    color: #cfd6e4;
+    color: var(--text);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.75), 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.22);
   }
   .name {
     flex: 1;

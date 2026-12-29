@@ -104,21 +104,21 @@
     gap: calc(11 * var(--u));
     height: calc(56 * var(--u));
     padding: 0 calc(12 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .ic {
     width: calc(32 * var(--u));
     height: calc(32 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.07);
     color: var(--text-2);
   }
   .into .ic {
-    background: rgba(62, 207, 142, 0.14);
+    background: rgba(var(--ok-rgb), 0.16);
     color: var(--ok);
   }
   .stat em {
@@ -209,7 +209,7 @@
     min-width: calc(146 * var(--u));
     display: grid;
     padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: var(--surface-2);
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong);
     transform: translateX(calc(12 * var(--u)));

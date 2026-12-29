@@ -99,7 +99,7 @@
 {#if config && view}
   <main class:hidden in:dissolve={{ duration: 400 }} out:dissolve={{ duration: 220 }}>
     {#key view.style}
-      <div class="dock" style:--w={width} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
+      <div class="dock r-cap" style:--w={width} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
         <div class="pane">
           <Look {view} {gone} {config} {near} {line} {team} {watched} {hidden} />
           <Buttons {list} keys={view.keys} {hold} />
@@ -131,15 +131,13 @@
     left: calc(50% - var(--w) / 2 * var(--u));
     bottom: calc(54 * var(--u));
     width: calc(var(--w) * var(--u));
-    padding: calc(6 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: var(--frame);
-    box-shadow: inset 0 0 0 1px var(--frame-ring), 0 calc(24 * var(--u)) calc(60 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.7);
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(calc(360 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), radial-gradient(calc(360 * var(--u)) calc(150 * var(--u)) at 100% 100%, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(4 * var(--u)) var(--frame-ring);
   }
 
   .pane {
-    border-radius: calc(11 * var(--u));
+    border-radius: calc(20 * var(--u));
     overflow: hidden;
-    background: var(--glass-panel);
   }
 </style>

@@ -84,10 +84,10 @@
     left: 0;
     min-width: 100%;
     max-width: calc(360 * var(--u));
-    padding: calc(5 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-2);
-    box-shadow: 0 0 0 1px var(--line-strong), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+    padding: calc(6 * var(--u));
+    border-radius: calc(16 * var(--u));
+    background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
   .list.up {
     top: auto;
@@ -110,7 +110,7 @@
     height: calc(38 * var(--u));
     padding: 0 calc(12 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(11 * var(--u));
     background: none;
     color: var(--text-2);
     font: 500 calc(14.5 * var(--u)) / 1 var(--font-body);
@@ -124,7 +124,7 @@
     color: var(--text);
   }
   .rows button[aria-selected="true"] {
-    background: var(--accent-soft);
+    background: rgba(var(--accent-rgb), 0.24);
     color: var(--text);
   }
   .rows span {

@@ -78,7 +78,7 @@
 {#if shown}
   <div class="layer">
     <button type="button" class="scrim" class:on={phase === "is-open"} tabindex="-1" aria-label={L.back} onclick={onclose}></button>
-    <form class="t-modal {phase}" role="dialog" onsubmit={go}>
+    <form class="r-win r-cap t-modal {phase}" role="dialog" onsubmit={go}>
       <b>{words.title}</b>
       <p>{words.text}</p>
       {#if kick}<input class="field" type="text" maxlength={config.most} placeholder={L.reason} bind:value={reason} bind:this={field} />{/if}
@@ -116,10 +116,7 @@
   form {
     position: relative;
     width: calc(480 * var(--u));
-    padding: calc(24 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--frame-ring), var(--shadow-panel);
+    padding: calc(26 * var(--u)) calc(24 * var(--u)) calc(24 * var(--u));
   }
   b {
     display: block;
@@ -127,6 +124,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font: 600 calc(21 * var(--u)) / 1.5 var(--font-head);
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
   }
   p {
     margin: calc(4 * var(--u)) 0 calc(18 * var(--u));

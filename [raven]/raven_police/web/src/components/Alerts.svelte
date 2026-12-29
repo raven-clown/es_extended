@@ -24,7 +24,7 @@
       {#if entry.n <= 9}
         <div class="keys" class:gone={entry.name} class:holding><kbd>{config.hold}</kbd><kbd>{entry.n}</kbd></div>
       {/if}
-      <i class="line" class:gone={entry.name} style="animation-duration:{entry.ms}ms"></i>
+      <span class="r-bar line" class:gone={entry.name}><i style="animation-duration:{entry.ms}ms"></i></span>
     </div>
   {/each}
 </aside>
@@ -43,9 +43,9 @@
     display: flex;
     align-items: center;
     gap: calc(16 * var(--u));
-    height: calc(80 * var(--u));
+    height: calc(86 * var(--u));
     margin-bottom: calc(10 * var(--u));
-    padding: 0 calc(18 * var(--u));
+    padding: 0 calc(18 * var(--u)) calc(8 * var(--u));
     overflow: hidden;
   }
   .text {
@@ -97,18 +97,19 @@
   }
   .line {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(3 * var(--u));
-    background: var(--accent);
-    transform-origin: left;
+    left: calc(18 * var(--u));
+    right: calc(18 * var(--u));
+    bottom: calc(8 * var(--u));
+    height: calc(5 * var(--u));
+    background: rgba(255, 255, 255, 0.14);
     transition: opacity var(--dur) var(--ease);
+  }
+  .line i {
     animation: drain linear both;
   }
   @keyframes drain {
     to {
-      transform: scaleX(0);
+      transform: translateX(-100%);
     }
   }
 </style>

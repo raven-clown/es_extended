@@ -1,5 +1,5 @@
 <script>
-  let { items = [], value, onchange, bare = false } = $props();
+  let { items = [], value, onchange } = $props();
 
   let bar;
   let pill;
@@ -34,7 +34,7 @@
   });
 </script>
 
-<div class="t-tabs" class:bare role="tablist" bind:this={bar}>
+<div class="t-tabs r-tabs" role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as item (item.name)}
     <button type="button" class="t-tab" role="tab" aria-selected={value === item.name ? "true" : "false"} onclick={() => value !== item.name && onchange(item.name)}>{item.label}</button>

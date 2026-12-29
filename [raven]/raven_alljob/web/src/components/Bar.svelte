@@ -3,33 +3,22 @@
   let ratio = $derived(max > 0 ? Math.max(0, Math.min(1, value / max)) : 1);
 </script>
 
-<div class="bar" data-tone={tone}>
-  <span class="fill" style:transform={`scaleX(${ratio})`}></span>
+<div class="r-bar" data-tone={tone}>
+  <i style:transform={`translateX(${ratio * 100 - 100}%)`}></i>
 </div>
 
 <style>
-  .bar {
-    width: 100%;
-    height: calc(4 * var(--u));
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    overflow: hidden;
+  .r-bar {
+    height: calc(7 * var(--u));
+    background: rgba(255, 255, 255, 0.12);
   }
-  .fill {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transform-origin: left center;
-    transition:
-      transform var(--subtle-dur, 455ms) var(--ease),
-      background-color var(--dur) var(--ease);
+  i {
+    transition: transform var(--subtle-dur, 455ms) var(--ease), background-color var(--dur) var(--ease);
   }
-  .bar[data-tone="ok"] .fill {
-    background: var(--ok);
+  [data-tone="ok"] {
+    --fill: var(--ok);
   }
-  .bar[data-tone="warn"] .fill {
-    background: var(--warn);
+  [data-tone="warn"] {
+    --fill: var(--warn);
   }
 </style>

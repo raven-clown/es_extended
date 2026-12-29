@@ -311,7 +311,7 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: calc(840 * var(--u));
-    background: linear-gradient(90deg, #0f131c calc(100% - 78 * var(--u)), rgba(15, 19, 28, 0));
+    background: linear-gradient(90deg, #080b12 calc(100% - 78 * var(--u)), rgba(8, 11, 18, 0));
     pointer-events: none;
   }
   .legend {
@@ -338,11 +338,5 @@
     top: calc(18 * var(--u));
     display: grid;
     gap: calc(6 * var(--u));
-  }
-  .tools .act {
-    background: #232a3a;
-  }
-  .tools .act:hover {
-    background-color: #2d3548;
   }
 </style>

@@ -151,7 +151,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 50%;
     background: transparent;
     color: var(--text-2);
     cursor: pointer;
@@ -236,8 +236,8 @@
   }
   blockquote {
     margin: 0;
-    padding: calc(11 * var(--u)) calc(14 * var(--u));
-    border-radius: calc(4 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u));
+    padding: calc(12 * var(--u)) calc(17 * var(--u));
+    border-radius: calc(5 * var(--u)) calc(15 * var(--u)) calc(15 * var(--u));
     background: var(--accent-soft);
     font-size: calc(14 * var(--u));
     line-height: 1.55;

@@ -40,7 +40,7 @@
     height: calc(30 * var(--u));
     padding: 0 calc(12 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.05);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
     font-family: var(--font-head);
@@ -57,14 +57,14 @@
     background-color: rgba(255, 255, 255, 0.09);
   }
   .sets button.on {
-    background-color: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background-color: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     color: var(--text);
   }
   .rights {
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(15 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     padding: calc(4 * var(--u));
   }
   .rights button {
@@ -76,7 +76,7 @@
     gap: calc(10 * var(--u));
     padding: 0 calc(9 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(11 * var(--u));
     background: transparent;
     font-size: calc(13 * var(--u));
     color: var(--muted);

@@ -43,7 +43,7 @@
     width: calc(32 * var(--u));
     height: calc(32 * var(--u));
     border: 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 50%;
     background: none;
     color: var(--text-2);
     cursor: pointer;

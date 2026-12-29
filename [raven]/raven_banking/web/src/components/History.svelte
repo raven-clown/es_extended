@@ -88,7 +88,7 @@
     gap: calc(11 * var(--u));
     height: calc(52 * var(--u));
     padding: 0 calc(8 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     transition: background-color var(--dur-fast) var(--ease);
   }
   button.row {
@@ -102,12 +102,12 @@
     height: calc(34 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.06);
     color: var(--text-2);
   }
   .into .ic {
-    background: rgba(62, 207, 142, 0.13);
+    background: rgba(var(--ok-rgb), 0.16);
     color: var(--ok);
   }
   b,
@@ -161,7 +161,7 @@
   }
   .ghost .ic {
     height: calc(34 * var(--u));
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
   }
   .ghost .short {
     width: calc(64 * var(--u));

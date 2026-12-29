@@ -37,7 +37,7 @@
     <div class="fight" class:good={bill.fight === "lowered"} in:unfold out:fold><p><Icon name="scales" size={16} /><span>{t(`fight_${bill.fight}`)}{#if bill.verdict}<em>{bill.verdict}</em>{/if}</span></p></div>
   {/if}
   {#if bill.paid > 0}
-    <div class="bar"><i style="transform:scaleX({Math.min(1, bill.paid / bill.amount)})"></i></div>
+    <div class="r-bar"><i style="transform:translateX({Math.min(1, bill.paid / bill.amount) * 100 - 100}%)"></i></div>
   {/if}
   <div class="foot">
     <div class="facts">
@@ -69,7 +69,7 @@
   }
   article::before {
     inset: calc(3 * var(--u)) calc(-12 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--accent-soft);
     opacity: 0;
   }
@@ -158,20 +158,10 @@
     color: var(--text-2);
     overflow-wrap: anywhere;
   }
-  .bar {
-    height: calc(5 * var(--u));
+  .r-bar {
+    height: calc(8 * var(--u));
     margin-top: calc(12 * var(--u));
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.09);
-    overflow: hidden;
-  }
-  .bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transform-origin: 0 50%;
-    transition: transform var(--dur) var(--ease);
+    background: rgba(255, 255, 255, 0.12);
   }
   .foot {
     display: flex;

@@ -43,7 +43,7 @@
               {#if open}
                 {#if entry.left !== null}
                   <div class="clock"><small>{L.up_in}</small><b><SubtleNumber value={entry.left} format={clock} even /></b></div>
-                  <div class="bar"><i style="transform:scaleX({1 - entry.part})"></i></div>
+                  <div class="r-bar"><i style="transform:translateX({-entry.part * 100}%)"></i></div>
                 {/if}
                 <dl>
                   {#if entry.crew.length}<dt>{L.distance}</dt><dd>{far(entry.meters, L)}</dd>{/if}
@@ -106,8 +106,9 @@
     --tone: rgba(var(--accent-rgb), 0.15);
     position: relative;
     margin-bottom: calc(8 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(24, 30, 43, 0.93);
+    border-radius: calc(14 * var(--u));
+    background: linear-gradient(180deg, rgba(30, 36, 50, 0.94), rgba(12, 15, 23, 0.94));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   article.has {
     --tone: rgba(var(--ok-rgb), 0.12);
@@ -117,7 +118,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), inset 0 0 calc(26 * var(--u)) rgba(var(--accent-rgb), 0.28);
     opacity: 0;
     pointer-events: none;
     transition: opacity 250ms var(--ease);
@@ -207,19 +208,12 @@
     font: 600 calc(26 * var(--u)) / 1.2 var(--font-head);
     color: var(--text);
   }
-  .bar {
-    height: calc(6 * var(--u));
+  .r-bar {
+    height: calc(8 * var(--u));
     margin: calc(6 * var(--u)) 0 calc(8 * var(--u));
-    overflow: hidden;
-    border-radius: calc(3 * var(--u));
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.12);
   }
-  .bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transform-origin: left;
+  .r-bar i {
     transition: transform 1000ms linear;
   }
   dl {

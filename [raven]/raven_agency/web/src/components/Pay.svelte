@@ -263,14 +263,14 @@
   }
   .line {
     cursor: pointer;
-    border-radius: 0;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
   }
   .line:hover {
-    background-color: rgba(255, 255, 255, 0.045);
+    background-color: rgba(255, 255, 255, 0.075);
   }
   .line.picked {
-    background: var(--chosen);
+    background-color: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .line .cut {
     color: var(--muted);

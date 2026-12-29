@@ -28,7 +28,7 @@
     <p>{text || config.locale.in_jail}</p>
   </div>
   <strong><SubtleNumber value={left} format={clock} even /></strong>
-  <i style="transform:scaleX({Math.min(1, left / Math.max(1, jail.total))})"></i>
+  <span class="r-bar"><i style="transform:translateX({(Math.min(1, left / Math.max(1, jail.total)) - 1) * 100}%)"></i></span>
 </div>
 
 <style>
@@ -38,8 +38,8 @@
     align-items: center;
     gap: calc(16 * var(--u));
     width: calc(330 * var(--u));
-    height: calc(76 * var(--u));
-    padding: 0 calc(20 * var(--u));
+    height: calc(82 * var(--u));
+    padding: 0 calc(22 * var(--u)) calc(8 * var(--u));
     overflow: hidden;
     transition: opacity 150ms var(--ease);
   }
@@ -70,14 +70,15 @@
     flex: none;
     font: 600 calc(33 * var(--u)) / 1 var(--font-head);
   }
-  i {
+  .r-bar {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(3 * var(--u));
-    background: var(--accent);
-    transform-origin: left;
+    left: calc(22 * var(--u));
+    right: calc(22 * var(--u));
+    bottom: calc(9 * var(--u));
+    height: calc(6 * var(--u));
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .r-bar i {
     transition: transform 1s linear;
   }
 </style>

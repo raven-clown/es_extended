@@ -67,11 +67,11 @@
     touch-action: none;
   }
   .hold:not(:disabled) {
-    background: rgba(var(--accent-rgb), 0.2);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background: linear-gradient(180deg, #0d1018, #171b26);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .hold:hover:not(:disabled) {
-    background-color: rgba(var(--accent-rgb), 0.28);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 calc(18 * var(--u)) rgba(var(--accent-rgb), 0.4);
   }
   .fill {
     position: absolute;

@@ -2,6 +2,13 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-29
+
+### Changed
+- A deeper look for the branch, the ATM, the sign and the staff page: a window with two edges and light from its corners, round buttons, keys and tabs
+- An account card glows at its rim in the color its owner picked, and the bar of a savings goal is one plain color
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working
+
 ## [1.7.4] - 2026-12-27
 
 ### Changed

@@ -114,7 +114,7 @@
     height: calc(34 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
     opacity: 0;

@@ -224,8 +224,8 @@
   }
   blockquote {
     margin: calc(8 * var(--u)) 0 0;
-    padding: calc(9 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(4 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u));
+    padding: calc(10 * var(--u)) calc(16 * var(--u));
+    border-radius: calc(5 * var(--u)) calc(15 * var(--u)) calc(15 * var(--u));
     background: var(--accent-soft);
     font-size: calc(13 * var(--u));
     line-height: 1.55;
@@ -248,9 +248,9 @@
     right: 0;
     top: 0;
     height: calc(40 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    border-radius: 999px;
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     transition: transform var(--dur) var(--ease);
   }
   .senders button {
@@ -261,9 +261,9 @@
     justify-content: space-between;
     gap: calc(10 * var(--u));
     height: calc(40 * var(--u));
-    padding: 0 calc(12 * var(--u));
+    padding: 0 calc(16 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: transparent;
     color: var(--text-2);
     font-family: var(--font-body);

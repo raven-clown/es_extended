@@ -83,7 +83,7 @@
     margin-bottom: calc(6 * var(--u));
     padding: 0 calc(4 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: none;
     color: var(--text);
     font: 600 calc(15 * var(--u)) / 1.6 var(--font-head);
@@ -143,14 +143,15 @@
     height: calc(56 * var(--u));
     margin-bottom: calc(5 * var(--u));
     padding: 0 calc(14 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: rgba(24, 30, 43, 0.93);
+    border-radius: calc(14 * var(--u));
+    background: linear-gradient(180deg, rgba(30, 36, 50, 0.94), rgba(12, 15, 23, 0.94));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .one.me.queue {
     box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
   }
   .one.out {
-    background: rgba(24, 30, 43, 0.6);
+    background: rgba(12, 15, 23, 0.66);
     color: var(--text-2);
   }
   .sign {

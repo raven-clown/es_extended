@@ -102,7 +102,7 @@
             <span class="cut">{placed(row.place, config.prisons)}</span>
             <span class="time" class:away={!row.id && !config.jail.run}>
               <span><b><SubtleNumber value={Math.ceil(time / 60)} format={(n) => fill(L.minutes, { n })} /></b><small>{fill(L.out_of, { n: Math.ceil(row.total / 60) })}</small></span>
-              <i><i style="transform:scaleX({Math.min(1, time / Math.max(1, row.total))})"></i></i>
+              <i class="r-bar"><i style="transform:translateX({(Math.min(1, time / Math.max(1, row.total)) - 1) * 100}%)"></i></i>
             </span>
             <span class="cut">{row.by ?? ""}</span>
             <span class="cut">{when(row.since, desk.now, L)}</span>
@@ -164,7 +164,7 @@
     grid-template-columns: 1.35fr 1.5fr calc(152 * var(--u)) 1.4fr 1fr 0.9fr calc(206 * var(--u));
     align-items: center;
     column-gap: calc(24 * var(--u));
-    height: calc(78 * var(--u));
+    height: calc(74 * var(--u));
     padding: 0 calc(18 * var(--u));
     font-size: calc(15.5 * var(--u));
     line-height: 1.5;
@@ -187,7 +187,9 @@
     overflow-y: auto;
   }
   article {
-    box-shadow: inset 0 1px 0 var(--line-strong);
+    background: rgba(255, 255, 255, 0.035);
+    border-radius: calc(14 * var(--u));
+    margin-bottom: calc(5 * var(--u));
   }
   article b {
     display: block;
@@ -209,19 +211,13 @@
   .time > i {
     display: block;
     height: calc(6 * var(--u));
-    overflow: hidden;
-    border-radius: calc(3 * var(--u));
     background: rgba(255, 255, 255, 0.11);
   }
   .time i i {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transform-origin: left;
     transition: transform 1s linear;
   }
   .away i i {
-    background: #6d7390;
+    --fill: #6d7390;
   }
   .acts {
     display: flex;
@@ -233,8 +229,9 @@
     padding: 0 calc(13 * var(--u));
   }
   .acts .on {
-    background: var(--accent-soft);
-    color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.24);
+    color: var(--text);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .t-acc-panel-inner {
     min-width: 0;

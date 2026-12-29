@@ -390,10 +390,4 @@
     display: grid;
     gap: calc(6 * var(--u));
   }
-  .tools .act {
-    background: #232a3a;
-  }
-  .tools .act:hover {
-    background-color: #2d3548;
-  }
 </style>

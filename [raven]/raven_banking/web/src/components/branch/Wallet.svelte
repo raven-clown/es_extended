@@ -61,7 +61,7 @@
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(16 * var(--u));
   }
   .list:global([data-more="true"]) {
     -webkit-mask-image: linear-gradient(#000 calc(100% - 40 * var(--u)), transparent);
@@ -75,14 +75,14 @@
     left: 0;
     right: 0;
     top: 0;
-    border-radius: calc(12 * var(--u));
-    clip-path: inset(0 0 0 0 round calc(12 * var(--u)));
+    border-radius: calc(16 * var(--u));
+    clip-path: inset(0 0 0 0 round calc(16 * var(--u)));
     transition:
       transform var(--dur) var(--ease),
       clip-path var(--dur) var(--ease);
   }
   .spot.folded {
-    clip-path: inset(0 0 calc(120 * var(--u)) 0 round calc(12 * var(--u)));
+    clip-path: inset(0 0 calc(120 * var(--u)) 0 round calc(16 * var(--u)));
   }
   .pick {
     position: absolute;
@@ -116,8 +116,8 @@
     color: var(--muted);
   }
   .act.on {
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
-    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
+    background: rgba(var(--accent-rgb), 0.24);
   }
   @media (prefers-reduced-motion: reduce) {
     .spot {

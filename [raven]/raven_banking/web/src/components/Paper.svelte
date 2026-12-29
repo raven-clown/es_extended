@@ -49,8 +49,8 @@
     align-content: start;
     justify-items: center;
     padding: calc(24 * var(--u)) calc(20 * var(--u)) calc(28 * var(--u));
-    border-radius: calc(14 * var(--u)) calc(14 * var(--u)) 0 0;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0) 40%), #171d2a;
+    border-radius: calc(20 * var(--u)) calc(20 * var(--u)) 0 0;
+    background: radial-gradient(calc(300 * var(--u)) calc(170 * var(--u)) at 50% 0, var(--wash), transparent 72%), linear-gradient(180deg, #1a202d, #10141d);
     box-shadow: inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.16);
     -webkit-mask: radial-gradient(circle at 50% 100%, transparent calc(var(--cut) * 0.62), #000 calc(var(--cut) * 0.66)) 0 0 / calc(var(--cut) * 2) 100%;
     mask: radial-gradient(circle at 50% 100%, transparent calc(var(--cut) * 0.62), #000 calc(var(--cut) * 0.66)) 0 0 / calc(var(--cut) * 2) 100%;
@@ -61,13 +61,12 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
-    color: var(--accent);
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 calc(15 * var(--u)) rgba(var(--accent-rgb), 0.36);
+    color: var(--lit);
   }
   .ok.into {
-    background: rgba(62, 207, 142, 0.13);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(62, 207, 142, 0.35);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--ok-rgb), 0.8), 0 0 calc(15 * var(--u)) rgba(var(--ok-rgb), 0.34);
     color: var(--ok);
   }
   h2 {

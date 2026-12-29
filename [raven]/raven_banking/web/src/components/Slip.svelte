@@ -122,17 +122,17 @@
   .low .act {
     flex: 1 1 0;
     height: calc(44 * var(--u));
-    background: #1d2433;
+    background: linear-gradient(180deg, #0d1018, #171b26);
   }
   .low .act:hover {
-    background: #273043;
+    background: linear-gradient(180deg, #151a26, #222838);
   }
   .turn {
     display: flex;
     align-items: center;
     height: calc(44 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: #1d2433;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #0d1018, #171b26);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
     font-family: var(--font-head);
     font-size: calc(13 * var(--u));
@@ -149,7 +149,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 50%;
     background: transparent;
     color: var(--text);
     cursor: pointer;

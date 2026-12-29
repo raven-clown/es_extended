@@ -162,9 +162,9 @@
     position: absolute;
     inset: calc(1 * var(--u)) calc(2 * var(--u)) auto;
     height: calc(42 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: linear-gradient(180deg, #2a3245, #1e2534);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #232a3a, #141925);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.5);
     overflow: hidden;
     transition: transform var(--dur) var(--ease);
   }
@@ -172,7 +172,9 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(75% 130% at 50% 135%, rgba(var(--accent-rgb), 0.34), rgba(var(--accent-rgb), 0) 72%);
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0.5));
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     opacity: 0;
     transition: opacity var(--dur) var(--ease);
   }
@@ -189,7 +191,7 @@
     height: calc(44 * var(--u));
     padding: 0 calc(18 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
     font: 400 calc(16 * var(--u)) / 1.6 var(--font-body);
@@ -222,7 +224,7 @@
   }
   em.wish {
     font: 600 calc(16 * var(--u)) / 1.6 var(--font-head);
-    color: var(--accent-text);
+    color: var(--lit);
   }
   dl {
     flex: none;

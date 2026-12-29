@@ -101,7 +101,7 @@
     opacity: 0.4;
   }
   .bars i {
-    border-radius: calc(2 * var(--u));
+    border-radius: calc(3 * var(--u));
     transition: transform var(--dur) var(--ease);
   }
   .up {

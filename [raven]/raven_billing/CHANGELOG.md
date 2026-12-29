@@ -2,6 +2,13 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-29
+
+### Changed
+- A deeper look for the bills, the pad, the office and the staff page: a window with two edges and light from its corners, round buttons and tabs, bars in one plain color. The pad stays paper
+- The slip of a payment lets the game show through
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working
+
 ## [1.2.4] - 2026-12-27
 
 ### Changed
