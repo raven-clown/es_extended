@@ -61,6 +61,12 @@ Config.Locale = {
     --@ Texts of the popups
     ui = {
         close = "Close",
+
+        --@ A second name next to a title, for a server with two languages. Nothing shows for the ones that are empty
+        second = { shop = "", gangshop = "", welfare = "", rewards = "", cart = "", store = "" },
+        things = "%s things",
+        thing = "%s thing",
+
         cash = "Cash",
         bank = "Bank",
 

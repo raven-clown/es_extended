@@ -31,7 +31,7 @@
 </script>
 
 <div class="scroll" use:sideways>
-  <div class="t-tabs" role="tablist" aria-label={label} bind:this={bar}>
+  <div class="t-tabs r-tabs" role="tablist" aria-label={label} bind:this={bar}>
     <span class="t-tabs-pill" class:still style="transform:translateX({mark.x}px);width:{mark.w}px"></span>
     {#each items as item (item.name)}
       <button type="button" class="t-tab" role="tab" aria-selected={value === item.name} onclick={(e) => pick(item.name, e.currentTarget)}>
@@ -45,35 +45,14 @@
   .scroll {
     min-width: 0;
     overflow-x: auto;
-    border-radius: 999px;
-  }
-  .t-tabs {
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
-  }
-  .t-tab {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: calc(7 * var(--u));
-    font-family: var(--font-head);
-    font-size: calc(13.5 * var(--u));
-    font-weight: 600;
-    white-space: nowrap;
+    margin: 0 calc(-4 * var(--u));
   }
   .t-tab :global(svg) {
-    opacity: 0.75;
-    transition:
-      opacity var(--dur) var(--ease),
-      color var(--dur) var(--ease);
+    opacity: 0.7;
+    transition: opacity var(--dur) var(--ease);
   }
   .t-tab[aria-selected="true"] :global(svg) {
     opacity: 1;
-    color: var(--accent);
-  }
-  .t-tabs-pill {
-    box-shadow:
-      var(--hi),
-      inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   .still {
     transition: none;

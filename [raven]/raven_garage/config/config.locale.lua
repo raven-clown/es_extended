@@ -70,6 +70,9 @@ Config.Locale = {
     expiring_group = "This vehicle has an end date, it can only be lent",
 
     UI = {
+        --@ A second name next to the title, for a server with two languages. Nothing shows while it is empty
+        second = { garage = "", pound = "" },
+
         empty = "NO VEHICLES",
         plate = "PLATE",
         model = "MODEL",

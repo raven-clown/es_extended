@@ -91,6 +91,8 @@
   const readyParts = $derived(sc(t.ready).split("%d"));
   const readyWord = $derived(sc(String(t.ready).replace("%d", "").trim()));
   const groups = $derived(groupsOf(vehicles));
+  const other = $derived(t.second?.[kind] ?? "");
+  const headIcon = $derived(filter === "fav" ? "star-fill" : filter === "ready" ? "play" : filter.startsWith("group:") ? "group" : kind === "pound" ? "tow" : "garage");
   const tabs = $derived([
     { id: "all", label: sc(t.all), count: vehicles.length },
     ...(groups.length ? [{ id: "mine", label: sc(t.mine), count: vehicles.filter((v) => v.role !== "group").length }] : []),
@@ -355,92 +357,110 @@
 
 <svelte:window onkeydown={keydown} onclick={clickAway} oncontextmenu={(e) => e.preventDefault()} />
 
+<svg class="paint" aria-hidden="true">
+  <linearGradient id="car-body" x2="0.35" y2="1">
+    <stop offset="0" stop-color="#dfe8f7" stop-opacity="0.5" />
+    <stop offset="0.45" stop-color="#8b98b3" stop-opacity="0.34" />
+    <stop offset="1" stop-color="#2a3246" stop-opacity="0.72" />
+  </linearGradient>
+</svg>
+
 <div class="stage" class:shown class:live={phase !== ""}>
   <div class="scrim" class:on={phase === "is-open"}></div>
-  <div class="t-modal frame {phase}">
-    <header class="head">
-      <div class="head-icon"><Icon name={kind === "pound" ? "tow" : "garage"} /></div>
-      <div class="head-titles">
-        <div class="head-title">{title}</div>
-        <div class="head-counts">
-          <span>{countParts[0]}<SubtleNumber value={vehicles.length} />{countParts[1] ?? ""}</span>
-          <span class="sep"></span>
-          <span class="ready">{readyParts[0]}<SubtleNumber value={readyCount} />{readyParts[1] ?? ""}</span>
-        </div>
-      </div>
-      <div class="head-tools">
-        <Tabs items={tabs} value={filter} onchange={(id) => (filter = id)} />
-        <label class="search" class:has={query}>
-          <Icon name="search" />
-          <input bind:value={query} placeholder={t.search || "Search plate or name"} spellcheck="false" onkeydown={searchKey} />
-          <button class="search-clear" tabindex="-1" aria-label="Clear" onclick={() => (query = "")}><Icon name="x" /></button>
-        </label>
-        <button class="close-btn" onclick={() => close()} aria-label="Close"><kbd>ESC</kbd><Icon name="x" /></button>
-      </div>
-    </header>
-
-    <div class="t-skel body" class:is-revealed={revealed}>
-      <div class="t-skel-skeleton skel-grid" class:is-pulsing={skelPulse} aria-hidden="true">
-        {#each Array(8) as _, i (i)}
-          <div class="skel-card">
-            <div class="sk sk-media"></div>
-            <div class="sk-row"><div class="sk sk-title"></div><div class="sk sk-plate"></div></div>
-            <div class="sk sk-line w70"></div>
-            <div class="sk sk-block"></div>
-            <div class="sk sk-block short"></div>
-            <div class="sk-row"><div class="sk sk-line w40"></div><div class="sk sk-btn"></div></div>
+  <div class="t-modal whole {phase}">
+    <div class="top">
+      <h1 class="r-name"><span>{title}</span>{#if other}<span>{other}</span>{/if}</h1>
+      <button class="r-pill close-btn" onclick={() => close()} aria-label="Close"><kbd>ESC</kbd><Icon name="x" /></button>
+    </div>
+    <div class="r-win r-lit frame">
+      <header class="head">
+        <i class="r-disc" style="--size:42">
+          {#key headIcon}<span class="head-icon" in:fade={{ duration: 250 }} out:fade={{ duration: 150 }}><Icon name={headIcon} /></span>{/key}
+        </i>
+        <div class="r-head head-titles">
+          <h2 class="r-blue">{tabs.find((x) => x.id === filter)?.label ?? ""}</h2>
+          <div class="head-counts">
+            <span>{countParts[0]}<SubtleNumber value={vehicles.length} />{countParts[1] ?? ""}</span>
+            <span class="sep"></span>
+            <span class="ready">{readyParts[0]}<SubtleNumber value={readyCount} />{readyParts[1] ?? ""}</span>
           </div>
-        {/each}
-      </div>
-      <div class="t-skel-content scroller" class:hold={!revealed}>
-        <div class="grid">
-          {#each list as v (v.plate)}
-            <div class="cell" animate:shuffle in:tileIn out:tileOut>
-              <VehicleCard
-                {v}
-                {t}
-                {images}
-                actions={actionMap.get(v.plate) || []}
-                favorite={favorites.has(v.plate)}
-                onfavorite={toggleFavorite}
-                progress={progress?.plate === v.plate ? progress : pending === v.plate ? { action: "wait", value: 1 } : null}
-                renaming={renaming === v.plate}
-                {now}
-                warn={meta.warn || 86400}
-                {levels}
-                onmenu={openMenu}
-                onrun={run}
-                onrename={rename}
-                oncancelrename={() => (renaming = null)}
-                {onsettle}
-              />
+        </div>
+        <div class="head-tools">
+          <Tabs items={tabs} value={filter} onchange={(id) => (filter = id)} />
+          <label class="search r-pill" class:has={query}>
+            <input bind:value={query} placeholder={t.search || "Search plate or name"} spellcheck="false" onkeydown={searchKey} />
+            <button class="search-clear" tabindex="-1" aria-label="Clear" onclick={() => (query = "")}><Icon name="x" /></button>
+            <span class="r-knob"><Icon name="search" /></span>
+          </label>
+        </div>
+      </header>
+
+      <div class="t-skel r-well body" class:is-revealed={revealed}>
+        <div class="t-skel-skeleton skel-grid" class:is-pulsing={skelPulse} aria-hidden="true">
+          {#each Array(8) as _, i (i)}
+            <div class="skel-card r-card">
+              <div class="sk sk-title"></div>
+              <div class="sk sk-line"></div>
+              <div class="sk sk-media"></div>
+              <div class="sk sk-line w70"></div>
+              <div class="sk sk-rings"></div>
+              <div class="sk sk-tyres"></div>
+              <div class="sk sk-trunk"></div>
+              <div class="sk sk-btn"></div>
             </div>
           {/each}
         </div>
-        {#if list.length === 0}
-          <div class="empty" in:fade={{ duration: 250, delay: 150 }} out:fade={{ duration: 150 }}>
-            <div class="empty-tile"><Icon name={query ? "search" : filter === "fav" ? "star" : "car"} /></div>
-            <div class="empty-title">{query ? `No match for "${query.trim()}"` : sc(t.empty)}</div>
-            {#if query || filter !== "all"}
-              <button
-                class="btn ghost small"
-                onclick={() => {
-                  query = "";
-                  filter = "all";
-                }}>{sc(t.all)}</button
-              >
-            {/if}
+        <div class="t-skel-content scroller" class:hold={!revealed}>
+          <div class="grid">
+            {#each list as v (v.plate)}
+              <div class="cell" animate:shuffle in:tileIn out:tileOut>
+                <VehicleCard
+                  {v}
+                  {t}
+                  {images}
+                  actions={actionMap.get(v.plate) || []}
+                  favorite={favorites.has(v.plate)}
+                  onfavorite={toggleFavorite}
+                  progress={progress?.plate === v.plate ? progress : pending === v.plate ? { action: "wait", value: 1 } : null}
+                  renaming={renaming === v.plate}
+                  {now}
+                  warn={meta.warn || 86400}
+                  {levels}
+                  onmenu={openMenu}
+                  onrun={run}
+                  onrename={rename}
+                  oncancelrename={() => (renaming = null)}
+                  {onsettle}
+                />
+              </div>
+            {/each}
           </div>
-        {/if}
+          {#if list.length === 0}
+            <div class="empty" in:fade={{ duration: 250, delay: 150 }} out:fade={{ duration: 150 }}>
+              <i class="r-disc off" style="--size:62"><Icon name={query ? "search" : filter === "fav" ? "star" : "car"} /></i>
+              <div class="empty-title">{query ? `No match for "${query.trim()}"` : sc(t.empty)}</div>
+              {#if query || filter !== "all"}
+                <button
+                  class="r-pill"
+                  onclick={() => {
+                    query = "";
+                    filter = "all";
+                  }}>{sc(t.all)}</button
+                >
+              {/if}
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
   </div>
+  <i class="r-shards" class:on={phase === "is-open"}></i>
 </div>
 
 {#if menu}
   {#key menuKey}
   <div
-    class="t-dropdown menu {menuPhase}"
+    class="t-dropdown r-win menu {menuPhase}"
     data-origin={menuPos.origin}
     bind:this={menuEl}
     style:left="{menuPos.left}px"
@@ -448,11 +468,11 @@
   >
     <div class="menu-head">
       <span class="menu-name">{menu.v.name || menu.v.label}</span>
-      <span class="plate-tag small">{menu.v.plate}</span>
+      <span class="plate-tag">{menu.v.plate}</span>
     </div>
     {#each menu.actions as a (a.id + (a.value ?? ""))}
       <button class="menu-item" onclick={() => run(menu.v, a)}>
-        <span class="mi-icon"><Icon name={ACTION_ICON[a.id] || "arrow"} /></span>
+        <span class="r-disc off mi-icon" style="--size:26"><Icon name={ACTION_ICON[a.id] || "arrow"} /></span>
         <span class="mi-label">{actionLabel(a, t)}</span>
         {#if showPrice(a)}<small class:free={!(a.price > 0)}>{actionPrice(a, t)}</small>{/if}
       </button>

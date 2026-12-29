@@ -98,8 +98,8 @@
   }
 </script>
 
-<div class="stepper">
-  <button type="button" class="step-btn" class:limit={value <= min} aria-label="Decrease" onclick={(e) => bump(-1, e)}>
+<div class="stepper r-pill">
+  <button type="button" class="r-knob" class:limit={value <= min} aria-label="Decrease" onclick={(e) => bump(-1, e)}>
     <Icon name="minus" />
   </button>
   <div class="step-value">
@@ -109,7 +109,7 @@
       <button type="button" class="step-read" onclick={edit}><span class="t-digit-group" bind:this={group}></span></button>
     {/if}
   </div>
-  <button type="button" class="step-btn" class:limit={value >= max} aria-label="Increase" onclick={(e) => bump(1, e)}>
+  <button type="button" class="r-knob" class:limit={value >= max} aria-label="Increase" onclick={(e) => bump(1, e)}>
     <Icon name="plus" />
   </button>
 </div>

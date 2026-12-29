@@ -2,6 +2,18 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.6.0] - 2026-12-29
+
+Works with the config, the pictures and the colors you have. Copy `second` from `config.locale.lua` when you want the second name.
+
+### Added
+- `UI.second` in `config.locale.lua`: a second name next to the title of the garage and of the impound lot, for a server with two languages. Empty by default
+- `success` and `warning` of `Config.Look.colors` reach the glow and the tint of everything in these colors as well
+
+### Changed
+- New look: the title stands above the window, the window has two edges and light from its corners, the name of a vehicle hangs from the top of its card, the vehicle stands on a lit floor, and the menu, the rental window and the rental offer follow. Everything the page could do is still there
+- A strip for a rental, a gang or an end date no longer covers the vehicle
+
 ## [3.5.1] - 2026-12-27
 
 ### Changed

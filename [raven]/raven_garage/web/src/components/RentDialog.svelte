@@ -45,7 +45,7 @@
 <Modal {open} kind="rent" onscrim={oncancel}>
   {#if v}
     <div class="dlg-head">
-      <div class="dlg-icon"><Icon name="key" /></div>
+      <i class="r-disc"><Icon name="key" /></i>
       <div class="dlg-titles">
         <div class="dlg-title">{sc(t.rent_title).replace("%s", v.name || v.label)}</div>
         <div class="dlg-sub"><span class="plate-tag">{v.plate}</span></div>
@@ -63,6 +63,7 @@
       <span>{sc(t.rent_price)}</span>
       <Stepper bind:value={price} min={1} max={maxPrice} step={1000} big={10000} prefix="$" onkey={stepKey} />
     </div>
+    <div class="r-tear"></div>
     <div class="dlg-rows">
       <div>
         <span>{sc(t.rent_fee)}</span>
@@ -71,8 +72,8 @@
       <div><span>{sc(t.rent_get)}</span><b class="gain">$<SubtleNumber value={price} /></b></div>
     </div>
     <div class="dlg-actions">
-      <button class="btn ghost" onclick={oncancel}>{sc(t.cancel)}</button>
-      <button class="btn primary" class:off={!valid} onclick={submit}>{sc(t.rent_send)}</button>
+      <button class="r-pill" onclick={oncancel}>{sc(t.cancel)}</button>
+      <button class="r-go" class:off={!valid} onclick={submit}>{sc(t.rent_send)}</button>
     </div>
   {/if}
 </Modal>

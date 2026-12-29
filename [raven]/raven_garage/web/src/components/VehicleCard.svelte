@@ -45,6 +45,9 @@
     { key: "engine", icon: "engine", value: v.engine },
     { key: "body", icon: "body", value: v.body },
   ]);
+  const status = $derived(
+    { stored: "--ok-rgb", impounded: "--warn-rgb", expires: "--warn-rgb", elsewhere: "--accent-rgb", rented: "--accent-rgb", expired: "--red-rgb" }[chip.kind]
+  );
   const ringOffset = $derived(progress ? 100 - Math.max(0, Math.min(1, progress.value)) * 100 : 100);
 
   $effect(() => {
@@ -72,10 +75,11 @@
 </script>
 
 <article
-  class="card"
+  class="card r-card"
   class:idle={!ready}
   class:shell={v.shell}
-  class:busy={progress}
+  class:bad={v.shell}
+  class:on={progress || renaming}
   oncontextmenu={(e) => {
     e.preventDefault();
     if (ready && !progress) onmenu({ x: e.clientX, y: e.clientY }, v);
@@ -85,11 +89,14 @@
     if (primary && !progress) onrun(v, primary);
   }}
 >
-  <div class="card-media">
+  <div class="r-hang"><span class="card-title">{v.name || v.label}</span></div>
+  <div class="card-id"><span class="plate">{v.plate}</span><span class="card-sub">{v.name ? v.label : v.display || v.label}</span></div>
+  <div class="card-media" class:less={badge}>
+    <i class="r-floor"></i>
     <CarImage {sources} {kind} onsettle={() => onsettle?.(v.plate)} />
-    <span class="chip {chip.kind}"><span class="chip-dot"></span>{chip.text}</span>
+    <span class="chip" style={status ? `--c:var(${status})` : ""}><span class="chip-dot"></span>{chip.text}</span>
     <button
-      class="star t-icon-swap"
+      class="star r-bite t-icon-swap"
       class:on={favorite}
       data-state={favorite ? "b" : "a"}
       aria-label="Favorite"
@@ -113,31 +120,22 @@
     {/if}
   </div>
 
-  <div class="card-id">
-    <div class="card-names">
-      <div class="card-title">{v.name || v.label}</div>
-      <div class="card-sub">{v.name ? v.label : v.display || v.label}</div>
-    </div>
-    <span class="plate-tag">{v.plate}</span>
-  </div>
+  <div class="where" class:refused><Icon name={refused ? "lock" : "pin"} /><span>{refused || garageText(v, t)}</span></div>
 
-  <div class="well meters">
+  <div class="meters">
     {#each bars as b (b.key)}
-      <div class="meter">
-        <span class="m-icon"><Icon name={b.icon} /></span>
+      <div class="meter {level(b.value)}">
+        <Icon name={b.icon} />
         <span class="m-name">{sc(t[b.key])}</span>
-        <div class="bar"><div class="fill {level(b.value)}" style:transform="scaleX({Math.max(0, Math.min(100, b.value)) / 100})"></div></div>
-        <span class="m-value">{b.value}%</span>
+        <div class="r-bar"><i style:transform="translateX({Math.max(0, Math.min(100, b.value)) - 100}%)"></i></div>
+        <b>{b.value}%</b>
       </div>
     {/each}
   </div>
 
   {#if tyres}
-    <div class="well tyres">
-      <div class="well-head">
-        <span class="m-icon"><Icon name="tire" /></span>
-        <span>{sc(t.tyres)}</span>
-      </div>
+    <div class="tyres" title={sc(t.tyres)}>
+      <span class="r-disc off" style="--size:26"><Icon name="tire" /></span>
       <div class="tyre-grid" class:two={v.tyres.length === 2}>
         {#each v.tyres as tyre (tyre.pos)}
           <div class="tyre {tyre.state}">
@@ -150,28 +148,25 @@
     </div>
   {/if}
 
-  <div class="well trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
-    <div class="well-head">
-      <span class="m-icon"><Icon name="trunk" /></span>
+  <div class="trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
+    <div class="line">
+      <Icon name="trunk" />
       <span>{sc(t.trunk_space)}</span>
-      <span class="nums">{v.trunk ? `${v.trunk.used} / ${v.trunk.capacity}` : "-"}</span>
+      {#if v.trunk}<span class="left">{trunkLeft === 0 ? sc(t.trunk_full) : sc(t.trunk_left).replace("%s", trunkLeft)}</span>{/if}
+      <b>{v.trunk ? `${v.trunk.used} / ${v.trunk.capacity}` : "-"}</b>
     </div>
-    <div class="bar"><div class="fill" style:transform="scaleX({trunkPct / 100})"></div></div>
-    <div class="left">
-      {#if v.trunk}{trunkLeft === 0 ? sc(t.trunk_full) : sc(t.trunk_left).replace("%s", trunkLeft)}{:else}&nbsp;{/if}
-    </div>
+    <div class="r-bar"><i style:transform="translateX({trunkPct - 100}%)"></i></div>
   </div>
 
   <div class="card-foot">
-    <div class="where" class:refused><Icon name={refused ? "lock" : "pin"} /><span>{refused || garageText(v, t)}</span></div>
     {#if primary}
-      <button class="act go" disabled={!!progress} onclick={(e) => { e.stopPropagation(); onrun(v, primary); }} ondblclick={(e) => e.stopPropagation()}>
+      <button class="r-go" disabled={!!progress} onclick={(e) => { e.stopPropagation(); onrun(v, primary); }} ondblclick={(e) => e.stopPropagation()}>
         <span>{actionLabel(primary, t)}</span>
         {#if showPrice(primary)}<small>{actionPrice(primary, t)}</small>{/if}
       </button>
     {/if}
     {#if ready}
-      <button class="act more" bind:this={moreBtn} aria-label="More" disabled={!!progress} onclick={more} ondblclick={(e) => e.stopPropagation()}>
+      <button class="r-pill more" bind:this={moreBtn} aria-label="More" disabled={!!progress} onclick={more} ondblclick={(e) => e.stopPropagation()}>
         <Icon name="dots" />
       </button>
     {/if}

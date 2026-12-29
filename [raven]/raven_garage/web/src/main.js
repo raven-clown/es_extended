@@ -10,6 +10,7 @@ import "@fontsource/noto-sans-thai/thai-400.css";
 import "@fontsource/noto-sans-thai/thai-500.css";
 import "@fontsource/noto-sans-thai/thai-600.css";
 import "./styles/motion.css";
+import "./styles/depth.css";
 import "./styles/garage.css";
 import { mount } from "svelte";
 import App from "./App.svelte";

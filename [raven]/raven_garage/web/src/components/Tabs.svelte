@@ -31,6 +31,11 @@
     tick().then(() => moveTo(painted && !!bar && getComputedStyle(bar).visibility === "visible"));
   });
 
+  function sideways(e) {
+    const room = e.currentTarget;
+    if (room.scrollWidth > room.clientWidth) room.scrollLeft += e.deltaY || e.deltaX;
+  }
+
   onMount(() => {
     const first = requestAnimationFrame(() => {
       moveTo(false);
@@ -46,13 +51,15 @@
   });
 </script>
 
-<div class="t-tabs seg" role="tablist" bind:this={bar}>
-  <span class="t-tabs-pill" aria-hidden="true" bind:this={pill}></span>
-  {#each items as item (item.id)}
-    <button class="t-tab" class:starred={item.icon === "star-fill"} role="tab" aria-selected={value === item.id ? "true" : "false"} onclick={() => onchange(item.id)}>
-      {#if item.icon}<Icon name={item.icon} />{/if}
-      <span>{item.label}</span>
-      {#if item.count != null}<span class="tab-count">{item.count}</span>{/if}
-    </button>
-  {/each}
+<div class="tabs-room" onwheel={sideways}>
+  <div class="t-tabs r-tabs" role="tablist" bind:this={bar}>
+    <span class="t-tabs-pill" aria-hidden="true" bind:this={pill}></span>
+    {#each items as item (item.id)}
+      <button class="t-tab" class:starred={item.icon === "star-fill"} role="tab" aria-selected={value === item.id ? "true" : "false"} onclick={() => onchange(item.id)}>
+        {#if item.icon}<Icon name={item.icon} />{/if}
+        <span>{item.label}</span>
+        {#if item.count != null}<span class="tab-count">{item.count}</span>{/if}
+      </button>
+    {/each}
+  </div>
 </div>

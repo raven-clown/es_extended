@@ -1,7 +1,7 @@
 import source from "@locale?raw";
 
 // Only for `npm run dev`. ?screen=shop|gangshop|welfare|rewards, and many, empty, poor, long, right=0, two, off=cash,search,..., full, free, alone,
-// fills=<ms until the bag is full>
+// fills=<ms until the bag is full>, img and cars=<folder with pictures>
 
 function readLua(text) {
   let i = text.indexOf("{");
@@ -81,8 +81,8 @@ export function start(receive, mock, asked) {
   const screen = asked.get("screen") ?? "shop";
   const rules = Object.fromEntries(["search", "amount", "cart", "cash", "bank", "sign", "names", "take"].map((key) => [key, !off.includes(key)]));
   const common = {
-    action: "open", screen, title: { shop: pick("General store", "ร้านของชำ"), gangshop: pick("Back room", "ห้องหลังร้าน") }[screen] ?? locale.ui[screen], locale: locale.ui, months: locale.months, currency: "$", rules,
-    look: { scale: Number(asked.get("scale")) || 1, side: asked.get("side") ?? (screen === "rewards" ? "right" : "center") }, images: asked.get("img") ?? "", cars: {}, logos: "", idle: null,
+    action: "open", screen, title: { shop: "General store", gangshop: "Back room" }[screen] ?? locale.ui[screen], locale: locale.ui, months: locale.months, currency: "$", rules,
+    look: { scale: Number(asked.get("scale")) || 1, side: asked.get("side") ?? (screen === "rewards" ? "right" : "center") }, images: asked.get("img") ?? "", cars: { path: asked.get("cars") ?? "" }, logos: "", idle: null,
   };
 
   const world = { cash: has("poor") ? 12 : 3150, bank: has("poor") ? 40 : 84250 };
@@ -207,7 +207,7 @@ export function start(receive, mock, asked) {
   };
 
   if (screen === "shop") {
-    const kinds = [["food", pick("Food", "อาหาร")], ["drink", pick("Drinks", "เครื่องดื่ม")], ["tools", pick("Tools", "เครื่องมือ")], ["tech", pick("Electronics", "อิเล็กทรอนิกส์")]];
+    const kinds = [["food", "Food"], ["drink", "Drinks"], ["tools", "Tools"], ["tech", "Electronics"]];
     if (has("fills")) setTimeout(() => receive({ action: "bag", bag: { ...bag, weight: 29 } }), Number(asked.get("fills")));
     receive({ ...common, ...world, bag, lines: 20, pay: { cash: rules.cash, bank: rules.bank }, tax: 5, goods, categories: has("plain") ? [] : kinds.map(([name, label]) => ({ name, label, icon: name })) });
   } else receive({ ...common, gangs, gang, page: page[screen](), goods: screen === "gangshop" ? gangGoods : undefined });

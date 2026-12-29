@@ -1,6 +1,7 @@
 import { ART } from "./art.js";
 
 export const mockLocale = {
+  second: { garage: "", pound: "" },
   empty: "NO VEHICLES",
   plate: "PLATE",
   model: "MODEL",
@@ -143,7 +144,7 @@ export function mockOpen() {
     action: "open",
     delay: params.has("fast") ? 0 : 3000,
     favorites: ["RVN 509"],
-    images: { path: "img/vehicles/", ext: ".png" },
+    images: { path: params.get("img") ?? "img/vehicles/", ext: ".png" },
     locale: mockLocale,
     meta: { now: NOW, warn: 86400, rent: { enabled: true, maxHours: 168, maxPrice: 10000000, fee: 15000, feePercent: 0 } },
     data: pound

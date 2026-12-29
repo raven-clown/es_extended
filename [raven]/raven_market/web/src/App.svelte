@@ -79,9 +79,17 @@
 {#if ui.shown}
   {#key session}
     <div class="stage t-scrim" data-side={ui.side} class:is-open={ui.visible} class:is-closing={ui.closing}>
+      <svg class="paint" aria-hidden="true">
+        <linearGradient id="thing-body" x2="0.35" y2="1">
+          <stop offset="0" stop-color="#dfe8f7" stop-opacity="0.5" />
+          <stop offset="0.45" stop-color="#8b98b3" stop-opacity="0.34" />
+          <stop offset="1" stop-color="#2a3246" stop-opacity="0.72" />
+        </linearGradient>
+      </svg>
       <div class="t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
         <Screen {close} bind:this={screen} />
       </div>
+      {#if ui.side === "center"}<i class="r-shards"></i>{/if}
     </div>
   {/key}
 {/if}

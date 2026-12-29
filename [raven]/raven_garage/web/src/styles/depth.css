@@ -1,0 +1,508 @@
+/* The look of the windows in the game. Every page keeps a copy in web/src/styles/depth.css, change it here first.
+   Needs --u, --ease, --accent-rgb, --red-rgb, --text, --text-2 and --muted of the page. */
+
+:root {
+  --frame: rgba(8, 11, 18, 0.93);
+  --frame-ring: rgba(150, 170, 200, 0.16);
+  --glass-panel: rgba(3, 5, 9, 0.42);
+
+  --ok-rgb: 62, 207, 142;
+  --warn-rgb: 245, 181, 69;
+  --lit: #8fdcff;
+  --deep: #070910;
+  --wash: rgba(var(--accent-rgb), 0.18);
+  --edge: rgba(255, 255, 255, 0.1);
+  --r-dur: 250ms;
+}
+
+/* Large faint shapes over the whole screen */
+.r-shards {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: center / cover no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='.6' y2='1'%3E%3Cstop stop-color='%23cfeaff' stop-opacity='.09'/%3E%3Cstop offset='1' stop-color='%23cfeaff' stop-opacity='.01'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23a)'%3E%3Cpath d='M1230 60 820 520 930 640 660 1060 1090 650 985 530Z'/%3E%3Cpath d='M1230 60 985 530 1090 650 1400 380Z' opacity='.55'/%3E%3Cpath d='M40 90 300 330 210 350 330 560 90 380 170 350Z'/%3E%3Cpath d='M1880 60 1610 330 1720 340 1590 560 1840 370 1750 345Z' opacity='.8'/%3E%3Cpath d='M60 1040 330 780 270 940 420 900 160 1070Z' opacity='.7'/%3E%3Cpath d='M1850 1050 1600 760 1650 930 1500 900 1760 1075Z' opacity='.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* The name of a window stands in the open above it. The second part is the second language or the place */
+.r-name {
+  display: flex;
+  align-items: center;
+  gap: calc(13 * var(--u));
+  min-width: 0;
+  margin: 0;
+  font-family: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  font-size: calc(24 * var(--u));
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+  text-shadow: 0 calc(2 * var(--u)) calc(9 * var(--u)) rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+}
+.r-name::before {
+  content: "";
+  flex: none;
+  width: calc(5 * var(--u));
+  height: calc(23 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: var(--accent);
+  box-shadow: 0 0 calc(13 * var(--u)) rgba(var(--accent-rgb), 0.85);
+}
+.r-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r-name > span + span {
+  flex-shrink: 0;
+  max-width: 60%;
+  padding-left: calc(13 * var(--u));
+  border-left: calc(1 * var(--u)) solid rgba(255, 255, 255, 0.24);
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* Two edges: a clear rim outside, a thin line inside, and light from two corners */
+.r-win {
+  position: relative;
+  border-radius: calc(20 * var(--u));
+  background:
+    radial-gradient(calc(540 * var(--u)) calc(290 * var(--u)) at 6% 0, var(--wash), transparent 72%),
+    radial-gradient(calc(600 * var(--u)) calc(400 * var(--u)) at 100% 100%, var(--wash), transparent 72%),
+    var(--frame);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) var(--edge),
+    0 0 0 calc(4 * var(--u)) var(--frame-ring),
+    0 calc(32 * var(--u)) calc(66 * var(--u)) calc(-26 * var(--u)) rgba(0, 0, 0, 0.95);
+}
+.r-lit::before,
+.r-lit::after {
+  content: "";
+  position: absolute;
+  top: 34%;
+  width: calc(5 * var(--u));
+  height: 32%;
+  background: var(--accent);
+  box-shadow: 0 0 calc(17 * var(--u)) rgba(var(--accent-rgb), 0.8);
+  pointer-events: none;
+}
+.r-lit::before {
+  left: 0;
+  border-radius: 0 calc(5 * var(--u)) calc(5 * var(--u)) 0;
+}
+.r-lit::after {
+  right: 0;
+  border-radius: calc(5 * var(--u)) 0 0 calc(5 * var(--u));
+}
+.r-cap::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(108 * var(--u));
+  height: calc(5 * var(--u));
+  margin-left: calc(-54 * var(--u));
+  border-radius: 0 0 calc(6 * var(--u)) calc(6 * var(--u));
+  background: var(--accent);
+  box-shadow: 0 0 calc(19 * var(--u)) rgba(var(--accent-rgb), 0.85);
+  pointer-events: none;
+}
+.r-well {
+  border-radius: calc(16 * var(--u));
+  background: var(--glass-panel);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) var(--edge),
+    inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
+}
+
+/* A filled disc in a dark gap in a thin ring. --c is another colour as r, g, b */
+.r-disc {
+  --own: var(--c, var(--accent-rgb));
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--size, 40) * var(--u));
+  height: calc(var(--size, 40) * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 12%, rgb(var(--own)), rgba(var(--own), 0.34) 95%) var(--deep);
+  color: #ffffff;
+  box-shadow:
+    inset 0 calc(1 * var(--u)) calc(1 * var(--u)) rgba(255, 255, 255, 0.5),
+    0 0 0 calc(3 * var(--u)) var(--deep),
+    0 0 0 calc(4.5 * var(--u)) rgba(var(--own), 0.85),
+    0 0 calc(17 * var(--u)) rgba(var(--own), 0.42);
+}
+.r-disc.hole {
+  background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own)),
+    0 0 0 calc(3 * var(--u)) rgba(5, 7, 12, 0.8),
+    0 0 calc(15 * var(--u)) rgba(var(--own), 0.36);
+}
+.r-disc.off {
+  background: linear-gradient(180deg, #2a2f3c, #12151e);
+  color: #9aa1b2;
+  box-shadow:
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.16),
+    0 0 0 calc(3 * var(--u)) var(--deep),
+    0 0 0 calc(4 * var(--u)) rgba(255, 255, 255, 0.13);
+}
+
+/* The head inside a window: disc, a line in two tones, a quiet line below */
+.r-head {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  min-width: 0;
+}
+.r-head h2,
+.r-head p {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-head h2 {
+  font-family: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  font-size: calc(17.5 * var(--u));
+  font-weight: 600;
+  line-height: 1.4;
+  color: #ffffff;
+  text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
+}
+.r-head p {
+  font-size: calc(13.5 * var(--u));
+  line-height: 1.4;
+  color: var(--muted);
+}
+.r-shine {
+  color: #ffffff;
+  text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.42);
+}
+.r-blue,
+.r-head h2.r-blue {
+  color: var(--accent);
+  text-shadow: 0 0 calc(13 * var(--u)) rgba(var(--accent-rgb), 0.5);
+}
+
+.r-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  height: calc(34 * var(--u));
+  padding: 0 calc(15 * var(--u));
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0a0c13, #12151e);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14),
+    inset 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.6);
+  color: var(--text-2);
+  transition: color 150ms var(--ease);
+}
+button.r-pill {
+  cursor: pointer;
+}
+button.r-pill:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+/* A small round button at the end of a capsule */
+.r-knob {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 12%, var(--accent), rgba(var(--accent-rgb), 0.34) 95%) var(--deep);
+  box-shadow: inset 0 calc(1 * var(--u)) calc(1 * var(--u)) rgba(255, 255, 255, 0.5);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    opacity 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+.r-knob:hover:not(:disabled) {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06)),
+    radial-gradient(circle at 50% 12%, var(--accent), rgba(var(--accent-rgb), 0.6) 95%) var(--deep);
+}
+.r-knob:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.r-knob:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+/* Tabs as pills. The bright one glides under the words */
+.t-tabs.r-tabs {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  gap: calc(9 * var(--u));
+  padding: calc(4 * var(--u));
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+}
+.r-tabs .t-tab {
+  position: relative;
+  z-index: auto;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  height: calc(33 * var(--u));
+  padding: 0 calc(15 * var(--u));
+  font-family: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  font-size: calc(13.5 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-2);
+  background: none;
+}
+.r-tabs .t-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0a0c13, #12151e);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
+}
+.r-tabs .t-tab:hover {
+  color: var(--text);
+}
+.r-tabs .t-tab[aria-selected="true"] {
+  color: #ffffff;
+  text-shadow: 0 0 calc(10 * var(--u)) rgba(255, 255, 255, 0.45);
+}
+.r-tabs .t-tabs-pill {
+  top: calc(4 * var(--u));
+  z-index: -1;
+  height: calc(33 * var(--u));
+  border-radius: 999px;
+}
+.r-tabs .t-tabs-pill,
+.r-on {
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0.5)), #0a0c13;
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
+    0 0 0 calc(3 * var(--u)) rgba(150, 170, 200, 0.12),
+    0 0 calc(17 * var(--u)) calc(-2 * var(--u)) rgba(var(--accent-rgb), 0.5);
+}
+
+/* The button that does it */
+.r-go {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(9 * var(--u));
+  min-width: 0;
+  height: calc(48 * var(--u));
+  padding: 0 calc(20 * var(--u));
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.12), rgba(var(--accent-rgb), 0.4)), #080b12;
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
+    inset 0 calc(-8 * var(--u)) calc(17 * var(--u)) calc(-8 * var(--u)) rgba(var(--accent-rgb), 0.7);
+  color: var(--lit);
+  font-family: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  font-size: calc(16 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.85);
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease),
+    color 150ms var(--ease),
+    opacity 150ms var(--ease);
+}
+.r-go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(var(--accent-rgb), 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease);
+}
+.r-go:hover:not(:disabled) {
+  color: #ffffff;
+}
+.r-go:hover:not(:disabled)::before {
+  opacity: 1;
+}
+.r-go:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.r-go:disabled {
+  background: linear-gradient(180deg, #0a0c13, #12151e);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
+  color: var(--muted);
+  text-shadow: none;
+  cursor: default;
+}
+.r-go.done,
+.r-go.done:disabled {
+  background: linear-gradient(180deg, rgba(var(--ok-rgb), 0.12), rgba(var(--ok-rgb), 0.36)), #080b12;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--ok-rgb));
+  color: #a5f0cd;
+}
+
+/* Cards of one size. .on is lit from the top, .bad is the same in red. The light fades, it does not jump */
+.r-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: calc(14 * var(--u));
+  background: linear-gradient(180deg, rgba(50, 58, 76, 0.62), rgba(14, 17, 25, 0.8) 62%, rgba(7, 9, 14, 0.9));
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07),
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.13);
+}
+.r-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(var(--own, var(--accent-rgb)), 0.66), rgba(var(--own, var(--accent-rgb)), 0.24) 55%, rgba(5, 12, 20, 0.6));
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own, var(--accent-rgb))),
+    inset 0 calc(1 * var(--u)) calc(14 * var(--u)) rgba(200, 235, 255, 0.24),
+    0 0 0 calc(3 * var(--u)) rgba(150, 170, 200, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--r-dur) var(--ease);
+}
+.r-card.on::before {
+  opacity: 1;
+}
+.r-card.bad {
+  --own: var(--red-rgb);
+}
+.r-card.bad::before {
+  opacity: 0.36;
+}
+
+/* A tab from the top edge with shoulders that flow into it, and a bite out of the right edge */
+.r-hang {
+  --tab: rgba(var(--own, var(--accent-rgb)), 0.36);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  min-width: calc(118 * var(--u));
+  max-width: calc(100% - 34 * var(--u));
+  height: calc(29 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  border-radius: 0 0 calc(15 * var(--u)) calc(15 * var(--u));
+  background: var(--tab);
+  font-family: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  font-size: calc(15 * var(--u));
+  font-weight: 600;
+  color: #ffffff;
+  transform: translateX(-50%);
+}
+.r-hang::before,
+.r-hang::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+}
+.r-hang::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent calc(10.5 * var(--u)), var(--tab) calc(11 * var(--u)));
+}
+.r-hang::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent calc(10.5 * var(--u)), var(--tab) calc(11 * var(--u)));
+}
+.r-bite {
+  position: absolute;
+  top: calc(40 * var(--u));
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: calc(31 * var(--u));
+  height: calc(38 * var(--u));
+  padding: 0 0 0 calc(4 * var(--u));
+  border: 0;
+  border-radius: calc(19 * var(--u)) 0 0 calc(19 * var(--u));
+  background: #0a0d15;
+  box-shadow: inset calc(1 * var(--u)) 0 0 rgba(255, 255, 255, 0.1);
+  color: #7d8496;
+}
+
+/* Light on the ground under a thing */
+.r-floor {
+  position: absolute;
+  left: 50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--own, var(--accent-rgb)), 0.7), rgba(var(--own, var(--accent-rgb)), 0.15) 60%, transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* A round bar. Its fills are pushed in from the left with translateX, so both ends stay round */
+.r-bar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: calc(9 * var(--u));
+  border-radius: 999px;
+  background: rgba(3, 5, 9, 0.7);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.1);
+}
+.r-bar > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 55%), var(--fill, var(--accent));
+  transition: transform var(--r-dur) var(--ease);
+}
+.r-bar > .old {
+  --fill: #aeb7c8;
+}
+
+/* The edge where a slip is torn off, on the ground of a window */
+.r-tear {
+  position: relative;
+  height: calc(22 * var(--u));
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.32) calc(1 * var(--u)), transparent calc(1.4 * var(--u))) center / calc(8 * var(--u)) calc(2.8 * var(--u)) repeat-x;
+}
+.r-tear::before,
+.r-tear::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: calc(11 * var(--u));
+  height: calc(22 * var(--u));
+  background: #262d3a;
+}
+.r-tear::before {
+  left: calc(-1 * var(--u));
+  border-radius: 0 calc(11 * var(--u)) calc(11 * var(--u)) 0;
+}
+.r-tear::after {
+  right: calc(-1 * var(--u));
+  border-radius: calc(11 * var(--u)) 0 0 calc(11 * var(--u));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --r-dur: 0ms;
+  }
+}

@@ -38,6 +38,9 @@ export const mock = { answer: null };
 export const t = (key) => ui.locale[key] ?? key;
 export const say = (key, ...args) => fill(t(key), ...args);
 export const money = (n) => `${ui.currency}${num(n)}`;
+// The name of a title in a second language, for servers that have one
+export const second = (key) => ui.locale.second?.[key] || "";
+export const things = (n) => (ui.locale.things ? say(n === 1 ? "thing" : "things", num(n)) : "");
 export const tickets = (n) => say(n === 1 ? "ticket" : "tickets", num(n));
 
 const list = (value) => (Array.isArray(value) ? value : []);
