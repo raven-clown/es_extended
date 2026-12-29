@@ -10,6 +10,9 @@ All notable changes to raven_minigames. Versions follow [semantic versioning](ht
 - The success, warning and danger colors of `Config.Look` also reach the tinted parts
 - Nothing changes in the config, the exports or the messages to the page
 
+### Fixed
+- On a card the chosen tile of the route game left its place on the board
+
 ## [1.5.0] - 2026-12-27
 
 ### Added

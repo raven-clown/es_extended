@@ -77,6 +77,11 @@ button:focus-visible {
   outline: calc(2 * var(--u)) solid rgba(var(--accent-rgb), 0.6);
   outline-offset: calc(2 * var(--u));
 }
+.scroll button:focus-visible,
+.tables button:focus-visible,
+.list button:focus-visible {
+  outline-offset: calc(-2 * var(--u));
+}
 
 .field {
   width: 100%;

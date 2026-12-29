@@ -32,3 +32,13 @@ test("every text the page asks for is in the locale, and nothing is there for no
 test("text from players is never read as a page", () => {
   for (const name of files.filter((file) => /\.(svelte|js)$/.test(file) && !file.endsWith("mock.js"))) assert.doesNotMatch(read(name), /\{@html|innerHTML|insertAdjacentHTML/, name);
 });
+
+test("the ring of the focus stays inside the lists, they cut off what is outside", () => {
+  const rule = read("styles/window.css").match(/\.scroll button:focus-visible,\s*\.tables button:focus-visible,\s*\.list button:focus-visible \{([^}]*)\}/);
+  assert.match(rule?.[1] || "", /outline-offset: calc\(-/);
+});
+
+test("white stays readable on the rounds of a light gang", () => {
+  const alpha = Number(read("components/window/Detail.svelte").match(/\.rounds span \{[^}]*background: rgba\(var\(--tone\), ([\d.]+)\)/)[1]);
+  assert.ok(alpha <= 0.5);
+});

@@ -1072,6 +1072,11 @@ button.box:hover {
   height: 3.4rem;
 }
 
+.r-disc,
+.r-knob {
+  color: var(--on-accent);
+}
+
 .contract .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1538,6 +1543,10 @@ button.box.rate {
   display: flex;
   align-items: center;
   gap: 1.6rem;
+}
+
+.invitation .muted {
+  color: rgba(255, 255, 255, 0.74);
 }
 
 .invitation h2 {

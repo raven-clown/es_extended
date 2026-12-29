@@ -205,7 +205,7 @@
     place-items: center;
     min-width: calc(56 * var(--u));
     border-radius: 999px;
-    background: rgba(var(--tone), 0.72);
+    background: rgba(var(--tone), 0.5);
     font: 600 calc(16.5 * var(--u)) / 1.5 var(--font-head);
     color: #fff;
   }

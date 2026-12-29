@@ -102,9 +102,7 @@
 .chip.last { color: var(--red); --chip-line: rgba(var(--red-rgb), 0.5); }
 .chip.on { color: var(--kind); --chip-line: var(--kind); }
 .scene .steps { display: flex; justify-content: center; gap: calc(var(--step, 20) * 0.25 * var(--u)); }
-.scene .steps i { width: calc(var(--step, 20) * var(--u)); height: calc(6 * var(--u)); border-radius: calc(3 * var(--u)); background: #5b6070; box-shadow: 0 0 0 calc(1.4 * var(--u)) rgba(11, 13, 21, 0.7); transition: background var(--dur) var(--ease);
-  border-radius: 999px;
-}
+.scene .steps i { width: calc(var(--step, 20) * var(--u)); height: calc(6 * var(--u)); border-radius: 999px; background: #5b6070; box-shadow: 0 0 0 calc(1.4 * var(--u)) rgba(11, 13, 21, 0.7); transition: background var(--dur) var(--ease); }
 .scene .steps i.on { background: var(--kind); }
 .clock, .gauge > i {
   display: block;
@@ -144,9 +142,7 @@
 .scene .cap.now::before { opacity: 0.18; }
 .scene .cap.down { transform: translateY(calc(2 * var(--u))); }
 .scene .cap.down::before { opacity: 0.45; }
-.scene .cap.small { height: calc(20 * var(--u)); border-radius: calc(5 * var(--u)); color: #c6cbd7;
-  border-radius: calc(6 * var(--u));
-}
+.scene .cap.small { height: calc(20 * var(--u)); border-radius: calc(6 * var(--u)); color: #c6cbd7; }
 
 /* bar */
 .scene .spanner { transform: rotate(14deg); }
