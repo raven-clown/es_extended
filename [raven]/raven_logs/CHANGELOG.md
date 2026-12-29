@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.25.0] - 2026-12-29
+
+### Added
+- A category `rewards` for raven_rewards, kept 90 days in SQL. `discord = true` also sends it to `raven_logs_rewards`. To get it in a config you already changed, copy the line into `Config.Categories`
+
 ## [1.24.0] - 2026-12-29
 
 ### Changed
