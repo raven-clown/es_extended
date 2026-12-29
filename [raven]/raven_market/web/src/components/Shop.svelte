@@ -2,8 +2,8 @@
   import { tick } from "svelte";
   import Add from "./Add.svelte";
   import Cart from "./Cart.svelte";
+  import Close from "./Close.svelte";
   import Icon from "./Icon.svelte";
-  import Name from "./Name.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import Tabs from "./Tabs.svelte";
   import Thing from "./Thing.svelte";
@@ -11,11 +11,13 @@
   import { more } from "../lib/scroll.js";
   import { filled, loaded, most, onShelf, room } from "../lib/rules.js";
   import { num, weight } from "../lib/format.js";
-  import { money, say, t, things, ui } from "../lib/ui.svelte.js";
+  import { money, say, second, t, things, ui } from "../lib/ui.svelte.js";
 
   const WIDE = 6;
 
   let { close } = $props();
+
+  const other = $derived(second("shop"));
 
   let category = $state(null);
   let query = $state("");
@@ -83,7 +85,6 @@
 </script>
 
 <section>
-  <Name {close} />
   <div class="shop" class:alone={!ui.goods.length}>
     <div class="r-win r-lit counter">
       <header>
@@ -92,16 +93,19 @@
             {#key now.name}<span in:dissolve={{ duration: 250 }} out:dissolve={{ duration: 150 }}><Icon name={now.icon ?? "box"} size={21} /></span>{/key}
           </i>
           <div>
-            <h2 class="r-blue">{now.label ?? now.name}</h2>
+            <h2><span class="r-blue">{ui.title}</span>{#if other}&nbsp;<span>{other}</span>{/if}</h2>
             <p>{things(shown.length)}</p>
           </div>
         </div>
+        <div class="tools">
         {#if ui.rules.search !== false && ui.goods.length > 0}
           <label class="r-pill search">
             <input type="text" value={query} oninput={search} placeholder={t("search")} aria-label={t("search")} maxlength="40" spellcheck="false" />
             <i class="r-knob"><Icon name="find" size={15} /></i>
           </label>
         {/if}
+        <Close {close} />
+        </div>
       </header>
       {#if tabs.length}<Tabs items={tabs} value={category} onchange={look} />{/if}
 
@@ -154,7 +158,7 @@
     --card-h: calc(154 * var(--u));
     --gap: calc(9 * var(--u));
     display: grid;
-    grid-template: min(780 * var(--u), 100vh - 66 * var(--u)) / calc(6 * var(--card-w) + 5 * var(--gap) + 60 * var(--u)) calc(336 * var(--u));
+    grid-template: min(780 * var(--u), 100vh - 28 * var(--u)) / calc(6 * var(--card-w) + 5 * var(--gap) + 60 * var(--u)) calc(336 * var(--u));
     gap: calc(18 * var(--u));
   }
   .shop.alone {
@@ -177,6 +181,12 @@
   }
   .r-disc span {
     grid-area: 1 / 1;
+  }
+  .tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: calc(10 * var(--u));
   }
   .search {
     flex: 0 0 calc(230 * var(--u));

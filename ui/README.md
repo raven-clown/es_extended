@@ -10,7 +10,7 @@ Copies:
 
 ## In the game
 
-`depth.css` is the look of the windows in the game: the title above the window (`.r-name`), the window with two edges and light from its corners (`.r-win`, with `.r-lit` or `.r-cap` for the bars of light), the sunken part inside (`.r-well`), cards (`.r-card`), discs, pills, tabs, bars and the button that does it (`.r-go`). A page loads it before its own styles and keeps a copy that a test compares with this file. raven_garage and raven_market are the ones to start a new page from.
+`depth.css` is the look of the windows in the game: the window with two edges and light from its corners (`.r-win`, with `.r-lit` or `.r-cap` for the bars of light), the sunken part inside (`.r-well`), cards (`.r-card`), discs, pills, tabs, bars and the button that does it (`.r-go`). A page loads it before its own styles and keeps a copy that a test compares with this file. raven_garage and raven_market are the ones to start a new page from.
 
 Copies:
 
