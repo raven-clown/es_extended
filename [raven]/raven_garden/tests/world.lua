@@ -142,7 +142,7 @@ function W.fresh()
     W.players, W.leaving, W.state = {}, {}, {}
     W.vehicle, W.bucket, W.dead, W.guarded, W.match, W.cuffed, W.locked = {}, {}, {}, {}, {}, {}, {}
     W.levels, W.xp, W.game, W.weather, W.may, W.change, W.queries = {}, {}, nil, nil, {}, nil, 0
-    W.noSave, W.known = nil, nil
+    W.noSave, W.known, W.frozen = nil, nil, nil
     W.items.weight, W.items.limit = {}, {}
     threads = {}
     W.clear()
@@ -403,7 +403,7 @@ function core:SavePlayer(playerId, done)
 end
 function core:secureEvent(name, options, fn)
     AddEventHandler("net " .. name, function(playerId, ...)
-        if W.players[playerId] and not (options.alive and W.dead[playerId]) then
+        if W.players[playerId] and not (options.alive and W.dead[playerId]) and not (options.notFrozen and W.frozen == playerId) then
             fn(playerId, ...)
         end
     end)
@@ -453,7 +453,9 @@ local neighbours = {
     raven_minigames = {
         start = function(_, id, name)
             W.playing = { id = id, name = name, answer = promise.new() }
-            if W.game ~= nil then
+            if W.game == "broken" then
+                return nil
+            elseif W.game ~= nil then
                 return W.game
             end
             return Citizen.Await(W.playing.answer)
@@ -583,6 +585,14 @@ local function database()
             local row = rowOf(id)
             if row then
                 row.op, row.mover, row.arg, row.food = 0, "", "", food or row.food
+            end
+        end)
+    end
+    function Config.DatabaseFeed(id, food, at, grown, water)
+        step(function()
+            local row = rowOf(id)
+            if row then
+                row.food, row.at, row.grown, row.water = food, at, grown, water
             end
         end)
     end

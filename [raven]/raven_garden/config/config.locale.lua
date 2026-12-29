@@ -71,6 +71,7 @@ Config.Locale = {
     no_space = "You can not carry the harvest",
     no_plant = "There is no plant close enough",
     lost = "You did not manage it",
+    game_failed = "The game did not start, nothing was used",
     no_right = "You may not do that",
 
     --@ For staff

@@ -18,7 +18,8 @@ Config.FrameworkEvent("raven_garden:look", function(playerId, cx, cy)
 end, true)
 
 Config.FrameworkEvent("raven_garden:begin", Work.begin)
-Config.FrameworkEvent("raven_garden:done", Work.done)
+--@ Always gets through, the work itself is checked again and the player hears how it ended
+Config.FrameworkEvent("raven_garden:done", Work.done, true)
 Config.FrameworkEvent("raven_garden:stop", function(playerId)
     Work.stop(playerId)
 end, true)

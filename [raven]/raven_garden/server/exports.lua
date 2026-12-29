@@ -92,7 +92,7 @@ exports("water", function(id, seconds)
     return true
 end)
 
---@ Fertilises a plant without taking the item from anybody
+--@ Fertilises a plant without taking the item from anybody. true once it is written down
 ---@param item string one of Config.Fertilisers
 ---@return boolean
 exports("fertilise", function(id, item)
@@ -101,16 +101,18 @@ exports("fertilise", function(id, item)
         return false
     end
     Store.settle(plant)
+    plant.hold = true
+    local ok, err = pcall(Config.DatabaseFeed, plant.id, item, plant.at, plant.grown, plant.water)
+    plant.hold = nil
+    if not ok then
+        Store.changed(plant)
+        Console.error("database", "the fertiliser of plant %d could not be written down: %s", plant.id, tostring(err))
+        return false
+    end
     plant.food = food
     Store.dress(plant)
     Store.changed(plant)
     Near.tell(plant)
-    plant.hold = true
-    local ok, err = pcall(Config.DatabaseClose, plant.id, item)
-    plant.hold = nil
-    if not ok then
-        Console.error("database", "the fertiliser of plant %d could not be written down: %s", plant.id, tostring(err))
-    end
     return true
 end)
 

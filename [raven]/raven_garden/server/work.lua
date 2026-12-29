@@ -462,10 +462,12 @@ local function complete(playerId, job)
     local game = features.games and features.games[job.name]
     if game then
         job.playing = true
-        local won = RavenHooks.ask("PlayGame", false, playerId, game.game, game.options)
+        local won = RavenHooks.ask("PlayGame", nil, playerId, game.game, game.options)
         job.playing = nil
         if jobs[playerId] ~= job then
             return nil
+        elseif won == nil then
+            return "game_failed"
         elseif won ~= true then
             return "lost"
         end

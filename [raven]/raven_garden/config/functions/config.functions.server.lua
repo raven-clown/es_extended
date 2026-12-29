@@ -159,16 +159,17 @@ Config.Hooks.InEvent = function(playerId)
     return GetResourceState("raven_battleworld") == "started" and exports.raven_battleworld:isInMatch(playerId) == true
 end
 
---@ The game at the end of the work, features.games. true when it was won. Without raven_minigames there is none and the work counts
+--@ The game at the end of the work, features.games. true when it was won, false when it was lost, nil when it could not start.
+--@ Without raven_minigames there is none and the work counts
 ---@param playerId integer the server id of the player
 ---@param name string the name of the game
 ---@param options table|nil the values of the game
----@return boolean
+---@return boolean|nil
 Config.Hooks.PlayGame = function(playerId, name, options)
     if GetResourceState("raven_minigames") ~= "started" then
         return true
     end
-    return exports.raven_minigames:start(playerId, name, options) == true
+    return (exports.raven_minigames:start(playerId, name, options))
 end
 
 --@ The work was stopped while the game was on. PlayGame has to answer after this

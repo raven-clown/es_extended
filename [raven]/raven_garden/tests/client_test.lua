@@ -14,7 +14,7 @@ function GetResourceState(name) return G.running[name] and "started" or "missing
 function CreateThread(fn) G.threads[#G.threads + 1] = { co = coroutine.create(fn), wake = G.time } end
 function Wait(ms) coroutine.yield(ms) end
 function AddEventHandler(name, fn) G.handlers[name] = fn end
-RegisterNetEvent = AddEventHandler
+function RegisterNetEvent(name, fn) G.net[name], G.handlers[name] = true, fn end
 function TriggerServerEvent(name, ...) G.sent[#G.sent + 1] = table.pack(name:match("^raven_garden:(.+)$"), ...) end
 function TriggerEvent(_, text, kind) G.notes[#G.notes + 1] = { text, kind } end
 function RegisterCommand(name, fn) G.commands[name] = fn end
@@ -89,7 +89,7 @@ exports = setmetatable({
 
 local function boot(change)
     G = {
-        time = 100000, threads = {}, running = { raven_notify = true }, handlers = {}, sent = {}, notes = {}, commands = {}, keys = {}, page = {}, messages = {}, api = {},
+        time = 100000, threads = {}, running = { raven_notify = true }, handlers = {}, net = {}, sent = {}, notes = {}, commands = {}, keys = {}, page = {}, messages = {}, api = {},
         missing = {}, models = {}, objects = {}, made = 0, dots = 0, asked = 0, at = vector3(0.0, 0.0, 1.0), bag = { farm_seed_cabbage = 2, tool_wateringcan_3 = 1, farm_fert = 1 },
     }
     local manifest = __read("raven_garden/fxmanifest.lua")
@@ -119,12 +119,18 @@ local function run(ms)
     end
 end
 
-local function event(name, ...)
+--@ An event from the server. The game only hands it to a resource that said it takes it from there
+local function net(name, ...)
+    assert(G.net[name], name .. " is not a net event")
     local args = table.pack(...)
     CreateThread(function()
-        G.handlers["raven_garden:" .. name](table.unpack(args, 1, args.n))
+        G.handlers[name](table.unpack(args, 1, args.n))
     end)
     run(50)
+end
+
+local function event(name, ...)
+    net("raven_garden:" .. name, ...)
 end
 
 local NOW <const> = 1798000000
@@ -255,6 +261,13 @@ test("dots_over_what_is_ready_or_dry", function()
     local before = G.dots
     run(1000)
     eq(G.dots, before, "the loop ends")
+    G.at = vector3(0.0, 0.0, 1.0)
+    run(1000)
+    eq(G.dots > before, true)
+    event("gone", 1)
+    before = G.dots
+    run(1000)
+    eq(G.dots <= before + 1, true, "nothing hangs over the empty ground")
     boot(function(c) c.Features.effects = false end)
     run(500)
     area({ id = 1, water = 0 })
@@ -384,6 +397,31 @@ test("seeds_from_the_bag", function()
     eq(G.notes[4][1], "There is no plant close enough")
 end)
 
+test("a_can_that_is_not_empty_is_filled_away_from_plants", function()
+    boot()
+    run(500)
+    area()
+    G.water = -0.4
+    event("use", 2, 3)
+    eq(sent("begin"), table.pack("begin", 5, 0, 3))
+    event("work", 0)
+    area({ id = 5, water = 0 })
+    event("use", 2, 3)
+    eq(sent("begin"), table.pack("begin", 2, 5, 3), "at a plant it waters")
+end)
+
+test("no_answer_at_the_end_lets_go", function()
+    boot()
+    run(500)
+    area({ id = 5, water = 0 })
+    press("use")
+    event("work", 11, 2, 3500)
+    run(4000)
+    eq({ sent("done"), G.api.getWork() }, { table.pack("done", 11), "water" })
+    run(10500)
+    eq({ sent("stop") ~= nil, G.api.getWork(), G.notes[#G.notes][1] }, { true, nil, Config.Locale.failed })
+end)
+
 test("filling_the_can", function()
     boot(function(c) c.WaterPlaces = { { coords = vector3(20.0, 0.0, 1.0), radius = 2.0, label = "Well" } } end)
     run(500)
@@ -430,15 +468,33 @@ test("another_dimension_logout_and_a_restart_of_the_server", function()
     run(1000)
     eq({ count(G.objects), sent("look"), #G.sent }, { 0, table.pack("look", 0, 0), 2 })
     area({ id = 1, water = 10 })
-    G.handlers["esx:onPlayerLogout"]()
+    net("esx:onPlayerLogout")
     run(5000)
     eq({ count(G.objects), #G.sent, last("plate").plate }, { 0, 2 })
-    G.handlers["esx:playerLoaded"]()
+    net("esx:playerLoaded")
     run(500)
     eq(#G.sent, 3)
     area({ id = 1, water = 10 })
+    net("esx:playerLoaded")
+    eq({ #G.api.getNear(50), count(G.objects) }, { 0, 0 }, "another character without a logout in between")
+    run(500)
+    eq(#G.sent, 4, "asks again in the same square")
+    area({ id = 1, water = 10 })
     G.handlers.onResourceStop("raven_garden")
     eq(count(G.objects), 0)
+end)
+
+test("in_another_dimension_it_asks_now_and_then", function()
+    boot()
+    run(500)
+    event("area", 0, 0, NOW, 0, 0, "")
+    run(14000)
+    eq(#G.sent, 1)
+    run(2000)
+    eq(#G.sent, 2, "nobody tells when a script brings the player back")
+    area({ id = 1 })
+    run(40000)
+    eq(#G.sent, 2, "back again it asks no more")
 end)
 
 test("what_is_off_has_no_key_and_no_plate", function()

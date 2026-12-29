@@ -175,7 +175,8 @@ function Store.view(plant)
     local grown, water = Store.look(plant, now)
     return {
         id = plant.id, kind = kind.name, label = kind.label, owner = plant.owner, name = plant.name, coords = vector3(plant.x, plant.y, plant.z),
-        percent = Growth.percent(grown, kind.need), grown = grown >= kind.need, water = water, left = Growth.left(grown, kind.need, plant.rate),
+        percent = Growth.percent(grown, kind.need), grown = grown >= kind.need, water = water,
+        left = water <= 0 and grown < kind.need and -1 or Growth.left(grown, kind.need, plant.rate),
         fertiliser = plant.food > 0 and settings.foods[plant.food].item or nil, field = plant.zone and plant.zone.name or nil, age = math.max(0, now - plant.born),
     }
 end

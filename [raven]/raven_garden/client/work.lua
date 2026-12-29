@@ -5,7 +5,7 @@ GardenHands = {}
 local Hands, Field, Plate, Ground, Wire = GardenHands, GardenField, GardenPlate, GardenGround, GardenWire
 local settings <const>, features <const> = Field.settings, Field.settings.features
 --@ How long an answer of the server is waited for
-local PATIENCE <const> = 5000
+local PATIENCE <const>, LATE <const> = 5000, 10000
 
 --@ { action, at, asked, token, act }
 local job = nil
@@ -130,7 +130,13 @@ function Hands.use(action, value)
     if action == Wire.PLANT then
         Hands.plant(value)
     elseif action == Wire.WATER then
-        Hands.water(value)
+        --@ Away from a plant a can that is not full can be filled up
+        local target = Plate.target()
+        if not (target and target.plant) and (Plate.placeAt(GetEntityCoords(PlayerPedId())) or features.natural and Ground.water()) then
+            Hands.refill(value)
+        else
+            Hands.water(value)
+        end
     elseif action == Wire.FEED then
         Hands.feed(value)
     elseif action == Wire.REFILL then
@@ -210,6 +216,15 @@ function Hands.work(token, action, duration)
         return Hands.stop()
     end
     TriggerServerEvent("raven_garden:done", token)
+    --@ A game can take long. Without one the answer comes at once, or it never got there
+    if not (features.games and features.games[name]) then
+        Wait(LATE)
+        if job == mine then
+            TriggerServerEvent("raven_garden:stop")
+            finish(mine)
+            Hands.tell("failed")
+        end
+    end
 end
 
 function Hands.stop()

@@ -30,6 +30,7 @@ local function ready(name)
     local limit = GetGameTimer() + LOAD_MS
     while not truthy(HasModelLoaded(model)) do
         if GetGameTimer() > limit then
+            SetModelAsNoLongerNeeded(model)
             return nil
         end
         Wait(10)
@@ -96,7 +97,7 @@ local function dot(look, plant, stage)
         local size = sizes[type(stage.model) == "number" and stage.model or joaat(stage.model)]
         up = (size and size.tall * stage.up or 0.5) + 0.25
     end
-    return { x = plant.x, y = plant.y, z = plant.z + up, color = Config.Look.marks[ripe and "ready" or "dry"] }
+    return { id = plant.id, x = plant.x, y = plant.y, z = plant.z + up, color = Config.Look.marks[ripe and "ready" or "dry"] }
 end
 
 local function marking()
@@ -116,6 +117,17 @@ local function marking()
         end
         dotting = false
     end)
+end
+
+--@ Only over what still stands there, a model that loaded meanwhile took its time
+local function mark(list)
+    local standing = {}
+    for _, at in ipairs(list) do
+        if shown[at.id] and Field.plants[at.id] then
+            standing[#standing + 1] = at
+        end
+    end
+    dots = standing
 end
 
 --@ One look at what is near. Waits for models, so it needs a thread
@@ -151,7 +163,7 @@ function Draw.update(coords)
             remove(id)
         end
     end
-    dots = marks
+    mark(marks)
     if #dots > 0 then
         marking()
     end
@@ -159,6 +171,7 @@ end
 
 function Draw.gone(id)
     remove(id)
+    mark(dots)
 end
 
 function Draw.clear()

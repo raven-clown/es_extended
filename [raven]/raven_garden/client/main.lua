@@ -2,14 +2,16 @@ local Field, Draw, Plate, Hands, Ground = GardenField, GardenDraw, GardenPlate, 
 local settings <const> = Field.settings
 local OWN <const>, STEP <const>, FAST <const> = GetCurrentResourceName(), 500, 45.0
 --@ Metres over the edge of a square until the next one counts, so nobody who walks along an edge asks all the time
-local EDGE <const>, AGAIN <const> = 8.0, 3000
+local EDGE <const>, AGAIN <const>, ELSEWHERE <const> = 8.0, 3000, 15000
 
-local loaded, askedAt = false, -AGAIN
+--@ elsewhere: in another dimension, where nothing grows. Not everything that brings a player back tells the server, so it is asked again
+local loaded, elsewhere, askedAt = false, false, -AGAIN
 
 --@ Tells the server which square the player is in, when it is another one
 local function look(ped, coords)
     local grid, now = Field.grid, GetGameTimer()
-    if Field.cx and grid.gap(coords.x, coords.y, Field.cx, Field.cy) <= EDGE or now - askedAt < AGAIN then
+    local same = Field.cx and grid.gap(coords.x, coords.y, Field.cx, Field.cy) <= EDGE
+    if same and not (elsewhere and now - askedAt >= ELSEWHERE) or now - askedAt < AGAIN then
         return
     elseif GetEntitySpeed(ped) > FAST then
         return
@@ -45,22 +47,22 @@ CreateThread(function()
     end
 end)
 
-local function enter()
-    if not loaded then
-        loaded, askedAt = true, -AGAIN
-        Plate.keys()
-    end
-end
-
 local function leave()
-    loaded = false
+    loaded, elsewhere = false, false
     Hands.over()
     Plate.clear()
     Draw.clear()
     Field.clear()
 end
 
-AddEventHandler(Config.EventRoute.playerLogout, leave)
+--@ Also after another character: nothing of the last one stays
+local function enter()
+    leave()
+    loaded, askedAt = true, -AGAIN
+    Plate.keys()
+end
+
+RegisterNetEvent(Config.EventRoute.playerLogout, leave)
 RegisterNetEvent(Config.EventRoute.playerLoaded, enter)
 if Config.FrameworkLoaded() then
     enter()
@@ -77,8 +79,9 @@ RegisterNetEvent("raven_garden:area", function(cx, cy, now, since, me, data)
         Field.area(cx, cy, now, since, me, data)
         --@ A square later the next one may be asked for at once
         askedAt = -AGAIN
-        if me == 0 then
-            --@ Another dimension. The square stays, the server says when there is something again
+        elsewhere = me == 0
+        if elsewhere then
+            askedAt = GetGameTimer()
             Field.cx, Field.cy = Field.grid.cell(GetEntityCoords(PlayerPedId()).x, GetEntityCoords(PlayerPedId()).y)
         end
     end

@@ -135,10 +135,11 @@ end
 ---@return table
 function Field.view(plant)
     local look = Field.look(plant)
+    local dry = look.water <= 0 and look.grown < look.kind.need
     return {
         id = plant.id, kind = look.kind.name, label = look.kind.label, coords = vector3(plant.x, plant.y, plant.z), mine = look.mine,
         percent = Growth.percent(look.grown, look.kind.need), grown = look.grown >= look.kind.need, water = look.water,
-        left = Growth.left(look.grown, look.kind.need, plant.rate), fertiliser = settings.foods[plant.food] and settings.foods[plant.food].item or nil,
+        left = dry and -1 or Growth.left(look.grown, look.kind.need, plant.rate), fertiliser = settings.foods[plant.food] and settings.foods[plant.food].item or nil,
     }
 end
 

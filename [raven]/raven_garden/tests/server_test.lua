@@ -328,6 +328,48 @@ test("a_seed_goes_back_when_planting_fails", function()
     eq(W.plant(1, 1, 0), "planted", "the spot is free again")
 end)
 
+test("the_export_fertilises_only_what_is_written_down", function()
+    start()
+    W.plant(1, 1, 0)
+    local id = W.only()
+    W.work(1, "WATER", id)
+    W.minutes(2)
+    W.away = true
+    eq({ W.export("fertilise", id, "farm_fert_fast"), W.exports.getPlant(id).fertiliser }, { false, nil })
+    W.away = nil
+    W.minutes(12)
+    local before = W.exports.getPlant(id).percent
+    W.plants[id].at, W.plants[id].grown, W.plants[id].water = W.plants[id].born, 0, 900
+    eq({ W.export("fertilise", id, "farm_fert_fast"), W.export("fertilise", id, "farm_fert") }, { true, false })
+    W.crash(nil, 1)
+    W.run(1000)
+    local after = W.exports.getPlant(id)
+    eq({ after.percent - before <= 1, after.fertiliser }, { true, "farm_fert_fast" }, "it does not count for the time before it")
+end)
+
+test("a_dry_plant_has_no_time_left", function()
+    start()
+    W.plant(1, 1, 0)
+    local id = W.only()
+    eq(W.exports.getPlant(id).left, -1)
+    W.work(1, "WATER", id)
+    eq(W.exports.getPlant(id).left > 0, true)
+    ripe()
+    eq(W.exports.getPlant(id).left, 0)
+end)
+
+test("who_is_frozen_at_the_end_still_gets_an_answer", function()
+    start()
+    W.send(1, "begin", GardenWire.PLANT, 1, 100, 0, 0, W.GRASS)
+    W.run(50)
+    local work = W.last(1, "work")
+    W.run(work[3])
+    W.frozen = 1
+    W.send(1, "done", work[1])
+    W.run(100)
+    eq({ W.last(1, "over")[1], GardenWork.of(1) }, { work[1] })
+end)
+
 test("cans_do_not_mix", function()
     start(nil, { farm_seed_cabbage = 3, tool_wateringcan_5 = 1, tool_wateringcan_1 = 1, tool_wateringcan = 1 })
     for x = 0, 2 do
@@ -551,6 +593,8 @@ test("a_game_at_the_end", function()
     eq(W.plant(1, 0, 0), "planted", "without raven_minigames there is none")
     W.state.raven_minigames, W.game = "started", false
     eq({ W.plant(1, 1, 0), W.count(1, "farm_seed_cabbage") }, { "lost", 8 })
+    W.game = "broken"
+    eq({ W.plant(1, 1, 0), W.count(1, "farm_seed_cabbage") }, { "game_failed", 8 })
     W.game = true
     eq(W.plant(1, 1, 0), "planted")
     W.game = nil

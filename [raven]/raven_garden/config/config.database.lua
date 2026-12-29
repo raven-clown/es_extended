@@ -182,6 +182,11 @@ function Config.DatabaseClose(id, food)
     end
 end
 
+--@ A fertiliser without a step, together with how far the plant was when it got it
+function Config.DatabaseFeed(id, food, at, grown, water)
+    ask("update", ("UPDATE `%s` SET `food` = ?, `at` = ?, `grown` = ?, `water` = ? WHERE `id` = ?"):format(PLANTS), { food, at, grown, water, id })
+end
+
 function Config.DatabaseDelete(id)
     ask("update", ("DELETE FROM `%s` WHERE `id` = ?"):format(PLANTS), { id })
 end
