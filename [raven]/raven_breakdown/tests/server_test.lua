@@ -67,6 +67,19 @@ test("a pause is told to everyone and is over when the last resource lets go", f
     eq({ world.entities[6].off, api.isPaused(6) }, { nil, false })
 end)
 
+test("a pause that changes nothing is not sent again", function()
+    local api = boot()
+    world.invoking = "race"
+    api.pause(5, false)
+    eq(world.sent, 0)
+    api.pause(5, true)
+    api.pause(5, true)
+    world.invoking = "event"
+    api.pause(5, true)
+    api.pause(5, false)
+    eq(world.sent, 1)
+end)
+
 test("a pause ends when the resource that asked stops, and with this one", function()
     local api = boot()
     world.invoking = "race"

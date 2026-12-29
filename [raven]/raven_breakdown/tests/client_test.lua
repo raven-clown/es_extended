@@ -459,7 +459,8 @@ test("passengers cost nothing when nobody has to get out", function()
         end)
         pass(10)
         enter(7, 0)
-        eq(pass(10000), 0)
+        pass(2000)
+        eq(pass(60000), 0)
     end
 end)
 
@@ -670,6 +671,149 @@ test("other scripts can ask whether a car is broken", function()
     eq({ world.exported.isBroken(7), world.exported.isBroken(8), world.exported.isBroken(99), world.exported.isBroken(nil) }, { true, false, false, false })
     car.class = 15
     eq(world.exported.isBroken(7), false)
+end)
+
+test("getting out while the engine runs out does not save it", function()
+    local car = drive()
+    car.body = 300.0
+    pass(500)
+    assert(car.engine > 100 and car.engine < 140)
+    exit()
+    eq(car.engine, 100.0)
+    enter(7)
+    pass(3000)
+    eq({ car.engine, car.undriveable }, { 100.0, true })
+end)
+
+test("sliding over while the engine runs out does not save it", function()
+    local car = drive()
+    car.body = 300.0
+    pass(500)
+    car.seats[-1], car.seats[0] = nil, ME
+    fire("esx:vehicleSeatChanged", 0)
+    eq(car.engine, 100.0)
+end)
+
+test("a new look of the car or a pause does not stop an engine from running out, a repair does", function()
+    local car = drive()
+    car.body = 300.0
+    pass(500)
+    world.bags.VehicleProperties("entity:7", "VehicleProperties", {})
+    pass(6000)
+    eq({ car.engine, car.undriveable, notes() }, { 100.0, true, { BROKEN } })
+
+    car = drive()
+    car.body = 300.0
+    pass(500)
+    world.exported.pause(7, true)
+    pass(1000)
+    assert(car.engine > 100)
+    exit()
+    assert(car.engine > 100)
+    enter(7)
+    world.exported.pause(7, false)
+
+    car = drive()
+    car.body = 300.0
+    pass(500)
+    world.exported.pause(7, true)
+    pass(1000)
+    world.exported.pause(7, false)
+    pass(6000)
+    eq({ car.engine, notes() }, { 100.0, { BROKEN } })
+
+    car = drive()
+    car.body = 300.0
+    pass(500)
+    world.bags.VehicleProperties("entity:7", "VehicleProperties", {})
+    car.engine = 600.0
+    pass(10000)
+    eq({ car.engine, notes() }, { 600.0, {} })
+end)
+
+test("a hook that waits while the player gets out harms nothing", function()
+    local car, other = drive(function(config)
+        config.Hooks.WillDamage = function() Wait(1000) return true end
+    end)
+    car.body = 950.0
+    pass(500)
+    exit()
+    pass(2000)
+    eq({ car.engine, car.handling }, { 1000.0, newCar().handling })
+    enter(8)
+    pass(3000)
+    near(other.handling[DENT], 0.08)
+    other.body = 950.0
+    pass(2000)
+    near(other.engine, 850)
+end)
+
+test("a repair that comes while a hook waits is kept", function()
+    local car = drive(function(config)
+        config.Hooks.WillDamage = function() Wait(1000) return true end
+    end)
+    car.engine, car.body = 950.0, 900.0
+    pass(500)
+    car.engine, car.body = 1000.0, 1000.0
+    pass(3000)
+    eq({ car.engine, car.body }, { 1000.0, 1000.0 })
+end)
+
+test("nobody is sent out of a car they left while a hook waited", function()
+    local car = drive(function(config)
+        config.Hooks.WillLeave = function() Wait(1000) return true end
+    end)
+    car.speed = 0.0
+    car.body = 300.0
+    pass(5500)
+    exit()
+    pass(3000)
+    eq(world.left, {})
+end)
+
+test("an error ends the look at one car, the next one is watched again", function()
+    local real, said = GetVehicleBodyHealth, {}
+    local car, other = drive()
+    local loud = print
+    print = function(text) said[#said + 1] = text end
+    GetVehicleBodyHealth = function() error("broken") end
+    pass(1000)
+    print, GetVehicleBodyHealth = loud, real
+    eq({ #said, car.handling }, { 1, newCar().handling })
+    exit()
+    enter(8)
+    pass(3000)
+    near(other.handling[DENT], 0.08)
+end)
+
+test("texts and events that are missing in the config break nothing", function()
+    local car = drive(function(config) config.Locale, config.EventRoute = nil, nil end)
+    kill(car)
+    eq({ car.undriveable, notes() }, { true, { "broken" } })
+    car = drive(function(config) config.EventRoute.enteredVehicle, config.EventRoute.notify = nil, 5 end)
+    kill(car)
+    eq({ car.undriveable, notes() }, { true, { BROKEN } })
+end)
+
+test("a long time between two looks costs as much as short ones", function()
+    local car = drive(function(config)
+        config.Checks.calm = 2000
+        config.Features.cascade = { below = 360, loss = 3 }
+    end)
+    worn(car, 350.0)
+    local before = car.engine
+    pass(20000)
+    near(before - car.engine, 60, "20 seconds")
+end)
+
+test("a driver whose seat was told too early is found a moment later", function()
+    local car = boot(function(config) config.Features.leave = false end)
+    enter(7, 0)
+    pass(5000)
+    fire("esx:vehicleSeatChanged", -1)
+    car.seats[0], car.seats[-1] = nil, ME
+    pass(3000)
+    near(car.handling[DENT], 0.08)
 end)
 
 test("above its top speed a car loses power bit by bit, below it nothing runs", function()

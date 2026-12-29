@@ -3,7 +3,7 @@ game "gta5"
 lua54 "yes"
 
 name "raven_breakdown"
-description "Cars that take crash damage in the engine, lose power and finally break down without exploding, and a soft top speed for each model"
+description "Cars that take crash damage in the engine, lose power and finally break down, and a soft top speed for each model"
 author "raven-clown"
 version "1.0.0"
 

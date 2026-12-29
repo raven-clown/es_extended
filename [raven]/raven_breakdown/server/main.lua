@@ -33,8 +33,10 @@ exports("pause", function(entity, on)
     if not entity then
         return false
     end
-    holds.set(entity, owner, on == true)
-    write(entity)
+    local before = holds.held(entity)
+    if holds.set(entity, owner, on == true) ~= before then
+        write(entity)
+    end
     return true
 end)
 

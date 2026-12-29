@@ -22,6 +22,20 @@ local function flag(default)
     end, "true or false" }
 end
 
+local function name(default)
+    return { default, function(value)
+        return type(value) == "string"
+    end, "a name" }
+end
+
+local EVENTS <const> = {
+    notify = name("esx:showNotification"),
+    enteredVehicle = name("esx:enteredVehicle"),
+    exitedVehicle = name("esx:exitedVehicle"),
+    seatChanged = name("esx:vehicleSeatChanged"),
+    propertiesState = name("VehicleProperties"),
+}
+
 local HEALTH <const> = {
     floor = number(100, 10, 400),
     tank = number(700, 0, 1000),
@@ -127,9 +141,21 @@ local function classes(raw, default, say)
     return out
 end
 
+local function texts(raw, say)
+    local out = {}
+    for key, text in pairs(asTable(raw, "Locale", say)) do
+        if type(text) == "string" then
+            out[key] = text
+        else
+            say("Config.Locale.%s has to be a text", tostring(key))
+        end
+    end
+    return out
+end
+
 ---@param config table Config
 ---@param say fun(text: string, ...)
----@return table settings { health, checks, features, classes, default }, a feature is false or a table with its options
+---@return table settings { health, checks, features, classes, default, events, texts }, a feature is false or a table with its options
 function Settings.read(config, say)
     local default = config.ClassDefault
     if default == nil then
@@ -138,7 +164,10 @@ function Settings.read(config, say)
         say("Config.ClassDefault has to be a number from 0 to 100, 0.3 is used")
         default = 0.3
     end
+    asTable(config.Notify, "Notify", say)
     return {
+        events = options(asTable(config.EventRoute, "EventRoute", say), EVENTS, "Config.EventRoute", say),
+        texts = texts(config.Locale, say),
         health = options(asTable(config.Health, "Health", say), HEALTH, "Config.Health", say),
         checks = options(asTable(config.Checks, "Checks", say), CHECKS, "Config.Checks", say),
         features = features(config.Features, say),

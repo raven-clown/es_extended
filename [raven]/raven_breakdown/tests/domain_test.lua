@@ -100,6 +100,14 @@ test("a missing table keeps the defaults, a broken one turns everything off", fu
     eq({ s.health.floor, s.checks.passenger, #told }, { 100, 1000, 3 })
 end)
 
+test("mistakes in events, texts and messages are told and nothing is missing afterwards", function()
+    local s = read({ EventRoute = { notify = 5, seat = "x" }, Locale = "none", Notify = 3 })
+    eq({ s.events.notify, s.events.enteredVehicle, s.events.propertiesState }, { "esx:showNotification", "esx:enteredVehicle", "VehicleProperties" })
+    eq({ s.texts, #told }, { {}, 4 })
+    eq(read({ EventRoute = { propertiesState = "" }, Locale = { broken = "Gone", limping = 1 } }).events.propertiesState, "")
+    eq(#told, 1)
+end)
+
 test("the first look lifts a wreck to the floor and changes nothing else", function()
     local health = { floor = 100, tank = 700 }
     eq(Damage.first(car(-500.0, -20.0, 10.0), health), car(100.0, 0.0, 700.0))

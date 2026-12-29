@@ -17,23 +17,37 @@ local function clamp(value, least, most)
     return math.max(least, math.min(most, value)) + 0.0
 end
 
---@ The first look at a car, before anything is compared
----@param now table
----@param health table { floor, tank }
----@return table health
-function Damage.first(now, health)
-    return {
-        engine = clamp(now.engine, health.floor, NEW),
-        body = clamp(now.body, 0, NEW),
-        tank = clamp(now.tank, health.tank, NEW),
-    }
-end
-
 ---@param engine number
 ---@param floor number
 ---@return boolean
 function Damage.isDead(engine, floor)
     return engine <= floor + EPSILON
+end
+
+--@ A look at a car where no loss counts as a crash. An engine that was running out goes on with it
+---@param now table
+---@param health table { floor, tank }
+---@param last table|nil
+---@param seconds number|nil Since the last look
+---@return table health
+function Damage.first(now, health, last, seconds)
+    local out = {
+        engine = clamp(now.engine, health.floor, NEW),
+        body = clamp(now.body, 0, NEW),
+        tank = clamp(now.tank, health.tank, NEW),
+    }
+    if last and last.drain and now.engine <= last.engine + EPSILON then
+        out.engine = clamp(out.engine - last.drain * (seconds or 0), health.floor, NEW)
+        out.drain = not Damage.isDead(out.engine, health.floor) and last.drain or nil
+    end
+    return out
+end
+
+---@param before table
+---@param now table
+---@return boolean
+function Damage.repaired(before, now)
+    return now.engine > before.engine + EPSILON or now.body > before.body + EPSILON or now.tank > before.tank + EPSILON
 end
 
 --@ The same for a car somebody else drives

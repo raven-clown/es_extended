@@ -3,7 +3,7 @@
 <p align="center">Cars that take a crash in the engine, lose power and break down.</p>
 <p align="center"><a href="#install">Install</a> | <a href="#config">Config</a> | <a href="#exports">Exports</a> | <a href="#hooks">Hooks</a> | <a href="#tests">Tests</a> | <a href="CHANGELOG.md">Changelog</a> | <a href="../../README.md">All resources</a></p>
 
-A crash costs the engine health, a bad engine pulls less, and at the end the car stands on the road until somebody repairs it. It does not burn or explode. A soft top speed for each car model is part of it. There is no window and no command.
+A crash costs the engine health, a bad engine pulls less, and at the end the car stands on the road until somebody repairs it. As long as somebody drives it, a crash does not set it on fire. A soft top speed for each car model is part of it. There is no window and no command.
 
 ## Install
 
@@ -21,10 +21,11 @@ Take out any other script that changes the engine health after a crash, the powe
 
 - While somebody drives, their own game compares the health of engine, body and tank with a moment ago. The largest of the three losses, times its number and the number of the vehicle class, comes off the engine
 - Below 900 the engine pulls less, in steps. At 100 it is dead: the car rolls out and does not start any more
-- One hard crash that would kill a good engine leaves it running for 4 seconds
+- One hard crash that would kill a good engine leaves it running for 4 seconds. Getting out before that ends it at once
 - Once a dead car stands, everyone in it gets out, and the driver is told once. Whoever sits down in it again can stay
 - Above its top speed the engine pulls less and less until the car is back under it
 - The tank is kept above 700, where it does not leak, and a class set to `false` is left to the game. That is bicycles, helicopters, planes and trains
+- An empty car belongs to the game again. Somebody who shoots at it can still set it on fire
 
 ### Repairs
 

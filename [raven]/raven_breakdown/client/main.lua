@@ -6,7 +6,14 @@ local Pause, Settings, Speed = BreakdownPause, BreakdownSettings, BreakdownSpeed
 --@ Mistakes in the config are told in the server console
 local settings <const> = Settings.read(Config, function() end)
 local health <const>, features <const>, checks <const> = settings.health, settings.features, settings.checks
+local events <const> = settings.events
 local limits <const> = Speed.read(Config.TopSpeed, joaat, function() end)
+Config.EventRoute = events
+
+local OWN <const> = GetCurrentResourceName()
+--@ Seconds between two looks that still count, after a freeze of the game for example
+local LONGEST <const> = 3.0
+local LATER <const> = 1000
 
 local BOATS <const> = 14
 local DENTS <const>, SHOTS <const>, IMPACTS <const> = "fDeformationDamageMult", "fWeaponDamageMult", "fCollisionDamageMult"
@@ -14,7 +21,7 @@ local DENTS <const>, SHOTS <const>, IMPACTS <const> = "fDeformationDamageMult", 
 local STANDING <const> = 0.5
 
 --@ { vehicle, driver, class, boat, quiet = no crash counts before this time, last = health after the last look, handling, tuned,
---@   limit = its top speed, dead, stalled, limping, leaving, standing } or nil
+--@   limit = its top speed, open = last from before a pause, dead, stalled, limping, leaving, standing } or nil
 local seat = nil
 local looping = false
 
@@ -69,7 +76,17 @@ local function release(car)
             SetVehicleMaxSpeed(car.vehicle, 0.0)
         end
     end
-    car.tuned, car.last, car.dead, car.stalled, car.limping, car.leaving, car.standing = false, nil, nil, nil, nil, nil, nil
+    car.open = car.last or car.open
+    car.tuned, car.last, car.at, car.dead, car.stalled, car.limping, car.leaving, car.standing = false, nil, nil, nil, nil, nil, nil, nil
+end
+
+--@ This player no longer drives it. Nobody else knows that the engine was running out, so it is over now
+local function leave(car)
+    local vehicle <const>, ending <const> = car.vehicle, car.last and car.last.drain
+    release(car)
+    if ending and DoesEntityExist(vehicle) and Car.mine(vehicle) then
+        SetVehicleEngineHealth(vehicle, health.floor + 0.0)
+    end
 end
 
 local function breakDown(car, silent)
@@ -90,7 +107,7 @@ local function breakDown(car, silent)
     car.leaving = empties(car.boat)
     if features.notice then
         local code = limp and "limping" or "broken"
-        RavenHooks.run("Notify", Config.Locale[code] or code, "error", code)
+        RavenHooks.run("Notify", settings.texts[code] or code, "error", code)
     end
     RavenHooks.run("BrokeDown", vehicle, limp ~= false)
 end
@@ -121,7 +138,7 @@ local function getOut(car, time)
     car.standing = car.standing or time
     if time - car.standing >= features.leave.after * 1000 then
         car.leaving = nil
-        if RavenHooks.allow("WillLeave", car.vehicle) then
+        if RavenHooks.allow("WillLeave", car.vehicle) and seat == car and car.dead then
             TaskLeaveVehicle(PlayerPedId(), car.vehicle, 0)
         end
     end
@@ -151,24 +168,34 @@ local function drive(car)
         tune(car)
     end
 
-    local seconds = math.min(1.0, (time - (car.at or time)) / 1000)
+    local seconds = math.min(LONGEST, (time - (car.at or time)) / 1000)
     local now, fresh, want = Car.health(vehicle), not car.last or time < car.quiet, nil
+    local last = car.last or car.open
     car.at = time
     if fresh then
-        want = Damage.first(now, health)
+        want = Damage.first(now, health, last, seconds)
     else
-        local hit = Damage.hit(car.last, now, features.crash, car.class)
-        if hit and hit > 0 and not RavenHooks.allow("WillDamage", vehicle, hit) then
-            hit = nil
+        local hit = Damage.hit(last, now, features.crash, car.class)
+        if hit and hit > 0 then
+            local before = now
+            local allowed = RavenHooks.allow("WillDamage", vehicle, hit)
+            --@ The hook may have waited, and everything can be different by now
+            if seat ~= car or not car.tuned or not DoesEntityExist(vehicle) then
+                return checks.calm
+            end
+            now = Car.health(vehicle)
+            if not allowed or Damage.repaired(before, now) then
+                hit = nil
+            end
         end
-        want = Damage.step(car.last, now, hit, settings, seconds, GetIsVehicleEngineRunning(vehicle))
+        want = Damage.step(last, now, hit, settings, seconds, GetIsVehicleEngineRunning(vehicle))
     end
     Car.write(vehicle, now, want)
-    car.last = want
+    car.last, car.open = want, nil
 
     local dead = Damage.isDead(want.engine, health.floor)
     if dead and not car.dead then
-        breakDown(car, fresh)
+        breakDown(car, fresh and not (last and last.drain))
     elseif not dead and car.dead then
         revive(car)
     elseif car.stalled and GetIsVehicleEngineRunning(vehicle) then
@@ -211,38 +238,64 @@ end
 local function change()
     local vehicle, driver = place()
     if seat and (seat.vehicle ~= vehicle or seat.driver ~= driver) then
-        if seat.driver then
-            release(seat)
-        end
+        local before = seat
         seat = nil
+        if before.driver then
+            leave(before)
+        end
     end
     if vehicle and not seat then
         seat = sit(vehicle, driver)
     end
+    return vehicle
 end
 
-local function look()
-    change()
-    if not seat or looping then
-        return
-    end
-    looping = true
-    CreateThread(function()
-        while seat do
-            Wait(seat.driver and drive(seat) or ride(seat))
+--@ A mistake ends the look at this one car. The next car, or sitting down again, starts a new one
+local function watch()
+    while seat do
+        local car = seat
+        local ok, wait = pcall(car.driver and drive or ride, car)
+        if ok then
+            Wait(wait)
             change()
+        else
+            print(("^1[%s] %s^7"):format(OWN, tostring(wait)))
+            if seat == car then
+                seat = nil
+                pcall(release, car)
+            end
         end
-        looping = false
-    end)
+    end
+    looping = false
 end
 
-for _, name in ipairs({ Config.EventRoute.enteredVehicle, Config.EventRoute.exitedVehicle, Config.EventRoute.seatChanged }) do
-    AddEventHandler(name, look)
+---@return integer|nil vehicle The one this player sits in
+local function look()
+    local vehicle = change()
+    if seat and not looping then
+        looping = true
+        CreateThread(watch)
+    end
+    return vehicle
 end
+
+--@ The event can come before the game has the player in the new seat. Without a loop that sees it later, one more look has to
+local function moved()
+    if look() and not seat then
+        CreateThread(function()
+            Wait(LATER)
+            look()
+        end)
+    end
+end
+
+AddEventHandler(events.enteredVehicle, moved)
+AddEventHandler(events.exitedVehicle, moved)
+AddEventHandler(events.seatChanged, moved)
 
 --@ The framework is about to write the old damage of this car into it
-if (Config.EventRoute.propertiesState or "") ~= "" then
-    AddStateBagChangeHandler(Config.EventRoute.propertiesState, nil, function(bagName)
+if events.propertiesState ~= "" then
+    AddStateBagChangeHandler(events.propertiesState, nil, function(bagName)
         if seat and GetEntityFromStateBagName(bagName) == seat.vehicle then
             seat.quiet = GetGameTimer() + checks.settle
         end
@@ -250,7 +303,7 @@ if (Config.EventRoute.propertiesState or "") ~= "" then
 end
 
 AddEventHandler("onResourceStop", function(name)
-    if name == GetCurrentResourceName() and seat then
+    if name == OWN and seat then
         if seat.driver then
             release(seat)
         end
