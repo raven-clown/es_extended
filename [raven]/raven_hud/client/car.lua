@@ -38,6 +38,35 @@ local function wide(on)
     return on or false
 end
 
+---@return integer[]|false percent of each tyre
+function Car.tyres(car)
+    if car.kind ~= "car" and car.kind ~= "bike" then
+        return false
+    end
+    local tyres = {}
+    for i, id in ipairs(car.kind == "bike" and BIKE or TYRES) do
+        tyres[i] = Values.tyre(GetTyreHealth(car.vehicle, id), yes(IsVehicleTyreBurst(car.vehicle, id, false)))
+    end
+    return tyres
+end
+
+---@return integer mask of the open ones, the hood is 4 and the trunk 5
+function Car.doors(car)
+    if car.kind ~= "car" then
+        return 0
+    end
+    local open = {}
+    for door = 0, 5 do
+        open[door + 1] = GetVehicleDoorAngleRatio(car.vehicle, door) > 0.1
+    end
+    return Values.mask(open)
+end
+
+---@return boolean
+function Car.locked(car)
+    return GetVehicleDoorLockStatus(car.vehicle) >= LOCKED
+end
+
 --@ Doors, tyres and tank do not change ten times a second
 local function slow(car, values)
     local dials, vehicle = features.dials, car.vehicle
@@ -45,25 +74,9 @@ local function slow(car, values)
     values.gears = car.gears
     values.fuel = wide(dials.fuel and (Values.share(RavenHooks.ask("Fuel", nil, vehicle) or Values.fuel(GetVehicleFuelLevel(vehicle), car.tank, set.fuel), 100)))
     values.body = wide(dials.engine and Values.engine(GetVehicleEngineHealth(vehicle), set.engineDead))
-    values.lock = wide(dials.lock and GetVehicleDoorLockStatus(vehicle) >= LOCKED)
-    if dials.tyres and (car.kind == "car" or car.kind == "bike") then
-        local tyres = {}
-        for i, id in ipairs(car.kind == "bike" and BIKE or TYRES) do
-            tyres[i] = Values.tyre(GetTyreHealth(vehicle, id), yes(IsVehicleTyreBurst(vehicle, id, false)))
-        end
-        values.tyres = tyres
-    else
-        values.tyres = false
-    end
-    if dials.doors and car.kind == "car" then
-        local open = {}
-        for door = 0, 5 do
-            open[door + 1] = GetVehicleDoorAngleRatio(vehicle, door) > 0.1
-        end
-        values.doors = Values.mask(open)
-    else
-        values.doors = 0
-    end
+    values.lock = wide(dials.lock and Car.locked(car))
+    values.tyres = wide(dials.tyres and Car.tyres(car))
+    values.doors = dials.doors and Car.doors(car) or 0
     if car.kind == "plane" then
         values.height = Values.height(math.max(0.0, GetEntityCoords(vehicle).z), set.units)
     end
@@ -139,10 +152,13 @@ local function enter(ped, vehicle)
     Page.forget("car")
     Strap.enter(ped, kind.belt)
     View.drive(true)
-    local car = now
-    CreateThread(function()
-        ride(car)
-    end)
+    --@ The look at the player on foot also sees when they are out again
+    if features.dials or features.belt or features.panel then
+        local car = now
+        CreateThread(function()
+            ride(car)
+        end)
+    end
 end
 
 --@ With each look: into a vehicle, out of it, or straight into another one

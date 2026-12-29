@@ -17,27 +17,29 @@ local function send()
 end
 
 local function changed()
-    if not feature or waiting then
+    if waiting then
         return
     end
     waiting = true
     SetTimeout(math.floor(math.max(0, math.min(every, last + every - GetGameTimer()))), send)
 end
 
-CreateThread(function()
-    Config.FrameworkDuty(function(playerId, job, onDuty)
-        if book.set(playerId, job, onDuty) then
-            changed()
-        end
-    end, function(playerId)
-        if playerId and book.drop(playerId) then
-            changed()
-        end
+if feature then
+    CreateThread(function()
+        Config.FrameworkDuty(function(playerId, job, onDuty)
+            if book.set(playerId, job, onDuty) then
+                changed()
+            end
+        end, function(playerId)
+            if playerId and book.drop(playerId) then
+                changed()
+            end
+        end)
+        changed()
     end)
-    changed()
-end)
+end
 
---@ Who is on duty in the jobs of Config.Duty
+--@ Who is on duty in the jobs of Config.Duty. 0 and 0 while the part is turned off
 ---@return integer police
 ---@return integer medics
 exports("getOnDuty", book.counts)

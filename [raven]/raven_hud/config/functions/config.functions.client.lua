@@ -17,9 +17,14 @@ Config.Hooks.Notify = function(text, kind, code)
     TriggerEvent(Config.EventRoute.notify, text, kind, look.duration, look.title)
 end
 
---@ True while the player is down: everything goes away and neither the panel nor the belt work
+--@ True while the player is down: everything goes away and neither the panel nor the belt work. Without the resource of
+--@ Config.DeadState the game decides
 ---@return boolean true when the player is down
 Config.Hooks.IsDown = function()
+    if GetResourceState(Config.DeadState.resource) ~= "started" then
+        local dead = IsEntityDead(PlayerPedId())
+        return dead == true or dead == 1
+    end
     return LocalPlayer.state[Config.DeadState.name] == true
 end
 
@@ -44,7 +49,8 @@ end
 ---@param vehicle integer the handle of the vehicle
 ---@param on boolean
 Config.Hooks.Engine = function(vehicle, on)
-    SetVehicleEngineOn(vehicle, on, false, true)
+    --@ Turned off it stays off until somebody turns it on
+    SetVehicleEngineOn(vehicle, on, false, not on)
 end
 
 --@ The belt was closed or opened

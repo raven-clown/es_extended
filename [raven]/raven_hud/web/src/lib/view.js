@@ -66,10 +66,9 @@ export const winds = (texts) => WINDS.map((name, i) => ({ text: texts[name], ang
 
 export const wind = (heading, texts) => texts[WINDS[Math.round((heading || 0) / 90) % 4]];
 
-// Seats in rows of two, as they are in most vehicles. index is the one of the game, the driver is -1
+// Seats in rows of two, as they are in most vehicles, and of four in a bus. index is the one of the game, the driver is -1
 export function seatRows(seats) {
-  const list = (seats || []).slice(0, 8);
-  const rows = Math.ceil(list.length / 2);
-  const step = rows > 2 ? 46 : 68;
-  return list.map((state, i) => ({ state, index: i - 1, right: i % 2 === 1, down: Math.floor(i / 2) * step, small: rows > 2 }));
+  const list = seats || [];
+  const [across, size, x, step] = list.length > 8 ? [4, 32, [160, 196, 236, 272], 42] : list.length > 4 ? [2, 36, [186, 242], 46] : [2, 40, [184, 240], 68];
+  return list.map((state, i) => ({ state, index: i - 1, size, x: x[i % across], down: Math.floor(i / across) * step }));
 }

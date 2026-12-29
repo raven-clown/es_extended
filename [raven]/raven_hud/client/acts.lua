@@ -61,10 +61,33 @@ local function entityOf(bag)
     repeat
         local entity = GetEntityFromStateBagName(bag)
         if entity ~= 0 and yes(DoesEntityExist(entity)) then
-            return entity
+            return yes(IsEntityAVehicle(entity)) and entity or nil
         end
         Wait(100)
     until GetGameTimer() > till
+end
+
+--@ Hands over what a state became. While its vehicle is not there yet only the last value waits
+---@param read fun(value: any): any never nil
+---@param apply fun(bag: string, vehicle: integer|nil, value: any)
+local function follow(key, read, apply)
+    local wanted = {}
+    AddStateBagChangeHandler(key, nil, function(bag, _, value)
+        local alone = wanted[bag] == nil
+        wanted[bag] = read(value)
+        if alone then
+            CreateThread(function()
+                local vehicle = entityOf(bag)
+                local last = wanted[bag]
+                wanted[bag] = nil
+                apply(bag, vehicle, last)
+            end)
+        end
+    end)
+end
+
+local function maskOf(value)
+    return math.type(value) == "integer" and value & 15 or 0
 end
 
 local feature <const> = Page.features.panel
@@ -72,40 +95,34 @@ local feature <const> = Page.features.panel
 if feature and feature.windows then
     --@ What this game did to a vehicle, by the name of its state
     local rolled = {}
-    AddStateBagChangeHandler("hudWindows", nil, function(bag, _, value)
-        local mask = math.type(value) == "integer" and value & 15 or 0
+    --@ The same value again is a vehicle that came back into sight, with its windows up
+    follow("hudWindows", maskOf, function(bag, vehicle, mask)
         local before = rolled[bag] or 0
-        --@ The same value again is a vehicle that came back into sight, with its windows up
-        if mask == 0 and before == 0 then
-            return
+        rolled[bag] = vehicle and mask ~= 0 and mask or nil
+        for index = 0, vehicle and 3 or -1 do
+            if Values.has(mask, index) then
+                RollDownWindow(vehicle, index)
+            elseif Values.has(before, index) then
+                RollUpWindow(vehicle, index)
+            end
         end
-        rolled[bag] = mask ~= 0 and mask or nil
-        CreateThread(function()
-            local vehicle = entityOf(bag)
-            if not vehicle then
-                rolled[bag] = nil
-                return
-            end
-            for index = 0, 3 do
-                local down = Values.has(mask, index)
-                if down then
-                    RollDownWindow(vehicle, index)
-                elseif Values.has(before, index) then
-                    RollUpWindow(vehicle, index)
-                end
-            end
-        end)
     end)
+    --@ Windows that are down since before a restart
+    for _, vehicle in ipairs(GetGamePool("CVehicle")) do
+        local mask = yes(NetworkGetEntityIsNetworked(vehicle)) and maskOf(Entity(vehicle).state.hudWindows) or 0
+        if mask ~= 0 then
+            rolled[("entity:%d"):format(NetworkGetNetworkIdFromEntity(vehicle))] = mask
+        end
+    end
 end
 
 if feature and feature.hazard then
-    AddStateBagChangeHandler("hudHazard", nil, function(bag, _, value)
-        CreateThread(function()
-            local vehicle = entityOf(bag)
-            if vehicle then
-                SetVehicleIndicatorLights(vehicle, 0, value == true)
-                SetVehicleIndicatorLights(vehicle, 1, value == true)
-            end
-        end)
+    follow("hudHazard", function(value)
+        return value == true
+    end, function(_, vehicle, on)
+        if vehicle then
+            SetVehicleIndicatorLights(vehicle, 0, on)
+            SetVehicleIndicatorLights(vehicle, 1, on)
+        end
     end)
 end

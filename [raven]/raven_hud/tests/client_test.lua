@@ -123,7 +123,12 @@ function NetworkDoesNetworkIdExist(id) return id > 1000 end
 function NetworkGetEntityFromNetworkId(id) return id - 1000 end
 function DoesEntityExist(vehicle) return world.vehicles[vehicle] ~= nil end
 function GetEntityFromStateBagName() return world.appears or 0 end
-function Entity() return { state = {} } end
+function Entity(vehicle) return { state = world.vehicles[vehicle].state or {} } end
+function IsEntityAVehicle(vehicle) return world.vehicles[vehicle].ped == nil end
+function GetGamePool() return { 7, 8, 9 } end
+function NetworkGetEntityIsNetworked(vehicle) return vehicle ~= 9 end
+function NetworkGetNetworkIdFromEntity(vehicle) return vehicle + 1000 end
+function IsEntityDead() return world.health == 0 and 1 or false end
 function GetLabelText() return "Riata" end
 function GetDisplayNameFromVehicleModel() return "RIATA" end
 function GetVehicleNumberPlateText() return " RVN 509 " end
@@ -156,7 +161,7 @@ local function boot(tweak)
     for _, block in ipairs({ "shared_scripts", "client_scripts" }) do
         for path in manifest:match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
             if path == "client/page.lua" and tweak then
-                tweak(Config)
+                tweak(Config, world)
             end
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_hud/" .. path)
         end
@@ -318,13 +323,46 @@ test("it hides by itself in the pause menu, in the dark and while down", functio
         eq(world.page.view.shown, true)
     end
     boot()
+    world.running.raven_ambulance = true
     LocalPlayer.state.isDead = true
     pass(300)
     eq(world.page.view.shown, false)
     boot(function(config) config.Features.hide = { down = false } end)
+    world.running.raven_ambulance = true
     LocalPlayer.state.isDead = true
     pass(300)
     eq(world.page.view.shown, true)
+end)
+
+test("without a script for it the game says who is down", function()
+    boot()
+    drive(7)
+    world.commands.belt()
+    world.health = 0
+    pass(300)
+    eq({ world.page.view.shown, world.api.openPanel(), world.api.setBelt(false) }, { false, false, false })
+    world.health = 200
+    pass(300)
+    eq({ world.page.view.shown, world.api.openPanel() }, { true, true })
+end)
+
+test("the panel lets go of a player who goes down, also when the rest stays", function()
+    boot(function(config) config.Features.hide = false end)
+    drive(7)
+    world.commands.carpanel()
+    eq(world.focus, true)
+    world.health = 0
+    pass(1000)
+    eq({ world.focus, world.page.view.shown }, { false, true })
+end)
+
+test("the panel knows doors, tyres and the lock without the dials", function()
+    boot(function(config) config.Features.dials = false end)
+    world.vehicles[7].open[1] = true
+    world.vehicles[7].burst = 5
+    drive(7)
+    world.commands.carpanel()
+    eq({ world.page.panel.doors, world.page.panel.tyres, world.page.panel.lock, world.page.car }, { 2, { 100, 100, 100, 0 }, false, nil })
 end)
 
 test("before there is a character nothing shows", function()
@@ -375,6 +413,34 @@ test("the belt clicks, tells the server once and keeps a player in the seat", fu
     eq({ world.flags[32], last(world.sounds) }, { true, "unbuckle" })
 end)
 
+test("quick presses are one message and then how it ended", function()
+    boot()
+    drive(7)
+    for _ = 1, 11 do
+        world.commands.belt()
+        pass(50)
+    end
+    pass(3000)
+    eq(world.api.isBelted(), true)
+    eq(last(world.sent), { "raven_hud:belt", true })
+    eq(#world.sent <= 3, true)
+    local count = #world.sent
+    world.commands.belt()
+    world.commands.belt()
+    pass(3000)
+    eq(#world.sent <= count + 2, true)
+    eq(last(world.sent), { "raven_hud:belt", true })
+end)
+
+test("a stop of the resource gives the game its rules back", function()
+    boot()
+    drive(7)
+    world.commands.belt()
+    eq({ world.flags[32], world.throw ~= nil }, { false, true })
+    fire("onResourceStop", "raven_hud")
+    eq({ world.flags[32], world.throw }, { true, nil })
+end)
+
 test("driving without it beeps three times", function()
     boot()
     drive(7, -1, 90)
@@ -387,7 +453,7 @@ test("getting out and changing the seat open it, and the game gets its rules bac
     drive(7, 0, 0)
     world.commands.belt()
     world.seat = 1
-    pass(300)
+    pass(700)
     eq({ world.api.isBelted(), last(world.sent) }, { false, { "raven_hud:belt", false } })
     world.commands.belt()
     drive(0)
@@ -419,6 +485,18 @@ test("with keep the door stays shut until it is open", function()
     local at = world.time
     pass(100)
     eq(world.blocked[75] <= at, true)
+end)
+
+test("closed again right away there is still one loop that keeps the player in", function()
+    boot(function(config) config.Features.belt = { keep = true } end)
+    drive(7)
+    pass(1000)
+    local before = #world.threads
+    world.api.setBelt(true)
+    world.api.setBelt(false)
+    world.api.setBelt(true)
+    pass(2000)
+    eq(#world.threads, before + 1)
 end)
 
 test("the panel shows the car, and lets go of everything when it closes", function()
@@ -520,6 +598,42 @@ test("windows and hazard lights follow the state of the vehicle, also when it co
     eq(world.windows, { [2] = "up" })
     world.bags.hudHazard("entity:1007", nil, true)
     eq(world.blink, { [0] = true, true })
+end)
+
+test("windows that were down before a restart close", function()
+    boot(function(_, now) now.vehicles[7].state = { hudWindows = 3 } end)
+    world.appears = 7
+    world.bags.hudWindows("entity:1007", nil, 2)
+    eq(world.windows, { [0] = "up", [1] = "down" })
+    world.bags.hudWindows("entity:1007", nil, 0)
+    eq(world.windows, { [0] = "up", [1] = "up" })
+end)
+
+test("a state that changes while its vehicle is not there leaves one thread and the last value", function()
+    boot()
+    local before = #world.threads
+    for mask = 1, 9 do
+        world.bags.hudWindows("entity:1007", nil, mask)
+    end
+    eq(#world.threads, before + 1)
+    world.appears = 7
+    pass(300)
+    eq(world.windows, { [0] = "down", [3] = "down" })
+    world.vehicles[7].ped, world.windows = true, {}
+    world.bags.hudWindows("entity:1007", nil, 15)
+    eq(world.windows, {})
+end)
+
+test("without dials, belt and panel a vehicle has no loop", function()
+    boot(function(config)
+        config.Features.dials, config.Features.belt, config.Features.panel = false, false, false
+    end)
+    pass(300)
+    local before = #world.threads
+    drive(7)
+    eq({ #world.threads, world.radar }, { before, true })
+    drive(0)
+    eq(world.radar, false)
 end)
 
 test("with everything off nothing is asked for and nothing fails", function()

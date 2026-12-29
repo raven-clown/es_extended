@@ -87,7 +87,7 @@ function Check.read(raw, plan, say, path)
         if not entry.rule then
             out[name] = Check.read(value, entry, say, path .. name .. ".")
         elseif value ~= nil and not entry.fits(value) then
-            say("%s%s has to be %s, %s is used", path, name, entry.says, tostring(entry.default))
+            say("%s%s has to be %s, %s is used", path, name, entry.says, type(entry.default) == "table" and "the default" or tostring(entry.default))
             out[name] = entry.default
         elseif value == nil then
             out[name] = entry.default

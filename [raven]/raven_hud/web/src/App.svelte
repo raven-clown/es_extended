@@ -32,7 +32,7 @@
       {/key}
     {/if}
     {#if view.panel && features.panel}
-      <Panel {panel} {car} {texts} {features} limits={look.limits} mode={view.mode} />
+      <Panel {panel} {texts} {features} limits={look.limits} mode={view.mode} />
     {/if}
   </div>
 {/if}

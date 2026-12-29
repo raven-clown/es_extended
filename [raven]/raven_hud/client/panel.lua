@@ -12,6 +12,8 @@ local NAMES <const> = { "door", "window", "hood", "trunk", "seat", "engine", "ha
 local BLOCKED <const> = { 1, 2, 24, 25, 37, 68, 69, 70, 91, 92, 99, 100, 106, 114, 140, 141, 142, 199, 200, 257, 263, 330, 331 }
 --@ ms the menu of the game stays shut after Esc closed the panel
 local AFTER <const> = 300
+--@ ms between two presses, never faster than the server takes them
+local PAUSE <const> = math.max(set.panel.pause, set.rate.refill)
 
 local open, pressed = false, -100000
 
@@ -53,7 +55,7 @@ local function look(car)
         name = name ~= "NULL" and name or GetDisplayNameFromVehicleModel(model),
         there = Values.mask(there), usable = Values.mask(usable), driver = car.seat == -1, seats = seats,
         windows = tonumber(state.hudWindows) or 0, hazard = state.hudHazard == true,
-        engine = yes(GetIsVehicleEngineRunning(vehicle)),
+        engine = yes(GetIsVehicleEngineRunning(vehicle)), lock = Car.locked(car), doors = Car.doors(car), tyres = Car.tyres(car),
     })
 end
 
@@ -84,7 +86,7 @@ end
 local function watch(mine)
     while open == mine do
         local car = Car.now()
-        if not car or car.kind ~= "car" or not View.shown() or RavenHooks.blocks("IsCuffed") then
+        if not car or car.kind ~= "car" or not View.shown() or View.down() or RavenHooks.blocks("IsCuffed") then
             return Panel.close()
         end
         look(car)
@@ -132,7 +134,7 @@ function Panel.use(action, index)
     local car, now = Car.now(), GetGameTimer()
     if not car then
         return false, "no_vehicle"
-    elseif now - pressed < set.panel.pause then
+    elseif now - pressed < PAUSE then
         return false
     end
     local ok, why = may(car, action, index)

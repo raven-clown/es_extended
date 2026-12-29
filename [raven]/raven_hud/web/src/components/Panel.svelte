@@ -8,7 +8,7 @@
   import Spot from "./Spot.svelte";
   import Tyre from "./Tyre.svelte";
 
-  let { panel, car, texts, features, limits, mode } = $props();
+  let { panel, texts, features, limits, mode } = $props();
 
   const ACTION = { door: 1, window: 2, hood: 3, trunk: 4, seat: 5, engine: 6, hazard: 7 };
   const HOOD = 4;
@@ -37,7 +37,7 @@
     if (!can.doors && can.windows) glass = true;
   });
   const seats = $derived(seatRows(panel.seats));
-  const note = $derived([panel.engine ? texts.engine_on : texts.engine_off, features.dials?.lock ? (car.lock ? texts.locked : texts.unlocked) : ""].filter(Boolean).join(", "));
+  const note = $derived([panel.engine ? texts.engine_on : texts.engine_off, panel.lock ? texts.locked : texts.unlocked].join(", "));
 
   const use = (action, index = 0) => fetchNui("use", { action: ACTION[action], index });
 
@@ -65,41 +65,41 @@
         <linearGradient id="slab"><stop stop-color="#7f8da3" /><stop offset="1" stop-color="#252c37" /></linearGradient>
       </defs>
       <g transform="translate(107 12) scale(.5208)">
-        <path class="lid" class:open={has(car.doors, HOOD)} d="M155 74H325V84H364L375 192Q370 201 358 201H122Q110 201 105 192L114 84H155Z" />
-        <path class="lid" class:open={has(car.doors, TRUNK)} d="M113 890H366V932H113Z" />
+        <path class="lid" class:open={has(panel.doors, HOOD)} d="M155 74H325V84H364L375 192Q370 201 358 201H122Q110 201 105 192L114 84H155Z" />
+        <path class="lid" class:open={has(panel.doors, TRUNK)} d="M113 890H366V932H113Z" />
       </g>
       {#each DOORS as door, i (i)}
         {#if has(panel.there, i)}
           <g transform="translate({middle + door.side * 95.4} {door.hinge})">
-            <rect class="slab" class:open={has(car.doors, i)} style="--turn:{door.side * -56}deg" x="-5" y="0" width="10" height={door.long} rx="4" fill="url(#slab)" />
+            <rect class="slab" class:open={has(panel.doors, i)} style="--turn:{door.side * -56}deg" x="-5" y="0" width="10" height={door.long} rx="4" fill="url(#slab)" />
           </g>
         {/if}
       {/each}
-      {#each car.tyres || [] as value, i (i)}
+      {#each panel.tyres || [] as value, i (i)}
         <Tyre x={middle + TYRES[i].side * 116.6 - 5} y={TYRES[i].y - 23} width={10} height={46} round={4} {value} {limits} glow={8} />
         <text x={middle + TYRES[i].side * 131.6} y={TYRES[i].y + 5} text-anchor={TYRES[i].side < 0 ? "end" : "start"} style="fill:{value < limits.tyres ? tyreTone(value, limits) : '#dbe3ef'}">{value > 0 ? `${value}%` : texts.flat}</text>
       {/each}
     </svg>
 
     {#if can.hood && has(panel.there, HOOD)}
-      <Spot x={211} y={66} sign="hood" name="hood" lit={has(car.doors, HOOD)} off={!panel.driver} press={() => use("hood")} />
+      <Spot x={211} y={66} sign="hood" name="hood" lit={has(panel.doors, HOOD)} off={!panel.driver} press={() => use("hood")} />
     {/if}
     {#if can.trunk && has(panel.there, TRUNK)}
-      <Spot x={211} y={440} sign="trunk" name="trunk" lit={has(car.doors, TRUNK)} off={!panel.driver} press={() => use("trunk")} />
+      <Spot x={211} y={440} sign="trunk" name="trunk" lit={has(panel.doors, TRUNK)} off={!panel.driver} press={() => use("trunk")} />
     {/if}
     {#if can.doors || can.windows}
       {#each DOORS as door, i (i)}
         {#if has(panel.there, i)}
-          <Spot x={door.x} y={door.y} sign={sides} name="{sides} {i + 1}" lit={has(glass ? panel.windows : car.doors, i)} off={!has(panel.usable, i)} press={() => use(sides, i)} />
+          <Spot x={door.x} y={door.y} sign={sides} name="{sides} {i + 1}" lit={has(glass ? panel.windows : panel.doors, i)} off={!has(panel.usable, i)} press={() => use(sides, i)} />
         {/if}
       {/each}
     {/if}
     {#if can.seats}
       {#each seats as seat (seat.index)}
         <Spot
-          x={(seat.right ? 240 : 184) + (seat.small ? 2 : 0)}
+          x={seat.x}
           y={226 + seat.down}
-          size={seat.small ? 36 : 40}
+          size={seat.size}
           sign={seat.state === 0 ? "swap" : "person"}
           name="seat {seat.index + 2}"
           lit={seat.state === 2}

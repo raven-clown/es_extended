@@ -60,6 +60,7 @@ local PLAN <const> = {
     Duty = { police = Check.names({ "police" }), medics = Check.names({ "ambulance" }) },
     DutyEvery = number(2000, 500, 60000),
     Sounds = { volume = number(0.5, 0, 1) },
+    RateLimit = { burst = number(6, 1, 60), refill = number(400, 50, 10000) },
     Look = {
         scale = number(1.0, 0.5, 2.0),
         emblem = text("", nil, "a path of a picture, or empty for ours"),
@@ -104,7 +105,7 @@ function Settings.read(config, say)
     return {
         units = all.Units, fuel = all.FuelScale, engineDead = all.EngineDead, date = all.DateFormat, clock12 = all.Clock12, mode = all.Mode, keys = all.Keys, update = all.Update,
         belt = all.Belt, panel = all.Panel, duty = all.Duty, dutyEvery = all.DutyEvery, sounds = all.Sounds, look = all.Look, notify = all.MoveNotify,
-        tops = all.Tops, models = all.Models,
+        tops = all.Tops, models = all.Models, rate = all.RateLimit,
     }
 end
 

@@ -11,10 +11,12 @@ local THROWN <const> = 32
 --@ Getting out of a vehicle
 local EXIT <const> = 75
 local METRES <const> = set.units == "mph" and 2.236936 or 3.6
+--@ ms between two messages to the server, slower than its limit
+local PAUSE <const> = set.rate.refill + 100
 
 local belt <const> = HudBelt.new(set.belt)
 belt.leave()
-local thrown, told = nil, false
+local thrown, told, telling, holding = nil, false, false, nil
 
 local function throws(ped, on)
     if not feature or not feature.throw or thrown == on then
@@ -28,18 +30,39 @@ local function throws(ped, on)
     SetPedConfigFlag(ped, THROWN, on)
 end
 
---@ The server only keeps it for its export, so it hears about a change and nothing else
-local function changed(on)
-    if told ~= on then
-        told = on
-        TriggerServerEvent("raven_hud:belt", on)
+--@ The game does it its own way again
+local function usual(ped)
+    if thrown ~= nil then
+        thrown = nil
+        ResetFlyThroughWindscreenParams()
+        SetPedConfigFlag(ped, THROWN, true)
     end
+end
+
+--@ The server only keeps it for its export. It hears about the first change at once, and after quick presses only how it ended
+local function tell()
+    if telling or told == belt.on() then
+        return
+    end
+    telling = true
+    CreateThread(function()
+        while told ~= belt.on() do
+            told = belt.on()
+            TriggerServerEvent("raven_hud:belt", told)
+            Wait(PAUSE)
+        end
+        telling = false
+    end)
+end
+
+local function changed(on)
+    tell()
     RavenHooks.run("Belted", on)
 end
 
 --@ While it is closed the key to get out does nothing
-local function hold()
-    while belt.on() do
+local function hold(mine)
+    while holding == mine and belt.on() do
         DisableControlAction(0, EXIT, true)
         if yes(IsDisabledControlJustPressed(0, EXIT)) then
             Page.tell("unbuckle", "info")
@@ -63,11 +86,7 @@ end
 
 function Strap.leave(ped)
     local was = belt.leave()
-    if thrown ~= nil then
-        thrown = nil
-        ResetFlyThroughWindscreenParams()
-        SetPedConfigFlag(ped, THROWN, true)
-    end
+    usual(ped)
     if was then
         changed(false)
     end
@@ -109,7 +128,11 @@ function Strap.set(on)
     end
     changed(on)
     if on and feature.keep then
-        CreateThread(hold)
+        local mine = {}
+        holding = mine
+        CreateThread(function()
+            hold(mine)
+        end)
     end
     return true
 end
@@ -128,6 +151,11 @@ if feature then
         end, false)
         RegisterKeyMapping(entry.command, Config.Locale.key_belt, "keyboard", entry.key or "")
     end
+    AddEventHandler("onResourceStop", function(name)
+        if name == GetCurrentResourceName() then
+            usual(PlayerPedId())
+        end
+    end)
 end
 
 ---@return boolean

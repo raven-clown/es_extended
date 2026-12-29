@@ -109,12 +109,16 @@ A mistake in the config is named in the console of the server, and the default i
 | `use(action, index)` | client | The same as a press in the panel, with all of its rules. `action` is `"door"`, `"window"`, `"hood"`, `"trunk"`, `"seat"`, `"engine"` or `"hazard"`. Doors and windows count from 0, seats from -1. Answers whether it was sent, and why not |
 | `isBelted()`, `setBelt(on)` | client | The seat belt of the player |
 | `isBelted(playerId)` | server | What the game of the player said. Good for a look, not for a rule that costs money |
-| `getOnDuty()` | server | Police and medics on duty, two numbers |
+| `getOnDuty()` | server | Police and medics on duty, two numbers. 0 and 0 while `duty` is off |
 
 ```lua
 exports.raven_hud:hide(true)
 exports.raven_hud:hide(false)
 ```
+
+A restart of raven_hud forgets who was hiding it. A resource that keeps a screen open over a restart calls `hide` again on `onClientResourceStart`.
+
+The windows and hazard lights of a vehicle are in its states `hudWindows`, a mask of the open ones, and `hudHazard`. Other scripts may read them, only the server of raven_hud changes them.
 
 ## Hooks
 

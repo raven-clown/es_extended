@@ -91,6 +91,9 @@ AddEventHandler("onResourceStop", function(name)
         for _, part in ipairs(HudMap.usual()) do
             SetMinimapComponentPosition(part.name, "L", "B", part.x, part.y, part.w, part.h)
         end
+        --@ A resource that stops can not wait in between
+        SetBigmapActive(true, false)
+        SetBigmapActive(false, false)
     end
     DisplayRadar(true)
 end)

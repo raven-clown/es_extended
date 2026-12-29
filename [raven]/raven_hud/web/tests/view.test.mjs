@@ -96,17 +96,34 @@ test("the wind comes from the heading, also right before north", () => {
   assert.deepEqual([0, 44, 46, 180, 270, 359].map((heading) => wind(heading, texts)), ["N", "N", "E", "S", "W", "N"]);
 });
 
-test("seats keep the numbers of the game and a bus does not leave the car", () => {
-  assert.deepEqual(seatRows([2, 1, 0, 0]).map(({ index, right, down }) => [index, right, down]), [
-    [-1, false, 0],
-    [0, true, 0],
-    [1, false, 68],
-    [2, true, 68],
+test("seats keep the numbers of the game", () => {
+  assert.deepEqual(seatRows([2, 1, 0, 0]).map(({ index, x, down }) => [index, x, down]), [
+    [-1, 184, 0],
+    [0, 240, 0],
+    [1, 184, 68],
+    [2, 240, 68],
   ]);
-  const bus = seatRows(Array(16).fill(0));
-  assert.equal(bus.length, 8);
-  assert.ok(bus.at(-1).down <= 140);
   assert.deepEqual(seatRows(undefined), []);
+});
+
+test("every seat of a van and a bus has its button, inside the car and next to the others", () => {
+  for (const count of [2, 4, 5, 8, 9, 10, 17]) {
+    const list = seatRows(Array(count).fill(0));
+    assert.equal(list.length, count);
+    assert.equal(list.at(-1).index, count - 2);
+    for (const one of list) {
+      assert.ok(one.x >= 156 && one.x + one.size <= 308, `${count}: ${one.x}`);
+      assert.ok(226 + one.down + one.size <= 436, `${count}: ${one.down}`);
+      for (const other of list) assert.ok(one === other || Math.abs(one.x - other.x) >= one.size || Math.abs(one.down - other.down) >= one.size);
+    }
+  }
+});
+
+test("the panel only reads what is sent for it, the dials can be turned off", () => {
+  const panel = readFileSync(new URL("../src/components/Panel.svelte", import.meta.url), "utf8");
+  assert.doesNotMatch(panel, /\bcar\.|features\.dials/);
+  const sent = readFileSync(new URL("../../client/panel.lua", import.meta.url), "utf8");
+  for (const [, name] of panel.matchAll(/panel\.(\w+)/g)) assert.match(sent, new RegExp(`\\b${name} = `), name);
 });
 
 test("the config dresses the page, and a color as delivered stays with custom.css", () => {

@@ -31,7 +31,7 @@ const hurt = { ...fine, hp: 18, armour: 0, run: 34, food: 14, water: 38 };
 const drive = { kind: "car", rpm: 5.3, speed: 128, gear: 4, gears: 6, top: 280, fuel: 64, body: 91, turn: 0, tyres: [100, 92, 100, 88], doors: 0, lamp: 2, belt: 1, hand: false, lock: false, brake: false };
 const worn = { ...drive, rpm: 7.4, speed: 96, gear: 2, fuel: 11, body: 24, tyres: [100, 38, 71, 0], lamp: 1, hand: true, brake: true };
 const parked = { ...drive, rpm: 0, speed: 0, gear: 0, doors: 17, tyres: [100, 92, 100, 0], lamp: 0, hand: true };
-const inside = { plate: "RVN 509", name: "Riata", there: 63, usable: 15, driver: true, seats: [2, 1, 0, 0], windows: 0, hazard: true, engine: true };
+const inside = { plate: "RVN 509", name: "Riata", there: 63, usable: 15, driver: true, seats: [2, 1, 0, 0], windows: 0, hazard: true, engine: true, lock: false, doors: 17, tyres: [100, 92, 100, 0] };
 const view = { shown: true, mode: "corner", car: true, map: true, panel: false };
 
 const SCENES = {
@@ -41,8 +41,9 @@ const SCENES = {
   middle: { car: { ...drive, turn: 1 }, view: { ...view, mode: "middle" } },
   low: { me: hurt, car: worn, voice: { range: 3 }, view: { ...view, mode: "middle" } },
   panel: { car: parked, panel: inside, view: { ...view, panel: true } },
-  passenger: { car: { ...parked, doors: 32 }, panel: { ...inside, driver: false, usable: 10, seats: [1, 2, 0, 0], hazard: false }, view: { ...view, mode: "middle", panel: true } },
-  bus: { car: parked, panel: { ...inside, there: 3, usable: 3, seats: [2, 0, 1, 0, 0, 1, 0, 0, 0, 0] }, view: { ...view, panel: true } },
+  passenger: { car: { ...parked, doors: 32 }, panel: { ...inside, driver: false, usable: 10, doors: 32, seats: [1, 2, 0, 0], hazard: false }, view: { ...view, mode: "middle", panel: true } },
+  van: { car: parked, panel: { ...inside, there: 3, usable: 3, seats: [2, 0, 1, 0, 0, 1, 0, 0] }, view: { ...view, panel: true } },
+  bus: { car: parked, panel: { ...inside, there: 3, usable: 3, seats: [2, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0] }, view: { ...view, panel: true } },
   bike: { car: { ...drive, kind: "bike", rpm: 3.1, speed: 64, gear: 3, fuel: 48, body: 100, tyres: [100, 40], lamp: 1, belt: 0 } },
   boat: { car: { ...drive, kind: "boat", rpm: 2.4, speed: 31, top: 160, gear: false, fuel: 82, body: 76, tyres: false, lamp: 1, belt: 0, heading: 38 } },
   plane: { car: { ...drive, kind: "plane", rpm: 6.2, speed: 214, top: 400, gear: false, fuel: 57, body: 88, tyres: false, lamp: 1, belt: 0, height: 1240 } },

@@ -61,7 +61,7 @@ Config.Panel = {
     seatSpeed = 30,
     --@ Above this speed nobody gets on or off the seat of the driver
     standing = 3,
-    --@ ms between two presses
+    --@ ms between two presses, at least the refill of Config.RateLimit
     pause = 400,
 }
 

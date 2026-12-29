@@ -56,7 +56,7 @@ test("seats change below the set speed, the one of the driver only while standin
 end)
 
 test("nobody outside, cuffed or down works anything", function()
-    eq(may(ACTION.door, 0, who(nil)), { false, "outside" })
+    eq(may(ACTION.door, 0, who(nil)), { false, "no_vehicle" })
     eq(may(ACTION.door, 0, who(-1, { cuffed = true })), { false, "cuffed" })
     eq(may(ACTION.seat, 0, who(-1, { down = true })), { false, "down" })
 end)

@@ -42,7 +42,7 @@ function Rights.may(action, index, who, rules)
     if not Rights.known(action, index) then
         return false, "wrong"
     elseif not who.seat then
-        return false, "outside"
+        return false, "no_vehicle"
     elseif who.down then
         return false, "down"
     elseif who.cuffed then

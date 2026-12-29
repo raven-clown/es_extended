@@ -40,12 +40,26 @@ function NetworkGetNetworkIdFromEntity(entity) return entity + 1000 end
 function Entity(entity)
     world.bags[entity] = world.bags[entity] or {}
     local bag = world.bags[entity]
-    return { state = setmetatable({ set = function(_, key, value) bag[key] = value end }, { __index = bag }) }
+    return { state = setmetatable({ set = function(_, key, value) world.write(entity, key, value) end }, { __index = bag }) }
 end
+function AddStateBagChangeHandler(key, _, fn) world.guards[key] = fn end
+function GetEntityFromStateBagName(bag) return tonumber(bag:match("%d+$")) - 1000 end
+function DoesEntityExist(entity) return world.bags[entity] ~= nil end
+function GetEntityType() return 2 end
 function Player(id) return { state = world.players[id].state or {} } end
 
 local function boot(tweak, players)
     world = { time = 100000, running = { raven_core = true }, late = {}, handlers = {}, sent = {}, events = {}, api = {}, flags = {}, warnings = {}, bags = {}, speed = 0, owner = 0, published = 0 }
+    world.guards, world.options, world.writes = {}, {}, 0
+    --@ Who writes does not matter, the handlers run for each
+    function world.write(entity, key, value)
+        world.writes = world.writes + 1
+        world.bags[entity] = world.bags[entity] or {}
+        world.bags[entity][key] = value
+        if world.guards[key] then
+            world.guards[key](("entity:%d"):format(entity + 1000), key, value)
+        end
+    end
     world.players = players or { [1] = { vehicle = 7, seat = -1 }, [2] = { vehicle = 7, seat = 0 }, [3] = {} }
     GlobalState = setmetatable({}, { __newindex = function(self, key, value)
         world.published = world.published + 1
@@ -56,7 +70,7 @@ local function boot(tweak, players)
         raven_core = {
             secureEvent = function(_, name, options, fn)
                 world.events[name] = fn
-                world.options = options
+                world.options[name] = options
                 return true
             end,
             report = function(_, id, reason, detail)
@@ -167,6 +181,42 @@ test("a broken state of a vehicle is not carried on", function()
     eq(world.bags[7].hudWindows, 2)
 end)
 
+test("only the server changes windows and hazard lights", function()
+    boot()
+    world.write(7, "hudWindows", 15)
+    world.write(7, "hudHazard", true)
+    pass(0)
+    eq(world.bags[7], {})
+    use(1, A.window, 1)
+    use(1, A.hazard, 0)
+    world.write(7, "hudWindows", 13)
+    world.write(7, "hudHazard", nil)
+    for _ = 1, 50 do
+        world.write(7, "hudWindows", "x")
+    end
+    local before = world.writes
+    pass(0)
+    eq(world.bags[7], { hudWindows = 2, hudHazard = true })
+    eq(world.writes, before + 2)
+    use(1, A.window, 1)
+    eq(world.bags[7].hudWindows, 0)
+end)
+
+test("a new vehicle does not get the windows of one that is gone", function()
+    boot()
+    use(1, A.window, 0)
+    fire("entityRemoved", 7)
+    world.bags[7] = nil
+    use(1, A.window, 1)
+    eq(world.bags[7].hudWindows, 2)
+end)
+
+test("a seat change that came twice is not told", function()
+    boot()
+    use(1, A.seat, -1)
+    eq(#world.sent, 0)
+end)
+
 test("the server refuses what the rules refuse, whatever the client says", function()
     boot()
     use(2, A.engine, 0)
@@ -249,6 +299,42 @@ test("the belt is kept for scripts, only of who sits in a vehicle", function()
     source = 1
     fire("playerDropped")
     eq(world.api.isBelted(1), false)
+end)
+
+test("opening the belt also arrives from who is dead, frozen or logged out", function()
+    boot()
+    local options = world.options["raven_hud:belt"]
+    eq({ options.alive, options.notFrozen, options.loaded }, { false, false, false })
+    options = world.options["raven_hud:use"]
+    eq({ options.alive, options.notFrozen, options.loaded }, { true, true, true })
+    local belt = world.events["raven_hud:belt"]
+    world.running.raven_ambulance = true
+    belt(1, true)
+    world.players[1].down = true
+    belt(1, false)
+    eq(world.api.isBelted(1), false)
+    belt(1, true)
+    eq(world.api.isBelted(1), false)
+end)
+
+test("a belt does not follow into another vehicle or to another character", function()
+    boot()
+    local belt = world.events["raven_hud:belt"]
+    belt(1, true)
+    world.players[1].vehicle = 8
+    eq(world.api.isBelted(1), false)
+    belt(1, true)
+    eq(world.api.isBelted(1), true)
+    fire("esx:playerLogout", 1)
+    eq(world.api.isBelted(1), false)
+end)
+
+test("without the part nobody is counted", function()
+    boot(function(config) config.Features.duty = false end, { [1] = { job = { name = "police" } } })
+    pass(5000)
+    fire("esx:setJob", 1, { name = "police", onDuty = true })
+    eq({ world.published, world.api.getOnDuty() }, { 0, 0, 0 })
+    eq(world.handlers["esx:setJob"], nil)
 end)
 
 test("the two numbers count who is there at the start", function()

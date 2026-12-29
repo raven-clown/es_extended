@@ -2,13 +2,15 @@
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character, alive
 ---@param name string the name of the event
+---@param always boolean true for something a player who is dead, frozen or without a character sends as well
 ---@param run fun(playerId: integer, ...: any) called when it passed the checks
-function Config.FrameworkEvent(name, run)
+function Config.FrameworkEvent(name, always, run)
     local ok, why = exports.raven_core:secureEvent(name, {
         rate = Config.RateLimit,
         payload = { args = 2, string = 8, depth = 1, entries = 1 },
-        alive = true,
-        notFrozen = true,
+        loaded = not always,
+        alive = not always,
+        notFrozen = not always,
     }, function(playerId, ...)
         local args = table.pack(...)
         CreateThread(function()
