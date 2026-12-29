@@ -26,7 +26,7 @@ Rewards for players on raven_core who are there: for hours on one day, for days 
 
 - Each reward is written down before anything is handed out, and the database lets it in once. Many clicks, two characters of one account or a crash in the middle give it once
 - A bag without room refuses the reward and nothing is lost. It can be taken as soon as there is room, on the same day for the ones of today
-- A vehicle or points that can not be given yet, because their script is not running, follow by themselves
+- A reward with a vehicle or points is refused while their script is not running. When it stops in the middle, the rest follows by itself
 - After a crash everything that was on its way is looked at again when the player comes back. Points are the exception: when nobody can say whether they arrived they are not given a second time, and the console says so. `again = true` in `config.custom.server.lua` is for scripts that can tell
 
 What was not taken is gone with its day, its round or its days in a row.
@@ -102,7 +102,7 @@ A day begins at `Config.Day.cut` in `Config.Day.zone`. Somebody who is online wh
 
 When the clock of the server goes back, nobody loses a day and no day counts twice.
 
-Changing `Config.Round` or `Config.Owner` on a running server starts the calendar over. The time already collected in the days of the new round counts.
+Changing `Config.Round` on a running server starts the calendar over, the time already collected in the days of the new round counts. Changing `Config.Owner` starts everybody from the beginning.
 
 ### Premium
 

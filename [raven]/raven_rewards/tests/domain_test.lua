@@ -74,9 +74,8 @@ test("days: a zone or an hour that is no such thing is told", function()
         eq(Days.zone(raw), nil)
     end
     local say, said = listener()
-    local clock = Days.new({ zone = "Bangkok", cut = "24:00" }, { every = "year" }, say)
+    Days.new({ zone = "Bangkok", cut = "24:00" }, { every = "year" }, say)
     eq(#said, 3)
-    eq(clock.longest, 31)
 end)
 
 test("days: the zone of the server follows its clock", function()
@@ -189,6 +188,12 @@ test("rules: a clock that goes back or jumps gives no day twice", function()
     streak = { start = 5000, last = 5000, count = 1 }
     eq({ Rules.count(streak, 20, 20, 0), streak.last, streak.count }, { true, 20, 1 })
     eq({ Rules.count(streak, 20, 20, 0), Rules.count(streak, 21, 21, 0), streak.count }, { false, true, 2 })
+    --@ Two days ahead while somebody was there: both are taken back, and count once when they come
+    streak = { start = 10, last = 12, count = 3 }
+    for _, day in ipairs({ 13, 14, 12, 13, 14 }) do
+        Rules.count(streak, day, day, 0)
+    end
+    eq(streak, { start = 10, last = 14, count = 5 })
 end)
 
 test("rules: a streak that is over shows nothing", function()

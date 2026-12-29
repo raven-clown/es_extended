@@ -63,6 +63,34 @@ test("a crash only loses the time since the last round, a restart none", functio
     clean()
 end)
 
+test("a stop sends everything at once, also what was still being written", function()
+    begin()
+    for i = 1, 1000 do
+        W.enter(i, "char1:p" .. i)
+    end
+    W.run(240000)
+    local days, streaks = {}, {}
+    --@ A resource that stops never gets an answer
+    local function sent(list)
+        return function(rows)
+            for _, row in ipairs(rows) do
+                list[row[1]] = true
+            end
+            coroutine.yield({})
+        end
+    end
+    Config.DatabaseSaveDays, Config.DatabaseSavePeople = sent(days), sent(streaks)
+    W.run(100000)
+    W.fire("onResourceStop", "raven_rewards")
+    local count = { 0, 0 }
+    for i, list in ipairs({ days, streaks }) do
+        for _ in pairs(list) do
+            count[i] = count[i] + 1
+        end
+    end
+    eq(count, { 1000, 1000 })
+end)
+
 test("time over midnight belongs to both days", function()
     begin()
     W.hours(23)

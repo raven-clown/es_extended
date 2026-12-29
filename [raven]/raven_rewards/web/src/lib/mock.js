@@ -127,8 +127,8 @@ export function start(receive, mock, asked) {
     receive({
       action: "open", locale: locale.ui, months: locale.months, currency: "$", look: { side: asked.get("side") ?? "center", scale: Number(asked.get("scale") ?? 1) },
       images: asked.get("img") ?? "", cars: { path: asked.get("cars") ?? "", ext: ".png" },
-      has: { today: !off.includes("today"), calendar: !off.includes("calendar"), streak: !off.includes("streak"), idle: false },
-      rewards: { today: off.includes("today") ? [] : daily, normal, premium: off.includes("premium") ? [] : premium, steps, length: 30 },
+      has: { calendar: !off.includes("calendar"), streak: !off.includes("streak"), idle: false },
+      rewards: { today: off.includes("today") ? [] : daily, normal, premium: off.includes("premium") ? [] : premium, steps },
       page: { ...page, ...rest },
     });
     if (has("face")) setTimeout(() => receive({ action: "face", url: asked.get("face") }), 200);

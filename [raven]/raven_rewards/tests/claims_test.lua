@@ -221,6 +221,21 @@ test("premium is added up, kept over a restart, and taken away", function()
     clean()
 end)
 
+test("premium takes an id as text, and changes nothing when the database is away", function()
+    begin()
+    W.enter(1, ANNA)
+    W.run(1000)
+    eq({ W.call(W.out.givePremium, "1", "30"), W.call(W.out.hasPremium, 1), W.people["1"] }, { true, true, nil })
+    eq({ W.call(W.out.givePremium, "7", 30), W.call(W.out.givePremium, 7, 30), W.call(W.out.givePremium, nil, 30) }, { false, false, false })
+    local till = W.people.anna.premium
+    W.quit(1)
+    W.run(5000)
+    W.failAt = W.steps + 1
+    eq({ W.call(W.out.givePremium, "anna", 5), W.people.anna.premium, #W.console }, { false, till, 1 })
+    eq({ W.call(W.out.givePremium, "anna", 5), W.people.anna.premium }, { true, till + 5 * 86400 })
+    eq({ W.call(W.out.takePremium, "anna"), W.people.anna.premium }, { true, 0 })
+end)
+
 test("the calendar counts days somebody was there, a new round begins it again", function()
     begin(function(config)
         config.Round = { every = 7, start = "2026-12-28" }
@@ -468,6 +483,107 @@ test("another character does not get what is on its way to the first one", funct
     W.run(3000)
     eq({ W.points[ANNA], rows(1) }, { 50, 0 })
     clean()
+end)
+
+test("a script that stops while it is asked holds nobody up", function()
+    begin()
+    W.enter(1, ANNA)
+    local ben = W.enter(2, "char1:ben")
+    W.hours(2.1)
+    W.refuse = "points"
+    claim(1, TODAY, 120)
+    claim(2, TODAY, 120)
+    W.refuse = nil
+    local give, asked = exports.raven_gameshop.addPoints, 0
+    exports.raven_gameshop.addPoints = function(self, playerId, count)
+        asked = asked + 1
+        if asked == 1 then
+            coroutine.yield({})
+        end
+        return give(self, playerId, count)
+    end
+    W.run(120000)
+    exports.raven_gameshop.addPoints = give
+    --@ Nobody knows about the first one, so it is told and not given again. The other one has theirs
+    eq({ asked, (W.points[ANNA] or 0) + (W.points["char1:ben"] or 0), rows(1), rows(3), #W.console }, { 2, 50, 0, 2, 1 })
+    eq({ claim(1, TODAY, 60) }, { true })
+    eq({ claim(2, TODAY, 60), ben.source }, { true, 2 })
+    eq(W.errors, {})
+end)
+
+test("points do not go to another character who has the id by now", function()
+    begin()
+    W.enter(1, ANNA)
+    W.hours(2.1)
+    local step = Config.DatabaseStep
+    Config.DatabaseStep = function(id, number)
+        step(id, number)
+        local anna = W.players[1] and W.players[1].identifier == ANNA
+        if anna and number % 2 == 1 and W.claims[id].things[(number + 1) // 2] then
+            W.quit(1)
+            W.enter(1, OTHER)
+        end
+    end
+    W.send(1, "claim", TODAY, 120, 0)
+    W.run(20000)
+    eq(W.points[OTHER], nil)
+    clean()
+end)
+
+test("a reward that is taken back late is never given twice", function()
+    begin()
+    local anna = W.enter(1, ANNA)
+    W.hours(1.1)
+    local cancel, step, late = Config.DatabaseCancel, Config.DatabaseStep, nil
+    Config.DatabaseCancel = function(id)
+        late = id
+        error("the database did not answer", 0)
+    end
+    --@ The first command to take it back runs in the middle of whatever comes next
+    Config.DatabaseStep = function(id, number)
+        if late then
+            cancel(late)
+            late = nil
+        end
+        step(id, number)
+    end
+    W.refuse = "hand"
+    eq((claim(1, TODAY, 60)), false)
+    W.refuse = nil
+    W.run(61000)
+    eq({ anna.items.bread or 0, rows(1) }, { 0, 1 })
+    Config.DatabaseCancel = cancel
+    W.run(61000)
+    eq({ anna.items.bread or 0, rows(1) }, { 0, 0 })
+    eq({ claim(1, TODAY, 60) }, { true })
+    local got = anna.items.bread
+    W.restart()
+    eq({ claim(1, TODAY, 60) }, { false, "had" })
+    eq(W.players[1].items.bread, got)
+end)
+
+test("what arrives late says what it was for", function()
+    begin(function(config)
+        config.Today = { { minutes = 60, premium = true, give = { custom = "points", count = 5 } } }
+        config.Calendar.normal = { { days = 1, give = { custom = "points", count = 5 } }, { hours = 1, give = { { item = "bread" }, { custom = "points", count = 5 } } } }
+    end)
+    W.enter(1, ANNA)
+    W.call(W.out.givePremium, 1, 3)
+    W.hours(1.1)
+    for slot, wanted in pairs({ [1001] = { "calendar", nil, 1, false }, [1] = { "calendar", 1, nil, false }, [60] = { "today", nil, nil, true } }) do
+        local action = Config.CustomActions.points.give
+        Config.CustomActions.points.give = function()
+            error("it broke")
+        end
+        Config.CustomActions.points.again = true
+        claim(1, slot == 60 and TODAY or 2, slot)
+        Config.CustomActions.points.give = action
+        W.heard = {}
+        W.run(61000)
+        local what = W.heard[#W.heard].args[2]
+        eq({ what.kind, what.days, what.hours, what.premium }, wanted, tostring(slot))
+    end
+    eq(W.errors, {})
 end)
 
 test("a thing the framework does not know is told and never given", function()

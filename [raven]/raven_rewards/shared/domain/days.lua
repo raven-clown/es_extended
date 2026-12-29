@@ -103,7 +103,6 @@ function Days.new(raw, round, say)
         return day - (day - rule.start) % rule.every, rule.every
     end
 
-    self.longest = rule.every == "month" and 31 or rule.every
     return self
 end
 

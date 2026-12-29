@@ -9,6 +9,7 @@ local book <const> = People.book
 local AGAIN <const> = RavenThings.whole(type(Config.Save) == "table" and Config.Save.again, 5, 3600) or 60
 local KEEP <const> = RavenThings.whole(type(Config.Save) == "table" and Config.Save.keep, 100, 3650) or 200
 local CLEAN_EVERY <const> = 43200
+local ANSWER_MS <const> = 10000
 local KINDS <const> = { [Book.TODAY] = "today", [Book.CALENDAR] = "calendar", [Book.STREAK] = "streak" }
 
 local locks <const> = RavenLocks.new()
@@ -32,6 +33,16 @@ local function whatOf(entry, kind, slot, track, things)
         kind = KINDS[kind], minutes = kind == Book.TODAY and slot or nil, hours = entry and entry.hours, days = kind == Book.STREAK and slot or entry and entry.days,
         premium = track == Book.PREMIUM or entry ~= nil and entry.premium == true, things = copy(things),
     }
+end
+
+--@ The same for a reward that was left on its way, when the config may have changed since
+local function described(row)
+    local hours = row.kind == Book.CALENDAR and row.slot > Book.HOURS
+    local entry = { hours = hours and row.slot - Book.HOURS or nil, days = row.kind == Book.CALENDAR and not hours and row.slot or nil }
+    for _, one in ipairs(row.kind == Book.TODAY and book.today.list or {}) do
+        entry.premium = entry.premium or one.slot == row.slot and one.premium
+    end
+    return whatOf(entry, row.kind, row.slot, row.track, row.things)
 end
 
 local function named(things)
@@ -113,6 +124,28 @@ local function readyFor(name)
     return action
 end
 
+--@ A script that stops never answers what it was asked before that
+---@return boolean ok, any answer
+local function asked(fn, ...)
+    local args, waiting, over = table.pack(...), promise.new(), false
+    local function finish(ok, answer)
+        if not over then
+            over = true
+            waiting:resolve({ ok, answer })
+        end
+    end
+    Citizen.CreateThreadNow(function()
+        finish(pcall(fn, table.unpack(args, 1, args.n)))
+    end)
+    if not over then
+        SetTimeout(ANSWER_MS, function()
+            finish(false, "it did not answer")
+        end)
+    end
+    local answer = Citizen.Await(waiting)
+    return answer[1], answer[2]
+end
+
 --@ The other script is asked once. Only a clear no is a no
 function gives.custom(row, part, number)
     local thing, player, action = part.thing, Config.FrameworkPlayerOf(row.identifier), readyFor(part.thing.name)
@@ -121,15 +154,27 @@ function gives.custom(row, part, number)
     elseif not action then
         return false, "not_ready"
     end
+    local function back()
+        Config.DatabaseStep(row.id, Claim.ended(number - 1))
+        row.step = Claim.ended(number - 1)
+    end
     Config.DatabaseStep(row.id, Claim.began(number))
     row.step = Claim.began(number)
-    local ok, done = pcall(action.give, player.source, thing.count, "Reward", ("raven_rewards:%d:%d"):format(row.id, part.at))
+    --@ The database took its time, and the id can belong to another character by now
+    player = Config.FrameworkPlayerOf(row.identifier)
+    if not player then
+        back()
+        return false, "offline"
+    end
+    local ok, done = asked(action.give, player.source, thing.count, "Reward", ("raven_rewards:%d:%d"):format(row.id, part.at))
     if not ok then
+        if action.again then
+            return nil
+        end
         Console.error("rewards", "giving %s of reward %d to %s failed, nobody knows whether they have it: %s", named({ thing }), row.id, row.identifier, tostring(done))
         return true
     elseif done == false then
-        Config.DatabaseStep(row.id, Claim.ended(number - 1))
-        row.step = Claim.ended(number - 1)
+        back()
         return false, "not_ready"
     end
     return true
@@ -179,7 +224,7 @@ local function finish(entry, row, what)
     end
     local player = Config.FrameworkPlayerOf(row.identifier)
     local playerId = player and player.source
-    what = what or whatOf(nil, row.kind, row.slot, row.track, row.things)
+    what = what or described(row)
     Config.FrameworkLog("Reward taken", ("%s got %s"):format(player and player.name() or row.identifier, named(row.things)), playerId or row.identifier, {
         { name = "For", value = what.kind },
     }, { kind = what.kind, minutes = what.minutes, hours = what.hours, days = what.days, premium = what.premium, things = row.things, claim = row.id })
@@ -211,6 +256,28 @@ local function refuses(player, things)
     return player.fits(bag)
 end
 
+--@ A reward that could not be handed out is taken out of the table again. Without an answer that can still happen later, so nothing of
+--@ it is given until the table has said that it is gone
+local function cancel(entry, row)
+    local gone = pcall(Config.DatabaseCancel, row.id)
+    if gone then
+        entry.person.claims[row.key], entry.open[row.id] = nil, nil
+    end
+    entry.cancelled = entry.cancelled or {}
+    entry.cancelled[row.id] = not gone or nil
+    return gone
+end
+
+local function cancelAll(entry)
+    for id in pairs(entry.cancelled or {}) do
+        if entry.open[id] then
+            cancel(entry, entry.open[id])
+        else
+            entry.cancelled[id] = nil
+        end
+    end
+end
+
 ---@return boolean done, string|nil why
 local function claim(playerId, kind, slot, track, owner)
     local entry, why = People.look(playerId)
@@ -221,6 +288,7 @@ local function claim(playerId, kind, slot, track, owner)
     elseif not People.refresh(entry) then
         return false, "database"
     end
+    cancelAll(entry)
     local player = Config.FrameworkPlayer(playerId)
     if not player or player.identifier ~= entry.identifier then
         return false, "offline"
@@ -236,6 +304,8 @@ local function claim(playerId, kind, slot, track, owner)
             if row.key == key then
                 if row.identifier ~= player.identifier then
                     return false, "other_character"
+                elseif entry.cancelled and entry.cancelled[row.id] then
+                    return false, "database"
                 end
                 return finish(entry, row)
             end
@@ -292,13 +362,8 @@ local function claim(playerId, kind, slot, track, owner)
     local done
     done, why = finish(entry, row, whatOf(reward, kind, slot, track, things))
     if not done and row.step == 0 and why ~= "waits" then
-        local cancelled = pcall(Config.DatabaseCancel, row.id)
-        if cancelled then
-            entry.person.claims[key], entry.open[row.id] = nil, nil
-            return false, why
-        end
-        entry.stale = true
-        return false, "waits"
+        cancel(entry, row)
+        return false, why
     end
     return done, not done and "waits" or nil
 end
@@ -322,6 +387,7 @@ local function again(entry)
     if not People.refresh(entry) then
         return
     end
+    cancelAll(entry)
     local player = entry.playerId and Config.FrameworkPlayer(entry.playerId)
     if not player or player.identifier ~= entry.identifier then
         return
@@ -333,7 +399,7 @@ local function again(entry)
     end
     local rows = {}
     for _, row in pairs(entry.open) do
-        if row.identifier == player.identifier then
+        if row.identifier == player.identifier and not (entry.cancelled and entry.cancelled[row.id]) then
             rows[#rows + 1] = row
         end
     end

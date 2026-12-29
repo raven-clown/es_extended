@@ -116,7 +116,6 @@ end
 local function words()
     names = names or {
         today = listOf(book.today.list), normal = listOf(book.calendar[Book.NORMAL].list), premium = listOf(book.calendar[Book.PREMIUM].list), steps = listOf(book.streak.list),
-        length = book.streak.length,
     }
     return names
 end
@@ -161,7 +160,7 @@ function Window.show(page)
     local look, list, features = type(Config.Look) == "table" and Config.Look or {}, words(), book.features
     send("open", {
         locale = L.ui, months = L.months, currency = Config.Currency, look = { side = look.side, scale = tonumber(look.scale) or 1 }, images = Config.ImagePath, cars = Config.VehicleImages,
-        rewards = list, has = { today = features.today ~= false, calendar = features.calendar ~= false, streak = features.streak ~= false, idle = features.idle ~= false }, page = page,
+        rewards = list, has = { calendar = features.calendar ~= false, streak = features.streak ~= false, idle = features.idle ~= false }, page = page,
     })
     SetNuiFocus(true, true)
     shoot()

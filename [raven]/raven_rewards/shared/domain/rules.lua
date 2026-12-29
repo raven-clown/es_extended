@@ -36,8 +36,8 @@ end
 ---@return boolean changed
 function Rules.count(streak, day, today, forgive)
     if streak.last > today + 1 then
-        --@ The clock was far ahead once. Without this nothing would count until that day comes
-        streak.last = today
+        --@ The clock was far ahead once. Without this nothing would count until that day comes. The days it counted ahead come again
+        streak.count, streak.last = math.max(1, streak.count - (streak.last - today)), today
         return true
     elseif day <= streak.last then
         return false

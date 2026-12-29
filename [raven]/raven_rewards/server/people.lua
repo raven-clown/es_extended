@@ -126,10 +126,12 @@ end
 --@ Writing. Everybody who waits while one round is written shares the next one, so a hundred at once are still one command
 
 local running, nextRound = false, nil
+--@ Whose rows are being written right now
+local writing = {}
 
----@return boolean written
-local function write()
-    local list, days, streaks = {}, {}, {}
+---@return table[] list, table[] commands { { run, rows }, ... }
+local function collect()
+    local list, days, streaks, commands = {}, {}, {}, {}
     for owner, entry in pairs(dirty) do
         list[#list + 1] = { entry = entry, days = entry.days, streak = entry.streak }
         for day in pairs(entry.days) do
@@ -141,17 +143,32 @@ local function write()
         entry.days, entry.streak = {}, nil
     end
     dirty = {}
+    for _, part in ipairs({ { Config.DatabaseSaveDays, days }, { Config.DatabaseSavePeople, streaks } }) do
+        for i = 1, #part[2], ROWS do
+            commands[#commands + 1] = { part[1], table.move(part[2], i, math.min(i + ROWS - 1, #part[2]), 1, {}) }
+        end
+    end
+    return list, commands
+end
+
+local function again(list)
+    for _, was in ipairs(list) do
+        markDirty(was.entry, was.days, was.streak)
+    end
+end
+
+---@return boolean written
+local function write()
+    local list, commands = collect()
+    writing = list
     local ok, err = pcall(function()
-        for _, part in ipairs({ { days, Config.DatabaseSaveDays }, { streaks, Config.DatabaseSavePeople } }) do
-            for i = 1, #part[1], ROWS do
-                part[2](table.move(part[1], i, math.min(i + ROWS - 1, #part[1]), 1, {}))
-            end
+        for _, command in ipairs(commands) do
+            command[1](command[2])
         end
     end)
+    writing = {}
     if not ok then
-        for _, was in ipairs(list) do
-            markDirty(was.entry, was.days, was.streak)
-        end
+        again(list)
         Console.error("database", "the time of %d people could not be written, it is tried again: %s", #list, tostring(err))
     end
     return ok
@@ -288,16 +305,30 @@ function People.setPremium(who, till)
 end
 
 ---@param who integer|string
----@return integer till 0 without one that was given
+---@return integer|nil till 0 without one that was given, nil when nobody can say it now
 function People.premiumTill(who)
     local entry = byPlayer[who] or people[who]
     if entry and entry.person then
         return entry.person.premium
     elseif type(who) ~= "string" or not ready then
-        return 0
+        return nil
     end
     local ok, row = pcall(Config.DatabasePerson, who)
-    return ok and row and row.premium or 0
+    if not ok then
+        Console.error("database", "the premium of %s could not be read, nothing was changed: %s", who, tostring(row))
+        return nil
+    end
+    return row and row.premium or 0
+end
+
+--@ A command passes the id of a player as text
+---@param who any
+---@return integer|string|nil a player id, or an owner as the table has it
+function People.named(who)
+    if type(who) == "string" and #who <= 6 then
+        return math.tointeger(tonumber(who)) or who ~= "" and who or nil
+    end
+    return type(who) == "string" and who or math.tointeger(tonumber(who))
 end
 
 --@ { [playerId] = entry } of everybody who is here
@@ -375,12 +406,21 @@ function People.later()
     end)
 end
 
---@ The resource stops. The commands are on their way before the first of them waits
+--@ The resource stops. Nothing goes on after a wait any more, so every command is sent at once, also what a round was still writing
 function People.stop()
     for _, entry in pairs(people) do
         settle(entry)
     end
-    Citizen.CreateThreadNow(write)
+    again(writing)
+    local _, commands = collect()
+    for _, command in ipairs(commands) do
+        Citizen.CreateThreadNow(function()
+            local ok, err = pcall(command[1], command[2])
+            if not ok then
+                Console.error("database", "the time of up to %d people could not be written before the stop: %s", #command[2], tostring(err))
+            end
+        end)
+    end
 end
 
 return People

@@ -13,9 +13,9 @@
   const label = (entry) => (entry.slot < 60 ? say("minute", entry.slot) : say("hour", hours(entry.slot)));
 
   // More of them than fit: the first one that is still open comes into view
+  const first = $derived(list.findIndex((entry) => stateOf("today", entry, false, ui.page, ui.time) !== "taken"));
   $effect(() => {
-    const at = list.findIndex((entry) => stateOf("today", entry, false, ui.page, ui.time) !== "taken");
-    const node = row?.children[Math.max(0, at)];
+    const node = row?.children[Math.max(0, first)];
     if (node && row.scrollWidth > row.clientWidth) row.scrollTo({ left: node.offsetLeft - row.offsetLeft - 8, behavior: "smooth" });
   });
 </script>

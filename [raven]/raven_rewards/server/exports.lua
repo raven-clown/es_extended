@@ -81,13 +81,14 @@ end
 ---@param days integer from 1 to 3650
 ---@return boolean done
 exports("givePremium", function(who, days)
-    days = RavenThings.whole(days, 1, 3650)
-    if not days then
+    who, days = People.named(who), RavenThings.whole(days, 1, 3650)
+    if not who or not days then
         return false
     end
     return People.locked(who, function()
-        local till = math.max(os.time(), People.premiumTill(who)) + days * DAY
-        local done = People.setPremium(who, till)
+        local has = People.premiumTill(who)
+        local till = has and math.max(os.time(), has) + days * DAY
+        local done = till ~= nil and People.setPremium(who, till)
         if done then
             changed(who, till)
         end
@@ -98,7 +99,8 @@ end)
 --@ Takes away what givePremium gave. An item or a group still counts
 ---@return boolean done
 exports("takePremium", function(who)
-    return People.locked(who, function()
+    who = People.named(who)
+    return who ~= nil and People.locked(who, function()
         local done = People.setPremium(who, 0)
         if done then
             changed(who, 0)

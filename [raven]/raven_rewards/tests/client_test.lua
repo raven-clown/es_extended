@@ -107,7 +107,7 @@ test("the page gets words for what the config names", function()
     end)
     open()
     local message = world.page[1]
-    eq(message.has, { today = false, calendar = true, streak = true, idle = true })
+    eq(message.has, { calendar = true, streak = true, idle = true })
     eq({ #message.rewards.today, #message.rewards.normal }, { 0, 2 })
     local car, box = message.rewards.normal[1], message.rewards.normal[2]
     eq({ car.slot, car.days, car.things[1].label, car.things[1].class, car.things[1].days }, { 1, 1, "Sultan", 1, 3 })
