@@ -368,17 +368,13 @@
 <div class="stage" class:shown class:live={phase !== ""}>
   <div class="scrim" class:on={phase === "is-open"}></div>
   <div class="t-modal whole {phase}">
-    <div class="top">
-      <h1 class="r-name"><span>{title}</span>{#if other}<span>{other}</span>{/if}</h1>
-      <button class="r-pill close-btn" onclick={() => close()} aria-label="Close"><kbd>ESC</kbd><Icon name="x" /></button>
-    </div>
     <div class="r-win r-lit frame">
       <header class="head">
         <i class="r-disc" style="--size:42">
           {#key headIcon}<span class="head-icon" in:fade={{ duration: 250 }} out:fade={{ duration: 150 }}><Icon name={headIcon} /></span>{/key}
         </i>
         <div class="r-head head-titles">
-          <h2 class="r-blue">{tabs.find((x) => x.id === filter)?.label ?? ""}</h2>
+          <h2><span class="r-blue">{title}</span>{#if other}&nbsp;<span>{other}</span>{/if}</h2>
           <div class="head-counts">
             <span>{countParts[0]}<SubtleNumber value={vehicles.length} />{countParts[1] ?? ""}</span>
             <span class="sep"></span>
@@ -392,6 +388,7 @@
             <button class="search-clear" tabindex="-1" aria-label="Clear" onclick={() => (query = "")}><Icon name="x" /></button>
             <span class="r-knob"><Icon name="search" /></span>
           </label>
+          <button class="r-pill close-btn" onclick={() => close()} aria-label="Close"><kbd>ESC</kbd><Icon name="x" /></button>
         </div>
       </header>
 

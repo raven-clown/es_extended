@@ -1,7 +1,7 @@
 <script>
   import Gangs from "./Gangs.svelte";
   import Icon from "./Icon.svelte";
-  import Name from "./Name.svelte";
+  import Close from "./Close.svelte";
   import Stepper from "./Stepper.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import Thing from "./Thing.svelte";
@@ -65,7 +65,6 @@
 </script>
 
 <section class="all" style="--tone:{toneNow()}">
-  <Name {close} />
   <div class="desk">
     <div class="r-win sheet">
       <Gangs size={54} line={page.till ? say("welfare_till", day(page.till, ui.months)) : t("welfare_once")} />
@@ -125,6 +124,7 @@
           <h2><span class="r-blue">{t("store")}</span>{#if other}&nbsp;<span>{other}</span>{/if}</h2>
           <p>{things(page.store.length)}</p>
         </div>
+        <span class="shut"><Close {close} /></span>
       </div>
       <div class="boxes fade" use:more>
         {#if page.store.length}
@@ -180,7 +180,7 @@
     --wash: rgba(var(--tone), 0.3);
     display: grid;
     grid-template-rows: auto auto fit-content(calc(352 * var(--u))) auto auto minmax(0, 1fr) auto;
-    height: min(850 * var(--u), 100vh - 66 * var(--u));
+    height: min(850 * var(--u), 100vh - 28 * var(--u));
     padding: calc(24 * var(--u)) 0 calc(22 * var(--u));
   }
   .sheet > :global(*:not(.r-tear)) {
@@ -362,6 +362,9 @@
   }
   .store .r-head {
     padding-left: calc(6 * var(--u));
+  }
+  .shut {
+    margin-left: auto;
   }
   .boxes {
     margin: calc(12 * var(--u)) calc(-5 * var(--u));

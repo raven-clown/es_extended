@@ -12,7 +12,7 @@ Works with the config, the pictures and the colors you have. Copy `second`, `sea
 - `UI.search`, `UI.no_match` and `UI.time_left` in `config.locale.lua`: three texts that were always English
 
 ### Changed
-- New look: the title stands above the window, the window has two edges and light from its corners, the name of a vehicle hangs from the top of its card, the vehicle stands on a lit floor, and the menu, the rental window and the rental offer follow. Everything the page could do is still there
+- New look: the window has two edges and light from its corners, the name of a vehicle hangs from the top of its card, the vehicle stands on a lit floor, and the menu, the rental window and the rental offer follow. Everything the page could do is still there
 - A strip for a rental, a gang or an end date no longer covers the vehicle
 - With a large `Config.Look.scale` the window stays inside the screen and its list scrolls
 - With many gangs the row of tabs scrolls, fades out where more follow, and brings the chosen tab into sight

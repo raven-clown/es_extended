@@ -1,7 +1,7 @@
 <script>
   import Gangs from "./Gangs.svelte";
   import Icon from "./Icon.svelte";
-  import Name from "./Name.svelte";
+  import Close from "./Close.svelte";
   import Thing from "./Thing.svelte";
   import { dissolve, fold, pass } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
@@ -35,8 +35,8 @@
 
 <section>
   <header>
-    <Name {close} />
     <Gangs size={52} line={things(rows.length)} />
+    <Close {close} />
   </header>
 
   {#key gang.id}
@@ -79,13 +79,17 @@
     display: grid;
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     width: calc(500 * var(--u));
-    height: min(900 * var(--u), 100vh - 66 * var(--u));
+    height: min(900 * var(--u), 100vh - 28 * var(--u));
   }
   h2,
   p {
     margin: 0;
   }
   header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(18 * var(--u));
     min-width: 0;
     padding: 0 0 calc(16 * var(--u));
   }

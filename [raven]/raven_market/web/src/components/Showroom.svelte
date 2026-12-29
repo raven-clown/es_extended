@@ -2,7 +2,7 @@
   import Choice from "./Choice.svelte";
   import Gangs from "./Gangs.svelte";
   import Icon from "./Icon.svelte";
-  import Name from "./Name.svelte";
+  import Close from "./Close.svelte";
   import Stepper from "./Stepper.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import Thing from "./Thing.svelte";
@@ -103,11 +103,11 @@
 <svelte:window onkeydown={onkey} />
 
 <section style="--tone:{tone}">
-  <Name {close} />
   <div class="r-win r-lit room">
     <header>
       <Gangs size={58} line={gang.level ? say("level", gang.level) : ""} />
       <span class="r-pill purse"><i class="r-disc hole" style="--size:30;--c:var(--ticket-rgb)"><Icon name="ticket" size={17} /></i><b><SubtleNumber value={gang.tickets ?? 0} format={tickets} /></b></span>
+      <Close {close} />
     </header>
 
     <div class="floor" class:bare={!good}>
@@ -196,6 +196,7 @@
     padding: calc(2 * var(--u)) calc(6 * var(--u)) 0 calc(8 * var(--u));
   }
   .purse {
+    margin-left: auto;
     gap: calc(14 * var(--u));
     height: calc(44 * var(--u));
     padding: 0 calc(20 * var(--u)) 0 calc(9 * var(--u));
