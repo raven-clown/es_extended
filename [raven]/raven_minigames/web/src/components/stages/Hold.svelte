@@ -6,7 +6,7 @@
 
 <div class="column">
   <div class="field tube">
-    <div class="fill" style="transform:scaleY({view.at})"></div>
+    <div class="fill" style="transform:translateY({(1 - view.at) * 100}%)"></div>
     <div class="target" style="bottom:{view.from * 100}%;height:{view.size * 100}%">
       {#if view.best}<i style="height:{(view.best / view.size) * 100}%"></i>{/if}
     </div>

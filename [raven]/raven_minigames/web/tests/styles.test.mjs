@@ -15,3 +15,8 @@ test("the styles only use what the browser of the game knows", () => {
       .forEach((line, i) => assert.doesNotMatch(line, UNKNOWN, `${name}:${i + 1}`));
   }
 });
+
+test("the tile under the hand stays in its place on the board of the card", () => {
+  const rule = readFileSync(new URL("styles/games.css", src), "utf8").match(/\.bit\.at \{([^}]*)\}/)[1];
+  assert.match(rule, /position: static/);
+});

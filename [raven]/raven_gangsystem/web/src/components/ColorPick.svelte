@@ -104,7 +104,7 @@
   .shade {
     position: relative;
     height: 7.8rem;
-    border-radius: 0.6rem;
+    border-radius: 1.2rem;
     background: linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, transparent), var(--hue);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     touch-action: none;

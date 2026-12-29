@@ -15,7 +15,7 @@
 </script>
 
 <section
-  class="card t-modal {view.mark}"
+  class="card r-cap t-modal {view.mark}"
   data-game={note.game}
   class:side={SIDE.includes(note.game)}
   class:drawn={!Stage}

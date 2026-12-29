@@ -84,13 +84,13 @@
     bottom: calc(392 * 1vh / 10.8);
     width: calc(440 * var(--u));
     padding: calc(12 * var(--u)) calc(18 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(14, 17, 26, 0.62);
+    border-radius: calc(18 * var(--u));
+    background: rgba(8, 11, 18, 0.6);
   }
   .open {
     padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
-    background: rgba(17, 20, 28, 0.94);
-    box-shadow: inset 0 0 0 1px var(--line-strong);
+    background: var(--hud);
+    box-shadow: var(--hud-rim);
   }
   .head {
     margin-bottom: calc(12 * var(--u));

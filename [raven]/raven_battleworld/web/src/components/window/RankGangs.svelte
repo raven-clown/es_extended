@@ -59,8 +59,9 @@
     gap: calc(20 * var(--u));
     height: calc(190 * var(--u));
     padding: 0 calc(26 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: radial-gradient(90% 150% at 8% 40%, rgba(var(--tone), 0.34), rgba(var(--tone), 0.06) 82%), rgba(255, 255, 255, 0.045);
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(90% 150% at 8% 40%, rgba(var(--tone), 0.62), rgba(var(--tone), 0.12) 82%), rgba(3, 5, 9, 0.42);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--tone), 0.5), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.2);
   }
   .p1 {
     grid-area: 1 / 2;
@@ -109,8 +110,9 @@
     height: calc(64 * var(--u));
     margin-bottom: calc(6 * var(--u));
     padding: 0 calc(22 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(15 * var(--u));
+    background: var(--glass-card);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   i {
     font: 600 calc(16 * var(--u)) / 1.5 var(--font-head);

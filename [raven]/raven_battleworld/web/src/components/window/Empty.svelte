@@ -35,12 +35,12 @@
   i {
     width: var(--w, 100%);
     height: calc(14 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.07);
   }
   i:first-child {
     height: calc(38 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
   }
   span {
     display: grid;

@@ -56,7 +56,7 @@
 
 {#if !data}
   <div class="bar"></div>
-  <div class="levels later" aria-label={t.loading}>{#each [0, 1, 2] as i (i)}<div class="level"></div>{/each}</div>
+  <div class="levels later" aria-label={t.loading}>{#each [0, 1, 2] as i (i)}<div class="level r-card"></div>{/each}</div>
 {:else}
   {#if data.levels}
     <div class="bar" in:fade>
@@ -75,9 +75,9 @@
     </div>
     <div class="levels" in:fade onwheel={wheel}>
       {#each data.levels as level, i (i)}
-        <div class="level" class:open={level.open} class:low={level.low}>
+        <div class="level r-card" class:on={level.open} class:low={level.low}>
           <div class="way">
-            <i><b style="transform:scaleX({levelFill(data.levels, i, data.signs)})"></b></i>
+            <i><b style="transform:translateX({(levelFill(data.levels, i, data.signs) - 1) * 100}%)"></b></i>
             <span class="knot"><Icon name={level.open ? "done" : level.low ? "lock" : "pen"} /></span>
           </div>
           <div class="head"><strong>{fill(t.welfare_level, { level: i + 1 })}</strong><span class="state cut">{levelState(level, data.signs, t)}</span></div>
@@ -179,14 +179,7 @@
     min-width: 0;
     height: 25rem;
     padding: 1.6rem 1.8rem 1.4rem;
-    border-radius: 0.9rem;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.028));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    transition: background-color var(--slow) var(--ease);
-  }
-
-  .level.open {
-    background-color: rgba(var(--tone), 0.16);
+    --own: var(--tone);
   }
 
   .way {
@@ -197,19 +190,18 @@
 
   .way i {
     flex: 1;
-    height: 0.6rem;
+    height: 0.8rem;
     overflow: hidden;
-    border-radius: 0.3rem;
-    background: rgba(0, 0, 0, 0.36);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
   }
 
   .way b {
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 0.3rem;
+    border-radius: inherit;
     background: rgb(var(--tone));
-    transform-origin: left;
     transition: transform var(--slow) var(--ease);
   }
 
@@ -220,12 +212,13 @@
     width: 3.4rem;
     height: 3.4rem;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.36);
+    background: rgba(3, 5, 9, 0.6);
     color: var(--muted);
     transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease);
+    box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.14);
   }
 
-  .open .knot {
+  .on .knot {
     background-color: rgb(var(--tone));
     color: #fff;
   }
@@ -250,6 +243,10 @@
   .state {
     color: var(--text-2);
     font-size: 1.45rem;
+  }
+
+  .on .state {
+    color: var(--text);
   }
 
   .low .gifts,

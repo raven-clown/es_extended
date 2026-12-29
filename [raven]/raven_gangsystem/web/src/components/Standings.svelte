@@ -14,7 +14,7 @@
 </script>
 
 {#snippet line(row, mine)}
-  <i class="fill" style="transform:scaleX({fullOf(row.points, best)})"></i>
+  <i class="fill" style="transform:translateX({(fullOf(row.points, best) - 1) * 100}%)"></i>
   <span class="place">{row.place}</span>
   <Badge gang={faceOf(app.config, row)} size={38} />
   <strong class="cut">{row.name}</strong>
@@ -80,9 +80,9 @@
     min-width: 0;
     height: 21.4rem;
     padding: 1.4rem 1.6rem 1.2rem;
-    border-radius: 0.9rem;
-    background: linear-gradient(180deg, rgba(var(--tone), 0.48), rgba(var(--tone), 0.12) 78%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    border-radius: 1.8rem;
+    background: radial-gradient(20rem 13rem at 50% 38%, rgba(var(--tone), 0.62), transparent 74%), linear-gradient(180deg, rgba(var(--tone), 0.42), rgba(var(--tone), 0.1) 78%), rgba(3, 5, 9, 0.42);
+    box-shadow: inset 0 0 0 0.1rem rgba(var(--tone), 0.5), inset 0 0.1rem 0 rgba(255, 255, 255, 0.22);
     text-align: center;
   }
 
@@ -132,6 +132,7 @@
     max-width: 100%;
     margin-top: 1.1rem;
     font: 600 1.75rem/1.4 var(--font-ui);
+    text-shadow: 0 0 1.2rem rgba(255, 255, 255, 0.35);
   }
 
   .s1 strong {
@@ -161,8 +162,8 @@
     height: 5.2rem;
     padding: 0 1.8rem 0 1.4rem;
     overflow: hidden;
-    border-radius: 0.7rem;
-    background: rgba(255, 255, 255, 0.032);
+    border-radius: 1.4rem;
+    background: rgba(255, 255, 255, 0.04);
   }
 
   .line > :global(*) {
@@ -172,9 +173,9 @@
   .fill {
     position: absolute !important;
     inset: 0;
-    background: linear-gradient(90deg, rgba(var(--tone), 0.36), rgba(var(--tone), 0.1));
-    transform-origin: left;
+    background: rgba(var(--tone), 0.36);
     transition: transform var(--slow) var(--ease);
+    border-radius: inherit;
   }
 
   .place {
@@ -192,11 +193,11 @@
   }
 
   .own {
-    box-shadow: inset 0 0 0 1.5px rgba(var(--tone), 0.95);
+    box-shadow: inset 0 0 0 0.15rem rgb(var(--tone));
   }
 
   .step.own {
-    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+    box-shadow: inset 0 0 0 0.15rem rgba(255, 255, 255, 0.7), 0 0 0 0.3rem rgba(150, 170, 200, 0.14);
   }
 
   /* Only when the answer takes long enough to see it */

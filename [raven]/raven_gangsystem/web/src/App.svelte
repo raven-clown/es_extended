@@ -59,15 +59,19 @@
 
 {#if app.shown}
   <div class="stage" transition:fade={{ duration: 150 }}>
-    <div class="window" role="dialog" in:pop>
+    <i class="r-shards"></i>
+    <div class="window r-win r-lit" role="dialog" in:pop>
       <div class="inside">
         <header class="top">
-          {#if pages.length > 1}
-            <Tabs items={pages} value={app.page} onchange={(id) => app.go(id)} look="nav" />
-          {:else}
-            <h1>{pages[0]?.label}</h1>
-          {/if}
-          <button type="button" class="btn square" aria-label={t.close} onclick={() => app.close(true)}><Icon name="x" /></button>
+          <div class="pages">
+            <span class="r-disc"><Icon name="guard" /></span>
+            {#if pages.length > 1}
+              <Tabs items={pages} value={app.page} onchange={(id) => app.go(id)} look="nav" />
+            {:else}
+              <h1 class="r-shine">{pages[0]?.label}</h1>
+            {/if}
+          </div>
+          <button type="button" class="r-pill close" aria-label={t.close} onclick={() => app.close(true)}><b>ESC</b><Icon name="x" /></button>
         </header>
         <div class="body">
           <Stay ids={app.pages} at={app.page}>

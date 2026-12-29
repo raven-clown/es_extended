@@ -17,21 +17,19 @@
     padding: 0 calc(12 * var(--u)) 0 calc(6 * var(--u));
     border: 0;
     border-radius: 999px;
-    background: var(--control);
+    background: var(--surface-2);
     color: var(--text-2);
     cursor: pointer;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      color var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   button:hover {
-    background-color: var(--control-on);
     color: var(--text);
   }
   kbd {
     padding: calc(3 * var(--u)) calc(8 * var(--u));
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.1);
     font-family: var(--font-head);
     font-size: calc(12 * var(--u));
     font-weight: 600;

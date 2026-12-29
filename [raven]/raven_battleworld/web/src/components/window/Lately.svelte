@@ -70,6 +70,7 @@
   }
   button:hover:not(:disabled) {
     background-color: rgba(255, 255, 255, 0.045);
+    border-radius: calc(12 * var(--u));
   }
   .name {
     min-width: 0;

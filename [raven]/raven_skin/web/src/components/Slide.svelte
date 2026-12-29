@@ -60,10 +60,10 @@
   }
   .rail {
     position: absolute;
-    top: calc(50% - 2.5 * var(--u));
+    top: calc(50% - 3 * var(--u));
     left: calc(-8 * var(--u));
     right: calc(-8 * var(--u));
-    height: calc(5 * var(--u));
+    height: calc(6 * var(--u));
     border-radius: 99px;
     background: var(--control-on);
     border: solid transparent;
@@ -99,7 +99,7 @@
     margin: calc(-8 * var(--u)) 0 0 calc(-8 * var(--u));
     border-radius: 50%;
     background: #f3f6fb;
-    box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 calc(3 * var(--u)) rgba(5, 8, 14, 0.75);
     transition: transform var(--dur-fast) var(--ease);
   }
   .slide:hover .knob,

@@ -110,15 +110,17 @@
     gap: calc(4 * var(--u));
     height: calc(60 * var(--u));
     padding-right: calc(8 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
-    transition: background-color var(--dur-fast) var(--ease);
+    border-radius: calc(16 * var(--u));
+    background: var(--glass-card);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   article:hover {
-    background-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   article.on {
-    background-color: rgba(var(--accent-rgb), 0.12);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .look {
     display: grid;
@@ -137,12 +139,15 @@
     display: grid;
     place-items: center;
     height: calc(40 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: var(--control);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
     color: var(--text-2);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.2);
+    width: calc(40 * var(--u));
   }
   .on .icon {
-    color: var(--accent);
+    color: var(--lit);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .text {
     display: grid;
@@ -170,6 +175,7 @@
     height: calc(42 * var(--u));
     padding: 0;
     background: none;
+    box-shadow: none;
   }
   article :global(.act:hover:not(:disabled)) {
     background-color: var(--control-on);

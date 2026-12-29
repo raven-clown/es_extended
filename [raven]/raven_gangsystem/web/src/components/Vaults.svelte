@@ -58,20 +58,20 @@
 {#snippet full(label, used, most)}
   <span class="fill">
     <span>{label}</span>
-    <i class:open={!most}><b style="transform:scaleX({fullOf(used, most)})"></b></i>
+    <i class:open={!most}><b style="transform:translateX({(fullOf(used, most) - 1) * 100}%)"></b></i>
     <span class="end">{usedText(used, most, t, t.date_locale)}</span>
   </span>
 {/snippet}
 
 <div class="split" class:lone={!history}>
   {#if !data}
-    <div class="left later" aria-label={t.loading}><div class="scroll vaults">{#each [0, 1] as i (i)}<div class="vault"></div>{/each}</div></div>
+    <div class="left later" aria-label={t.loading}><div class="scroll vaults">{#each [0, 1] as i (i)}<div class="vault r-card"></div>{/each}</div></div>
     {#if history}<aside class="pane moved later"></aside>{/if}
   {:else}
     <div class="left" in:fade>
       <div class="scroll vaults">
         {#each rows as v, i (v.key)}
-          <button type="button" class="vault" class:chosen={(history || opens) && v.key === chosen} disabled={!history && !opens} onclick={() => choose(v)}>
+          <button type="button" class="vault r-card" class:on={(history || opens) && v.key === chosen} disabled={!history && !opens} onclick={() => choose(v)}>
             <svg viewBox="0 0 64 64" aria-hidden="true">
               <rect class="case" x="4" y="6" width="56" height="50" rx="7" />
               <path class="feet" d="M12 56v4h8v-4M44 56v4h8v-4" />
@@ -158,8 +158,9 @@
 
   .day {
     padding: 1.4rem 2rem;
-    border-radius: 0.9rem;
-    background: rgba(0, 0, 0, 0.24);
+    border-radius: 1.5rem;
+    background: var(--glass-panel);
+    box-shadow: inset 0 0 0 0.1rem var(--edge);
   }
 
   .day,
@@ -189,20 +190,17 @@
     width: 42rem;
     min-height: 17rem;
     padding: 1.8rem 2rem;
-    border-radius: 0.9rem;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
     text-align: left;
-    transition: background-color var(--fast) var(--ease), box-shadow var(--slow) var(--ease);
+    --own: var(--tone);
   }
 
-  .vault:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.03);
+  .vault:hover:not(:disabled):not(.on)::before {
+    opacity: 0.4;
   }
 
-  .vault.chosen {
-    background-color: rgba(var(--tone), 0.18);
-    box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.62);
+  .vault.on small,
+  .vault.on .fill {
+    color: var(--text);
   }
 
   .vault svg {
@@ -240,7 +238,7 @@
     transition: transform var(--slow) var(--ease);
   }
 
-  .chosen .wheel {
+  .on .wheel {
     transform: rotate(90deg);
   }
 
@@ -255,7 +253,7 @@
     transition: transform var(--slow) var(--ease);
   }
 
-  .chosen .bolt {
+  .on .bolt {
     transform: rotate(90deg);
   }
 
@@ -285,10 +283,10 @@
   }
 
   .fill i {
-    height: 0.6rem;
+    height: 0.8rem;
     overflow: hidden;
-    border-radius: 0.3rem;
-    background: rgba(0, 0, 0, 0.36);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
   }
 
   .fill .open {
@@ -299,9 +297,8 @@
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 0.3rem;
+    border-radius: inherit;
     background: rgb(var(--tone));
-    transform-origin: left;
     transition: transform var(--slow) var(--ease);
   }
 

@@ -85,25 +85,23 @@
     justify-items: center;
     padding: calc(4 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
+    border-radius: calc(13 * var(--u));
+    background: var(--glass-card);
     color: var(--text-2);
     overflow: hidden;
     cursor: pointer;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      color var(--dur-fast) var(--ease),
-      box-shadow var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   button:hover {
-    background-color: rgba(255, 255, 255, 0.09);
     color: var(--text);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   .on,
   .on:hover {
-    background-color: rgba(var(--accent-rgb), 0.17);
-    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     color: var(--text);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
   }
   b {
     font-family: var(--font-head);

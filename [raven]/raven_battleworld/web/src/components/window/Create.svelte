@@ -179,19 +179,25 @@
   }
   .pickable {
     border: 0;
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
+    border-radius: calc(14 * var(--u));
+    background: var(--glass-card);
     color: var(--text-2);
     font: 600 calc(16 * var(--u)) / 1.5 var(--font-head);
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .pickable:hover {
-    background-color: rgba(255, 255, 255, 0.085);
+    color: var(--text);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.24);
   }
   .on,
   .on:hover {
-    background: linear-gradient(180deg, #1f4866, #17344b);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+    color: #ffffff;
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 0 calc(3 * var(--u)) rgba(150, 170, 200, 0.12);
+  }
+  .on small {
     color: var(--text);
   }
   .modes {
@@ -231,8 +237,9 @@
     height: calc(148 * var(--u));
     margin: calc(14 * var(--u)) 0 calc(20 * var(--u));
     padding: 0 calc(26 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: radial-gradient(60% 130% at 0 50%, rgba(var(--a), 0.4), transparent), radial-gradient(60% 130% at 100% 50%, rgba(var(--b), 0.36), transparent), #131824;
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(60% 130% at 0 50%, rgba(var(--a), 0.62), transparent), radial-gradient(60% 130% at 100% 50%, rgba(var(--b), 0.56), transparent), rgba(3, 5, 9, 0.5);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .versus:first-child {
     margin-top: 0;
@@ -293,6 +300,7 @@
   }
   .sizes > *,
   .weapons > * {
+    border-radius: 999px;
     height: calc(46 * var(--u));
   }
   .split .act,
@@ -384,8 +392,9 @@
     flex-direction: column;
     min-height: 0;
     padding: calc(16 * var(--u)) calc(22 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(18 * var(--u));
+    background: var(--glass-panel);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .title {
     margin-bottom: calc(6 * var(--u));

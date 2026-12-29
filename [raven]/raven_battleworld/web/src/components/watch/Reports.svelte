@@ -70,9 +70,9 @@
     bottom: calc(36 * 1vh / 10.8);
     width: calc(470 * var(--u));
     height: calc(214 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(17, 20, 28, 0.94);
-    box-shadow: inset 0 0 0 1px var(--line-strong);
+    border-radius: calc(20 * var(--u));
+    background: var(--hud);
+    box-shadow: var(--hud-rim);
     overflow: hidden;
   }
   .page {
@@ -126,7 +126,7 @@
     margin: 0 calc(6 * var(--u)) 0 calc(-8 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 50%;
     background: transparent;
     color: var(--text-2);
     cursor: pointer;

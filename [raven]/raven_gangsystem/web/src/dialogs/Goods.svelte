@@ -70,7 +70,7 @@
       <div class="label where">{t.shop_to_title}</div>
       <div class="ways">
         {#each ["gang", "buyer"] as place (place)}
-          <button type="button" class="way" class:chosen={place === to} onclick={() => (app.sound(), (to = place))}><strong>{t[`shop_to_${place}`]}</strong><span>{t[`shop_to_${place}_text`]}</span></button>
+          <button type="button" class="way r-card" class:on={place === to} onclick={() => (app.sound(), (to = place))}><strong>{t[`shop_to_${place}`]}</strong><span>{t[`shop_to_${place}_text`]}</span></button>
         {/each}
       </div>
     {:else if good.kind === VEHICLE}
@@ -137,9 +137,10 @@
     place-items: center;
     height: 13rem;
     margin: 1.8rem 0;
-    border-radius: 0.8rem;
-    background: radial-gradient(60% 90% at 50% 40%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+    border-radius: 1.6rem;
+    background: radial-gradient(18rem 4.5rem at 50% 80%, rgba(var(--tone), 0.7), transparent 72%), var(--card);
     --art: 9.4rem;
+    box-shadow: var(--rim);
   }
 
   .show.car {
@@ -204,16 +205,10 @@
     justify-content: flex-start;
     min-height: 11rem;
     padding: 1.3rem 1.5rem;
-    border-radius: 0.7rem;
-    background: rgba(255, 255, 255, 0.045);
     text-align: left;
-    transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
   }
 
-  .way.chosen {
-    background: rgba(255, 255, 255, 0.075);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-  }
+
 
   .way strong {
     font-weight: 500;
@@ -225,12 +220,17 @@
     line-height: 1.5;
   }
 
+  .way.on span {
+    color: var(--text);
+  }
+
   .plate {
     align-self: center;
     padding: 0.4rem 1.8rem;
-    border-radius: 0.6rem;
-    background: rgba(0, 0, 0, 0.34);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
     font: 600 2rem var(--font-ui);
     letter-spacing: 0.08em;
+    box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.14);
   }
 </style>

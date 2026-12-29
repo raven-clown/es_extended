@@ -22,8 +22,9 @@
     display: grid;
     grid-template-columns: repeat(var(--many), minmax(0, 1fr));
     padding: var(--gap);
-    border-radius: calc(9 * var(--u));
-    background: var(--control);
+    border-radius: calc(16 * var(--u));
+    background: rgba(3, 5, 9, 0.5);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   .mark {
     position: absolute;
@@ -31,12 +32,13 @@
     bottom: var(--gap);
     left: var(--gap);
     width: calc((100% - 2 * var(--gap)) / var(--many));
-    border-radius: calc(6 * var(--u));
-    background: var(--control-on);
+    border-radius: calc(12 * var(--u));
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
     transform: translateX(calc(var(--at) * 100%));
     transition:
       transform var(--dur) var(--ease),
       opacity var(--dur) var(--ease);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .off {
     opacity: 0;

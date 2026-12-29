@@ -41,9 +41,10 @@
     width: 100%;
     height: 4.4rem;
     margin-top: 1.6rem;
-    border-radius: 0.7rem;
-    background: rgba(0, 0, 0, 0.24);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.44);
     font: 500 1.55rem var(--font-ui);
+    box-shadow: var(--rim);
   }
 
   .press {
@@ -51,7 +52,7 @@
   }
 
   .press:hover {
-    background-color: rgba(0, 0, 0, 0.36);
+    background-color: rgba(3, 5, 9, 0.62);
   }
 
   .words {

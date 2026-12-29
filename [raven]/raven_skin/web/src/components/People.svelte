@@ -42,15 +42,16 @@
     height: calc(52 * var(--u));
     padding: 0 calc(16 * var(--u)) 0 calc(8 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
+    border-radius: calc(26 * var(--u));
+    background: var(--glass-card);
     color: var(--text);
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   button:hover {
-    background-color: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   button :global(svg) {
     color: var(--muted);
@@ -61,7 +62,7 @@
   }
   .id {
     padding: calc(5 * var(--u)) 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 999px;
     background: var(--control);
     font-family: var(--font-head);
     font-size: calc(14 * var(--u));

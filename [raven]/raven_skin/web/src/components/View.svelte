@@ -56,9 +56,9 @@
     grid-auto-rows: var(--one);
     width: calc(var(--one) + 2 * var(--gap));
     padding: var(--gap);
-    border-radius: calc(11 * var(--u));
-    background: rgba(12, 14, 22, 0.8);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--frame-ring);
+    border-radius: calc(27 * var(--u));
+    background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   }
   .mark {
     position: absolute;
@@ -66,10 +66,11 @@
     left: var(--gap);
     width: var(--one);
     height: var(--one);
-    border-radius: calc(7 * var(--u));
-    background: rgba(var(--accent-rgb), 0.2);
+    border-radius: 50%;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
     transform: translateY(calc(var(--at) * 100%));
     transition: transform var(--dur) var(--ease);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   button {
     position: relative;
@@ -77,7 +78,7 @@
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 50%;
     background: none;
     color: var(--muted);
     cursor: pointer;
@@ -96,9 +97,9 @@
     top: 0;
     width: calc(190 * var(--u));
     padding: calc(15 * var(--u)) calc(14 * var(--u));
-    border-radius: calc(11 * var(--u));
-    background: rgba(12, 14, 22, 0.86);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--frame-ring);
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
     opacity: 0;
     visibility: hidden;
     transform: scale(0.97);

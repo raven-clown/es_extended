@@ -56,7 +56,8 @@
     transform: none;
   }
   .sure:not(.go) {
-    background-color: rgba(var(--red-rgb), 0.2);
     color: #ffb3b3;
+    background: linear-gradient(180deg, rgba(var(--red-rgb), 0.12), rgba(var(--red-rgb), 0.3)), #080b12;
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--red-rgb), 0.7);
   }
 </style>

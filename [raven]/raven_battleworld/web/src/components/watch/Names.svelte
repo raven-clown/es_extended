@@ -71,7 +71,7 @@
   u {
     position: relative;
     height: calc(5 * var(--u));
-    border-radius: calc(2 * var(--u));
+    border-radius: 999px;
     background: rgba(6, 8, 14, 0.82);
     overflow: hidden;
   }
@@ -85,8 +85,8 @@
     position: absolute;
     inset: 0;
     background: var(--tone);
-    transform: scaleX(var(--part));
-    transform-origin: 0 50%;
+    border-radius: inherit;
+    transform: translateX(calc((var(--part) - 1) * 100%));
     transition: transform 250ms var(--ease);
   }
   .plate s {

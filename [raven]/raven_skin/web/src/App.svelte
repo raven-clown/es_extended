@@ -132,7 +132,7 @@
     bottom: 0;
     display: flex;
     gap: calc(12 * var(--u));
-    padding: var(--edge);
+    padding: var(--away);
     opacity: 0;
     transition:
       opacity var(--dur-fast) var(--ease),
@@ -179,8 +179,9 @@
   .hint span {
     padding: calc(8 * var(--u)) calc(16 * var(--u));
     border-radius: 999px;
-    background: rgba(12, 14, 22, 0.72);
+    background: rgba(8, 11, 18, 0.72);
     font-size: calc(14 * var(--u));
     color: var(--text-2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge);
   }
 </style>

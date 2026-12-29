@@ -104,7 +104,7 @@
 <div class="closet well">
   <div class="head">
     <span>{say("slots", list.length, slots)}</span>
-    <div class="bar"><i style="transform:scaleX({slots > 0 ? Math.min(1, list.length / slots) : 0})"></i></div>
+    <div class="bar"><i style="transform:translateX({slots > 0 ? (Math.min(1, list.length / slots) - 1) * 100 : -100}%)"></i></div>
   </div>
 
   {#if ui.rules?.save}
@@ -184,7 +184,7 @@
     font-weight: 500;
   }
   .bar {
-    height: calc(5 * var(--u));
+    height: calc(6 * var(--u));
     border-radius: 99px;
     background: var(--control-on);
     overflow: hidden;
@@ -192,9 +192,8 @@
   .bar i {
     display: block;
     height: 100%;
-    border-radius: 99px;
+    border-radius: inherit;
     background: var(--accent);
-    transform-origin: left;
     transition: transform var(--dur) var(--ease);
   }
   form {
@@ -206,17 +205,18 @@
   input {
     min-width: 0;
     height: calc(44 * var(--u));
-    padding: 0 calc(14 * var(--u));
+    padding: 0 calc(17 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
     color: var(--text);
     font-family: var(--font-body);
     font-size: calc(15 * var(--u));
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   input:focus {
-    background-color: var(--control-on);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   input::placeholder {
     color: var(--muted);
@@ -262,12 +262,14 @@
   }
   article {
     flex-shrink: 0;
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
-    transition: background-color var(--dur) var(--ease);
+    border-radius: calc(16 * var(--u));
+    background: var(--glass-card);
+    transition: box-shadow var(--dur) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   article.picked {
-    background-color: rgba(var(--accent-rgb), 0.12);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .row {
     display: grid;
@@ -284,18 +286,21 @@
     cursor: pointer;
   }
   article:not(.picked):hover {
-    background-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.26);
   }
   .icon {
     display: grid;
     place-items: center;
     height: calc(38 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: var(--control);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
     color: var(--text-2);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.2);
+    width: calc(38 * var(--u));
   }
   .picked .icon {
-    color: var(--accent);
+    color: var(--lit);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .row b {
     font-size: calc(16 * var(--u));

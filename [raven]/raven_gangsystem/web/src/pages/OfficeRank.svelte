@@ -171,22 +171,20 @@
   }
 
   .holder {
-    height: 5.4rem;
-    border-radius: 0.6rem;
+    height: 5rem;
+    border-radius: 1.3rem;
     transition: background-color var(--fast) var(--ease);
-  }
-
-  .holder + .holder {
-    box-shadow: 0 -1px 0 var(--line);
+    margin-bottom: 0.4rem;
+    background: rgba(255, 255, 255, 0.03);
   }
 
   .holder:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.07);
   }
 
   .holder.chosen {
-    background: rgba(var(--tone), 0.2);
-    box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.62);
+    background: rgba(var(--tone), 0.3);
+    box-shadow: inset 0 0 0 0.15rem rgba(var(--tone), 0.95), 0 0 0 0.3rem rgba(150, 170, 200, 0.12);
   }
 
   .holder strong {
@@ -207,7 +205,7 @@
     place-items: center;
     width: 3.8rem;
     height: 3.8rem;
-    border-radius: 0.6rem;
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.075);
   }
 

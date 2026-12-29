@@ -24,14 +24,16 @@
     height: calc(30 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.075);
+    border-radius: 50%;
+    background: var(--surface-2);
     color: var(--text);
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   button:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   button:disabled {
     opacity: 0.35;
@@ -42,13 +44,13 @@
     margin: 0 calc(6 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     outline: none;
-    background: rgba(0, 0, 0, 0.24);
+    background: rgba(3, 5, 9, 0.6);
     color: var(--text);
   }
   input:focus {
-    box-shadow: 0 0 0 1px var(--accent);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   b,
   input {

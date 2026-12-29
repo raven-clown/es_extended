@@ -48,9 +48,9 @@
     display: block;
     width: var(--art, 4rem);
     height: var(--art, 4rem);
-    border-radius: 0.6rem;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    border-radius: 1.1rem;
+    background: var(--card);
+    box-shadow: var(--rim);
   }
 
   .bare {

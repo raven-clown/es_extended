@@ -76,9 +76,9 @@
   }
 </script>
 
-<section class="glass">
+<section class="glass r-win r-cap">
   <header>
-    <span class="chip"><Icon name={ui.icon} size={23} /></span>
+    <span class="r-disc" style="--size:44"><Icon name={ui.icon} size={23} /></span>
     <h2 class="cut">{ui.title}</h2>
     {#if ui.mode !== "creation"}<Close {close} />{/if}
   </header>
@@ -130,22 +130,13 @@
     gap: calc(12 * var(--u));
     height: calc(44 * var(--u));
   }
-  .chip {
-    display: grid;
-    place-items: center;
-    width: calc(44 * var(--u));
-    height: calc(44 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
-  }
   h2 {
     flex: 1;
     margin: 0;
     font-family: var(--font-head);
     font-size: calc(21 * var(--u));
     font-weight: 600;
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
   }
   .pages {
     position: relative;
@@ -182,7 +173,7 @@
     position: absolute;
     inset: 0;
     z-index: 3;
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(15 * var(--u));
     pointer-events: none;
   }
   .over.open {

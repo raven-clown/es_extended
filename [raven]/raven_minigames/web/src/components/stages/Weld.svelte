@@ -21,4 +21,4 @@
     <div class="slide y" style="transform:translateY({view.at * 100}%)"><i class="torch" class:hot={view.inside && view.phase === "play"}></i></div>
   </div>
 </div>
-<div class="field thin"><div class="fill" style="transform:scaleX({view.done})"></div></div>
+<div class="field thin"><div class="fill" style="transform:translateX({(view.done - 1) * 100}%)"></div></div>

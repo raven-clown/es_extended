@@ -1,6 +1,6 @@
 <script>
-  // accent for tabs inside of a page, width is the least one of a tab
-  let { items = [], value, onchange, accent = false, width = 0 } = $props();
+  // width is the least one of a tab
+  let { items = [], value, onchange, width = 0 } = $props();
 
   let bar;
   let pill;
@@ -35,7 +35,7 @@
   });
 </script>
 
-<div class="t-tabs" class:accent style="--tab:{width}" role="tablist" bind:this={bar}>
+<div class="t-tabs r-tabs" style="--tab:{width}" role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as item (item.name)}
     <button type="button" class="t-tab" role="tab" aria-selected={value === item.name ? "true" : "false"} onclick={() => value !== item.name && onchange(item.name)}>{item.label}</button>

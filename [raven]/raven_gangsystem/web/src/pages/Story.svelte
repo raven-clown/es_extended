@@ -70,8 +70,8 @@
     <strong>{face.name}</strong>
     {#if scores}
       <div class="steps">
-        <button type="button" aria-label={fill(t.points_less, { gang: face.name })} disabled={points[side] <= 0} onclick={() => step(side, -1)}><Icon name="minus" /></button>
-        <button type="button" aria-label={fill(t.points_more, { gang: face.name })} disabled={points[side] >= most} onclick={() => step(side, 1)}><Icon name="plus" /></button>
+        <button type="button" class="r-knob" aria-label={fill(t.points_less, { gang: face.name })} disabled={points[side] <= 0} onclick={() => step(side, -1)}><Icon name="minus" /></button>
+        <button type="button" class="r-knob" aria-label={fill(t.points_more, { gang: face.name })} disabled={points[side] >= most} onclick={() => step(side, 1)}><Icon name="plus" /></button>
       </div>
     {/if}
   </div>

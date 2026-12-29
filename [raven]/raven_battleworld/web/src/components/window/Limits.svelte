@@ -101,8 +101,9 @@
     height: calc(66 * var(--u));
     margin-bottom: calc(6 * var(--u));
     padding: 0 calc(18 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(15 * var(--u));
+    background: var(--glass-card);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .row b {
     overflow: hidden;
@@ -171,7 +172,7 @@
     height: calc(38 * var(--u));
     padding: 0 calc(12 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     background: transparent;
     color: var(--text);
     font: 600 calc(15.5 * var(--u)) / 1.5 var(--font-head);
@@ -205,6 +206,8 @@
     padding: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
   .line:hover {
     background-color: transparent;

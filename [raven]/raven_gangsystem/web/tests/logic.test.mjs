@@ -389,3 +389,8 @@ test("a story that is over leaves the open ones", () => {
   const list = [tale({ id: 1, till: 9 }), tale({ id: 2, till: 5, state: 3 }), tale({ id: 3, state: 1 })];
   assert.deepEqual([L.storiesOf(list, "running").map((s) => s.id), L.storiesOf(list, "waiting").map((s) => s.id)], [[2, 1], [3]]);
 });
+
+test("the letters on a lit button are the color of the gang, lighter", () => {
+  assert.equal(L.litOf("0aaffb"), "rgb(147, 220, 253)");
+  assert.equal(L.litOf("000000"), "rgb(143, 143, 143)");
+});

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_battleworld"
 description "Fights between two sides that run by themselves: rooms, arenas, a limit for each weapon, breaks for buffs, a score bar and a table in two looks, a winner in 3D, and every match and every kill written down"
 author "raven-clown"
-version "1.3.2"
+version "1.4.0"
 
 dependencies {
     "raven_core",

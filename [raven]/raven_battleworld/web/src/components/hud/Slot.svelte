@@ -42,8 +42,8 @@
     flex: none;
     width: calc(var(--w, 50) * var(--u));
     height: calc(var(--h, 56) * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+    border-radius: calc(11 * var(--u));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
     overflow: hidden;
   }
@@ -70,7 +70,7 @@
     right: calc(5 * var(--u));
     bottom: calc(5 * var(--u));
     height: calc(4 * var(--u));
-    border-radius: calc(2 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.13);
     overflow: hidden;
   }
@@ -79,12 +79,11 @@
     inset: 0;
     border-radius: inherit;
     background: var(--tone);
-    transform: scaleX(var(--part));
-    transform-origin: 0 50%;
+    transform: translateX(calc((var(--part) - 1) * 100%));
     transition: transform 250ms var(--ease);
   }
   .mirror s {
-    transform-origin: 100% 50%;
+    transform: translateX(calc((1 - var(--part)) * 100%));
   }
   .armour {
     bottom: calc(11 * var(--u));
@@ -140,7 +139,7 @@
   .small {
     width: calc(var(--w, 14) * var(--u));
     height: calc(var(--h, 46) * var(--u));
-    border-radius: calc(4 * var(--u));
+    border-radius: calc(6 * var(--u));
   }
   .small u {
     left: calc(3 * var(--u));
@@ -152,8 +151,7 @@
     background: rgba(255, 255, 255, 0.1);
   }
   .small s {
-    transform: scaleY(var(--part));
-    transform-origin: 50% 100%;
+    transform: translateY(calc((1 - var(--part)) * 100%));
   }
   .small .armour {
     left: auto;

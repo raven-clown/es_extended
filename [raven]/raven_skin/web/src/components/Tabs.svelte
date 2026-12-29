@@ -25,8 +25,8 @@
     height: calc(40 * var(--u));
     padding: var(--gap);
     border-radius: 999px;
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+    background: rgba(3, 5, 9, 0.5);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   .mark {
     position: absolute;
@@ -35,8 +35,8 @@
     left: var(--gap);
     width: calc((100% - 2 * var(--gap)) / var(--many));
     border-radius: 999px;
-    background: var(--surface-3);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 0 calc(3 * var(--u)) rgba(150, 170, 200, 0.12);
     transform: translateX(calc(var(--at) * 100%));
     transition: transform var(--dur) var(--ease);
   }
@@ -45,9 +45,8 @@
     box-shadow: none;
   }
   .flat .mark {
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
-    box-shadow: none;
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.2);
   }
   button {
     position: relative;

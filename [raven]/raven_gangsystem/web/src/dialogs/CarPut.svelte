@@ -50,7 +50,7 @@
     {#if cars.length > 0}
       <div class="ways">
         {#each ways as name (name)}
-          <button type="button" class="way" class:chosen={name === way} disabled={!!why(name)} onclick={() => (way = name)}>
+          <button type="button" class="way r-card" class:on={name === way} disabled={!!why(name)} onclick={() => (way = name)}>
             <strong>{t[`car_${name}`]}</strong>
             <span>{why(name) || t[`car_${name}_text`]}</span>
           </button>
@@ -123,7 +123,7 @@
     width: 100%;
     height: 6.4rem;
     padding: 0 1.2rem;
-    border-radius: 0.6rem;
+    border-radius: 1.4rem;
     text-align: left;
   }
 
@@ -133,13 +133,16 @@
   }
 
   .mine:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.06);
   }
 
-  .mine.chosen,
-  .way.chosen {
-    background: rgba(255, 255, 255, 0.075);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+  .mine.chosen {
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 0.15rem var(--accent);
+  }
+
+  .way.on span {
+    color: var(--text);
   }
 
   .art {
@@ -173,10 +176,8 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    height: 12rem;
+    height: 13.4rem;
     padding: 1.3rem 1.5rem;
-    border-radius: 0.7rem;
-    background: rgba(255, 255, 255, 0.045);
     text-align: left;
   }
 

@@ -31,14 +31,15 @@
     gap: calc(8 * var(--u));
     min-width: 0;
     height: calc(38 * var(--u));
-    padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--control);
+    padding: 0 calc(8 * var(--u)) 0 calc(15 * var(--u));
+    border-radius: 999px;
+    background: rgba(3, 5, 9, 0.6);
     color: var(--muted);
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: box-shadow var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   .find:focus-within {
-    background-color: var(--control-on);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   input {
     flex: 1;

@@ -44,7 +44,7 @@
     aspect-ratio: 1;
     padding: 0;
     border: 0;
-    border-radius: calc(5 * var(--u));
+    border-radius: 50%;
     box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
     cursor: pointer;
     transition: transform var(--dur-fast) var(--ease);

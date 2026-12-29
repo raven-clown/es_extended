@@ -96,8 +96,9 @@
     gap: 1rem;
     margin-bottom: 1rem;
     padding: 1.4rem;
-    border-radius: 0.8rem;
-    background: rgba(255, 255, 255, 0.035);
+    border-radius: 1.6rem;
+    background: var(--card);
+    box-shadow: var(--rim);
   }
 
   .entry::after {
@@ -105,7 +106,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+    box-shadow: inset 0 0 0 0.15rem var(--accent);
     opacity: 0;
     transition: opacity var(--fast) var(--ease);
     pointer-events: none;

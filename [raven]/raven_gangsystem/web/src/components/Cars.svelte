@@ -178,27 +178,25 @@
     align-items: center;
     gap: 1.6rem;
     width: 100%;
-    height: 7.6rem;
+    height: 7.2rem;
     padding: 0 1.6rem;
-    border-radius: 0.7rem;
+    border-radius: 1.4rem;
     text-align: left;
+    margin-bottom: 0.5rem;
   }
 
   .car {
     transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
-  }
-
-  .car + .car {
-    box-shadow: 0 -1px 0 var(--line);
+    background: rgba(255, 255, 255, 0.03);
   }
 
   .car:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.07);
   }
 
   .car.chosen {
-    background: rgba(var(--tone), 0.2);
-    box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.62);
+    background: rgba(var(--tone), 0.3);
+    box-shadow: inset 0 0 0 0.15rem rgba(var(--tone), 0.95), 0 0 0 0.3rem rgba(150, 170, 200, 0.12);
   }
 
   .car strong,
@@ -281,7 +279,7 @@
     flex: none;
     height: 13.4rem;
     padding: 1.6rem 6rem 1rem;
-    background: linear-gradient(180deg, rgba(var(--tone), 0.34), rgba(var(--tone), 0.04));
+    background: radial-gradient(20rem 5rem at 50% 84%, rgba(var(--tone), 0.7), transparent 72%), linear-gradient(180deg, rgba(var(--tone), 0.3), rgba(var(--tone), 0.03));
   }
 
   .leaf > .scroll {
@@ -305,7 +303,7 @@
   }
 
   .pressed:hover {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+    box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.3);
   }
 
   .lock {

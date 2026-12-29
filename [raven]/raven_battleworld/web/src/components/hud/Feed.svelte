@@ -54,9 +54,10 @@
     gap: calc(11 * var(--u));
     height: calc(28 * var(--u));
     padding: 0 calc(13 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: rgba(17, 20, 28, 0.88);
+    border-radius: 999px;
+    background: rgba(8, 11, 18, 0.72);
     white-space: nowrap;
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.1);
   }
   .row span {
     max-width: calc(210 * var(--u));
@@ -72,7 +73,8 @@
     color: #ff8b8b;
   }
   .me {
-    background: linear-gradient(180deg, #1f4866, #17344b);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.34), rgba(var(--accent-rgb), 0.18)), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.85);
   }
   .me .own {
     color: #fff;
@@ -82,6 +84,7 @@
     border-radius: 0;
     background: linear-gradient(180deg, rgba(33, 41, 58, 0.94), rgba(15, 20, 31, 0.94));
     clip-path: polygon(calc(10.4 * var(--u)) 0, 100% 0, calc(100% - 10.4 * var(--u)) 100%, 0 100%);
+    box-shadow: none;
   }
   .slant .me {
     background: linear-gradient(180deg, #1d79b3, #143c59);

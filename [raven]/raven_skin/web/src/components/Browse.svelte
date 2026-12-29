@@ -80,10 +80,11 @@
     left: 0;
     right: 0;
     height: calc(var(--one) - 4 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(var(--accent-rgb), 0.16);
+    border-radius: calc(14 * var(--u));
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
     transform: translateY(calc(var(--at) * var(--one)));
     transition: transform var(--dur) var(--ease);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   nav button {
     position: relative;
@@ -95,7 +96,7 @@
     height: calc(var(--one) - 4 * var(--u));
     padding: 0 calc(4 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: none;
     color: var(--muted);
     font-size: calc(13.5 * var(--u));
@@ -114,7 +115,7 @@
     transition: color var(--dur) var(--ease);
   }
   nav button[aria-pressed="true"] :global(svg) {
-    color: var(--accent);
+    color: var(--lit);
   }
   i {
     position: absolute;

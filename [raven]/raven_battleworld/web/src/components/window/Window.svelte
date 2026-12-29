@@ -74,10 +74,11 @@
 <svelte:window onkeydown={key} />
 
 <div class="stage" class:draw={desk.open && !front} class:open={desk.open && front} inert={!desk.open}>
-  <div class="frame">
+  <i class="r-shards"></i>
+  <div class="frame r-win r-lit">
     <main>
       <header>
-        <span class="mark"><Icon name="swords" size={23} /></span>
+        <span class="r-disc"><Icon name="swords" size={21} /></span>
         <div class="heads">
           <div class="head" class:on={front && !head} inert={Boolean(head)}>
             <h1>{L.title}</h1>
@@ -95,7 +96,7 @@
             {#if schedule}<button type="button" class="act" class:away={!plan} inert={!plan} onclick={() => to("create", true)}>{L.add_plan}</button>{/if}
           </div>
         {/if}
-        <button type="button" class="act square" onclick={close} aria-label={L.close}><Icon name="x" size={19} /></button>
+        <button type="button" class="r-pill close" onclick={close} aria-label={L.close}><b>ESC</b><Icon name="x" size={16} /></button>
       </header>
       <div class="pages">
         {#if seen.rooms}<div class="page" class:draw={desk.view === "rooms" && front !== "rooms"} class:on={front === "rooms"} inert={front !== "rooms"}><Rooms {L} onside={(of, sides) => (choice = { room: of, sides })} /></div>{/if}
@@ -141,9 +142,6 @@
     width: calc(1460 * var(--u));
     height: calc(862 * var(--u));
     padding: calc(6 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: var(--frame);
-    box-shadow: inset 0 0 0 1px var(--frame-ring), 0 calc(24 * var(--u)) calc(60 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.7);
     transform: scale(0.96);
     transition: transform 150ms var(--ease);
   }
@@ -156,26 +154,26 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-radius: calc(11 * var(--u));
-    background: rgba(12, 15, 23, 0.9);
+    border-radius: calc(15 * var(--u));
   }
   header {
     flex: none;
     display: flex;
     align-items: center;
-    gap: calc(12 * var(--u));
+    gap: calc(18 * var(--u));
     height: calc(66 * var(--u));
-    padding: 0 calc(14 * var(--u)) 0 calc(18 * var(--u));
-    box-shadow: inset 0 -1px 0 var(--line-strong);
+    padding: calc(4 * var(--u)) calc(20 * var(--u)) 0 calc(24 * var(--u));
   }
-  .mark {
-    display: grid;
-    place-items: center;
-    width: calc(38 * var(--u));
+  .close {
+    flex: none;
     height: calc(38 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--accent-soft);
-    color: var(--accent);
+    padding: 0 calc(13 * var(--u)) 0 calc(6 * var(--u));
+  }
+  .close b {
+    padding: calc(2 * var(--u)) calc(10 * var(--u));
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font: 600 calc(13 * var(--u)) / 1.5 var(--font-head);
   }
   .heads {
     position: relative;
@@ -207,6 +205,7 @@
     margin: 0;
     font: 600 calc(20 * var(--u)) / 1.5 var(--font-head);
     color: var(--text);
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
   }
   .new {
     display: grid;
@@ -214,7 +213,7 @@
   }
   .new button {
     grid-area: 1 / 1;
-    transition: opacity 250ms var(--ease), visibility 0s, background-color var(--dur-fast) var(--ease);
+    transition: opacity 250ms var(--ease), visibility 0s, color var(--dur-fast) var(--ease);
   }
   .new .away {
     opacity: 0;
