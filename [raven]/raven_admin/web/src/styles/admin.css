@@ -1000,7 +1000,7 @@ textarea.input {
   transition: color var(--dur) var(--ease);
 }
 
-.qa:not(:disabled):hover {
+.qa:not(:disabled):not(.on):hover {
   color: var(--text);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
@@ -1283,7 +1283,7 @@ textarea.input {
     background var(--dur) var(--ease);
 }
 
-.item:not(:disabled):hover {
+.item:not(:disabled):not(.on):hover {
   box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
@@ -2298,7 +2298,7 @@ textarea.input {
     background var(--dur) var(--ease);
 }
 
-.tile.pickable:not(:disabled):hover {
+.tile.pickable:not(:disabled):not(.on):hover {
   box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
@@ -2750,7 +2750,7 @@ textarea.input {
     opacity var(--dur) var(--ease);
 }
 
-.tool:not(:disabled):hover {
+.tool:not(:disabled):not(.on):hover {
   box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
@@ -2872,7 +2872,7 @@ textarea.input {
   transition: color var(--dur) var(--ease);
 }
 
-.wx:not(:disabled):hover {
+.wx:not(:disabled):not(.on):hover {
   color: var(--text);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
@@ -2953,7 +2953,7 @@ textarea.input {
     background var(--dur) var(--ease);
 }
 
-.chip:not(:disabled):hover {
+.chip:not(:disabled):not(.on):hover {
   color: var(--text);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
@@ -3127,7 +3127,7 @@ textarea.input {
   height: calc(28 * var(--u));
   padding: 0 calc(12 * var(--u)) 0 calc(10 * var(--u));
   border-radius: var(--r-pill);
-  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--on-game);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   font-size: calc(11 * var(--u));
   font-weight: 600;
@@ -3189,7 +3189,7 @@ textarea.input {
   gap: calc(5 * var(--u));
   padding: calc(13 * var(--u)) calc(18 * var(--u)) calc(20 * var(--u));
   border-radius: calc(18 * var(--u));
-  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--on-game);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   overflow: hidden;
 }

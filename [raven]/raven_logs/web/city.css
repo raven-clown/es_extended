@@ -37,6 +37,7 @@ button.city-now:focus-visible, button.city-row:focus-visible { outline: 2px soli
 .talk-chats { overflow-y: auto; min-height: 0; }
 .talk-chats .city-row { padding: 7px 8px; }
 .talk-chats .city-row[aria-current] { background: var(--lit); color: var(--lit-fg); box-shadow: var(--ring-on); }
+.talk-chats .city-row[aria-current] .city-side, .talk-chats .city-row[aria-current] .city-note { color: inherit; opacity: 0.85; }
 .talk-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--well); box-shadow: var(--shadow-1); }
 .talk-chat header { padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .talk-chat h4 { margin: 0; font-size: 14.5px; font-weight: 600; }

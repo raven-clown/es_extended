@@ -365,7 +365,7 @@
       box-shadow var(--dur) var(--ease),
       background-color var(--dur-fast) var(--ease);
   }
-  .car:not(.none):hover {
+  .car:not(.none):not(.on):hover {
     background: rgba(255, 255, 255, 0.05);
   }
   .car.on {

@@ -9,6 +9,9 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 - The chips of an item record have room to be read
 - Nothing changes in the config, the exports, the keys or the address of the page
 
+### Fixed
+- The calendar button in the fields for a time could not be seen in the dark look
+
 ## [1.23.0] - 2026-12-27
 
 ### Added

@@ -22,6 +22,7 @@
   --accent-soft: rgba(var(--accent-rgb), 0.14);
   --accent-line: rgba(var(--accent-rgb), 0.42);
   --on-accent: #04121d;
+  --on-game: rgba(8, 11, 18, 0.72);
   --dead: #ff5d5d;
   --dead-rgb: 255, 93, 93;
   --dead-soft: rgba(var(--dead-rgb), 0.12);

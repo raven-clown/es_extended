@@ -38,8 +38,7 @@
 .eco-line .kind:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .eco-line > .field { flex: 1 1 170px; min-width: 0; }
 .eco-dates { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.eco-dates .field { width: 148px; color-scheme: dark; }
-[data-theme="light"] .eco-dates .field { color-scheme: light; }
+.eco-dates .field { width: 148px; }
 .eco-about { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 14px 2px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .eco-about b { font-weight: 600; }
 .eco-about .late { color: var(--warn); }
@@ -63,9 +62,9 @@
 .card-head h4 { margin: 0; font-size: 14px; font-weight: 600; }
 .card-head p { margin: 0; font-size: 12px; color: var(--muted); }
 .card .pick { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--pill); background: var(--well); }
-.pick button { height: 24px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: color var(--dur) var(--ease); }
+.pick button { position: relative; isolation: isolate; height: 24px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: color var(--dur) var(--ease); }
 .pick button:hover { color: var(--fg); }
-.pick button[aria-pressed="true"] { background: var(--lit); color: var(--lit-fg); box-shadow: var(--ring-on); }
+.pick button[aria-pressed="true"] { color: var(--lit-fg); }
 .pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .card-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .card-empty { margin: auto; padding: 24px 0; color: var(--muted); font-size: 13px; text-align: center; }
