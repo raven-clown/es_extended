@@ -66,6 +66,7 @@ local function clear()
         focus = nil
     end
     FreezeEntityPosition(PlayerPedId(), false)
+    RavenHooks.run("Spectating", false)
 end
 
 local function follow(place)
@@ -384,6 +385,7 @@ RegisterNetEvent("raven_battleworld:seat", function(rows, middle, delay, clock)
         far = settings.camera.usual, reach = settings.camera.usual, way = 1.0, names = true, moved = 0, since = GetGameTimer(), health = GetEntityHealth(PlayerPedId()),
     }
     seat = mine
+    RavenHooks.run("Spectating", true)
     --@ The first one of them is the match itself
     hear(rows, clock)
     due(clock)

@@ -53,9 +53,20 @@ end
 Config.Hooks.Left = function()
 end
 
---@ One of the big screens covers everything, or is gone again
+--@ One of the big screens covers everything, or is gone again. raven_hud is off the screen that long
 ---@param on boolean true while it covers everything
 Config.Hooks.BigScreen = function(on)
+    if GetResourceState("raven_hud") == "started" then
+        exports.raven_hud:hide(on, "screen")
+    end
+end
+
+--@ The player watches a match from outside, or came back. What raven_hud shows would be about the body they left behind
+---@param on boolean true while they watch
+Config.Hooks.Spectating = function(on)
+    if GetResourceState("raven_hud") == "started" then
+        exports.raven_hud:hide(on, "seat")
+    end
 end
 
 --@ winner is 1, 2 or 0

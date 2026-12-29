@@ -2,6 +2,11 @@
 
 All notable changes to raven_skin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-29
+
+### Changed
+- An open panel takes [raven_hud](../raven_hud/README.md) off the screen while it runs. In a config you already changed, copy `Config.Hooks.Opened` and `Config.Hooks.Closed` from the new `config.functions.client.lua`
+
 ## [1.2.0] - 2026-12-29
 
 ### Changed
