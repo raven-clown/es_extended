@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_police"
 description "The work of the police: a menu with rights for every job and grade, handcuffs the server keeps, an identity card, a board of cases that is taken, closed and written down, charges with fines and jail, records and warrants, curfews and a countdown for vehicles that have to stop"
 author "raven-clown"
-version "1.4.0"
+version "1.5.0"
 
 dependencies {
     "raven_core",
@@ -41,6 +41,7 @@ client_scripts {
     "@raven_lib/adapters/act.lua",
     "config/functions/config.framework.client.lua",
     "config/functions/config.functions.client.lua",
+    "config/functions/config.phone.client.lua",
     "client/me.lua",
     "client/keys.lua",
     "client/screen.lua",

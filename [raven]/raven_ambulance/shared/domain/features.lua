@@ -10,7 +10,7 @@ local OPTIONS <const> = {
     call = {}, gang = {}, move = {}, giveup = {}, expire = {}, events = {},
     card = {}, revive = {}, group = {}, heal = {}, saline = {}, bill = {}, carry = {}, gather = {},
     desk = {},
-    dispatch = { "queue", "corner", "more" }, zones = {}, history = {}, stats = {}, blacklist = {}, calm = {},
+    dispatch = { "queue", "corner", "more", "service" }, zones = {}, history = {}, stats = {}, blacklist = {}, calm = {},
 }
 
 --@ Off until somebody turns them on

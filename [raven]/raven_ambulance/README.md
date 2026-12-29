@@ -57,7 +57,7 @@ These are used when they run:
 | [raven_gangsystem](../raven_gangsystem/README.md) | Calling the gang. Without it the button is gone |
 | [raven_hold](../raven_hold/README.md) | Carrying. Without it the entry is gone |
 | [raven_notify](../raven_notify/README.md) | Messages, the bar while treating and the text at a place |
-| [raven_phone](../raven_phone/README.md) | The number of whoever called, in the dispatch. Without it none is shown |
+| [raven_phone](../raven_phone/README.md) | The number of whoever called, in the dispatch. Without it none is shown. With 1.11.0 calls and messages to 1669 are cases, and medics choose their notifications there |
 | [raven_logs](../raven_logs/README.md) | Logs, see below. Without it they go to the Discord logs of the core |
 
 [raven_useitems](../raven_useitems/README.md) 2.5.0 and [raven_admin](../raven_admin/README.md) 1.11.0 bring players back through raven_ambulance by themselves.
@@ -108,6 +108,8 @@ Who keeps their own `config` folder has to add `config/config.dispatch.lua`, and
 - A medic who does not move for three minutes, goes down, leaves or gives up loses the case, and it goes to the next one
 - Medics of a high enough grade send others to a case and turn the queue off and on
 - `calm` stops somebody from calling for a while who gave up again and again while a medic was on the way
+- Who calls or writes to 1669 on raven_phone is a case too, at the place they did it from. When they are down they keep the case they have. `service = false` at `dispatch` turns it off
+- Medics choose on the phone what they hear of. Who turned the question of the queue off is skipped
 
 The map is drawn. `picture` puts one of your own in its place.
 
@@ -147,6 +149,8 @@ On the server. What changes something answers `true`, or `false` and why. Call `
 | `call(player, who)` | Calls `"medic"` or `"gang"` for a player who is down |
 | `getCases()` | The cases of the dispatch, the one that waits the longest first: `{ id, patients, medics, coords, called, zone, want, note }` |
 | `acceptCase(player, id)` | Gives a case to a medic, as if they had taken it out of the list |
+| `leaveCase(player, id)` | The medic does not go there any more. Without `id` it is whichever they have. `true`, or `false` and why |
+| `openService(request)` | A case for a request on a phone, `{ ref, playerId, name, phone, coords, bucket }`. The same `ref` again is the same case, and somebody who is down has the one they are in. Its id and the player ids of the medics who go there already, or `false` and why |
 | `addCase(case)` | A case without a player who is down, `{ name, coords, seconds, note, bucket }`. Answers its id. After `seconds` it is over by itself |
 | `closeCase(id, player)` | Ends a case of `addCase`. With a player it counts for that medic |
 | `getHistory(filter)` | Old cases, the newest first. `filter`: `medic`, `patient`, `zone`, `from`, `to`, `how`, `failed`, `limit` |
@@ -189,7 +193,7 @@ local rows, why = exports.raven_ambulance:countCases(start, start + week)
 - What was paid while raven_ambulance or the database was away is caught up afterwards. Those cases come in the answer for the time in which that happened. After a start every bill that is not paid yet is compared with raven_billing, and the paid ones of the last `Config.Settle.days` days. An older one that was cancelled while raven_ambulance was not running stays as it was
 - A case is deleted after `Config.Cases.days` days. Whatever is paid for it later is not in any answer
 
-On the client: `isDown()`, `openMenu()` and `openDispatch()`. The state bag `isDead` of a player can be read everywhere.
+On the client: `isDown()`, `openMenu()`, `openDispatch()` and `getNotices()`, which has the notifications a medic can turn off on a phone, `"down"` and `"queue"`. The state bag `isDead` of a player can be read everywhere.
 
 ### Events of your own
 

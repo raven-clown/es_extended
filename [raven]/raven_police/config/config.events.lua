@@ -10,7 +10,8 @@ Config.EventRoute = {
     playerDropped = "esx:playerDropped",
     serverSetJob = "esx:setJob",
     serverSetDuty = "esx:setDuty",
-    --@ raven_phone: somebody called a service. (playerId, service, call), call = { number = the one of the caller, hidden, rings }
+    --@ raven_phone: somebody called a service. (playerId, service, call), call = { number = the one of the caller, hidden, rings, request }.
+    --@ With a request the phone opens the case itself, through the export openService
     serviceCalled = "raven_phone:serviceCalled",
     --@ raven_ambulance: somebody got up. (playerId, how)
     revived = "raven_ambulance:revived",

@@ -221,6 +221,41 @@ exports("closeCase", function(caseId, result)
     return Cases.close(caseId, result)
 end)
 
+--@ For a request of raven_phone or of another script: a case of the kind with this service. The same ref again answers with the same case
+---@param service string the one in Config.Kinds, "police"
+---@param request table { ref = number or text, playerId, name, phone, coords, bucket }, without a name nobody sees who it is
+---@return integer|false id
+---@return table|string who goes there already as player ids, or why not
+---@return string[]|nil ends what finishCase takes here
+exports("openService", function(service, request)
+    return Cases.serve(service, request)
+end)
+
+--@ An officer goes to a case, as if they had taken it on the board
+---@return boolean ok, string|nil why "no_right", "case_gone", "on_it", "have_case", "case_full" or what a hook said
+exports("takeCase", function(playerId, caseId)
+    return Cases.take(id(playerId), id(caseId))
+end)
+
+--@ An officer does not go there any more
+---@param caseId integer|nil only when it is this one, nil is whichever they have
+---@return boolean ok, string|nil why
+exports("leaveCase", function(playerId, caseId)
+    playerId = id(playerId)
+    local case = playerId and Cases.at(playerId)
+    if not case or caseId ~= nil and case.id ~= id(caseId) then
+        return false, "case_gone"
+    end
+    return Cases.leave(playerId)
+end)
+
+--@ The officer who took it first says how it ended, as if they had done it on the board
+---@param result string "caught", "fined", "nobody" or "false", only what Config.Board.results has
+---@return boolean ok, string|nil why
+exports("finishCase", function(playerId, caseId, result)
+    return Cases.finishAs(id(playerId), id(caseId), result)
+end)
+
 --@ Every open case
 ---@return table[] { id, kind, title, coords, at, count, taken, by, byName, note, crew = { { identifier, playerId, name, taken, arrived } } }
 exports("getCases", function()

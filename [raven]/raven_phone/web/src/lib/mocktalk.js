@@ -1,3 +1,5 @@
+import { SERVICES } from "./mockdesk.js";
+
 // The other people of the phone in the browser. It is not part of the build
 const START = 1767225600000;
 
@@ -58,16 +60,26 @@ export function talk({ thai, pictures, push, empty, people }) {
     reactions[rooms[0].messages[5][0]] = [[2, 1], [3, 1], [5, 4]];
     reactions[rooms[0].messages[6][0]] = [[1, 2]];
   }
+  // Chats with a service: somebody takes it after a while and answers. ?nobody has nobody on duty, ?names shows who writes
+  const asks = new URLSearchParams(location.search);
+  const atDesk = (number) => SERVICES.findIndex((s) => s.number === number) + 1;
+  const medic = pick("หมอปอ", "Doctor Paul");
+  const answered = (r) => {
+    r.state = 1;
+    if (asks.has("nobody")) return setTimeout(() => incoming(r.id, 0, 5, "desknobody"), 200);
+    setTimeout(() => ((r.state = 2), incoming(r.id, 0, 5, asks.has("names") ? `desktaken ${medic}` : "desktaken")), 1800);
+    setTimeout(() => incoming(r.id, 0, 1, pick("รับเรื่องแล้วครับ กำลังไป อยู่ตรงนั้นก่อนนะ", "We have it and are on our way. Stay where you are")), 3200);
+  };
   const find = (n) => rooms.find((r) => r.id === n);
-  const members = (r) => (r.kind === 3 ? [[1, "0891127743", people.me, people.picture, 0]] : r.members || pair(r.uid)).map((m) => [...m.slice(0, 5), r.messages.at(-1)?.[0] - 1 || 0, r.messages.at(-1)?.[0] || 0, r.nicks?.[m[0]] || false]);
+  const members = (r) => (r.kind >= 3 ? [[1, "0891127743", people.me, people.picture, 0]] : r.members || pair(r.uid)).map((m) => [...m.slice(0, 5), r.messages.at(-1)?.[0] - 1 || 0, r.messages.at(-1)?.[0] || 0, r.nicks?.[m[0]] || false]);
   const unread = () => rooms.reduce((n, r) => n + (r.flags & 1 ? 0 : r.unread), 0);
   const head = (r) => [r.kind, r.kind === 1 ? who[r.uid][1] : r.name, r.kind === 1 ? who[r.uid][2] : r.picture, r.kind === 1 ? who[r.uid][0] : false];
   const incoming = (room, sender, kind, body, ref) => {
     const r = find(room);
     const m = [id(0), sender, kind, body, ref];
     r.messages.push(m);
-    r.unread += 1;
-    const h = r.kind === 1 ? [1, false, false, who[sender][0], who[sender][1], who[sender][2], r.nicks?.[sender] || false] : [2, r.name, r.picture, who[sender][0], who[sender][1], who[sender][2], r.nicks?.[sender] || false];
+    if (kind !== 5) r.unread += 1;
+    const h = r.kind === 4 ? [4, r.name, false, false, asks.has("names") && kind !== 5 ? medic : false] : r.kind === 1 ? [1, false, false, who[sender][0], who[sender][1], who[sender][2], r.nicks?.[sender] || false] : [2, r.name, r.picture, who[sender][0], who[sender][1], who[sender][2], r.nicks?.[sender] || false];
     push({ action: "live", what: "message", args: [room, m, h, unread(), r.flags], has: true });
   };
 
@@ -79,18 +91,22 @@ export function talk({ thai, pictures, push, empty, people }) {
     }),
     room: (n) => {
       const r = find(n);
-      return { messages: r.messages.slice().reverse(), refs: [], pins: (r.pins || []).map((p) => [...r.messages.find((m) => m[0] === p).slice(0, 4), false]), reactions: r.messages.flatMap((m) => (reactions[m[0]] || []).map(([uid, kind]) => [m[0], uid, kind])), people: [], more: false, room: { id: n, kind: r.kind, name: r.name || false, picture: r.picture || false, theme: r.theme || false, flags: r.flags, quiet: r.quiet || 0, unread: r.unread, members: members(r), blocks: false, last: 0 } };
+      return { messages: r.messages.slice().reverse(), refs: [], pins: (r.pins || []).map((p) => [...r.messages.find((m) => m[0] === p).slice(0, 4), false]), reactions: r.messages.flatMap((m) => (reactions[m[0]] || []).map(([uid, kind]) => [m[0], uid, kind])), people: [], more: false, room: { id: n, kind: r.kind, name: r.name || false, picture: r.picture || false, theme: r.theme || false, flags: r.flags, quiet: r.quiet || 0, unread: r.unread, members: members(r), blocks: false, last: 0, desk: r.kind === 4 ? [r.place, r.state || false, r.state === 2 && asks.has("names") ? medic : false, true] : undefined } };
     },
     find: (number) => {
+      const place = atDesk(number);
+      if (place) return [rooms.find((r) => r.kind === 4 && r.place === place)?.id || false, 0, number, SERVICES[place - 1].name, false, place];
       const uid = Object.keys(who).find((k) => who[k][0] === number);
       return uid ? [rooms.find((r) => r.uid === Number(uid))?.id || false, Number(uid), ...who[uid]] : [false, "number_none"];
     },
     send: (to, kind, body, ref) => {
       let r = find(to);
+      if (!r && atDesk(to)) rooms.push((r = { id: 20 + rooms.length, kind: 4, place: atDesk(to), name: SERVICES[atDesk(to) - 1].name, flags: 0, unread: 0, messages: [] }));
       if (!r) rooms.push((r = { id: 20 + rooms.length, kind: 1, uid: Number(Object.keys(who).find((k) => who[k][0] === to)), flags: 0, unread: 0, messages: [] }));
       const clean = kind === 2 ? `${body.slice(0, 12)} 900 1200 ${body.slice(12)}` : body;
       const m = [id(0), 1, kind, clean, ref];
       r.messages.push(m);
+      if (r.kind === 4 && !r.state) answered(r);
       if (r.kind === 1) {
         setTimeout(() => push({ action: "live", what: "read", args: [r.id, r.uid, m[0]] }), 900);
         setTimeout(() => push({ action: "live", what: "typing", args: [r.id, r.uid] }), 1300);
@@ -137,7 +153,7 @@ export function talk({ thai, pictures, push, empty, people }) {
   };
 
   let now = [];
-  const tell = (why) => push({ action: "calls", calls: now.map((c) => [c.id, c.state, Date.now() - c.at, c.people, c.muted, c.service || false, !!c.speaker]), why, has: true });
+  const tell = (why) => push({ action: "calls", calls: now.map((c) => [c.id, c.state, Date.now() - c.at, c.people, c.muted, c.service || false, !!c.speaker, c.work]), why, has: true });
   const leg = (uid, state = 3, muted = false) => [uid, ...who[uid], state, muted];
   const call = {
     dial: (number) => {
@@ -173,8 +189,8 @@ export function talk({ thai, pictures, push, empty, people }) {
     list: () => (empty ? [] : [[id(22), who[3][0], 2, 184, who[3][1], who[3][2]], [id(75), who[2][0], 4, 0, who[2][1], who[2][2]], [id(77), who[2][0], 4, 0, who[2][1], who[2][2]], [id(240), "191", 1, 63, false, false], [id(410), false, 3, 0, false, false], [id(1600), who[6][0], 1, 0, who[6][1], who[6][2]], [id(1800), who[4][0], 1, 1312, who[4][1], who[4][2]], [id(3300), who[5][0], 2, 47, who[5][1], false]]),
     forget: () => true,
   };
-  window.phoneRing = (uid, service) => {
-    now.push({ id: ++turn, state: 2, at: Date.now(), people: [uid ? leg(uid, 1) : [-1, false, false, false, 1, false]], muted: false, service });
+  window.phoneRing = (uid, service, work) => {
+    now.push({ id: ++turn, state: 2, at: Date.now(), people: [uid ? leg(uid, 1) : [-1, false, false, false, 1, false]], muted: false, service, work });
     tell();
   };
   chat.write = (n, sender, kind, body, minutes = 0) => {

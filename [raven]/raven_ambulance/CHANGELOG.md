@@ -2,6 +2,18 @@
 
 All notable changes to raven_ambulance. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-29
+
+In a config you already changed:
+- Copy `Config.Phone.work` and `Config.Phone.watch` into your `config/functions/config.others.server.lua`. `config/functions/config.phone.client.lua` is new
+- Add `phone` to `Config.Calls` in `config/config.calls.lua` and `serviceCalled` to `config/config.events.lua`, and copy `note_called`, `no_name`, `end_helped` and `end_nobody` of `config/config.locale.lua`
+
+### Added
+- Who calls or writes to 1669 on raven_phone is a case of the dispatch, also when they are not down. Somebody who is down and called a medic already keeps the one case they have. `service = false` at `dispatch` in `config/config.features.lua` turns it off. The dispatch itself stays off until you turn it on
+- With raven_phone 1.11.0 taking such a case, giving it back and finishing it on the phone or here is the same thing
+- Medics turn off the calls of people who are down and the question of the queue on the page for work notifications of the phone. Who turned the question off is skipped and the next one is asked at once
+- Exports `openService` and `leaveCase` on the server, and `getNotices` on the client. Old cases can have ended with `helped` or `nobody`
+
 ## [1.3.0] - 2026-12-29
 
 ### Changed

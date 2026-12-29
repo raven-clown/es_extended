@@ -106,6 +106,7 @@ Config.Rates = {
     app = { burst = 6, refill = 1000 },
     chat = { burst = 8, refill = 700 },
     call = { burst = 5, refill = 1500 },
+    desk = { burst = 10, refill = 600 },
     plan = { burst = 5, refill = 1000 },
     bank = { burst = 6, refill = 1000 },
     bill = { burst = 8, refill = 800 },

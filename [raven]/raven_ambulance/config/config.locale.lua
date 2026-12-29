@@ -112,6 +112,10 @@ Config.Locale = {
     work_saline = "Setting a drip",
     work_desk = "Treating your wounds",
 
+    --@ Somebody who called the number of the medics and is not down
+    note_called = "Called for help, is not down",
+    no_name = "Hidden number",
+
     --@ Blips
     blip_medic = "Needs a medic",
     blip_gang = "Gang member down",
@@ -280,6 +284,8 @@ Config.Locale.ui = {
     end_script = "Ended by a script",
     end_desk = "Treated at a desk",
     end_accepted = "Ended by a script",
+    end_helped = "Helped after a call",
+    end_nobody = "Called, nobody came",
 
     --@ The blacklist
     player_id = "ID of the player",

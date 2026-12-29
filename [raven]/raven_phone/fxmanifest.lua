@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_phone"
 description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking, bills of raven_billing and an app store other resources add their apps to"
 author "raven-clown"
-version "1.10.0"
+version "1.11.0"
 
 dependencies {
     "raven_core",
@@ -24,6 +24,7 @@ shared_scripts {
     "config/config.camera.lua",
     "config/config.messages.lua",
     "config/config.calls.lua",
+    "config/config.requests.lua",
     "config/config.plans.lua",
     "config/config.bank.lua",
     "config/config.share.lua",
@@ -43,6 +44,8 @@ shared_scripts {
     "shared/domain/apps.lua",
     "shared/domain/chat.lua",
     "shared/domain/call.lua",
+    "shared/domain/request.lua",
+    "shared/domain/work.lua",
     "shared/domain/plan.lua",
     "shared/domain/money.lua",
     "shared/domain/post.lua",
@@ -55,6 +58,8 @@ client_scripts {
     "config/functions/config.framework.client.lua",
     "config/functions/config.functions.client.lua",
     "config/functions/config.voice.client.lua",
+    "config/functions/config.cases.client.lua",
+    "client/work.lua",
     "client/hand.lua",
     "client/around.lua",
     "client/shops.lua",
@@ -77,12 +82,14 @@ server_scripts {
     "config/config.database.music.lua",
     "config/config.database.staff.lua",
     "config/config.database.pictures.lua",
+    "config/config.database.requests.lua",
     "shared/domain/secret.lua",
     "shared/domain/sign.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "config/functions/config.storage.server.lua",
     "config/functions/config.voice.server.lua",
+    "config/functions/config.cases.server.lua",
     "config/functions/config.bank.server.lua",
     "config/functions/config.billing.server.lua",
     "config/functions/config.music.server.lua",
@@ -96,6 +103,8 @@ server_scripts {
     "server/music.lua",
     "server/playlists.lua",
     "server/chats.lua",
+    "server/work.lua",
+    "server/requests.lua",
     "server/calls.lua",
     "server/staff.lua",
     "server/around.lua",

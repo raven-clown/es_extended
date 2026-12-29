@@ -2,6 +2,28 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-29
+
+In a config you already changed:
+- Add `requests` and `workNotices` to `config/config.features.lua`, and `desk` to `Config.Rates` in `config/config.general.lua`
+- `config/config.requests.lua`, `config/config.database.requests.lua`, `config/functions/config.cases.server.lua` and `config/functions/config.cases.client.lua` are new
+- Copy `Config.FrameworkWorks` and `Config.FrameworkHasJobs` into your `config/functions/config.framework.server.lua`, and the hooks `WillRequest`, `Requested`, `WillTakeRequest`, `RequestTaken` and `RequestClosed` into your `config/functions/config.functions.server.lua`
+- Add `serverSetJob` and `serverSetDuty` to `config/config.events.lua`
+- Copy the new texts of `config/config.locale.lua`: `desk_`, `work_`, `event_desk` and `service_`
+
+### Added
+- Writing to the services of the city, such as the police, the medics, the mechanics and the council: text, pictures and the own location in one chat, from the list of services or by typing the number in Messages. The chat says when it was sent, who took it, and when it is over
+- A box in Messages for the people on duty in a service. Everybody there sees the same request, one of them takes it, and only that one gets the way. They answer in the name of the service, give it back or finish it
+- A call to a service makes a request too. Calling and writing are one request and one case
+- raven_police 1.5.0 and raven_ambulance 1.4.0 have the same case: whoever takes it on the phone has it there, and the other way round. Without them the phone does it alone
+- Settings has a page for work notifications: calls, new requests, messages, the kinds of cases of the police and the calls of the medics, each with its own switch for sound, vibration and banner, and a button that keeps all of it quiet for a while. Kept for each character
+- The service `council`. A service whose jobs the server does not have is not in the phone, and any other job needs one line in `config/config.calls.lua`
+- Exports `getRequests`, `openRequest`, `takeRequest`, `giveBackRequest`, `closeRequest` and `getWork` on the server, `getWork`, `setWork`, `choseWork` and `buzzWork` on the client, and events for requests that are opened, taken, given back and closed
+- The tables `raven_phone_requests`, `raven_phone_request_writers` and `raven_phone_work` are made on start
+
+### Changed
+- `raven_phone:serviceCalled` has `request` in its third value, the number of the request the call belongs to
+
 ## [1.10.0] - 2026-12-29
 
 ### Changed

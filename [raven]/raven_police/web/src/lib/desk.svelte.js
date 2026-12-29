@@ -56,9 +56,16 @@ export function watch(on) {
   else mock?.near(on);
 }
 
-export function mute(kind, on) {
+export async function mute(kind, on) {
   desk.muted[kind] = on;
-  fetchNui("mute", { kind, on });
+  const answer = await fetchNui("mute", { kind, on });
+  if (answer?.kept === false) desk.muted[kind] = !on;
+}
+
+// Every kind that is off, also when it was the phone that turned it off
+export function muted(kinds) {
+  const off = new Set(Array.isArray(kinds) ? kinds : []);
+  for (const kind of new Set([...Object.keys(desk.muted).map(Number), ...off])) desk.muted[kind] = off.has(kind);
 }
 
 export function star(charge, on) {

@@ -2,7 +2,7 @@ PhoneCalls = {}
 
 --@ Calls. The server knows who is in which one and puts the voices together, a phone only shows what it is told
 
-local Calls, Call, People, Outbox, Use = PhoneCalls, PhoneCall, PhonePeople, PhoneOutbox, PhoneUse
+local Calls, Call, People, Outbox, Use, Requests, Notices = PhoneCalls, PhoneCall, PhonePeople, PhoneOutbox, PhoneUse, PhoneRequests, PhoneWorkNotices
 local Number = PhoneNumber
 local C <const> = Config.Calls
 local MOST <const> = Config.Features.twoCalls and 2 or 1
@@ -76,7 +76,11 @@ local function show(person, why)
                 end
             end
         end
-        out[i] = { call.id, me.state, me.since and now - me.since or 0, people, me.muted == true, call.service and call.service.name or false, me.speaker == true }
+        out[i] = {
+            call.id, me.state, me.since and now - me.since or 0, people, me.muted == true, call.service and call.service.name or false, me.speaker == true,
+            --@ What the player turned off for calls of their service
+            call.service and me.state == Call.RINGING and Notices.bits(person, "call") or 0,
+        }
     end
     TriggerClientEvent("raven_phone:calls", person.source, out, Use.code(why) or false, quiet, deaf)
     Calls.changed(person)
@@ -319,6 +323,9 @@ local function workers(service, person)
             out[#out + 1] = worker
         end
     end
+    for _, worker in ipairs(out) do
+        Notices.of(worker)
+    end
     return out
 end
 
@@ -363,11 +370,16 @@ local function dial(person, value, hidden)
     if not same() then
         return false, "call_wait"
     end
-    local service = Call.service(Config.Services, number)
+    local service = Requests.callable(number)
     local targets
     if service then
+        local request = Requests.called(person, service, hidden, workers(service, person))
+        --@ Writing it down may have waited
+        if not same() then
+            return false, "call_wait"
+        end
         targets = workers(service, person)
-        TriggerEvent("raven_phone:serviceCalled", person.source, service.name, { number = person.number, hidden = hidden, rings = #targets })
+        TriggerEvent("raven_phone:serviceCalled", person.source, service.name, { number = person.number, hidden = hidden, rings = #targets, request = request })
         if #targets == 0 then
             wentOut(person, number)
             return false, "call_nobody"

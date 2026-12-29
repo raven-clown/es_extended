@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_ambulance"
 description "Being down and getting up again: the server confirms a death and keeps its time, a screen with real choices also inside of events, medics who treat for a bill, and every case written down"
 author "raven-clown"
-version "1.3.0"
+version "1.4.0"
 
 dependencies {
     "raven_core",
@@ -43,6 +43,7 @@ client_scripts {
     "@raven_lib/adapters/act.lua",
     "config/functions/config.framework.client.lua",
     "config/functions/config.functions.client.lua",
+    "config/functions/config.phone.client.lua",
     "client/camera.lua",
     "client/screen.lua",
     "client/keys.lua",
@@ -70,8 +71,10 @@ server_scripts {
     "server/down.lua",
     "server/blacklist.lua",
     "server/records.lua",
+    "server/quiet.lua",
     "server/dispatch.lua",
     "server/calls.lua",
+    "server/service.lua",
     "server/treat.lua",
     "server/desk.lua",
     "server/board.lua",

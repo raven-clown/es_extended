@@ -11,12 +11,11 @@
   import { calls, dial, forgetCall, loadHistory } from "../lib/calls.svelte.js";
   import { hold } from "../lib/hold.js";
   import { faceOf, loadPeople, nameOf, people, personOf } from "../lib/people.svelte.js";
-  import { number, openApp, phone, t } from "../lib/phone.svelte.js";
+  import { number, openApp, phone, services, t } from "../lib/phone.svelte.js";
   import { clockText, digits, spanText } from "../lib/rules.js";
   import { timeOf } from "../lib/talk.js";
 
   let { active } = $props();
-  const C = phone.cfg.calls;
   let tab = $state("past");
   let typed = $state("");
   let menu = $state(null);
@@ -35,7 +34,11 @@
     if (tab === "pad") loadPeople();
   });
 
-  const service = (num) => C.services.find((s) => s.number === num);
+  const service = (num) => phone.cfg.services.find((s) => s.number === num);
+  const toService = (s) => openApp("messages", { page: "chat", data: { number: s.number } });
+  // Only one way to reach it needs no question
+  const reach = (s) => (!s.write ? dial(s.number) : !s.call ? toService(s) : (asked = s));
+  let asked = $state(null);
   const named = (c) => (!c.number ? t("call_hidden") : service(c.number) ? t(`service_${service(c.number).name}`) : nameOf(c.number, c.name));
   // The same person several times in a row is one line
   const past = $derived.by(() => {
@@ -70,7 +73,7 @@
     }
     if (await dial(typed)) typed = "";
   }
-  const tabs = [{ value: "past", label: t("calls_past") }, { value: "pad", label: t("calls_pad") }, ...(C.services.length ? [{ value: "services", label: t("calls_services") }] : [])];
+  const tabs = $derived([{ value: "past", label: t("calls_past") }, { value: "pad", label: t("calls_pad") }, ...(services().length ? [{ value: "services", label: t("calls_services") }] : [])]);
 </script>
 
 <svelte:window onkeydown={key} onpaste={(e) => active && tab === "pad" && phone.shown && (typed = digits(e.clipboardData?.getData("text")).slice(0, 15))} />
@@ -114,8 +117,8 @@
       {#if phone.settings.hide}<p class="hint">{t("call_hides")}</p>{/if}
     </div>
   {:else}
-    <p class="hint" style="margin:18px 8px 12px">{t("calls_services_text")}</p>
-    <div class="group">{#each C.services as s (s.number)}<Row icon="phone" label={t(`service_${s.name}`)} value={s.number} onclick={() => dial(s.number)} />{/each}</div>
+    <p class="hint" style="margin:18px 8px 12px">{t(services().some((s) => s.write) ? "services_text" : "calls_services_text")}</p>
+    <div class="group">{#each services() as s (s.number)}<Row icon={s.call ? "phone" : "chat"} label={t(`service_${s.name}`)} value={s.number} onclick={() => reach(s)} />{/each}</div>
   {/if}
 </Page>
 
@@ -125,12 +128,22 @@
     <div class="group">
       {#if menu.number}
         <Row icon="phone" label={t("do_call")} onclick={() => { dial(menu.number); menu = null; }} />
-        {#if !service(menu.number)}
+        {#if service(menu.number)}
+          {#if services().some((s) => s.write && s.number === menu.number)}<Row icon="chat" label={t("do_write")} onclick={() => { toService(menu); menu = null; }} />{/if}
+        {:else}
           <Row icon="chat" label={t("do_write")} onclick={() => { openApp("messages", { page: "chat", data: { number: menu.number, name: menu.name, picture: menu.picture } }); menu = null; }} />
           <Row icon="user" label={t(personOf(menu.number) ? "contact_see" : "contact_add")} onclick={() => { openApp("contacts", { page: personOf(menu.number) ? "one" : "add", data: { number: menu.number, name: menu.name } }); menu = null; }} />
         {/if}
       {/if}
       <Row icon="trash" label={t("calls_drop")} bad onclick={async () => { const { ids } = menu; menu = null; for (const id of ids.slice(0, 8)) await forgetCall(id); }} />
+    </div>
+  </Sheet>
+{/if}
+{#if asked}
+  <Sheet title={t(`service_${asked.name}`)} onclose={() => (asked = null)}>
+    <div class="group">
+      <Row icon="phone" label={t("do_call")} text={t("service_call_text")} onclick={() => { dial(asked.number); asked = null; }} />
+      <Row icon="chat" label={t("do_write")} text={t("service_write_text")} onclick={() => { toService(asked); asked = null; }} />
     </div>
   </Sheet>
 {/if}

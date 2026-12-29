@@ -145,7 +145,13 @@ local function boot(change)
         handlers = {}, heard = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, allowed = {}, players = { 0 }, blips = {}, notes = {}, menus = {}, out = {}, items = {}, points = {}, waypoints = {},
         peds = { { at = vector3(0, 0, 10), health = 200, dead = false } }, ground = 0.0,
     }
-    exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
+    exports = setmetatable({
+        raven_phone = {
+            getWork = function(_, row) return (world.work or {})[row] or 0 end,
+            buzzWork = function(_, row) world.buzzed = row end,
+        },
+        raven_notify = { push = function(_, options) world.notes[#world.notes + 1] = options end },
+    }, { __call = function(_, name, fn) world.out[name] = fn end })
     Config, Console = nil, nil
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "shared/domain/things", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
@@ -161,6 +167,7 @@ local function boot(change)
     end
     RavenPoints = { add = function(p) world.points[#world.points + 1] = p end, input = function(_, _, _, fn) world.press = fn end }
     load_module("raven_ambulance/config/functions/config.functions.client.lua")
+    load_module("raven_ambulance/config/functions/config.phone.client.lua")
     Config.Hooks.Notify = function(text, kind, code) world.notes[#world.notes + 1] = { text, kind, code } end
     Config.Hooks.Progress = function(options)
         world.bar = options
@@ -542,6 +549,21 @@ test("calls stand on the map until they end, those of the gang for a while", fun
     eq(world.blips[4], false)
 end)
 
+test("a call the medic turned off on the phone is only on the map, its sound and message can be off alone", function()
+    boot()
+    world.started.raven_phone, world.started.raven_notify = true, true
+    local function ring(bits)
+        world.work, world.buzzed = { down = bits }, nil
+        hear("raven_ambulance:call", 7, MedicWire.CALL.medic, "Ivy", 1.0, 2.0, 3.0)
+        return { #world.blips, #world.notes, world.buzzed }
+    end
+    eq(ring(1), { 1, 0 })
+    eq(ring(8), { 2, 0, "down" })
+    eq(ring(2), { 3, 1, "down" })
+    eq(world.notes[1], { text = "Ivy needs a medic", kind = "info", sound = false })
+    eq(ring(0), { 4, 2, "down" })
+end)
+
 test("a medic whose gang is called as well keeps the call of the medics", function()
     boot()
     hear("raven_ambulance:call", 7, MedicWire.CALL.medic, "Ivy", 1.0, 2.0, 3.0)
@@ -699,6 +721,16 @@ test("a medic who is asked takes or passes with a key, without a question the ke
     eq({ ops("take"), told("offer") }, { 1, false })
     pass(600)
     eq(told("cardsHidden"), false)
+end)
+
+test("the question can come without its sound, and somebody who only called says so", function()
+    boot(center)
+    duty()
+    world.started.raven_phone, world.work = true, { queue = 2 }
+    local entry = case(4)
+    entry.name, entry.service = "", true
+    hear("raven_ambulance:offer", MedicWire.job.pack(entry))
+    eq({ world.beeps, world.buzzed, told("offer").name, told("offer").note }, { nil, "queue", "Hidden number", "Called for help, is not down" })
 end)
 
 test("the way to a case is set once, the distance follows, and nothing runs without a card", function()

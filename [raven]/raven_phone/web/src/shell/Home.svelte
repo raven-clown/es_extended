@@ -1,12 +1,16 @@
 <script>
   import AppIcon from "../components/AppIcon.svelte";
   import Icon from "../components/Icon.svelte";
+  import { deskCount } from "../lib/desk.svelte.js";
   import { drag } from "../lib/drag.js";
   import { fade } from "../lib/motion.js";
   import { appById, arrange, can, change, hide, openApp, phone, place, realMinute, t } from "../lib/phone.svelte.js";
   import { FIRST_PAGE, PER_PAGE, clockText, move } from "../lib/rules.js";
   import { loadForecast, nowDegrees, nowType, today } from "../lib/wx.svelte.js";
   import Finder from "./Finder.svelte";
+
+  // Requests of the own service wait in the messages
+  const badge = (id) => (phone.badges[id] || 0) + (id === "messages" ? deskCount() : 0);
 
   const WIDE = 440;
   const s = $derived(phone.settings);
@@ -137,7 +141,7 @@
             <button class="ap" onclick={(e) => tap(cell.id, e)} tabindex={cell.page === page ? 0 : -1}>
               <AppIcon {app} />
               <span class="cut">{app.label}</span>
-              {#if phone.badges[cell.id]}<em>{phone.badges[cell.id]}</em>{/if}
+              {#if badge(cell.id)}<em>{badge(cell.id)}</em>{/if}
             </button>
             {#if phone.edit}<button class="off" transition:fade={{}} onclick={() => hide(cell.id)} aria-label={t("remove")}><Icon name="minus" size={15} width={3} /></button>{/if}
           </div>
@@ -163,7 +167,7 @@
           <div class="cell docked" class:gone={held?.id === id} style:transform="translate({(4 - spots.dock.length) * 50.5 + 5 + i * 101}px, 17px)" use:drag={grip(id)}>
             <button class="ap" onclick={(e) => tap(id, e)} aria-label={app.label}>
               <AppIcon {app} />
-              {#if phone.badges[id]}<em>{phone.badges[id]}</em>{/if}
+              {#if badge(id)}<em>{badge(id)}</em>{/if}
             </button>
           </div>
         {/if}

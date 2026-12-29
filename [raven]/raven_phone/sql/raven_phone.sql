@@ -335,5 +335,35 @@ CREATE TABLE IF NOT EXISTS `raven_phone_leftovers` (
     PRIMARY KEY (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_requests` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `service` VARCHAR(24) CHARACTER SET ascii NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `taker` INT UNSIGNED NOT NULL DEFAULT 0,
+    `hidden` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `x` DOUBLE NULL,
+    `y` DOUBLE NULL,
+    `z` DOUBLE NULL,
+    `closed` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `state` (`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_request_writers` (
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `id` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`chat`, `id`),
+    KEY `id` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_work` (
+    `uid` INT UNSIGNED NOT NULL,
+    `data` VARCHAR(3000) NOT NULL,
+    PRIMARY KEY (`uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('tool_phone', 'Phone', 1);

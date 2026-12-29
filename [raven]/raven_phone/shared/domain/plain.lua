@@ -9,7 +9,7 @@ local KINDS <const> = {
     [Chat.GONE] = "gone", [Chat.TEXT] = "text", [Chat.PICTURE] = "picture", [Chat.PLACE] = "place", [Chat.CARD] = "contact", [Chat.EVENT] = "event",
     [Chat.DATE] = "date", [Chat.ACCOUNT] = "account", [Chat.BILL] = "bill", [Chat.PAID] = "paid", [Chat.ENVELOPE] = "envelope", [Chat.DUE] = "due",
 }
-Plain.ROOMS = { [Chat.PAIR] = "pair", [Chat.GROUP] = "group", [Chat.SERVICE] = "service" }
+Plain.ROOMS = { [Chat.PAIR] = "pair", [Chat.GROUP] = "group", [Chat.SERVICE] = "service", [Chat.DESK] = "service" }
 Plain.CALLS = { "out", "in", "missed", "missed" }
 
 local function filled(text)

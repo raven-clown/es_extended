@@ -301,7 +301,11 @@ RegisterNetEvent("raven_ambulance:call", function(case, code, name, x, y, z, qui
             end)
         end
     end
-    if not quiet then
+    if quiet then
+        return
+    elseif kind == "medic" then
+        Config.WorkNotices.call(L.call_medic:format(name), "call_medic")
+    else
         Config.Hooks.Notify(L["call_" .. kind]:format(name), "info", "call_" .. kind)
     end
 end)

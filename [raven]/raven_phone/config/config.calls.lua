@@ -15,10 +15,16 @@ Config.Calls = {
     keep = 30,
 }
 
---@ Numbers that ring at everybody with the job who has a phone and no call. The first one who answers has the call.
---@ jobs = { police = 0 }: from that grade up. duty = true: only who is on duty. The name is in config.locale.lua as service_<name>
+--@ The services of the city. A call rings at everybody with the job who has a phone and no call, the first one who answers has it.
+--@ A message is one request everybody with the job sees, and one of them takes it. One line is all another job needs for that.
+--@   name     its name is in config.locale.lua as service_<name>
+--@   jobs     { police = 0 }: from that grade up. A service is only in the phone when the server has one of its jobs
+--@   duty     true: only who is on duty
+--@   call     false: nobody can call it
+--@   write    false: nobody can write to it
 Config.Services = {
     { name = "police", number = "191", jobs = { police = 0 }, duty = true },
     { name = "ambulance", number = "1669", jobs = { ambulance = 0 }, duty = true },
     { name = "mechanic", number = "1137", jobs = { mechanic = 0 }, duty = true },
+    { name = "council", number = "1111", jobs = { council = 0 }, duty = true },
 }

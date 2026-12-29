@@ -52,13 +52,17 @@ local function nothing() end
 
 local exported = {}
 
-local function boot(change)
+--@ keep = { kvp, work = what the phone knows, locked }. Without work the phone knows nothing
+local function boot(change, keep)
     threads, now, exported = {}, 100000, {}
     C = {
         events = {}, nui = {}, commands = {}, keys = {}, sent = {}, page = {}, told = {}, blocked = {}, bars = {}, played = 0, disabled = 0,
         started = { raven_inventory = true, raven_phone = true, raven_hold = true }, players = {}, vehicles = {}, kvp = {}, pressed = {},
-        x = 0, blips = {}, drawn = 0, counting = {},
+        x = 0, blips = {}, drawn = 0, counting = {}, work = keep and keep.work, locked = keep and keep.locked,
     }
+    if keep then
+        C.kvp = keep.kvp or C.kvp
+    end
     AddBlipForRadius = function(x, _, _, radius)
         C.blips[#C.blips + 1] = { x = x, radius = radius }
         return #C.blips
@@ -185,6 +189,22 @@ local function boot(change)
                     return options.id
                 end,
                 stopCountdown = function(_, id) C.stopped = id end,
+                getWork = function(_, key)
+                    if C.work then
+                        return C.pause and 15 or C.work[key] or 0, C.work[key] or 0
+                    end
+                end,
+                setWork = function(_, list, bits)
+                    if C.locked then
+                        return false
+                    end
+                    for _, key in ipairs(list) do
+                        C.work[key] = bits
+                    end
+                    TriggerEvent("raven_phone:work")
+                    return true
+                end,
+                choseWork = function() return next(C.work) ~= nil end,
             }
         end,
     })
@@ -220,6 +240,7 @@ local function boot(change)
     end
     Config.FrameworkInputClose = function() C.typed = nil end
     load_module("raven_police/config/functions/config.functions.client.lua")
+    load_module("raven_police/config/functions/config.phone.client.lua")
     Config.Hooks.Notify = function(_, _, code) C.told[#C.told + 1] = code end
     C.started.raven_notify = true
     for _, path in ipairs({ "me", "keys", "screen", "people", "cuffs", "alerts", "window", "card", "jail", "count", "curfew", "actions", "menu", "main" }) do
@@ -438,6 +459,49 @@ test("a kind that is turned off shows no card, but still counts as waiting", fun
     C.nui.mute({ kind = "x", on = true }, nothing)
     fire("alert", alert(6, 2))
     eq({ select(2, shown("alert")), #PoliceAlerts.muted() }, { 1, 0 })
+end)
+
+test("a kind is muted in the window and on the phone at once, and the choice from before is kept", function()
+    boot(nil, { kvp = { raven_police_muted = "rob" }, work = {} })
+    run(10)
+    eq({ C.work, PoliceAlerts.muted() }, { { ["case:rob"] = 1 }, { 2 } })
+    C.nui.mute({ kind = 2, on = false }, nothing)
+    run(10)
+    eq({ C.work["case:rob"], PoliceAlerts.muted(), (shown("muted")) }, { 0, {}, {} })
+    --@ On the phone
+    C.work["case:rob"] = 1
+    fire("alert", alert(5, 1))
+    TriggerEvent("raven_phone:work")
+    run(10)
+    eq({ select(2, shown("alert")), (shown("muted")) }, { 0, { 2 } })
+    boot(nil, { kvp = { raven_police_muted = "rob" }, work = { ["case:rob"] = 0 } })
+    run(10)
+    eq(PoliceAlerts.muted(), {})
+end)
+
+test("the sound and the card of a new case are off one by one, and a kind the server keeps on stays on", function()
+    boot(nil, { work = { ["case:rob"] = 2 } })
+    local heard = 0
+    Config.Hooks.NewCase = function() heard = heard + 1 end
+    fire("alert", alert(5, 1))
+    eq({ select(2, shown("alert")), heard }, { 1, 0 })
+    C.work["case:rob"] = 8
+    fire("alert", alert(6, 2))
+    eq({ select(2, shown("alert")), heard }, { 1, 1 })
+    C.pause = true
+    fire("alert", alert(7, 3))
+    eq({ select(2, shown("alert")), heard, PoliceAlerts.muted() }, { 1, 1, {} })
+    C.locked = true
+    local answer
+    C.nui.mute({ kind = 2, on = true }, function(got) answer = got end)
+    eq({ answer, PoliceAlerts.muted() }, { { kept = false }, {} })
+end)
+
+test("the kinds for the page of a phone are the ones an officer gets cards for", function()
+    boot()
+    eq({ exported.getKinds()[2].id, #exported.getKinds() == #PoliceMe.book.settings.kinds }, { "rob", true })
+    job("taxi", 1, true)
+    eq(exported.getKinds(), {})
 end)
 
 test("whoever does not go to cases gets no cards", function()

@@ -78,6 +78,33 @@ function Config.FrameworkWorkers(jobs, duty)
     return out
 end
 
+--@ Whether a player has one of some jobs
+---@param playerId integer the server id of the player
+---@param jobs table<string, integer> { [job] = lowest grade }
+---@param duty boolean|nil true: only while on duty
+---@return boolean
+function Config.FrameworkWorks(playerId, jobs, duty)
+    local job = exports.raven_core:getJob(playerId)
+    local grade = job and jobs[job.name]
+    return grade ~= nil and grade ~= false and (job.grade or 0) >= grade and (not duty or job.onDuty ~= false)
+end
+
+--@ Whether the server has one of some jobs. While the framework knows no job at all it is still reading them
+---@param jobs table<string, integer> { [job] = lowest grade }
+---@return boolean
+function Config.FrameworkHasJobs(jobs)
+    local all = ESX.GetJobs and ESX.GetJobs() or {}
+    if next(all) == nil then
+        return true
+    end
+    for name in pairs(jobs) do
+        if all[name] then
+            return true
+        end
+    end
+    return false
+end
+
 --@ Calls run(playerId) when the player uses the item
 ---@param name string the name of the item
 ---@param run fun(playerId: integer) called when a player uses it

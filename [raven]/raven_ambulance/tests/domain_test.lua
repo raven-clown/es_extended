@@ -188,5 +188,5 @@ test("the nearest hospital is taken", function()
 end)
 
 test("the number of an ending in the table never changes", function()
-    eq(MedicWire.ENDS, { "medic", "group", "expired", "giveup", "respawn", "leave", "admin", "item", "script", "heal", "saline", "desk", "accepted" })
+    eq(MedicWire.ENDS, { "medic", "group", "expired", "giveup", "respawn", "leave", "admin", "item", "script", "heal", "saline", "desk", "accepted", "helped", "nobody" })
 end)

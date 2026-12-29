@@ -4,6 +4,7 @@ import { shopsOf } from "./mockshops.js";
 import { duesOf } from "./mockdues.js";
 import { handOf } from "./mockhand.js";
 import { feedOf } from "./mockfeed.js";
+import { SERVICES, deskOf } from "./mockdesk.js";
 import { coverOf, musicOf } from "./mockmusic.js";
 import { gameOf, seeGame, shelfOf } from "./mockphotos.js";
 import { talk } from "./mocktalk.js";
@@ -94,7 +95,8 @@ export function start(setMock, push) {
     around: { enable: true, calls: true, alarms: false, notices: false }, alarm: { ring: 60, snooze: 5, quick: [1, 3, 5, 10, 30] },
     quiet: { minutes: 60, morning: 420, from: 1320, to: 420, again: 3 },
     motion: { enable: true, length: Number(q.get("length")) || 100, curve: [0.22, 1, 0.36, 1], times: { open: 320, close: 250, app: 280, page: 250, sheet: 250, banner: 250, island: 260, lock: 260, icons: 260, fade: 200, normal: 250, quick: 150, wave: 2600 } },
-    calls: { enable: true, people: 6, hide: true, speaker: !q.has("nospeaker"), services: [{ name: "police", number: "191" }, { name: "ambulance", number: "1669" }, { name: "mechanic", number: "1137" }] },
+    calls: { enable: true, people: 6, hide: true, speaker: !q.has("nospeaker") },
+    services: SERVICES, requests: { locate: true }, work: { off: ["others"], locked: (q.get("locks") || "").split(",").filter(Boolean), quiet: 60 },
   };
   config.defaults.call = "harbor";
   const settings = {
@@ -102,7 +104,8 @@ export function start(setMock, push) {
     quiet: { on: false, until: 0, from: 0, to: 0, days: 127, calls: 1, again: true, apps: [] }, peek: true, widgets: true, pages: [["feed", "music", "clock", "calendar", "bank", "bills", "weather", "notes", "calculator", "store", "settings"]], dock: ["calls", "messages", "contacts", "photos"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [], cover: q.has("cover"),
   };
   const me = { uid: 1, number: "0891127743", name: thai ? "เฟิร์น วรัญญา" : "Fern Waranya", about: "", picture: pictures[5]?.[1] };
-  const boot = () => ({ ...me, settings: structuredClone(settings), bank: !q.has("nobank"), sign: q.has("nobank") ? undefined : "$", format: "###-#-#####-#", wraps: true, dues: q.has("nobills") ? undefined : { pair: !q.has("oldbills"), group: !q.has("oldbills"), sign: "$" }, shops: !(q.get("off") || "").includes("shops"), code: code ? code.length : undefined });
+  const desk = deskOf({ thai, pictures, push, q });
+  const boot = () => ({ ...me, ...desk.boot, settings: structuredClone(settings), bank: !q.has("nobank"), sign: q.has("nobank") ? undefined : "$", format: "###-#-#####-#", wraps: true, dues: q.has("nobills") ? undefined : { pair: !q.has("oldbills"), group: !q.has("oldbills"), sign: "$" }, shops: !(q.get("off") || "").includes("shops"), code: code ? code.length : undefined });
 
   const page = (name, data) => ({
     home: { title: thai ? "แท็กซี่" : "Taxi", text: thai ? "เลือกปลายทาง คนขับที่ใกล้ที่สุดจะเห็นก่อน" : "Pick where to go. The nearest driver sees it first.", rows: [{ head: true, title: thai ? "ไปบ่อย" : "Often" }, { title: thai ? "โรงพยาบาลกลาง" : "Central hospital", text: "2.4 km", value: "$180", action: "ride", data: 1, confirm: thai ? "เรียกรถไปโรงพยาบาลกลาง ราคา $180" : "A ride to the central hospital for $180?" }, { title: thai ? "หาดเวสปุชชี" : "Vespucci beach", text: "4.1 km", value: "$260", action: "ride", data: 2 }, { head: true, title: thai ? "เดินทางแล้ว" : "Before" }, { title: thai ? "ประวัติการเดินทาง" : "Your rides", page: "past" }] },
@@ -146,6 +149,7 @@ export function start(setMock, push) {
     chat,
     call,
     plan,
+    desk: desk.answers,
     self: {
       forecast: () => (real ? forecast : {}),
       settings: () => true,
@@ -188,6 +192,7 @@ export function start(setMock, push) {
     if (name === "cameraTake") return (window.phoneFill = body.fill || 1), { on: body.fill > 0 };
     if (name === "cameraBlur") return { on: body.on };
     if (name === "cameraFront") return (window.phoneFront = body.on), { on: body.on };
+    if (name === "workRows") return desk.workRows();
     if (name === "canRing") return { yes: true };
     if (name === "spot") return { x: 214.3, y: -809.2 };
     if (name === "placeName") return { name: thai ? "ทะเลทรายแกรนด์เซโนรา" : "Grand Senora Desert" };
@@ -201,7 +206,7 @@ export function start(setMock, push) {
   const minute = Number(q.get("minute") || 1121);
   setTimeout(() => {
     push({ action: "apps", apps: addons });
-    push({ action: "character", badges, clock: q.has("empty") ? null : JSON.stringify({ alarms: [{ id: 1, at: 420, days: 62, on: true, city: false, label: "" }, { id: 2, at: 1200, days: 0, on: true, city: true, label: thai ? "ร้านเปิด" : "Shop opens" }, { id: 3, at: 570, days: 65, on: false, city: false, label: "" }], timers: [], watch: null }) });
+    push({ action: "character", badges, job: desk.job, clock: q.has("empty") ? null : JSON.stringify({ alarms: [{ id: 1, at: 420, days: 62, on: true, city: false, label: "" }, { id: 2, at: 1200, days: 0, on: true, city: true, label: thai ? "ร้านเปิด" : "Shop opens" }, { id: 3, at: 570, days: 65, on: false, city: false, label: "" }], timers: [], watch: null }) });
     push({ action: "city", minute, length: 2000, weather: q.get("weather") || "EXTRASUNNY", blackout: q.has("blackout"), degrees: real ? forecast.degrees[0] : undefined });
     push({ action: "boot", data: boot() });
     if (!q.has("away")) push({ action: "open", model: "R18 Pro Max" });

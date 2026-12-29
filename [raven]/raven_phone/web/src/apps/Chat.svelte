@@ -1,14 +1,17 @@
 <script>
   import { onDestroy, tick, untrack } from "svelte";
+  import Adds from "../components/Adds.svelte";
   import Avatar from "../components/Avatar.svelte";
   import Bubble from "../components/Bubble.svelte";
   import Icon from "../components/Icon.svelte";
+  import Photo from "../components/Photo.svelte";
   import PickPeople from "../components/PickPeople.svelte";
   import PickPicture from "../components/PickPicture.svelte";
   import Reaction from "../components/Reaction.svelte";
   import Row from "../components/Row.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
+  import Writer from "../components/Writer.svelte";
   import AskFor from "../components/bank/AskFor.svelte";
   import Bill from "../components/bank/Bill.svelte";
   import Pay from "../components/bank/Pay.svelte";
@@ -23,23 +26,30 @@
   import { canWrap, envelopes } from "../lib/envelopes.svelte.js";
   import RoomInfo from "./RoomInfo.svelte";
   import { dial } from "../lib/calls.svelte.js";
-  import { block, brief, chats, hideMessage, loadOlder, loadRoom, markRead, others, pinMessage, react, roomFace, roomName, rowOf, seeing, sendTo, themeOf, unsend, whoIs } from "../lib/chats.svelte.js";
+  import { block, brief, chats, dayName, hideMessage, loadOlder, loadRoom, markRead, others, pinMessage, react, roomFace, roomName, rowOf, seeing, sendTo, themeOf, unsend, whoIs } from "../lib/chats.svelte.js";
   import { copyText } from "../lib/copy.js";
   import { fade, fold, page, pop } from "../lib/motion.js";
   import { ask, send } from "../lib/nui.js";
   import { nameOf } from "../lib/people.svelte.js";
-  import { can, complain, installedApps, number, openApp, phone, pictureUrl, say, t } from "../lib/phone.svelte.js";
+  import { can, complain, installedApps, number, openApp, phone, say, serviceOf, t } from "../lib/phone.svelte.js";
   import { photos } from "../lib/photos.svelte.js";
-  import { ACCOUNT, BILL, CARD, DATE, DUE, ENVELOPE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
+  import { TAKEN } from "../lib/request.js";
+  import { ACCOUNT, BILL, CARD, DATE, DESK, DUE, ENVELOPE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
 
-  // id is a room, fresh is somebody without one: { uid, number, name, picture }
+  // id is a room, fresh is somebody without one: { uid, number, name, picture }, or a service with its place as desk
   let { id = null, fresh = null, active, onback, onstart = null } = $props();
-  let draft = $state({ kind: PAIR, number: fresh?.number, name: fresh?.name, picture: fresh?.picture, uid: fresh?.uid, members: [], people: {}, messages: [], waiting: [], refs: {}, reactions: {}, more: false, blocks: false });
+  let draft = $state({ kind: fresh?.desk ? DESK : PAIR, desk: fresh?.desk ? { service: fresh.desk, state: null, name: null, writes: true } : null, number: fresh?.number, name: fresh?.name, picture: fresh?.picture, uid: fresh?.uid, members: [], people: {}, messages: [], waiting: [], refs: {}, reactions: {}, more: false, blocks: false });
   const room = $derived(id ? chats.rooms[id] : draft);
   const row = $derived(id ? rowOf(id) : null);
   const partner = $derived(room?.kind === PAIR ? (id ? others(room)[0] : fresh) : null);
-  const name = $derived(partner?.nick ? partner.nick : partner ? nameOf(partner.number, partner.name) : room?.name || (row ? roomName(row) : ""));
+  const name = $derived(partner?.nick ? partner.nick : partner ? nameOf(partner.number, partner.name) : room ? roomName(room) : row ? roomName(row) : "");
   const face = $derived(partner ? roomFace({ kind: PAIR, number: partner.number, picture: partner.picture }) : room?.picture || (row ? roomFace(row) : null));
+
+  // A chat with a service: only messages, pictures and the own place, and nothing in it is taken back
+  const desk = $derived(room?.kind === DESK ? room.desk : null);
+  const plain = $derived(room?.kind === SERVICE || room?.kind === DESK);
+  const writes = $derived(!!room && (room.kind === DESK ? !!desk?.writes : room.kind !== SERVICE));
+  const service = $derived(room?.kind === DESK ? serviceOf(room.name) : null);
 
   const theme = $derived(themeOf(room));
   const dates = $derived(can("plans") && installedApps().some((app) => app.id === "calendar"));
@@ -75,7 +85,7 @@
   const all = $derived(room ? lines([...room.messages, ...room.waiting]) : []);
   const mine = $derived(room?.messages.findLast ? room.messages.findLast((m) => m.sender === phone.me.uid && m.kind !== EVENT && m.kind) : null);
   const reach = $derived.by(() => {
-    if (!mine || room.kind === SERVICE || !id) return null;
+    if (!mine || plain || !id) return null;
     return t(["chat_sent", "chat_arrived", "chat_read"][Math.min(can("read") ? 2 : 1, reached(mine.id, others(room)))]);
   });
   const typing = $derived(id && chats.typing[id] ? whoIs(room || { members: [], people: {} }, chats.typing[id].uid) : null);
@@ -83,18 +93,14 @@
     if (!room) return "";
     if (typing) return room.kind === GROUP ? t("chat_types", typing.name) : t("chat_typing");
     if (room.kind === GROUP) return t("group_people", room.members.length);
+    if (desk?.state === TAKEN) return desk.name ? t("event_desktaken_by", desk.name) : t("event_desktaken");
+    if (desk) return desk.state ? t("desk_sent") : service?.number || "";
     return room.kind === SERVICE ? "" : number(partner?.number);
   });
 
-  function dayName(at) {
-    const d = new Date(at);
-    const gone = Math.round((new Date(phone.now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
-    if (gone < 1) return t("today");
-    if (gone === 1) return t("yesterday");
-    return d.toLocaleDateString(t("date_locale"), { weekday: gone < 7 ? "long" : undefined, day: "numeric", month: "long" });
-  }
   function happened(m) {
     const { what, name: about, extra } = readBody(EVENT, m.body);
+    if (what.startsWith("desk")) return brief(EVENT, m.body);
     const by = whoIs(room, m.sender).name;
     if (what === "nick" && !extra) return t("event_nick_gone", by, about);
     if (what === "plan" || what === "unplan") return t(`event_${what}_by`, by, about);
@@ -128,7 +134,7 @@
     const clean = text.trim();
     if (!clean || first) return;
     text = "";
-    grow();
+    box?.grow();
     // The first message makes the room, a second one has to wait for it
     first = !id;
     await post(TEXT, clean);
@@ -138,25 +144,12 @@
     const got = await sendTo(room, m.kind, m.body, m.ref, m);
     if (got && !id) onstart(got);
   }
-  const LINE = 26;
-  function grow() {
-    if (!box) return;
-    // Thai letters reach over their line, so the height goes by whole lines and one line stays as high as the buttons
-    box.style.height = `${LINE}px`;
-    requestAnimationFrame(() => box && (box.style.height = `${Math.min(5, Math.max(1, Math.floor(box.scrollHeight / LINE))) * LINE}px`));
-  }
   let told = 0;
   function typed() {
-    grow();
-    if (!can("typing") || !id || !text.trim() || Date.now() - told < 3500 || room.kind === SERVICE) return;
+    if (!can("typing") || !id || !text.trim() || Date.now() - told < 3500 || plain) return;
     told = Date.now();
     ask("chat", "typing", id);
   }
-  const keys = (e) => {
-    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
-    e.preventDefault();
-    submit();
-  };
 
   async function place() {
     sheet = null;
@@ -167,8 +160,17 @@
     const p = photos.list?.find((v) => v.name === chosen);
     post(PICTURE, `${chosen} ${p?.width || 1} ${p?.height || 1} ${text.trim()}`);
     text = "";
-    grow();
+    box?.grow();
   }
+  const adds = $derived([
+    phone.cfg.pictures.enable && { label: t("chat_picture"), icon: "photo", color: "#ffa76b,#e2604a", onclick: () => (sheet = "photo") },
+    can("places") && { label: t("chat_place_mine"), icon: "pin", color: "#41d6a3,#0a8f78", onclick: place },
+    ...(plain ? [] : [
+      can("contacts") && { label: t("chat_contact"), icon: "user", color: "#a58bff,#6240d6", onclick: () => (sheet = "card") },
+      id && dates && { label: t("plan"), icon: "date", color: "#4cc3ff,#0a84e0", onclick: () => { sheet = null; openApp("calendar", { page: "new", data: { chat: id } }); } },
+      ...(id ? moneys.map((one) => ({ label: t(one.label), icon: one.icon, color: one.color, onclick: () => money(one.what) })) : []),
+    ]),
+  ].filter(Boolean));
   // Money in this chat: what is paid now, the bill on the screen, and the pages that ask for it
   let paying = $state(null);
   let billing = $state(null);
@@ -271,7 +273,7 @@
   <header>
     <button class="rnd bar press" onclick={onback} aria-label={t("back")}><Icon name="back" size={26} width={2} /></button>
     <button class="who press" onclick={() => (info = true)} disabled={!room}><Avatar {name} picture={face} size={42} /><span><b class="cut">{name}</b><small class="cut">{under}</small></span></button>
-    {#if partner && phone.cfg.calls.enable}<button class="rnd bar press" onclick={() => dial(partner.number)} aria-label={t("do_call")}><Icon name="phone" size={23} /></button>{/if}
+    {#if (partner && phone.cfg.calls.enable) || service?.call}<button class="rnd bar press" onclick={() => dial((partner || service).number)} aria-label={t("do_call")}><Icon name="phone" size={23} /></button>{/if}
   </header>
 
   {#if pin}
@@ -286,7 +288,7 @@
       {#if !room}<div class="load"><Skeleton rows={6} height={56} /></div>
       {:else}
         {#if room.busy}<p class="mark">{t("chat_loading")}</p>{/if}
-        {#if !all.length}<div class="none"><Avatar {name} picture={face} size={96} /><h3>{name}</h3><p>{t(room.kind === SERVICE ? "chat_service" : "chat_first")}</p></div>{/if}
+        {#if !all.length}<div class="none"><Avatar {name} picture={face} size={96} /><h3>{name}</h3><p>{t(room.kind === SERVICE ? "chat_service" : desk ? "desk_first" : "chat_first")}</p></div>{/if}
         {#each all as one (one.key)}
           {#if one.day}<p class="mark day">{dayName(one.day)}</p>
           {:else if one.m.kind === EVENT}<p class="mark">{happened(one.m)}</p>
@@ -299,17 +301,13 @@
 
   {#if far}<button class="rnd bar down press" onclick={down} aria-label={t("chat_down")} transition:pop={{}}><Icon name="next1" size={20} width={2.2} /></button>{/if}
 
-  {#if room && room.kind !== SERVICE}
+  {#if writes}
     <footer>
       {#if room.blocks}
         <button class="btn press wide" onclick={() => block(room, partner.number, false)}>{t("chat_blocks")}<b>{t("chat_unblock")}</b></button>
       {:else}
         {#if ref}<div class="answer" transition:fold={{}}><div><span><b class="cut">{whoIs(room, ref.sender).name}</b><span class="cut">{brief(ref.kind, ref.body)}</span></span><button onclick={() => (ref = null)} aria-label={t("cancel")}><Icon name="x" size={19} width={2.1} /></button></div></div>{/if}
-        <div class="write">
-          {#if phone.cfg.pictures.enable || can("places") || can("contacts") || (id && (dates || moneys.length))}<button class="rnd bar press" onclick={() => (sheet = "add")} aria-label={t("add")}><Icon name="plus" size={25} width={2} /></button>{/if}
-          <label class="bar"><textarea rows="1" bind:this={box} bind:value={text} oninput={typed} onkeydown={keys} maxlength={phone.cfg.messages.length} placeholder={t("chat_write")}></textarea></label>
-          <button class="rnd blue press" onclick={submit} disabled={!text.trim()} aria-label={t("chat_send")}><Icon name="up" size={24} width={2.4} /></button>
-        </div>
+        <Writer bind:this={box} bind:value={text} onsend={submit} ontype={typed} onadd={adds.length ? () => (sheet = "add") : null} />
       {/if}
     </footer>
   {/if}
@@ -319,31 +317,23 @@
 
 {#if menu}
   <Sheet onclose={() => (menu = null)}>
-    {#if can("reactions")}<div class="reacts">{#each [1, 2, 3, 4, 5, 6] as kind (kind)}<button class="press" class:on={room.reactions[menu.id]?.[phone.me.uid] === kind} onclick={shut((m) => react(id, m.id, kind))} aria-label={t(`react_${kind}`)}><Reaction {kind} size={36} /></button>{/each}</div>{/if}
+    {#if can("reactions") && !desk}<div class="reacts">{#each [1, 2, 3, 4, 5, 6] as kind (kind)}<button class="press" class:on={room.reactions[menu.id]?.[phone.me.uid] === kind} onclick={shut((m) => react(id, m.id, kind))} aria-label={t(`react_${kind}`)}><Reaction {kind} size={36} /></button>{/each}</div>{/if}
     <div class="group">
-      {#if room.kind !== SERVICE && !room.blocks}<Row icon="reply" label={t("chat_reply")} onclick={shut((m) => { ref = m; box?.focus(); })} />{/if}
+      {#if !plain && !room.blocks}<Row icon="reply" label={t("chat_reply")} onclick={shut((m) => { ref = m; box?.focus(); })} />{/if}
       {#if [TEXT, PICTURE].includes(menu.kind) && readBody(menu.kind, menu.body).text}<Row icon="copy" label={t("chat_copy")} onclick={shut((m) => { copyText(readBody(m.kind, m.body).text); say(t("copied")); })} />{/if}
       {#if menu.kind === ACCOUNT}<Row icon="copy" label={t("share_copy")} onclick={shut((m) => { copyText(account(m.body)); say(t("copied")); })} />{/if}
-      {#if can("pins") && room.kind !== SERVICE && !room.blocks}<Row icon="pinned" label={t(isPinned(menu) ? "note_unpin" : "chat_pin_message")} text={isPinned(menu) ? "" : t("chat_pin_text")} onclick={shut((m) => pinMessage(id, m.id, !isPinned(m)))} />{/if}
+      {#if can("pins") && !plain && !room.blocks}<Row icon="pinned" label={t(isPinned(menu) ? "note_unpin" : "chat_pin_message")} text={isPinned(menu) ? "" : t("chat_pin_text")} onclick={shut((m) => pinMessage(id, m.id, !isPinned(m)))} />{/if}
       {#if menu.kind < DATE && (menu.kind !== PICTURE || own)}<Row icon="forward" label={t("chat_pass")} onclick={shut((m) => (passing = m))} />{/if}
       <Row icon="trash" label={t("chat_hide")} onclick={shut((m) => hideMessage(id, m.id))} />
-      {#if own && !late && menu.kind < DATE}<Row icon="back" label={t("chat_unsend")} text={t("chat_unsend_text")} onclick={shut((m) => unsend(id, m.id))} />{/if}
-      {#if can("report") && !own && room.kind !== SERVICE}<Row icon="flag" label={t("chat_report")} text={t("chat_report_text")} onclick={shut(report)} />{/if}
+      {#if own && !late && !plain && menu.kind < DATE}<Row icon="back" label={t("chat_unsend")} text={t("chat_unsend_text")} onclick={shut((m) => unsend(id, m.id))} />{/if}
+      {#if can("report") && !own && !plain}<Row icon="flag" label={t("chat_report")} text={t("chat_report_text")} onclick={shut(report)} />{/if}
     </div>
     {#if can("read") && own && room.kind === GROUP}<p class="hint">{t("chat_readers", readers, room.members.length - 1)}</p>{/if}
   </Sheet>
 {/if}
 
 {#if sheet === "add"}
-  <Sheet onclose={() => (sheet = null)}>
-    <div class="adds">
-      {#if phone.cfg.pictures.enable}<button class="press" onclick={() => (sheet = "photo")}><i class="rnd" style="background:linear-gradient(#ffa76b,#e2604a)"><Icon name="photo" size={27} /></i>{t("chat_picture")}</button>{/if}
-      {#if can("places")}<button class="press" onclick={place}><i class="rnd" style="background:linear-gradient(#41d6a3,#0a8f78)"><Icon name="pin" size={27} /></i>{t("chat_place_mine")}</button>{/if}
-      {#if can("contacts")}<button class="press" onclick={() => (sheet = "card")}><i class="rnd" style="background:linear-gradient(#a58bff,#6240d6)"><Icon name="user" size={27} /></i>{t("chat_contact")}</button>{/if}
-      {#if id && dates}<button class="press" onclick={() => { sheet = null; openApp("calendar", { page: "new", data: { chat: id } }); }}><i class="rnd" style="background:linear-gradient(#4cc3ff,#0a84e0)"><Icon name="date" size={27} /></i>{t("plan")}</button>{/if}
-      {#if id}{#each moneys as one (one.what)}<button class="press" onclick={() => money(one.what)}><i class="rnd" style="background:linear-gradient({one.color})"><Icon name={one.icon} size={27} /></i>{t(one.label)}</button>{/each}{/if}
-    </div>
-  </Sheet>
+  <Adds items={adds} onclose={() => (sheet = null)} />
 {:else if sheet === "photo"}<PickPicture onclose={() => (sheet = null)} onpick={photoOf} />
 {:else if sheet === "card"}
   <PickPeople title={t("chat_contact")} free={false} extra={[{ id: "me", name: phone.me.name, picture: phone.me.picture }]} extraTitle={t("me")} onclose={() => (sheet = null)} onpick={(c) => { sheet = null; post(CARD, c.id === "me" ? `${phone.me.number} ${phone.me.name}` : `${c.number} ${nameOf(c.number, c.name)}`); }} />
@@ -371,7 +361,7 @@
   </Sheet>
 {/if}
 {#if passing}<PickPeople title={t("chat_pass")} extra={(chats.list || []).filter((r) => r.kind === GROUP).map((r) => ({ ...r, name: roomName(r), picture: roomFace(r) }))} extraTitle={t("groups")} onclose={() => (passing = null)} onpick={pass} />{/if}
-{#if photo}<button class="full" onclick={() => (photo = null)} aria-label={t("back")} transition:pop={{}}><img src={pictureUrl(photo.name)} alt="" />{#if photo.text}<p>{photo.text}</p>{/if}</button>{/if}
+{#if photo}<Photo {photo} onclose={() => (photo = null)} />{/if}
 
 <style>
   .chat {
@@ -390,10 +380,6 @@
     z-index: -1;
     background: linear-gradient(190deg, var(--own1), var(--own2));
     opacity: 0.15;
-  }
-  .themed .write .blue {
-    background: linear-gradient(180deg, var(--own1), var(--own2));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
   }
   header {
     flex: none;
@@ -593,28 +579,6 @@
   .wide b {
     color: var(--link);
   }
-  .write {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-  }
-  .write .rnd {
-    width: 46px;
-    height: 46px;
-  }
-  .write label {
-    flex: 1;
-    min-width: 0;
-    padding: 10px 17px;
-    border-radius: 23px;
-    cursor: text;
-  }
-  textarea {
-    display: block;
-    height: 26px;
-    font-size: calc(16px * var(--t));
-    line-height: 26px;
-  }
   .answer > div {
     display: flex;
     align-items: center;
@@ -661,45 +625,5 @@
   .reacts .on {
     background: var(--card2);
     box-shadow: inset 0 0 0 2px var(--accent);
-  }
-  .adds {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 18px 0;
-    padding: 12px 0 10px;
-  }
-  .adds button {
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: 9px;
-    font-weight: 500;
-    font-size: 14.5px;
-    text-align: center;
-  }
-  .adds i {
-    width: 66px;
-    height: 66px;
-    color: #fff;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 20px -12px rgba(0, 0, 0, 0.7);
-  }
-  .full {
-    position: absolute;
-    inset: 0;
-    z-index: 9;
-    display: grid;
-    align-content: center;
-    background: #000;
-    color: #fff;
-  }
-  .full img {
-    width: 100%;
-    max-height: 800px;
-    object-fit: contain;
-  }
-  .full p {
-    padding: 16px 24px;
-    text-align: center;
-    overflow-wrap: anywhere;
   }
 </style>

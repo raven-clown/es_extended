@@ -20,6 +20,8 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Do not disturb for an hour, until the morning or by a plan for each day of the week, with who may still call and which apps still notify
 - The weather outside with the next hours and seven days, when raven_weather follows a real place
 - Calls with a second call on hold, merging into one call, a hidden number, and numbers of services that ring at everybody on duty
+- Writing to the police, the medics, the mechanics, the council or any other job: one request everybody on duty sees and one of them takes, who gets the way there. The same as a case of raven_police and raven_ambulance
+- A page where the people of a service choose for every kind of work notification whether it comes, sounds, vibrates and shows a banner
 - Speaker in a call, so people next to the phone hear the others
 - People nearby hear a phone ring, quieter with every step away. A silent phone vibrates and is heard by nobody else
 - The accounts of the bank with their history, and money for a phone number, a contact or an account. Every payment has a slip
@@ -48,8 +50,8 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 
 | App | What it does |
 | --- | --- |
-| Phone | Calls that came and went, a keypad, and the services of the city |
-| Messages | Chats and groups with the picture and name everybody chose. Search, pin, mute for a while, block, report |
+| Phone | Calls that came and went, a keypad, and the services of the city to call or to write to |
+| Messages | Chats and groups with the picture and name everybody chose. Search, pin, mute for a while, block, report. On duty also the requests to the own service |
 | Contacts | Names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
 | World chat | What everybody in the city writes, with up to four pictures. Answers, likes, reposts, following people, a page for each person, stories, private accounts, close friends, hiding somebody, reporting. No account to make, posts have the name and picture of the profile |
 | Music | Songs with cover, title and artist, found by name or by a link of YouTube. Playlists, shuffle, repeat, what plays next, and the speaker. It is on the lock screen, in the control centre and at the top of the phone too |
@@ -63,7 +65,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 | Notes | Saved while typing, can be pinned |
 | Calculator | Knows multiplication before addition, percent, and what was calculated before. Works with the keyboard |
 | App store | Apps of other resources and the ones that were removed |
-| Settings | Profile, look, wallpaper, time, sound, notifications of each app, do not disturb, passcode, size and side of the screen, erasing |
+| Settings | Profile, look, wallpaper, time, sound, notifications of each app and of the work, do not disturb, passcode, size and side of the screen, erasing |
 
 ## Requirements
 
@@ -72,6 +74,8 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - oxmysql
 
 [raven_weather](../raven_weather/README.md) and [raven_logs](../raven_logs/README.md) are used when they run. They are not needed. Without raven_weather, or with its real weather switched off in its config, the weather app shows the weather of the game and no forecast. Another weather script goes into the hooks `Weather` and `Forecast`. Calls need pma-voice, without it a call connects but nobody hears anything.
+
+Requests to the police are cases of [raven_police](../raven_police/README.md) 1.5.0, and those to the medics cases of [raven_ambulance](../raven_ambulance/README.md) 1.4.0 with its `dispatch` turned on. Without them the phone keeps the requests alone. Another script goes into `config/functions/config.cases.server.lua` and `config.cases.client.lua`.
 
 The bank app is for raven_banking 1.2.0 or newer with its exports `getInfo`, `getAccounts`, `getHistory`, `getRecent`, `lookup` and `pay`, and its event `raven_banking:changed`. The phone cancels that event when it shows the money itself, so the player reads it once. Without a bank the app is nowhere on the phone. The bank moves the money and decides who may send how much and what it costs, the phone only asks. Another bank goes into `config/functions/config.bank.server.lua`, nothing else has to change. The cards with money in a chat need it too, and are not in the menu without it.
 
@@ -168,9 +172,38 @@ Opening the app puts the phone away. The player looks through the camera with th
 - The staff can read chats and calls through a script such as raven_logs, which decides who may and writes down each reading. `staffRead` in `config.features.lua` closes that. With `staffKeep` a message that was taken back and a call that was taken out of the list are kept for the staff as long as the others
 - A group that everybody left is deleted, for the staff too
 
-A service is a number that rings at everybody with a job. Add one in `config.calls.lua` and its name as `service_<name>` in `config.locale.lua`.
-
 Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.lua`. Change them for another voice resource. A player who puts themselves into the channel of a call they are not part of is taken out and written to the log, see `Config.VoiceWatch`.
+
+## Services
+
+A service is a number of a job. One line in `config.calls.lua` is all a job needs, with its name as `service_<name>` in `config.locale.lua`:
+
+```lua
+{ name = "taxi", number = "1200", jobs = { taxi = 0 }, duty = true },
+```
+
+- Calling rings at everybody on duty, writing makes a request. A player has one open request at a service: what they write or call later belongs to it
+- People on duty find the requests in Messages. Before one of them takes a request they read it and see the area, the exact place comes with taking it
+- When two take it at the same moment the server gives it to one, and the other reads who has it
+- The caller reads answers in the name of the service. `names` in `config.requests.lua` shows them who writes
+- With nobody on duty the caller is told so, and the request waits for whoever comes
+- Who goes off duty, loses the job, is in handcuffs or has no phone sees no requests and gets none. What they had goes back to the others
+- A place is always the one the server knows of the player
+- Limits for open requests, new ones an hour and messages, and the days until they are deleted, are in `config.requests.lua`
+- `requests` in `config.features.lua` turns writing off, `call` and `write` in the line of a service only for that one
+
+### Work notifications
+
+In Settings, for people with a job of a service. Every row can be off, or only without sound, vibration or banner. Turned off means quiet: the request is still in the list and the case on the board.
+
+| Row | What it is for |
+| --- | --- |
+| `call`, `new` | A call to the service, a new request |
+| `mine`, `others` | A new message in a request the player took, or somebody else did. The second one is off on a new phone |
+| `case:<kind>` | The cards of raven_police, one row for each kind. The switch in its window is the same one |
+| `down`, `queue` | Somebody calls the medics, and the question of the queue of raven_ambulance. A medic who turned the question off is skipped |
+
+`Config.Work` in `config.requests.lua` has the rows that start turned off, the ones nobody can turn off, and how long the break lasts. `workNotices` in `config.features.lua` takes the page away.
 
 ## World chat
 
@@ -346,8 +379,15 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `getChats(identifier)` | Their chats, the last used first: `id`, `kind` (`pair`, `group` or `service`), `name`, `number`, `identifier`, `people`, `messages`, `last` |
 | `readChat(identifier, chat, { before, count })` | The messages of one of those chats and who is in it. Check who asks before you show it to somebody, and write it down |
 | `sendBill(playerId, bill, chat)` | Sends a bill of a player to a chat, by the number of the chat or the phone number of somebody, with every rule of the phone |
+| `getRequests(service)` | The open requests to one service or to all, the oldest first: `id`, `service`, `state` (`waiting` or `taken`), `playerId`, `name`, `number`, `coords`, `taker` and `at` |
+| `openRequest(playerId, service, text)` | Writes to a service for a player with every rule of the phone. `false` and why when it was not sent |
+| `takeRequest(playerId, id)`, `giveBackRequest(playerId, id)` | As if somebody on duty had done it on their phone. `false` and why when it did not work |
+| `closeRequest(id)` | Ends a request, whoever took it. A case of a job script stays open |
+| `getWork(playerId, keys)` | What a player turned off in their work notifications: `{ [key] = { bits, quiet } }`. `bits` is 1 for all of it, 2 the sound, 4 the vibration and 8 the banner, `quiet` the `os.time` until when everything is off |
 
-The server event `raven_phone:serviceCalled` has `(playerId, service, call)` when somebody calls a service of `Config.Calls.services`, with `call = { number, hidden, rings }`. `number` is the one of the caller, `hidden` says that they do not want to show it, and `rings` is at how many phones it rings, 0 when nobody is there.
+The server event `raven_phone:serviceCalled` has `(playerId, service, call)` when somebody calls a service of `Config.Services`, with `call = { number, hidden, rings, request }`. `number` is the one of the caller, `hidden` says that they do not want to show it, `rings` is at how many phones it rings, 0 when nobody is there, and `request` is the number of the request it belongs to, `nil` without one.
+
+`raven_phone:requestOpened`, `requestTaken`, `requestBack` and `requestClosed` tell what happens to a request, with what `getRequests` answers for one and, for `requestTaken` and `requestClosed`, the player id of who did it. `raven_phone:workChanged` has the player id of somebody who changed their work notifications.
 
 ### Client
 
@@ -358,6 +398,10 @@ The server event `raven_phone:serviceCalled` has `(playerId, service, call)` whe
 | `isCameraOpen()` | Whether the camera of the phone shows the game now |
 | `notify(notice)`, `setBadge(id, count)` | |
 | `sendApp(id, data)` | To `Phone.on("data")` of the web page of an app |
+| `getWork(key)` | What the player turned off for a row of the work notifications, as `now, chosen`. `chosen` is without the break. The bits are the ones of the server, `nil` as long as it is not known |
+| `setWork(keys, bits)` | Sets the same for one or more rows. `false` when the config keeps one of them on |
+| `choseWork(prefix)` | Whether the player ever set a row that starts like this, such as `case:` |
+| `buzzWork(key)` | The phone vibrates for something a job script shows by itself, when its owner wants that for the row |
 | `block(on)` | Keeps the phone away, for a cutscene. Every resource lifts only its own |
 | `addApp(app)`, `removeApp(id)` | |
 
@@ -381,6 +425,7 @@ The server event `raven_phone:serviceCalled` has `(playerId, service, call)` whe
 | `config/config.apps.lua` | Apps, dock, shelves, limits of the store |
 | `config/config.messages.lua` | Lengths, groups, colours of chats, limits, how long messages are kept |
 | `config/config.calls.lua` | Ringing, people in a call, speaker, services, how long calls are kept |
+| `config/config.requests.lua` | Writing to services: limits, what the people there see, how long it is kept, and the work notifications |
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
 | `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
 | `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats, wishes and looks of envelopes |
@@ -394,8 +439,8 @@ The server event `raven_phone:serviceCalled` has `(playerId, service, call)` whe
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.staff.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua`, `config/config.database.pictures.lua` | Tables and queries |
-| `config/functions` | Framework, voice, bank, bills, hooks and where pictures are stored |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.staff.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua`, `config/config.database.pictures.lua`, `config/config.database.requests.lua` | Tables and queries |
+| `config/functions` | Framework, voice, bank, bills, cases of services, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.
 
@@ -410,11 +455,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already), `?nobills` (no raven_billing), `?oldbills` (a raven_billing without the newer exports), `?paid` and `?many` (no open bills, or a lot of them), `?duewaits` (a bank that is still working on the payment) and `?empty` change what it shows.
+`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already), `?nobills` (no raven_billing), `?oldbills` (a raven_billing without the newer exports), `?paid` and `?many` (no open bills, or a lot of them), `?duewaits` (a bank that is still working on the payment), `?duty=police` (on duty at a service), `?locks=new,call` (work notifications that stay on), `?nobody` (nobody on duty) and `?empty` change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua" "[raven]/raven_phone/tests/shops_test.lua" "[raven]/raven_phone/tests/billing_test.lua"
+node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua" "[raven]/raven_phone/tests/shops_test.lua" "[raven]/raven_phone/tests/billing_test.lua" "[raven]/raven_phone/tests/work_test.lua"
 node --test "[[]raven]/raven_phone/web/tests/*.test.mjs"
 ```

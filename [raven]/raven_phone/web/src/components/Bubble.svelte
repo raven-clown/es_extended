@@ -14,7 +14,7 @@
   import { clockText } from "../lib/rules.js";
   import { ACCOUNT, BILL, CARD, DATE, DUE, ENVELOPE, GONE, GROUP, PAID, PICTURE, PLACE, TEXT, countReactions, frame, readBody } from "../lib/talk.js";
 
-  let { room, m, first, last, note = null, onmenu, onopen, onjump, onretry } = $props();
+  let { room, m, first, last, note = null, onmenu = null, onopen, onjump = null, onretry } = $props();
   const mine = $derived(m.sender === phone.me.uid);
   const group = $derived(room.kind === GROUP && !mine);
   const who = $derived(group ? whoIs(room, m.sender) : null);
@@ -25,7 +25,7 @@
   const to = $derived(m.ref ? room.messages.find((o) => o.id === m.ref) || room.refs[m.ref] || { sender: 0, kind: GONE, body: "" } : null);
   const size = $derived(m.kind === PICTURE ? frame(v.width, v.height) : null);
   let broken = $state(false);
-  const menu = () => m.kind !== GONE && !m.failed && m.id && onmenu(m);
+  const menu = () => onmenu && m.kind !== GONE && !m.failed && m.id && onmenu(m);
   const press = () => {
     if (m.failed) onretry(m);
     else if ([PICTURE, PLACE, CARD, DATE, ACCOUNT, BILL, ENVELOPE, DUE].includes(m.kind)) onopen(m, v);
@@ -36,7 +36,7 @@
 <div class="line" class:mine class:first class:last class:marked={marks.length}>
   {#if group}<span class="side">{#if last}<Avatar name={who.name} picture={who.picture} size={32} />{/if}</span>{/if}
   <div class="col">
-    {#if group && first}<small class="name cut">{who.name}</small>{/if}
+    {#if first && (group || m.by) && !mine}<small class="name cut">{group ? who.name : m.by}</small>{/if}
     <div class="hug" data-id={m.id}>
       <button class="bub k{m.kind}" class:wait={!m.id && !m.failed} class:failed={m.failed} onclick={press} use:hold={menu}>
         {#if to}<span class="ref" role="link" tabindex="-1" onclick={(e) => { e.stopPropagation(); onjump(m.ref); }} onkeydown={null}><b class="cut">{to.sender ? whoIs(room, to.sender).name : ""}</b><span class="cut">{brief(to.kind, to.body)}</span></span>{/if}
@@ -59,7 +59,7 @@
         {:else if m.kind >= ACCOUNT && m.kind <= PAID}<Money kind={m.kind} {v} {mine} who={whoIs(room, m.sender)} to={v.uid ? whoIs(room, v.uid).name : ""} />
         {/if}
       </button>
-      {#if m.id && m.kind !== GONE}<button class="dots" onclick={menu} aria-label={t("chat_more")} tabindex="-1"><Icon name="more" size={20} width={2.6} /></button>{/if}
+      {#if onmenu && m.id && m.kind !== GONE}<button class="dots" onclick={menu} aria-label={t("chat_more")} tabindex="-1"><Icon name="more" size={20} width={2.6} /></button>{/if}
       {#if marks.length}<button class="marks" onclick={menu}>{#each marks as one (one.kind)}<i class:own={one.mine}><Reaction kind={one.kind} size={17} />{#if one.count > 1}{one.count}{/if}</i>{/each}</button>{/if}
     </div>
     {#if m.failed}<small class="foot bad">{t("chat_failed")}</small>

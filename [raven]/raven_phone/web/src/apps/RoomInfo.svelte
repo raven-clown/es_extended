@@ -16,7 +16,7 @@
   import { can, installedApps, number, openApp, phone, request, t } from "../lib/phone.svelte.js";
   import { coming } from "../lib/plan.js";
   import { dayOf, hourOf, loadPlans, plans, untilText } from "../lib/plans.svelte.js";
-  import { GROUP, MUTED, PINNED, SERVICE, timeOf } from "../lib/talk.js";
+  import { DESK, GROUP, MUTED, PINNED, SERVICE, timeOf } from "../lib/talk.js";
 
   let { room, name, face, partner, onback, ongone, onjump } = $props();
   let open = $state(null);
@@ -87,7 +87,7 @@
     <p class="lead">{t("plans")}</p>
     <div class="group">
       {#each next as { plan, at } (plan.id)}<Row label={plan.title} text="{dayOf(at)} {hourOf(at)}" go onclick={() => openApp("calendar", { page: "one", data: { id: plan.id, at } })}>{#snippet lead()}<Leaf {at} size={42} />{/snippet}</Row>{/each}
-      {#if can("plans") && !room.blocks && room.kind !== SERVICE}<Row icon="plus" label={t("plan_new")} onclick={() => openApp("calendar", { page: "new", data: { chat: room.id } })} />{/if}
+      {#if can("plans") && !room.blocks && room.kind !== SERVICE && room.kind !== DESK}<Row icon="plus" label={t("plan_new")} onclick={() => openApp("calendar", { page: "new", data: { chat: room.id } })} />{/if}
     </div>
   {/if}
 

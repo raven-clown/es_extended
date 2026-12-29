@@ -108,6 +108,10 @@ end
 if features.board then
 
     AddEventHandler(Config.EventRoute.serviceCalled, function(playerId, service, call)
+        --@ The phone keeps a request for it and opens the case itself, so a message about the same thing is the same case
+        if type(call) == "table" and call.request then
+            return
+        end
         playerId = tonumber(playerId)
         local player, ped = Config.FrameworkPlayer(playerId), PolicePeople.ped(playerId)
         if not player or not ped then

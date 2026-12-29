@@ -206,8 +206,7 @@ RegisterNUICallback("waypoint", function(data, done)
 end)
 
 RegisterNUICallback("mute", function(data, done)
-    PoliceAlerts.mute(data.kind, data.on)
-    done({})
+    done({ kept = PoliceAlerts.mute(data.kind, data.on) })
 end)
 
 --@ The charges with a star, by their code. Kept on this computer

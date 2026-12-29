@@ -16,8 +16,10 @@ local NUMBERS <const> = { 157, 158, 160, 164, 165, 159, 161, 162, 163 }
 local cases, shown = {}, {}
 local mine = nil
 local holding, looking = false, false
---@ { [id of the kind] = true }
+--@ { [id of the kind] = true } on this computer, for as long as no phone keeps it
 local quiet = {}
+local Phone <const> = Config.WorkNotices
+local OFF <const>, SILENT <const>, HIDDEN <const> = 1, 2, 8
 
 for name in (GetResourceKvpString(STORE) or ""):gmatch("[^\n]+") do
     quiet[name] = true
@@ -28,24 +30,52 @@ end
 function Alerts.muted()
     local out = {}
     for i, kind in ipairs(settings.kinds) do
-        if quiet[kind.id] then
+        local kept = Phone.read(kind.id)
+        if kept and kept.chosen & OFF ~= 0 or not kept and quiet[kind.id] then
             out[#out + 1] = i
         end
     end
     return out
 end
 
-function Alerts.mute(index, on)
-    local kind = settings.kinds[math.tointeger(index) or 0]
-    if not kind then
-        return
-    end
-    quiet[kind.id] = on == true or nil
+local function store()
     local list = {}
     for id in pairs(quiet) do
         list[#list + 1] = id
     end
     SetResourceKvp(STORE, table.concat(list, "\n"))
+end
+
+---@return boolean kept false when the server keeps this kind on
+function Alerts.mute(index, on)
+    local kind = settings.kinds[math.tointeger(index) or 0]
+    if not kind then
+        return false
+    end
+    local kept = Phone.read(kind.id)
+    if kept and not Phone.write({ kind.id }, on == true and kept.chosen | OFF or kept.chosen & ~OFF) then
+        return false
+    end
+    quiet[kind.id] = on == true or nil
+    store()
+    return true
+end
+
+--@ The choice from before the phone kept it, once for each character
+local function hand()
+    local first = settings.kinds[1]
+    if not next(quiet) or not Me.may("take") or not first or not Phone.read(first.id) or Phone.chose() then
+        return
+    end
+    local list = {}
+    for _, kind in ipairs(settings.kinds) do
+        if quiet[kind.id] then
+            list[#list + 1] = kind.id
+        end
+    end
+    if #list > 0 then
+        Phone.write(list, OFF)
+    end
 end
 
 --@ How many cases nobody goes to
@@ -108,16 +138,26 @@ local function watch()
 end
 
 local function show(case)
-    if not cards or not Me.may("take") or quiet[settings.kinds[case.kind].id] then
+    if not cards or not Me.may("take") then
+        return
+    end
+    local kind = settings.kinds[case.kind].id
+    local kept = Phone.read(kind)
+    local off = kept and kept.now or quiet[kind] and OFF or 0
+    if off & OFF ~= 0 then
+        return
+    end
+    if rule.sound and off & SILENT == 0 then
+        RavenHooks.run("NewCase", kind)
+    end
+    Phone.buzz(kind)
+    if off & HIDDEN ~= 0 then
         return
     end
     shown[case.id] = GetGameTimer() + rule.seconds * 1000
     PoliceScreen.send("alert", {
         id = case.id, n = case.n, kind = case.kind, title = case.title, street = People.street(case.x, case.y, case.z), meters = meters(case), ms = rule.seconds * 1000,
     })
-    if rule.sound then
-        RavenHooks.run("NewCase", settings.kinds[case.kind].id)
-    end
     watch()
 end
 
@@ -233,6 +273,12 @@ if features.board then
         if not Me.may("board") then
             forget()
         end
+        hand()
+    end)
+
+    Phone.watch(function()
+        hand()
+        PoliceScreen.send("muted", Alerts.muted())
     end)
 end
 
