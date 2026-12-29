@@ -148,7 +148,7 @@ export function badgeOf(v, t, now, warn) {
   const left = Math.max(0, at - now);
   let label = sc(v.rentUntil ? (v.role === "renter" ? t.rented : t.rented_out) : t.expires);
   if (v.rentUntil && v.other) label = sc(v.role === "renter" ? t.rented_from : t.rented_to).replace("%s", v.other);
-  return { kind: v.rentUntil ? "rent" : "expires", text: label, sub: `${formatDate(at)}, ${timeLeft(left, t)} left`, left: timeLeft(left, t), soon: left < warn };
+  return { kind: v.rentUntil ? "rent" : "expires", text: label, sub: `${formatDate(at)}, ${(t.time_left || "%s left").replace("%s", timeLeft(left, t))}`, left: timeLeft(left, t), soon: left < warn };
 }
 
 export function chipOf(v, t) {

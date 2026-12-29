@@ -140,7 +140,6 @@
         {#each v.tyres as tyre (tyre.pos)}
           <div class="tyre {tyre.state}">
             <span class="pos">{t["pos_" + tyre.pos] || tyre.pos.toUpperCase()}</span>
-            <span class="dot"></span>
             <span class="txt">{sc(t["tyre_" + tyre.state])}{tyre.state === "leak" ? ` ${tyre.health}%` : ""}</span>
           </div>
         {/each}
@@ -151,11 +150,13 @@
   <div class="trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
     <div class="line">
       <Icon name="trunk" />
-      <span>{sc(t.trunk_space)}</span>
-      {#if v.trunk}<span class="left">{trunkLeft === 0 ? sc(t.trunk_full) : sc(t.trunk_left).replace("%s", trunkLeft)}</span>{/if}
+      <span class="m-name">{sc(t.trunk_space)}</span>
       <b>{v.trunk ? `${v.trunk.used} / ${v.trunk.capacity}` : "-"}</b>
     </div>
-    <div class="r-bar"><i style:transform="translateX({trunkPct - 100}%)"></i></div>
+    <div class="room-left">
+      <div class="r-bar"><i style:transform="translateX({trunkPct - 100}%)"></i></div>
+      {#if v.trunk}<span class="left">{trunkLeft === 0 ? sc(t.trunk_full) : sc(t.trunk_left).replace("%s", trunkLeft)}</span>{/if}
+    </div>
   </div>
 
   <div class="card-foot">

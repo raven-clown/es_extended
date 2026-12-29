@@ -14,20 +14,11 @@
 
   --accent-rgb: 10, 175, 251;
   --accent: rgb(var(--accent-rgb));
-  --accent-soft: rgba(var(--accent-rgb), 0.14);
   --accent-line: rgba(var(--accent-rgb), 0.42);
   --red-rgb: 255, 93, 93;
   --red: rgb(var(--red-rgb));
-  --red-soft: rgba(var(--red-rgb), 0.12);
-  --red-line: rgba(var(--red-rgb), 0.42);
   --ok: #3ecf8e;
-  --ok-soft: rgba(62, 207, 142, 0.12);
-  --ok-line: rgba(62, 207, 142, 0.36);
   --warn: #f5b545;
-  --warn-soft: rgba(245, 181, 69, 0.12);
-  --warn-line: rgba(245, 181, 69, 0.38);
-
-
 
   --font-ui: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
   --font-body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
@@ -162,7 +153,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: calc(14 * var(--u));
-  height: calc(850 * var(--u));
+  height: min(850 * var(--u), 100vh - 66 * var(--u));
   padding: calc(18 * var(--u));
 }
 
@@ -227,6 +218,22 @@ kbd {
   min-width: 0;
   padding: calc(6 * var(--u));
   overflow-x: auto;
+  --from: #000;
+  --to: #000;
+}
+
+.tabs-room.before {
+  --from: transparent;
+}
+
+.tabs-room.after {
+  --to: transparent;
+}
+
+.tabs-room.before,
+.tabs-room.after {
+  -webkit-mask-image: linear-gradient(90deg, var(--from), #000 calc(30 * var(--u)), #000 calc(100% - 30 * var(--u)), var(--to));
+  mask-image: linear-gradient(90deg, var(--from), #000 calc(30 * var(--u)), #000 calc(100% - 30 * var(--u)), var(--to));
 }
 
 .r-tabs .t-tab .icon-svg {
@@ -258,6 +265,11 @@ kbd {
   padding: 0 calc(5 * var(--u)) 0 calc(17 * var(--u));
   gap: calc(5 * var(--u));
   cursor: text;
+}
+
+.search:focus-within,
+.stepper:focus-within {
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
 }
 
 .search .r-knob {
@@ -679,7 +691,6 @@ kbd {
   align-items: center;
   gap: calc(7 * var(--u));
   height: calc(18 * var(--u));
-  margin-bottom: calc(3 * var(--u));
   font-size: calc(12.5 * var(--u));
   line-height: calc(18 * var(--u));
   color: var(--text-2);
@@ -697,7 +708,7 @@ kbd {
 .meter > b {
   text-align: right;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -712,11 +723,7 @@ kbd {
 .line > b {
   margin-left: auto;
   font-weight: 600;
-  color: #ffffff;
-}
-
-.line > .left {
-  color: var(--muted);
+  color: var(--text);
 }
 
 .meter .r-bar > i {
@@ -782,10 +789,6 @@ kbd {
   color: var(--text-2);
 }
 
-.tyre > .dot {
-  display: none;
-}
-
 .tyre > .txt {
   min-width: 0;
   margin-left: auto;
@@ -795,6 +798,27 @@ kbd {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-left {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+}
+
+.room-left > .r-bar {
+  flex: 1;
+  min-width: calc(60 * var(--u));
+}
+
+.room-left > .left {
+  overflow: hidden;
+  font-size: calc(12.5 * var(--u));
+  line-height: calc(18 * var(--u));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -833,7 +857,7 @@ kbd {
 .card-foot .r-go small {
   font-size: calc(12.5 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -919,7 +943,7 @@ kbd {
   place-items: center;
   font-size: calc(19 * var(--u));
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -927,7 +951,7 @@ kbd {
   margin-top: calc(6 * var(--u));
   font-size: calc(15 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
 }
 
 .esc-hint {
@@ -946,7 +970,7 @@ kbd {
 .rename-title {
   font-size: calc(16 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
 }
 
 .rename .text-input {
@@ -1042,11 +1066,12 @@ kbd {
 
 .sk-line {
   width: 40%;
-  height: calc(18 * var(--u));
+  height: calc(20 * var(--u));
 }
 
 .sk-line.w70 {
   width: 54%;
+  height: calc(18 * var(--u));
 }
 
 .sk-rings {
@@ -1058,7 +1083,7 @@ kbd {
 }
 
 .sk-trunk {
-  height: calc(31 * var(--u));
+  height: calc(39 * var(--u));
 }
 
 .sk-btn {
@@ -1090,7 +1115,7 @@ kbd {
 .menu-name {
   font-size: calc(15 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1151,7 +1176,7 @@ kbd {
 }
 
 .menu .mi-icon {
-  color: #ffffff;
+  color: var(--text);
 }
 
 .mi-label {
@@ -1227,7 +1252,7 @@ kbd {
   font-size: calc(18 * var(--u));
   font-weight: 600;
   line-height: 1.35;
-  color: #ffffff;
+  color: var(--text);
   text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
   white-space: nowrap;
   overflow: hidden;
@@ -1271,6 +1296,10 @@ kbd {
   cursor: default;
 }
 
+.stepper .r-knob.limit:active {
+  transform: none;
+}
+
 .step-value {
   height: 100%;
   min-width: 0;
@@ -1292,7 +1321,7 @@ kbd {
   font-family: var(--font-ui);
   font-size: calc(18 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1326,7 +1355,7 @@ kbd {
   display: inline-flex;
   align-items: baseline;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1363,7 +1392,7 @@ kbd {
   align-items: baseline;
   font-size: calc(18 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
   transition: color var(--duration-fast) var(--ease);
 }
@@ -1408,7 +1437,7 @@ kbd {
   max-width: 100%;
   font-size: calc(16 * var(--u));
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

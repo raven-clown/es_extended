@@ -45,7 +45,7 @@
     font-size: calc(20 * var(--u));
     font-weight: 600;
     line-height: 1.4;
-    color: #ffffff;
+    color: var(--text);
     text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.3);
   }
   p {

@@ -45,7 +45,8 @@
   .scroll {
     min-width: 0;
     overflow-x: auto;
-    margin: 0 calc(-4 * var(--u));
+    margin: calc(-8 * var(--u)) calc(-10 * var(--u));
+    padding: calc(8 * var(--u)) calc(6 * var(--u));
   }
   .t-tab :global(svg) {
     opacity: 0.7;

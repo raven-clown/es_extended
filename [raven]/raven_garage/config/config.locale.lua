@@ -74,6 +74,8 @@ Config.Locale = {
         second = { garage = "", pound = "" },
 
         empty = "NO VEHICLES",
+        search = "Search plate or name",
+        no_match = "No match for \"%s\"",
         plate = "PLATE",
         model = "MODEL",
         name = "NAME",
@@ -141,6 +143,7 @@ Config.Locale = {
         hours = "%dh %dm",
         minutes = "%dm",
         under_minute = "<1m",
+        time_left = "%s left",
         mine = "MINE",
         with = "WITH %s",
         lent_by = "LENT BY %s",

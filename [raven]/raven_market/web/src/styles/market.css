@@ -1,6 +1,7 @@
 :root {
   --money: #f1f7ff;
   --ticket: #f3cf7a;
+  --ticket-rgb: 243, 207, 122;
 
   --art-fill: url(#thing-body);
   --art-line: rgba(255, 255, 255, 0.62);

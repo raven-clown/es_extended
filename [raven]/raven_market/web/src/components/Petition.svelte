@@ -180,7 +180,7 @@
     --wash: rgba(var(--tone), 0.3);
     display: grid;
     grid-template-rows: auto auto fit-content(calc(352 * var(--u))) auto auto minmax(0, 1fr) auto;
-    height: calc(850 * var(--u));
+    height: min(850 * var(--u), 100vh - 66 * var(--u));
     padding: calc(24 * var(--u)) 0 calc(22 * var(--u));
   }
   .sheet > :global(*:not(.r-tear)) {
@@ -286,7 +286,7 @@
     font-size: calc(20 * var(--u));
     font-weight: 600;
     white-space: nowrap;
-    color: #ffffff;
+    color: var(--text);
   }
   .head p {
     font-size: calc(14.5 * var(--u));
@@ -348,7 +348,7 @@
   .trouble {
     font-size: calc(14 * var(--u));
     line-height: 1.5;
-    color: #ff8f8f;
+    color: var(--red);
   }
   .bottom .trouble {
     color: var(--text-2);
@@ -409,7 +409,7 @@
   }
   .grid button:hover,
   .grid button[aria-pressed="true"] {
-    color: #ffffff;
+    color: var(--text);
   }
   .grid button .cut {
     max-width: 100%;
@@ -418,7 +418,7 @@
     font-family: var(--font-head);
     font-size: calc(15.5 * var(--u));
     font-weight: 600;
-    color: #ffffff;
+    color: var(--text);
   }
   .picture {
     position: relative;

@@ -209,7 +209,7 @@
     font-family: var(--font-head);
     font-size: calc(14.5 * var(--u));
     font-weight: 600;
-    color: #ffffff;
+    color: var(--text);
   }
   .name i {
     flex-shrink: 0;
@@ -222,7 +222,7 @@
     font-size: calc(15 * var(--u));
     font-weight: 600;
     text-align: right;
-    color: var(--lit);
+    color: var(--money);
   }
   .amount {
     max-width: calc(158 * var(--u));

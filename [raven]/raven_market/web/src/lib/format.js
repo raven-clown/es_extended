@@ -6,6 +6,9 @@ const light = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 export const weight = (n) => light.format(Number(n) || 0);
 
+// The size of a price in the foot of a card, so that the whole number can be read
+export const priceSize = (letters) => Math.max(8, Math.min(14.5, Math.floor((74 / (letters * 0.6)) * 10) / 10));
+
 export function fill(text, ...args) {
   let i = 0;
   return String(text ?? "").replace(/%([sd%])/g, (_, sign) => (sign === "%" ? "%" : String(args[i++] ?? "")));

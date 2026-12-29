@@ -115,6 +115,7 @@
                 <button type="button" class="face" disabled={!!no} title={`${one.label ?? one.name}, ${money(one.price)}`} onclick={() => press(one, top)}>
                   <span class="cut name">{one.label ?? one.name}</span>
                   <span class="picture"><i class="r-floor"></i><Thing thing={one} /></span>
+                  <span class="cost cut">{money(one.price)}</span>
                   {#if one.shut}<span class="lock"><Icon name="lock" size={15} /></span>{/if}
                   {#if one.count > 1}<span class="pack">x{num(one.count)}</span>{/if}
                 </button>
@@ -153,7 +154,7 @@
     --card-h: calc(154 * var(--u));
     --gap: calc(9 * var(--u));
     display: grid;
-    grid-template: calc(780 * var(--u)) / calc(6 * var(--card-w) + 5 * var(--gap) + 60 * var(--u)) calc(336 * var(--u));
+    grid-template: min(780 * var(--u), 100vh - 66 * var(--u)) / calc(6 * var(--card-w) + 5 * var(--gap) + 60 * var(--u)) calc(336 * var(--u));
     gap: calc(18 * var(--u));
   }
   .shop.alone {
@@ -271,14 +272,39 @@
   }
   .face:hover:not(:disabled) .name,
   .on .name {
-    color: #ffffff;
+    color: var(--text);
   }
   .picture {
     position: relative;
     align-self: center;
     width: calc(68 * var(--u));
     height: calc(68 * var(--u));
+    transition:
+      opacity var(--dur) var(--ease),
+      transform var(--dur) var(--ease);
+  }
+  /* The foot has no room for the price while it says something else */
+  .cost {
+    position: absolute;
+    left: calc(8 * var(--u));
+    right: calc(8 * var(--u));
+    bottom: calc(43 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(13 * var(--u));
+    font-weight: 600;
+    line-height: calc(18 * var(--u));
+    text-align: center;
+    color: var(--money);
+    opacity: 0;
     transition: opacity var(--dur) var(--ease);
+  }
+  .shut .cost,
+  .on .cost {
+    opacity: 1;
+  }
+  .shut .picture,
+  .on .picture {
+    transform: translateY(calc(-9 * var(--u))) scale(0.78);
   }
   .r-floor {
     --own: 130, 155, 195;
@@ -353,7 +379,7 @@
     font-family: var(--font-head);
     font-size: calc(14.5 * var(--u));
     font-weight: 600;
-    color: #ffffff;
+    color: var(--text);
     transition: color var(--dur) var(--ease);
   }
   .over b {

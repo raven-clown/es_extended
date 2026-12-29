@@ -1,11 +1,15 @@
 <script>
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import { scrollFor } from "../lib/tabs.js";
 
   let { items, value, onchange } = $props();
 
   let bar = $state(null);
   let pill = $state(null);
+  let space = $state(null);
+  let before = $state(false);
+  let after = $state(false);
   let painted = false;
 
   function moveTo(animate) {
@@ -25,10 +29,27 @@
     }
   }
 
+  function ends() {
+    if (!space) return;
+    before = space.scrollLeft > 1;
+    after = space.scrollLeft < space.scrollWidth - space.clientWidth - 1;
+  }
+
+  function show(animate) {
+    const tab = bar?.querySelector('.t-tab[aria-selected="true"]');
+    if (!tab || !space) return;
+    space.scrollTo({ left: scrollFor(tab.offsetLeft, tab.offsetWidth, space.scrollLeft, space.clientWidth), behavior: animate ? "smooth" : "auto" });
+    ends();
+  }
+
   $effect(() => {
     value;
     items.map((i) => i.id + i.label + (i.count ?? "")).join();
-    tick().then(() => moveTo(painted && !!bar && getComputedStyle(bar).visibility === "visible"));
+    tick().then(() => {
+      const animate = painted && !!bar && getComputedStyle(bar).visibility === "visible";
+      moveTo(animate);
+      show(animate);
+    });
   });
 
   function sideways(e) {
@@ -41,7 +62,10 @@
       moveTo(false);
       painted = true;
     });
-    const resize = () => moveTo(false);
+    const resize = () => {
+      moveTo(false);
+      show(false);
+    };
     window.addEventListener("resize", resize);
     document.fonts?.ready.then(resize);
     return () => {
@@ -51,7 +75,7 @@
   });
 </script>
 
-<div class="tabs-room" onwheel={sideways}>
+<div class="tabs-room" class:before class:after bind:this={space} onwheel={sideways} onscroll={ends}>
   <div class="t-tabs r-tabs" role="tablist" bind:this={bar}>
     <span class="t-tabs-pill" aria-hidden="true" bind:this={pill}></span>
     {#each items as item (item.id)}

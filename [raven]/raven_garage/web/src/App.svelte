@@ -438,7 +438,7 @@
           {#if list.length === 0}
             <div class="empty" in:fade={{ duration: 250, delay: 150 }} out:fade={{ duration: 150 }}>
               <i class="r-disc off" style="--size:62"><Icon name={query ? "search" : filter === "fav" ? "star" : "car"} /></i>
-              <div class="empty-title">{query ? `No match for "${query.trim()}"` : sc(t.empty)}</div>
+              <div class="empty-title">{query ? (t.no_match || 'No match for "%s"').replace("%s", () => query.trim()) : sc(t.empty)}</div>
               {#if query || filter !== "all"}
                 <button
                   class="r-pill"

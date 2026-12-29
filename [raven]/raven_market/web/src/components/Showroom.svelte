@@ -107,7 +107,7 @@
   <div class="r-win r-lit room">
     <header>
       <Gangs size={58} line={gang.level ? say("level", gang.level) : ""} />
-      <span class="r-pill purse"><i class="r-disc hole" style="--size:30;--c:243, 207, 122"><Icon name="ticket" size={17} /></i><b><SubtleNumber value={gang.tickets ?? 0} format={tickets} /></b></span>
+      <span class="r-pill purse"><i class="r-disc hole" style="--size:30;--c:var(--ticket-rgb)"><Icon name="ticket" size={17} /></i><b><SubtleNumber value={gang.tickets ?? 0} format={tickets} /></b></span>
     </header>
 
     <div class="floor" class:bare={!good}>
@@ -183,7 +183,7 @@
     display: grid;
     grid-template: auto calc(372 * var(--u)) auto / minmax(0, 1fr) calc(340 * var(--u));
     grid-template-areas: "head head" "floor buy" "strip strip";
-    width: min(calc(1560 * var(--u)), calc(100vw - 48px));
+    width: min(calc(1560 * var(--u)), calc(100vw - 104 * var(--u)));
     padding: calc(18 * var(--u));
   }
   header {
@@ -265,7 +265,7 @@
     font-size: calc(44 * var(--u));
     font-weight: 600;
     line-height: 1.2;
-    color: #ffffff;
+    color: var(--text);
     overflow-wrap: anywhere;
   }
   .words .long {
@@ -317,7 +317,7 @@
     line-height: 1.3;
     white-space: nowrap;
     color: var(--ticket);
-    text-shadow: 0 0 calc(18 * var(--u)) rgba(243, 207, 122, 0.35);
+    text-shadow: 0 0 calc(18 * var(--u)) rgba(var(--ticket-rgb), 0.35);
     transition: color var(--dur) var(--ease);
   }
   .cost.poor {
@@ -412,7 +412,7 @@
   }
   .strip button:hover,
   .strip button[aria-pressed="true"] {
-    color: #ffffff;
+    color: var(--text);
   }
   .small {
     position: relative;

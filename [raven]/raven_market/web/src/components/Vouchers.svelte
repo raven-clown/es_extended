@@ -79,7 +79,7 @@
     display: grid;
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     width: calc(500 * var(--u));
-    height: calc(900 * var(--u));
+    height: min(900 * var(--u), 100vh - 66 * var(--u));
   }
   h2,
   p {

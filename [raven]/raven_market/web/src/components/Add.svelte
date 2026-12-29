@@ -1,6 +1,7 @@
 <script>
   import Count from "./Count.svelte";
   import Icon from "./Icon.svelte";
+  import { priceSize } from "../lib/format.js";
   import { hold } from "../lib/hold.js";
   import { fewer } from "../lib/rules.js";
   import { t } from "../lib/ui.svelte.js";
@@ -10,7 +11,7 @@
 </script>
 
 <div class="add r-pill" class:in={value > 0}>
-  <span class="price cut" class:long={price.length > 8}>{price}</span>
+  <span class="price cut" style="--size:{priceSize(price.length)}">{price}</span>
   <button type="button" class="r-knob minus" disabled={value < 1} tabindex={value ? 0 : -1} use:hold={(step, held) => onchange(fewer(value, step, held, 0))} aria-label={`${t("less")} ${name}`}>
     <Icon name="minus" size={15} />
   </button>
@@ -32,19 +33,15 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(10 * var(--u));
+    left: calc(6 * var(--u));
     right: calc(32 * var(--u));
     font-family: var(--font-head);
-    font-size: calc(14.5 * var(--u));
+    font-size: calc(var(--size) * var(--u));
     font-weight: 600;
     line-height: calc(32 * var(--u));
     text-align: center;
     color: var(--money);
     transition: opacity var(--dur) var(--ease);
-  }
-  .long {
-    left: calc(6 * var(--u));
-    font-size: calc(12.5 * var(--u));
   }
   button {
     position: absolute;

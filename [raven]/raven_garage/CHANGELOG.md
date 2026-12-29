@@ -4,15 +4,18 @@ All notable changes to raven_garage. Versions follow [semantic versioning](https
 
 ## [3.6.0] - 2026-12-29
 
-Works with the config, the pictures and the colors you have. Copy `second` from `config.locale.lua` when you want the second name.
+Works with the config, the pictures and the colors you have. Copy `second`, `search`, `no_match` and `time_left` from `config.locale.lua` when you want to change them. An older file keeps the English words.
 
 ### Added
 - `UI.second` in `config.locale.lua`: a second name next to the title of the garage and of the impound lot, for a server with two languages. Empty by default
 - `success` and `warning` of `Config.Look.colors` reach the glow and the tint of everything in these colors as well
+- `UI.search`, `UI.no_match` and `UI.time_left` in `config.locale.lua`: three texts that were always English
 
 ### Changed
 - New look: the title stands above the window, the window has two edges and light from its corners, the name of a vehicle hangs from the top of its card, the vehicle stands on a lit floor, and the menu, the rental window and the rental offer follow. Everything the page could do is still there
 - A strip for a rental, a gang or an end date no longer covers the vehicle
+- With a large `Config.Look.scale` the window stays inside the screen and its list scrolls
+- With many gangs the row of tabs scrolls, fades out where more follow, and brings the chosen tab into sight
 
 ## [3.5.1] - 2026-12-27
 
