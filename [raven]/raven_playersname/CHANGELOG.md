@@ -2,6 +2,14 @@
 
 All notable changes to raven_playersname. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-29
+
+Nothing in the config is new.
+
+### Changed
+- The bars have round ends and a light on their upper half
+- The style `"card"` has a light in the color of the name on its upper edge, `"line"` fades to the right, and the id of `"chip"` is round
+
 ## [1.3.0] - 2026-12-27
 
 ### Added

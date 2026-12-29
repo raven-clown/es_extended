@@ -36,7 +36,7 @@
 {#if mounted}
   <div class="layer">
     <div class="scrim" class:on={phase === "is-open"}></div>
-    <div class="t-modal dialog {phase}" role="dialog" aria-modal="true">
+    <div class="t-modal dialog r-win r-cap {phase}" role="dialog" aria-modal="true">
       {@render children()}
     </div>
   </div>

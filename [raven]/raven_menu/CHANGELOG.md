@@ -2,6 +2,14 @@
 
 All notable changes to raven_menu. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-29
+
+Nothing in the config is new. A `custom.css` with the colors of the example keeps working, one that changes single parts may need a look.
+
+### Changed
+- New look: a menu has no panel behind it any more. Each row is a strip the game shows through, the chosen one is lit, and the keys stand in a small strip below. A list and a field keep their window, with two edges and light from the corners
+- The bar of a slider has round ends
+
 ## [1.0.2] - 2026-12-27
 
 ### Changed

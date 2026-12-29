@@ -1,3 +1,5 @@
+import { litOf, read } from "./colors.js";
+
 const VARS = { accent: "--accent", success: "--ok", warning: "--warn", danger: "--red", text: "--text", panel: "--panel" };
 
 export function applyLook(look, margin) {
@@ -6,6 +8,11 @@ export function applyLook(look, margin) {
   if (scale > 0) root.setProperty("--ui-scale", String(Math.min(2, Math.max(0.5, scale))));
   for (const [name, value] of Object.entries(look?.colors || {})) {
     if (VARS[name] && typeof value === "string" && CSS.supports("color", value)) root.setProperty(VARS[name], value);
+  }
+  const accent = look?.colors?.accent && read(look.colors.accent);
+  if (accent) {
+    root.setProperty("--accent-rgb", accent.join(", "));
+    root.setProperty("--lit", litOf(accent));
   }
   const outline = Number(look?.outline ?? NaN);
   if (outline >= 0) root.setProperty("--outline", String(Math.min(1.5, outline)));

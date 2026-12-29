@@ -4,8 +4,8 @@ import { fits, follow, recent, span } from "./view.js";
 
 const ROW = 48;
 const HEAD = 62;
-const FOOT = 44;
-const AROUND = 28;
+const FOOT = 34;
+const AROUND = 12;
 // A row that left the list is still seen while the list glides
 const GONE_MS = 320;
 

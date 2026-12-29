@@ -6,7 +6,7 @@ const LEAVE_MS = 260;
 export function createPanel(stage) {
   const panel = el("section", "panel", stage);
   const head = el("header", "head", panel);
-  head.append(icon("radio"));
+  el("i", "r-disc", head).append(icon("radio"));
   const channel = el("span", "channel", head);
   const label = el("span", "label", head);
   const count = el("span", "count", head);

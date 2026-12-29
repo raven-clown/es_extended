@@ -5,18 +5,18 @@ const MODES = ["all", "talking", "hidden"];
 
 // send(name, data) reaches the client script
 export function createDesk(root, send) {
-  const desk = el("section", "desk", root);
+  const desk = el("section", "desk r-win r-cap", root);
 
   const head = el("header", "desk-head", desk);
-  const tile = el("span", "tile", head);
+  const tile = el("span", "r-disc", head);
   tile.append(icon("radio"));
   const words = el("div", "words", head);
   const title = el("div", "desk-title", words);
   const status = el("div", "status", words);
   const shut = el("button", "cap", head, "Esc");
 
-  const tuner = el("div", "tuner", desk);
-  const less = el("button", "step", tuner);
+  const tuner = el("div", "tuner r-well", desk);
+  const less = el("button", "step r-knob", tuner);
   less.append(icon("minus"));
   const dial = el("div", "dial", tuner);
   const scale = el("div", "scale", dial);
@@ -26,14 +26,14 @@ export function createDesk(root, send) {
   field.autocomplete = "off";
   field.spellcheck = false;
   const under = el("div", "under", dial);
-  const plus = el("button", "step", tuner);
+  const plus = el("button", "step r-knob", tuner);
   plus.append(icon("plus"));
 
   const buttons = el("div", "buttons", desk);
 
   const actions = el("div", "actions", desk);
   const leave = el("button", "act", actions);
-  const join = el("button", "act main", actions);
+  const join = el("button", "act main r-go", actions);
   const joinWord = el("span", "", join);
   const enter = el("span", "cap", join, "Enter");
 

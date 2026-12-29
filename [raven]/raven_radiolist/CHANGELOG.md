@@ -2,6 +2,18 @@
 
 All notable changes to raven_radiolist. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-29
+
+Your `config.look.lua` stays as it is. For the lighter panel of this version set `opacity = 0.62` and `radius = 16`.
+
+### Changed
+- New look for the radio and the list: two edges, light from a corner, round buttons to change the channel, and whoever talks is lit
+- The number on the channel and the choices in the radio are pills
+- A new config starts with `opacity = 0.62` and `radius = 16`
+
+### Fixed
+- Everything in the color of the accent follows `accent` of the config, however the color is written
+
 ## [1.1.2] - 2026-12-27
 
 ### Changed

@@ -29,7 +29,7 @@ export function createTable(message, setup, send, room) {
   const head = el("div", "mh", root);
   const title = el("div", "tt", head);
   const names = el("div", "tr th", root);
-  const box = el("div", "tb", root);
+  const box = el("div", "tb r-well", root);
   const list = el("div", "tl", box);
   const more = el("div", "te", box);
   const none = el("div", "mn", box, setup.texts.empty);
@@ -84,7 +84,7 @@ export function createTable(message, setup, send, room) {
   };
 
   const measure = () => {
-    const rest = 28 + COLUMNS + (head.hidden ? 0 : HEAD) + (foot.hidden ? 0 : FOOT);
+    const rest = 20 + COLUMNS + (head.hidden ? 0 : HEAD) + (foot.hidden ? 0 : FOOT);
     shown = Math.max(1, Math.min(fits(message.shown, room, rest, ROW), rows.length));
     box.style.height = units(shown * ROW);
     list.style.height = units(rows.length * ROW);

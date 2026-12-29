@@ -47,7 +47,7 @@ export function createSheet(root) {
   function fill(bar, value, color) {
     bar.track.hidden = typeof value !== "number";
     if (bar.track.hidden) return;
-    bar.fill.style.transform = `scaleX(${Math.max(0, Math.min(100, value)) / 100})`;
+    bar.fill.style.transform = `translateX(${Math.max(0, Math.min(100, value)) - 100}%)`;
     bar.fill.style.background = color;
   }
 

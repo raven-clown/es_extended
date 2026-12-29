@@ -102,9 +102,9 @@
 
 <Modal {open}>
   <header class="dlg-head">
-    <div class="tile"><Icon name="megaphone" /></div>
+    <div class="r-disc"><Icon name="megaphone" /></div>
     <h1>{texts.title}</h1>
-    <button type="button" class="btn icon" aria-label={texts.close} onclick={onclose}><Icon name="close" /></button>
+    <button type="button" class="r-pill icon" aria-label={texts.close} onclick={onclose}><Icon name="close" /></button>
   </header>
 
   <div class="field">
@@ -126,9 +126,9 @@
       <div class="field">
         <span class="label">{texts.times}</span>
         <div class="stepper">
-          <button type="button" aria-label="-" disabled={times <= 1} onclick={() => (times -= 1)}><Icon name="minus" /></button>
+          <button type="button" class="r-knob" aria-label="-" disabled={times <= 1} onclick={() => (times -= 1)}><Icon name="minus" /></button>
           <SubtleNumber value={times} />
-          <button type="button" aria-label="+" disabled={times >= maxTimes} onclick={() => (times += 1)}><Icon name="plus" /></button>
+          <button type="button" class="r-knob" aria-label="+" disabled={times >= maxTimes} onclick={() => (times += 1)}><Icon name="plus" /></button>
         </div>
       </div>
     {/if}
@@ -136,7 +136,7 @@
 
   <div class="field">
     <span class="label">{texts.preview}</span>
-    <div class="stand" class:blank={!text.trim()} style="--kind:{sender?.color || 'var(--accent)'}">
+    <div class="stand r-well" class:blank={!text.trim()} style="--kind:{sender?.color || 'var(--accent)'}">
       <div class="lane announce d-{design.name}">
         <div class="{design.panel ? 'card' : 'free'} banner" class:strip={preview.style === "line"}><Banner note={preview} {design} timeLine={false} /></div>
       </div>
@@ -145,7 +145,7 @@
 
   <footer class="dlg-foot">
     <span class="problem" role="alert">{error}</span>
-    <button type="button" class="btn" onclick={onclose}>{texts.close}</button>
-    <button type="button" class="btn primary" disabled={busy} onclick={send}><Icon name="megaphone" />{texts.send}</button>
+    <button type="button" class="r-pill act" onclick={onclose}>{texts.close}</button>
+    <button type="button" class="r-go act" disabled={busy} onclick={send}><Icon name="megaphone" />{texts.send}</button>
   </footer>
 </Modal>

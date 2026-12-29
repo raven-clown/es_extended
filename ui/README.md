@@ -16,6 +16,9 @@ Copies:
 
 - `[raven]/raven_garage/web/src/styles/depth.css`
 - `[raven]/raven_market/web/src/styles/depth.css`
+- `[raven]/raven_menu/web/src/depth.css`
+- `[raven]/raven_notify/web/src/styles/depth.css`
+- `[raven]/raven_radiolist/web/src/depth.css`
 
 Pages without the copy have their own dark glass tokens in `web/src/styles`: a see-through outer ring (`--frame`, `--frame-ring`), panels at about 72% (`--glass-panel`) and lightly tinted cards (`--glass-card`), with menus and dialogs kept solid. All of them share the accent, the curve and the motion rules below.
 

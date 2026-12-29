@@ -35,3 +35,7 @@ test("a_name_that_does_not_exist_is_said_and_takes_the_next_best", function()
     designs, problems = RavenLook.designs({ design = "glass" })
     eq({ designs, #problems }, { all("card"), 1 })
 end)
+
+test("notify_look_matches_the_shared_file", function()
+    eq(__read("raven_notify/web/src/styles/depth.css"), __read("ui/depth.css"))
+end)
