@@ -1,0 +1,101 @@
+:root {
+  --ui-scale: 1;
+  --u: max(calc(100vh / 1080 * var(--ui-scale)), calc(0.8px * var(--ui-scale)));
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --in: 250ms;
+  --out: 150ms;
+
+  --text: #eef2f8;
+  --text-2: #c9d2e2;
+  --muted: #9aa5ba;
+  --accent-rgb: 10, 175, 251;
+  --accent: rgb(var(--accent-rgb));
+  --red-rgb: 255, 93, 93;
+  --fire-rgb: 255, 138, 46;
+  /* How far the panel is from the bottom of the screen, without a unit */
+  --panel-bottom: 34;
+
+  --plate: linear-gradient(180deg, rgba(15, 17, 22, 0.9), rgba(6, 7, 10, 0.94));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font: 500 calc(14 * var(--u)) / 1.35 "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  color: var(--text);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+}
+
+:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: calc(2 * var(--u)) solid rgba(var(--accent-rgb), 0.55);
+  outline-offset: calc(2 * var(--u));
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* Everything on the HUD is drawn in these smaller units */
+.hud {
+  --k: calc(0.78 * var(--u));
+}
+
+.plate {
+  border-radius: calc(18 * var(--k));
+  background: radial-gradient(calc(190 * var(--k)) calc(90 * var(--k)) at 0 0, rgba(var(--accent-rgb), 0.13), transparent 74%), var(--plate);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.085),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0 0 calc(2.5 * var(--k)) rgba(5, 6, 9, 0.45),
+    0 calc(10 * var(--k)) calc(22 * var(--k)) rgba(0, 0, 0, 0.42);
+}
+
+.glide {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(calc(10 * var(--u)));
+  transition:
+    opacity var(--out) var(--ease),
+    transform var(--out) var(--ease),
+    visibility 0s var(--out);
+}
+.glide.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--in) var(--ease),
+    transform var(--in) var(--ease),
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide,
+  .glide.open {
+    transition: none;
+  }
+}
