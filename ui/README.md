@@ -8,7 +8,16 @@ Copies:
 
 - `[raven]/raven_logs/web/tokens.css`
 
-The in-game pages have their own dark glass token set in their `web/src/styles` folders: a see-through outer ring (`--frame`, `--frame-ring`), panels at about 72% (`--glass-panel`) and lightly tinted cards (`--glass-card`), with menus and dialogs kept solid. raven_inventory and raven_garage are the ones to start a new page from. They share the accent, the curve and the motion rules below.
+## In the game
+
+`depth.css` is the look of the windows in the game: the window with two edges and light from its corners (`.r-win`, with `.r-lit` or `.r-cap` for the bars of light), the sunken part inside (`.r-well`), cards (`.r-card`), discs, pills, tabs, bars and the button that does it (`.r-go`). A page loads it before its own styles and keeps a copy that a test compares with this file. raven_garage and raven_market are the ones to start a new page from.
+
+Copies:
+
+- `[raven]/raven_garage/web/src/styles/depth.css`
+- `[raven]/raven_market/web/src/styles/depth.css`
+
+Pages without the copy have their own dark glass tokens in `web/src/styles`: a see-through outer ring (`--frame`, `--frame-ring`), panels at about 72% (`--glass-panel`) and lightly tinted cards (`--glass-card`), with menus and dialogs kept solid. All of them share the accent, the curve and the motion rules below.
 
 ## Motion
 

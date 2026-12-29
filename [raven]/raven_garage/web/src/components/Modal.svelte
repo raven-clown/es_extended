@@ -38,7 +38,7 @@
     {#if scrim}
       <div class="scrim" class:on={phase === "is-open"} onclick={() => onscrim?.()}></div>
     {/if}
-    <div class="t-modal dialog {kind} {phase}" role="dialog">
+    <div class="t-modal r-win r-cap dialog {kind} {phase}" role="dialog">
       {@render children()}
     </div>
   </div>

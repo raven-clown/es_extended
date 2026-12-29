@@ -2,6 +2,17 @@
 
 All notable changes to raven_market. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-29
+
+Works with the config and the pictures you have. A `custom.css` that changes sizes or single parts may need a look, the class names of the page are new. Copy `second`, `things` and `thing` from `config.locale.lua` when you want them.
+
+### Added
+- `ui.second` in `config.locale.lua`: a second name next to the title of the shop, the cart and the store, for a server with two languages. Empty by default
+- The number of things of a category, of the cart, of the store and of the rewards
+
+### Changed
+- New look for the shop, the gang shop, the welfare and the rewards: the window has two edges and light from its corners, a good is taken with the plus on its price, a chosen good is lit, the name of the shop and the button to close stand in the window, and the bag has its bar at the foot of the shop
+
 ## [1.0.2] - 2026-12-27
 
 ### Changed

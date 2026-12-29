@@ -11,59 +11,56 @@
   const top = $derived(Math.max(1, Math.min(reach, max)));
 </script>
 
-<div class="stepper" class:small>
-  <button type="button" disabled={value <= least} use:hold={(step, held) => onchange(fewer(value, step, held, least))} aria-label={t("less")}><Icon name="minus" /></button>
+<div class="stepper r-pill" class:small>
+  <button type="button" class="r-knob" disabled={value <= least} use:hold={(step, held) => onchange(fewer(value, step, held, least))} aria-label={t("less")}><Icon name="minus" size={small ? 14 : 18} /></button>
   <Count {value} {max} {onchange} {label} disabled={max <= 1 && value <= 1} />
-  <button type="button" disabled={value >= max} use:hold={(step) => onchange(Math.min(max, value + step))} aria-label={t("more")}><Icon name="plus" /></button>
+  <button type="button" class="r-knob" disabled={value >= max} use:hold={(step) => onchange(Math.min(max, value + step))} aria-label={t("more")}><Icon name="plus" size={small ? 14 : 18} /></button>
   <button type="button" class="most" disabled={value === top || max < 1} onclick={() => onchange(top)}>{t("most")}</button>
 </div>
 
 <style>
   .stepper {
-    --high: calc(40 * var(--u));
+    --count: calc(20 * var(--u));
     display: grid;
-    grid-template-columns: var(--high) minmax(0, 1fr) var(--high) auto;
-    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: calc(4 * var(--u));
-    padding: calc(4 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: var(--control);
+    height: calc(44 * var(--u));
+    padding: 0 calc(4 * var(--u));
   }
-  button {
-    display: grid;
-    place-items: center;
-    height: var(--high);
-    border: 0;
-    border-radius: calc(6 * var(--u));
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      opacity var(--dur-fast) var(--ease);
-  }
-  button:hover:not(:disabled) {
-    background-color: var(--control-on);
-  }
-  button:disabled {
-    opacity: 0.38;
-    cursor: default;
+  .stepper .r-knob {
+    width: calc(36 * var(--u));
+    height: calc(36 * var(--u));
   }
   .most {
+    height: 100%;
     padding: 0 calc(12 * var(--u));
+    border: 0;
+    background: none;
+    color: var(--text-2);
     font-family: var(--font-head);
     font-size: calc(13.5 * var(--u));
     font-weight: 600;
+    cursor: pointer;
+    transition:
+      color var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
   }
-  .small {
-    --high: calc(26 * var(--u));
+  .most:hover:not(:disabled) {
+    color: var(--lit);
+  }
+  .most:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .stepper.small {
     --count: calc(14.5 * var(--u));
     gap: 0;
-    padding: calc(2 * var(--u));
-    border-radius: calc(7 * var(--u));
+    height: calc(28 * var(--u));
+    padding: 0 calc(3 * var(--u));
   }
-  .small button {
-    border-radius: calc(5 * var(--u));
+  .stepper.small .r-knob {
+    width: calc(22 * var(--u));
+    height: calc(22 * var(--u));
   }
   .small .most {
     padding: 0 calc(8 * var(--u));

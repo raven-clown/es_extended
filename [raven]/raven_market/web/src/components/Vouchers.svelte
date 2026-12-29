@@ -1,13 +1,13 @@
 <script>
-  import Close from "./Close.svelte";
   import Gangs from "./Gangs.svelte";
   import Icon from "./Icon.svelte";
+  import Close from "./Close.svelte";
   import Thing from "./Thing.svelte";
   import { dissolve, fold, pass } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
   import { thingCount } from "../lib/rules.js";
   import { board, day, month, num } from "../lib/format.js";
-  import { gangNow, money, say, send, t, toneNow, ui } from "../lib/ui.svelte.js";
+  import { gangNow, money, say, send, t, things, toneNow, ui } from "../lib/ui.svelte.js";
 
   let { close } = $props();
 
@@ -35,7 +35,7 @@
 
 <section>
   <header>
-    <Gangs size={56} line={ui.title} />
+    <Gangs size={52} line={things(rows.length)} />
     <Close {close} />
   </header>
 
@@ -44,7 +44,7 @@
       {#each rows as row (row.id)}
         <article out:fold>
           <div class="body">
-            <span class="picture" class:car={row.thing.kind === "vehicle"}><Thing thing={row.thing} /></span>
+            <span class="picture"><i class="r-floor"></i><Thing thing={row.thing} /></span>
             <div class="words">
               <h2>{title(row.thing)}</h2>
               {#if row.why}<p class="why">{row.why}</p>{/if}
@@ -64,7 +64,7 @@
         </article>
       {:else}
         <div class="none">
-          <Icon name="ticket" size={34} />
+          <i class="r-disc off" style="--size:62"><Icon name="ticket" size={30} /></i>
           <b>{t("rewards_none")}</b>
           <p>{t(alone ? "rewards_hint_own" : "rewards_hint")}</p>
         </div>
@@ -79,7 +79,7 @@
     display: grid;
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     width: calc(500 * var(--u));
-    height: calc(900 * var(--u));
+    height: min(900 * var(--u), 100vh - 28 * var(--u));
   }
   h2,
   p {
@@ -89,11 +89,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: calc(12 * var(--u));
-    padding: 0 calc(6 * var(--u)) calc(16 * var(--u));
+    gap: calc(18 * var(--u));
+    min-width: 0;
+    padding: 0 0 calc(16 * var(--u));
   }
   .stack {
     grid-area: 2 / 1;
+    margin-right: calc(-24 * var(--u));
+    padding-right: calc(24 * var(--u));
     overflow-y: auto;
   }
 
@@ -114,13 +117,23 @@
     align-items: center;
     gap: calc(16 * var(--u));
     padding: calc(14 * var(--u)) calc(18 * var(--u));
-    border-radius: calc(12 * var(--u)) 0 0 calc(12 * var(--u));
-    background: linear-gradient(100deg, rgba(var(--tone), 0.2), rgba(var(--tone), 0) 62%), rgba(17, 20, 28, 0.92);
+    border-radius: calc(16 * var(--u)) 0 0 calc(16 * var(--u));
+    background: linear-gradient(100deg, rgba(var(--tone), 0.42), rgba(var(--tone), 0.06) 62%), var(--frame);
+    box-shadow:
+      inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.1),
+      inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.2);
     -webkit-mask: radial-gradient(circle at 100% 0, transparent calc(var(--hole) - 0.5px), #000 var(--hole)) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent calc(var(--hole) - 0.5px), #000 var(--hole)) bottom / 100% 51% no-repeat;
   }
   .picture {
+    position: relative;
     width: calc(96 * var(--u));
     height: calc(96 * var(--u));
+  }
+  .r-floor {
+    --own: var(--tone);
+    bottom: calc(2 * var(--u));
+    width: calc(116 * var(--u));
+    height: calc(26 * var(--u));
   }
   .words {
     min-width: 0;
@@ -155,11 +168,15 @@
   button {
     position: relative;
     border: 0;
-    border-radius: 0 calc(12 * var(--u)) calc(12 * var(--u)) 0;
-    background: linear-gradient(rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.16)), rgba(17, 20, 28, 0.92);
-    color: var(--accent);
+    border-radius: 0 calc(16 * var(--u)) calc(16 * var(--u)) 0;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.5)), #080b12;
+    box-shadow:
+      inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
+      inset 0 calc(-10 * var(--u)) calc(20 * var(--u)) calc(-8 * var(--u)) rgba(var(--accent-rgb), 0.7);
+    color: var(--lit);
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.85);
     font-family: var(--font-head);
-    font-size: calc(16 * var(--u));
+    font-size: calc(17 * var(--u));
     font-weight: 600;
     cursor: pointer;
     transform-origin: 0 100%;
@@ -167,14 +184,6 @@
       transform var(--dur) var(--ease),
       opacity var(--dur-fast) var(--ease);
     -webkit-mask: radial-gradient(circle at 0 0, transparent calc(var(--hole) - 0.5px), #000 var(--hole)) top / 100% 51% no-repeat, radial-gradient(circle at 0 100%, transparent calc(var(--hole) - 0.5px), #000 var(--hole)) bottom / 100% 51% no-repeat;
-  }
-  button::before {
-    content: "";
-    position: absolute;
-    top: calc(16 * var(--u));
-    bottom: calc(16 * var(--u));
-    left: 0;
-    border-left: calc(2 * var(--u)) dashed rgba(var(--accent-rgb), 0.3);
   }
   button:hover:not(:disabled) {
     transform: rotate(1.500deg) translateX(calc(4 * var(--u)));
@@ -191,8 +200,8 @@
     justify-items: center;
     padding: calc(44 * var(--u)) calc(30 * var(--u));
     border: calc(2 * var(--u)) dashed rgba(255, 255, 255, 0.28);
-    border-radius: calc(12 * var(--u));
-    background: rgba(12, 15, 23, 0.72);
+    border-radius: calc(16 * var(--u));
+    background: var(--frame);
     font-size: calc(14.5 * var(--u));
     line-height: 1.6;
     text-align: center;

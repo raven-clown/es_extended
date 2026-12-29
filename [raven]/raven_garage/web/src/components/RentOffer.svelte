@@ -25,7 +25,7 @@
 <Modal {open} scrim={false} kind="offer">
   {#if offer}
     <div class="dlg-head">
-      <div class="dlg-icon"><Icon name="key" /></div>
+      <i class="r-disc"><Icon name="key" /></i>
       <div class="dlg-titles">
         <div class="dlg-title">{sc(t.rent_offer)}</div>
         <div class="dlg-sub">{sc(t.rent_from).replace("%s", offer.from)}</div>
@@ -33,21 +33,22 @@
       <div class="offer-timer" class:low={left <= 10}><SubtleNumber value={left} />s</div>
     </div>
     <div class="offer-car">
-      <div class="offer-pic"><CarImage {sources} kind={kindOf(offer)} /></div>
+      <div class="offer-pic r-well"><i class="r-floor"></i><CarImage {sources} kind={kindOf(offer)} /></div>
       <div class="offer-info">
         <div class="offer-name">{offer.name || offer.label}</div>
         <div class="offer-model">{offer.label}</div>
         <span class="plate-tag">{offer.plate}</span>
       </div>
     </div>
+    <div class="r-tear"></div>
     <div class="dlg-rows">
       <div><span>{sc(t.rent_hours)}</span><b>{offer.hours}</b></div>
       <div><span>{sc(t.rent_until)}</span><b>{formatDate(offer.untilUnix)}</b></div>
       <div><span>{sc(t.rent_price)}</span><b class="cost">{money(offer.price)}</b></div>
     </div>
     <div class="dlg-actions">
-      <button class="btn ghost" onclick={() => onanswer(false)}>{sc(t.decline)}</button>
-      <button class="btn primary" onclick={() => onanswer(true)}>{sc(t.accept)}</button>
+      <button class="r-pill" onclick={() => onanswer(false)}>{sc(t.decline)}</button>
+      <button class="r-go" onclick={() => onanswer(true)}>{sc(t.accept)}</button>
     </div>
   {/if}
 </Modal>

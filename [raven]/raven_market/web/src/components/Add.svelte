@@ -1,91 +1,71 @@
 <script>
   import Count from "./Count.svelte";
   import Icon from "./Icon.svelte";
+  import { priceSize } from "../lib/format.js";
   import { hold } from "../lib/hold.js";
   import { fewer } from "../lib/rules.js";
   import { t } from "../lib/ui.svelte.js";
 
-  // The amount on a card. Nothing in the cart: all of it is a plus. After that the plus moves over for the number
-  let { value = 0, max = 1, onchange, name = "" } = $props();
+  // The foot of a card: the price and a plus. With one in the cart the price makes room for the amount
+  let { value = 0, max = 1, onchange, name = "", price = "" } = $props();
 </script>
 
-<div class="add" class:in={value > 0}>
-  <button type="button" class="plus" disabled={value >= max} use:hold={(step) => onchange(Math.min(max, value + step))} aria-label={`${t("more")} ${name}`}>
-    <span><Icon name="plus" size={16} /></span>
-  </button>
-  <button type="button" class="minus" disabled={value < 1} tabindex={value ? 0 : -1} use:hold={(step, held) => onchange(fewer(value, step, held, 0))} aria-label={`${t("less")} ${name}`}>
-    <Icon name="minus" size={16} />
+<div class="add r-pill" class:in={value > 0}>
+  <span class="price cut" style="--size:{priceSize(price.length)}">{price}</span>
+  <button type="button" class="r-knob minus" disabled={value < 1} tabindex={value ? 0 : -1} use:hold={(step, held) => onchange(fewer(value, step, held, 0))} aria-label={`${t("less")} ${name}`}>
+    <Icon name="minus" size={15} />
   </button>
   <div class="number"><Count {value} {max} {onchange} label={`${t("amount")} ${name}`} disabled={!value || (max <= 1 && value <= 1)} /></div>
+  <button type="button" class="r-knob plus" disabled={value >= max} use:hold={(step) => onchange(Math.min(max, value + step))} aria-label={`${t("more")} ${name}`}>
+    <Icon name="plus" size={15} />
+  </button>
 </div>
 
 <style>
   .add {
-    --count: calc(14.5 * var(--u));
-    --end: calc(30 * var(--u));
+    --count: calc(15 * var(--u));
     position: relative;
-    height: calc(30 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: var(--control);
+    display: block;
+    height: calc(32 * var(--u));
+    padding: 0;
   }
-  button {
+  .price {
     position: absolute;
     top: 0;
     bottom: 0;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      opacity var(--dur) var(--ease);
+    left: calc(6 * var(--u));
+    right: calc(32 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(var(--size) * var(--u));
+    font-weight: 600;
+    line-height: calc(32 * var(--u));
+    text-align: center;
+    color: var(--money);
+    transition: opacity var(--dur) var(--ease);
+  }
+  button {
+    position: absolute;
+    top: calc(3 * var(--u));
+    pointer-events: auto;
   }
   .plus {
-    right: 0;
-    width: 100%;
-  }
-  .in .plus {
-    width: var(--end);
-  }
-  .plus span {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: var(--end);
-    height: 100%;
-    transform: translateX(calc((var(--end) - var(--wide)) / 2));
-    transition: transform var(--dur) var(--ease);
-  }
-  .in .plus span {
-    transform: translateX(0);
+    right: calc(3 * var(--u));
   }
   .minus {
-    left: 0;
-    display: grid;
-    place-items: center;
-    width: var(--end);
-    padding: 0;
-  }
-  button:hover:not(:disabled) {
-    background-color: var(--control-on);
-  }
-  .in button:disabled {
-    opacity: 0.38;
-    cursor: default;
+    left: calc(3 * var(--u));
   }
   .number {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: var(--end);
-    right: var(--end);
+    left: calc(31 * var(--u));
+    right: calc(31 * var(--u));
     display: grid;
     align-items: center;
+    pointer-events: auto;
     transition: opacity var(--dur) var(--ease);
   }
+  .in .price,
   .add:not(.in) .minus,
   .add:not(.in) .number {
     opacity: 0;
