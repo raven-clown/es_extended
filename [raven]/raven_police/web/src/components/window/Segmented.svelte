@@ -1,5 +1,5 @@
 <script>
-  // items = { name, label, off }. plain has no ground of its own, for the header
+  // items = { name, label, off }
   let { items = [], value, onchange } = $props();
 
   let bar;

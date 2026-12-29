@@ -51,7 +51,7 @@
     flex-shrink: 0;
     padding: 0 calc(12 * var(--u)) 0 calc(6 * var(--u));
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease);
   }
   kbd {
     padding: calc(3 * var(--u)) calc(9 * var(--u));

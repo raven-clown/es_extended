@@ -50,7 +50,8 @@ button:focus {
   outline: none;
 }
 button:focus-visible {
-  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
+  outline: calc(2 * var(--u)) solid rgba(var(--accent-rgb), 0.6);
+  outline-offset: calc(2 * var(--u));
 }
 
 .none {
@@ -255,14 +256,16 @@ button:focus-visible {
   cursor: pointer;
   transition: color 250ms var(--ease);
 }
-.t-tab:disabled {
+.r-tabs .t-tab:disabled {
   opacity: 0.6;
   cursor: default;
+  color: var(--text-2);
 }
 .r-tabs .t-tab {
   height: calc(36 * var(--u));
   padding: 0 calc(16 * var(--u));
   font-size: calc(15 * var(--u));
+  border-radius: 999px;
 }
 .r-tabs .t-tabs-pill {
   height: calc(36 * var(--u));

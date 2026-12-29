@@ -111,12 +111,13 @@
     transition-duration: 250ms;
   }
   .scrim:focus-visible {
-    box-shadow: none;
+    outline: none;
   }
   form {
     position: relative;
     width: calc(480 * var(--u));
     padding: calc(26 * var(--u)) calc(24 * var(--u)) calc(24 * var(--u));
+    background-color: var(--surface-1);
   }
   b {
     display: block;

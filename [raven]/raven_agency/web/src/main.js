@@ -4,6 +4,10 @@ import "./styles/depth.css";
 import "./styles/window.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { follow } from "./lib/lit.js";
+
+follow();
+addEventListener("load", follow);
 
 for (const face of document.fonts ?? []) face.load().catch(() => {});
 

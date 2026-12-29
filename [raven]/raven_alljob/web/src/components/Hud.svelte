@@ -241,7 +241,7 @@
   }
   .small {
     font-size: calc(10.5 * var(--u));
-    color: var(--muted);
+    color: var(--text-2);
   }
   .small b {
     font-family: var(--font-head);
@@ -303,7 +303,7 @@
     font-family: var(--font-head);
     font-size: calc(10.5 * var(--u));
     font-weight: 500;
-    color: var(--muted);
+    color: var(--text-2);
   }
   .work {
     margin-top: calc(-10 * var(--u));

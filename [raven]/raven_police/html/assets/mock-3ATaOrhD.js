@@ -1,4 +1,4 @@
-import{d as K,u as V}from"./index-CRLwC3sl.js";const O=`--@ The board of cases: what was reported, who goes there and how it ended
+import{d as K,u as V}from"./index-T8D2e25Z.js";const O=`--@ The board of cases: what was reported, who goes there and how it ended
 
 Config.Board = {
     --@ Opens the window. Players can change the key in the settings of the game

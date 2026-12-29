@@ -192,8 +192,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     article::before,
-    article::after,
-    .bar i {
+    article::after {
       transition: none;
     }
   }

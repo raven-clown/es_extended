@@ -117,9 +117,9 @@
     right: 0;
     width: calc(380 * var(--u));
     padding: calc(16 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-2);
-    box-shadow: 0 0 0 1px var(--line-strong), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+    border-radius: calc(18 * var(--u));
+    background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring), 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
   h3 {
     margin: 0 0 calc(6 * var(--u));
@@ -138,8 +138,8 @@
     height: calc(52 * var(--u));
     margin-bottom: calc(6 * var(--u));
     padding: 0 calc(7 * var(--u)) 0 calc(14 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(26 * var(--u));
+    background: var(--glass-card);
     font: 600 calc(16 * var(--u)) / 1.6 var(--font-head);
   }
   .row > span {
