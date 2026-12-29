@@ -3,21 +3,24 @@
 export const RANGES = 3;
 
 /** The words the range can show, each keeps its room so the plate never changes its size */
-export function wordsOf(texts, now) {
+export function wordsOf(texts, now, names = []) {
   const words = [];
-  for (let i = 1; i <= Math.max(RANGES, now.ranges ?? 0); i += 1) {
+  const all = Math.max(RANGES, names.length);
+  for (let i = 1; i <= all; i += 1) {
     if (texts[`range_${i}`]) words.push(texts[`range_${i}`]);
   }
   words.push(texts.muted);
-  const word = wordOf(texts, now);
+  const word = wordOf(texts, now, names);
   if (!words.includes(word)) words.push(word);
   return words;
 }
 
-export function wordOf(texts, now) {
+/** The text belongs to the name of a range, its place changes when a script takes one away */
+export function wordOf(texts, now, names = []) {
   if (now.muted) return texts.muted;
   if (now.range === 0) return texts.custom;
-  return texts[`range_${now.range}`] || now.rangeName || "";
+  const at = names.indexOf(now.rangeName) + 1;
+  return (at && texts[`range_${at}`]) || now.rangeName || "";
 }
 
 /** How many of the three bars are lit. More ranges than bars share them */

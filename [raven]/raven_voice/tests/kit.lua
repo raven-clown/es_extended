@@ -24,6 +24,9 @@ local FILES = {
 
 local world
 
+--@ The seconds go with the clock of the test
+os = setmetatable({ time = function() return 1700000000 + world.time // 1000 end }, { __index = os })
+
 local function resume(thread)
     local ok, wait = coroutine.resume(thread)
     if not ok then
@@ -104,7 +107,7 @@ local function common(options, server)
     world = {
         time = 1000, timers = {}, events = {}, net = {}, exported = {}, sent = {}, lines = {}, convars = {}, commands = {}, keys = {}, told = {},
         page = {}, kvp = options.kvp or {}, bags = options.bags or {}, watchers = {}, folders = options.folders or {}, running = options.running or {},
-        mumble = {}, players = {}, invoking = nil,
+        mumble = {}, players = {}, licenses = {}, invoking = nil,
     }
     for name, value in pairs(options.convars or {}) do
         world.convars[name] = value
@@ -191,6 +194,7 @@ function kit.server(options)
     end
     DoesPlayerExist = function(id) return world.players[tonumber(id)] ~= nil end
     GetPlayerName = function(id) return world.players[tonumber(id)] end
+    GetPlayerIdentifierByType = function(id, kind) return world.licenses[id] or world.players[tonumber(id)] and kind .. ":" .. id or nil end
     MumbleSetPlayerMuted = function(id, on) world.mumble[id] = on end
     msgpack = { pack_args = function(...)
         world.packed = (world.packed or 0) + 1

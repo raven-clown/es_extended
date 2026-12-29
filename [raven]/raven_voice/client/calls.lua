@@ -64,7 +64,12 @@ end
 
 Voice.export("setCallChannel", ask)
 Voice.export("SetCallChannel", ask)
-Voice.export("addPlayerToCall", ask)
+--@ Nothing is no mistake here
+Voice.export("addPlayerToCall", function(value)
+    if tonumber(value) then
+        ask(value)
+    end
+end)
 Voice.export("removePlayerFromCall", function()
     ask(0)
 end)

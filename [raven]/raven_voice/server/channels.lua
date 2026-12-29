@@ -25,7 +25,9 @@ end
 ---   told      event of raven_voice
 ---   will, done  its hooks
 ---   may       fn(id, channel) the checks other scripts added
----   names     fn(ids) names that go along, or nil
+---   names     fn(ids) names that go along, or nil. It never waits, the messages would change places
+---   prepare   fn(id) before somebody comes in, it can wait
+---   moved     fn(id) after somebody is on another channel
 ---@return table
 function VoiceChannels.new(kind)
     local self = {}
@@ -68,6 +70,9 @@ function VoiceChannels.new(kind)
             Player(id).state:set(kind.state, channel, true)
         end
         Voice.debug(4, "%s %s: %s to %s", kind.feature, id, before, channel)
+        if kind.moved then
+            kind.moved(id)
+        end
         flushSoon()
         RavenHooks.run(kind.done, id, channel, before)
         TriggerEvent(kind.told, id, channel, before)
@@ -94,17 +99,30 @@ function VoiceChannels.new(kind)
         if not VoicePlayers.seat(id) then
             return false
         end
-        local mine = {}
-        newest[id] = mine
-        local before = rooms.at(id)
-        if channel == before then
-            return true
+        --@ With Config.ServerDecides a game never gets in the way of a move the server is still checking
+        local bound = not by and Voice.settings.decides[kind.feature]
+        local mine, before = {}, rooms.at(id)
+        if not bound then
+            newest[id] = mine
         end
         if channel == 0 then
             move(id, 0)
             return true
         end
-        if not by and Voice.settings.decides[kind.feature] then
+        if channel == before then
+            if not kind.may or kind.may(id, channel) then
+                return true
+            end
+            --@ They lost the right to the channel they are on
+            if rooms.at(id) == channel and (bound or newest[id] == mine) then
+                move(id, 0)
+                if kind.refused then
+                    TriggerClientEvent(kind.refused, id)
+                end
+            end
+            return false
+        end
+        if bound then
             TriggerClientEvent("raven_voice:refused", id, kind.number, channel)
             if not warned[id] then
                 warned[id] = true
@@ -113,8 +131,11 @@ function VoiceChannels.new(kind)
             return false
         end
         local may = RavenHooks.allow(kind.will, id, channel, before) and (not kind.may or kind.may(id, channel))
+        if may and kind.prepare then
+            kind.prepare(id)
+        end
         --@ A check can wait. Somebody who asked for another channel meanwhile, or left, is not moved any more
-        if newest[id] ~= mine or not VoicePlayers.here(id) then
+        if newest[id] ~= mine or not VoicePlayers.here(id) or not on() then
             return false
         end
         if not may then
@@ -157,6 +178,11 @@ function VoiceChannels.new(kind)
     --@ After a restart, everybody was allowed in before it
     function self.restore(id, channel)
         if on() and channel ~= 0 and VoicePlayers.seat(id) then
+            if kind.prepare then
+                CreateThread(function()
+                    kind.prepare(id)
+                end)
+            end
             move(id, channel)
         end
     end

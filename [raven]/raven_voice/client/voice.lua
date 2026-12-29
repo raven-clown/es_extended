@@ -10,7 +10,8 @@ Voice.onRadio, Voice.inCall = {}, {}
 --@ radioEnabled of setVoiceProperty
 Voice.radioOn = true
 
-local off = {}
+--@ Turned off by this player, and muted by the staff
+local off, silenced = {}, {}
 local volumes = {}
 local effects = { radio = nil, call = nil }
 local loud = { radio = 0.6, call = 0.6 }
@@ -22,10 +23,7 @@ function Voice.radioWorks()
 end
 
 local function applyEffect(id, name)
-    if not Voice.settings.features.effects then
-        return MumbleSetSubmixForServerId(id, -1)
-    end
-    local effect = name and effects[name]
+    local effect = name and Voice.settings.features.effects and effects[name]
     if not effect then
         local own = Player(id).state.submix
         effect = own and effects[own]
@@ -51,7 +49,7 @@ function Voice.refresh(id)
     if id == me then
         return
     end
-    who.off, who.talking, who.radio, who.call = off[id], Voice.onRadio[id], Voice.radioWorks(), Voice.inCall[id]
+    who.off, who.talking, who.radio, who.call = off[id] or silenced[id], Voice.onRadio[id], Voice.radioWorks(), Voice.inCall[id]
     hear.set(id, VoiceHear.decide(who, loud))
 end
 
@@ -120,9 +118,15 @@ for name, kind in pairs(EXPORTS) do
     end)
 end
 
---@ Kept on the computer of the player, unlike setRadioVolume and the others. kind is "radio", "call" or "clicks"
+local KEPT <const> = { radio = { "radio" }, call = { "call" }, clickOn = { "click_on" }, clickOff = { "click_off" }, clicks = { "click_on", "click_off" } }
+
+--@ Kept on the computer of the player, unlike setRadioVolume and the others. kind is "radio", "call", "clickOn", "clickOff" or
+--@ "clicks" for both
 exports("keepVolume", function(kind, volume)
-    Voice.keepVolume(kind == "clicks" and { "click_on", "click_off" } or { kind }, volume)
+    if not KEPT[kind] then
+        error(("there is no volume %s"):format(tostring(kind)))
+    end
+    Voice.keepVolume(KEPT[kind], volume)
 end)
 
 --@ The radio and phone sound
@@ -167,11 +171,37 @@ AddStateBagChangeHandler("submix", "", function(bag, _, value)
     if not id or id == me or hear.effect(id) then
         return
     end
-    MumbleSetSubmixForServerId(id, value and Voice.settings.features.effects and effects[value] or -1)
+    MumbleSetSubmixForServerId(id, value and effects[value] or -1)
 end)
+
+--@ Muted by the staff. The voice server does it too, unless it is one on another machine
+AddStateBagChangeHandler("muted", "", function(bag, _, value)
+    local id = tonumber(bag:match("^player:(%d+)$"))
+    if id and id ~= me then
+        silenced[id] = value and true or nil
+        Voice.refresh(id)
+    end
+end)
+
+--@ Who was muted before this start
+CreateThread(function()
+    for _, player in ipairs(GetActivePlayers()) do
+        local id = GetPlayerServerId(player)
+        if id ~= me and Player(id).state.muted then
+            silenced[id] = true
+            Voice.refresh(id)
+        end
+    end
+end)
+
+--@ The next start knows nothing of what was told to the voices of the others
+Voice.onStop(hear.clear)
 
 RegisterNetEvent("onPlayerDropped", function(id)
     id = tonumber(id)
+    if id then
+        silenced[id] = nil
+    end
     if id and not off[id] and Voice.onRadio[id] == nil and not Voice.inCall[id] then
         hear.forget(id)
         MumbleSetSubmixForServerId(id, -1)

@@ -2,23 +2,63 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { barsOf, partsOf, placeOf, wordOf, wordsOf } from "../src/lib/plate.js";
-import { shape } from "../src/lib/click.js";
+import { click, shape } from "../src/lib/click.js";
 
 const texts = { range_1: "Whisper", range_2: "Normal", range_3: "Shout", custom: "Set", muted: "Muted" };
 const plate = { side: "right", edge: "bottom", x: 30, y: 30, scale: 1, range: true, radio: true, call: true, withHud: { x: 30, y: 74 } };
-const now = { shown: true, hud: false, range: 2, ranges: 3, radio: 0, call: 0 };
+const names = ["low", "mid", "high"];
+const now = { shown: true, hud: false, range: 2, rangeName: "mid", ranges: 3, radio: 0, call: 0 };
 
 test("the word follows the range, a script and the microphone", () => {
-  assert.equal(wordOf(texts, now), "Normal");
-  assert.equal(wordOf(texts, { ...now, range: 0 }), "Set");
-  assert.equal(wordOf(texts, { ...now, range: 4, rangeName: "Megaphone" }), "Megaphone");
-  assert.equal(wordOf(texts, { ...now, muted: true }), "Muted");
-  assert.equal(wordOf(texts, { ...now, range: 9 }), "");
+  assert.equal(wordOf(texts, now, names), "Normal");
+  assert.equal(wordOf(texts, { ...now, range: 0 }, names), "Set");
+  assert.equal(wordOf(texts, { ...now, range: 4, rangeName: "Megaphone" }, names), "Megaphone");
+  assert.equal(wordOf(texts, { ...now, muted: true }, names), "Muted");
+  assert.equal(wordOf(texts, { ...now, range: 9, rangeName: undefined }, names), "");
+});
+
+test("the text stays with its range when a script takes the one before away", () => {
+  const less = { ...now, range: 1, ranges: 2, rangeName: "mid" };
+  assert.equal(wordOf(texts, less, names), "Normal");
+  assert.deepEqual(wordsOf(texts, less, names), ["Whisper", "Normal", "Shout", "Muted"]);
 });
 
 test("every word keeps its room, once", () => {
-  assert.deepEqual(wordsOf(texts, now), ["Whisper", "Normal", "Shout", "Muted"]);
-  assert.deepEqual(wordsOf(texts, { ...now, range: 4, ranges: 4, rangeName: "Megaphone" }), ["Whisper", "Normal", "Shout", "Muted", "Megaphone"]);
+  assert.deepEqual(wordsOf(texts, now, names), ["Whisper", "Normal", "Shout", "Muted"]);
+  assert.deepEqual(wordsOf(texts, { ...now, range: 4, ranges: 4, rangeName: "Megaphone" }, names), ["Whisper", "Normal", "Shout", "Muted", "Megaphone"]);
+});
+
+test("both parts of the click start, and stop after they started", () => {
+  const started = [];
+  const node = (kind) => {
+    let on = false;
+    const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+    return {
+      gain: param, frequency: param, Q: {}, buffer: null,
+      connect: (next) => next,
+      start() {
+        on = true;
+        started.push(kind);
+      },
+      stop() {
+        if (!on) throw new Error("InvalidStateError");
+      },
+    };
+  };
+  globalThis.AudioContext = class {
+    currentTime = 0;
+    sampleRate = 100;
+    state = "running";
+    destination = {};
+    createBuffer = () => ({ getChannelData: () => new Float32Array(60) });
+    createBufferSource = () => node("noise");
+    createOscillator = () => node("tone");
+    createBiquadFilter = () => node("filter");
+    createGain = () => node("gain");
+  };
+  click({ hz: 1250, ms: 55, noise: 0.55 }, 0.1);
+  assert.deepEqual(started, ["noise", "tone"]);
+  delete globalThis.AudioContext;
 });
 
 test("three bars whatever the number of ranges", () => {

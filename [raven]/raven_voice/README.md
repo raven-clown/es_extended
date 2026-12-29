@@ -32,6 +32,9 @@ Scripts that depend on `pma-voice` in their manifest still start, the name is pr
 
 - The key for the range is `Z`, because `F11` opens the names of raven_playersname. A player who changed the key before has to do it once more, `setr voice_defaultCycle "F11"` brings the old one back.
 - The plate looks different, and `voice_uiRefreshRate` does nothing.
+- `pma-voice:addPlayerToRadio` carries the name of the player only with `Config.Features.names`, or `setr voice_syncPlayerNames 1`.
+- Putting a player on the channel they are on already asks its check again and sends nothing to them.
+- `mumble-voip`, `tokovoip` and `toko-voip` are not provided. A script that calls one of them needs the name in `Config.OldNames` and as a `provide` line in `fxmanifest.lua`.
 - A script that writes the state `assignedChannel` or `radioChannel` of a player changes nothing, the server keeps its own list.
 
 ## Keys
@@ -98,6 +101,8 @@ These win over the config files when they are set.
 
 Set `Config.External.address` and `port` on the game server. On the other machine run a server with nothing but raven_core, raven_lib and raven_voice, and set `Config.External.refuseJoins = true` there.
 
+`/muteply` can not reach that server. The game of the muted player stops sending and the games of the others turn the voice off, which holds for everybody who plays with an unchanged game. The voice server of this server refuses the voice itself.
+
 ## Load
 
 - A channel sends its list to a player once. After that only who came and who left goes out, and everybody who moves within 50 ms is one message. 2,000 players who take 100 channels at once are 2,000 messages, one for each
@@ -126,7 +131,7 @@ Every export answers under `raven_voice` and `pma-voice`, those of `Config.OldNa
 | `setMuted(muted, quiet)`, `isMuted()` | client | The own microphone, `quiet` leaves the message out. Only under `raven_voice` |
 | `getRange()`, `setRange(index)` | client | `{ index, distance, mode }`, and the number of a range in `Config.Ranges`. Only under `raven_voice` |
 | `setRadioVolume(volume)`, `getRadioVolume()`, the same with `CallVolume`, `MicClickOnVolume` and `MicClickOffVolume` | client | 0 to 100, for now |
-| `keepVolume(name, volume)` | client | Like `/vol`, it stays on the computer. `radio`, `call`, `clickOn` or `clickOff`. Only under `raven_voice` |
+| `keepVolume(name, volume)` | client | Like `/vol`, it stays on the computer. `radio`, `call`, `clickOn`, `clickOff`, or `clicks` for both. Only under `raven_voice` |
 | `toggleMutePlayer(playerId)`, `isPlayerMuted(playerId)`, `getMutedPlayers()` | client | Players this one does not want to hear |
 | `setVoiceProperty(name, value)` | client | `radioEnabled` and `micClicks` |
 | `addRadioDisableBit(bit)`, `removeRadioDisableBit(bit)` | client | No talking on the radio while any bit is set |
@@ -138,7 +143,7 @@ Every export answers under `raven_voice` and `pma-voice`, those of `Config.OldNa
 
 Events and states of pma-voice are the same as before: `pma-voice:radioActive`, `pma-voice:setTalkingMode`, `pma-voice:setTalkingOnRadio`, `pma-voice:syncRadioData`, `pma-voice:addPlayerToRadio`, `pma-voice:removePlayerFromRadio`, `pma-voice:radioChangeRejected`, those for calls, and the states `proximity`, `radioChannel`, `callChannel`, `radioActive`, `voiceIntent`, `submix`, `disableRadio`, `disableProximity` and `assignedChannel`. The new ones stand in `config/config.events.lua`.
 
-A restart of raven_voice leaves everybody on their channel, and who is muted stays muted.
+A restart of raven_voice leaves everybody on their channel. Who is muted by the staff stays so over a restart, and also when they leave and come back before the time is over.
 
 ## Hooks
 

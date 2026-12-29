@@ -92,6 +92,17 @@ local function near(list, active)
     end
 end
 
+--@ The own channel this player listens to, nil before that
+local listening = nil
+
+local function listenOwn(channel)
+    if listening and listening ~= channel then
+        MumbleRemoveVoiceChannelListen(listening)
+    end
+    listening = channel
+    MumbleAddVoiceChannelListen(channel)
+end
+
 local function look()
     local mine = own()
     if not mine then
@@ -102,7 +113,7 @@ local function look()
         round = 0
         MumbleClearVoiceTargetChannels(TARGET)
         channels.lost()
-        MumbleAddVoiceChannelListen(mine)
+        listenOwn(mine)
     end
     local active = GetActivePlayers()
     if not LocalPlayer.state.disableProximity then
@@ -156,10 +167,15 @@ end
 local turn = 0
 
 --@ Sits this player in their channel. Runs again after every connection to a voice server
-local function sit()
+---@param new boolean|nil true: this voice server knows nothing of what was told before
+local function sit(new)
     turn = turn + 1
     local mine = turn
     connected = false
+    if new then
+        ears.lost()
+        listening = nil
+    end
     local waited = 0
     while not fixed and not own() do
         --@ The server gives the number out while the player joins
@@ -176,7 +192,8 @@ local function sit()
     MumbleClearVoiceTarget(TARGET)
     channels.lost()
     players.lost()
-    ears.lost()
+    --@ Who is still watched is wanted again with the next look
+    ears.settle()
     VoiceTargets.setMuted(muted)
     while true do
         local channel = fixed or own()
@@ -194,7 +211,7 @@ local function sit()
     if fixed then
         MumbleAddVoiceTargetChannel(TARGET, fixed)
     else
-        MumbleAddVoiceChannelListen(own())
+        listenOwn(own())
         look()
     end
     VoiceTargets.radio(VoiceTalk.active())
@@ -202,7 +219,7 @@ end
 
 AddEventHandler("mumbleConnected", function(address, again)
     Voice.debug(1, "connected to the voice server%s%s", again and " again" or "", GetConvarInt("voice_hideEndpoints", 1) == 0 and (" " .. tostring(address)) or "")
-    sit()
+    sit(true)
 end)
 
 AddEventHandler("mumbleDisconnected", function()
@@ -214,6 +231,14 @@ AddStateBagChangeHandler("assignedChannel", ("player:%s"):format(me), function(_
     if value and connected and not fixed then
         --@ The state has the new number after this handler
         SetTimeout(0, sit)
+    end
+end)
+
+--@ The numbers are given out again after a restart, an old one can belong to somebody else then
+Voice.onStop(function()
+    ears.settle()
+    if listening then
+        MumbleRemoveVoiceChannelListen(listening)
     end
 end)
 

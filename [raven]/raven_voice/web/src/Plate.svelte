@@ -11,8 +11,8 @@
   const PHONE = "M6.6 4.5h2.6l1.4 3.6-1.8 1.3a11 11 0 0 0 5.8 5.8l1.3-1.8 3.6 1.4v2.6a2 2 0 0 1-2.2 2A15.3 15.3 0 0 1 4.6 6.7a2 2 0 0 1 2-2.2z";
 
   const parts = $derived(partsOf(plate, now));
-  const word = $derived(wordOf(texts, now));
-  const words = $derived(wordsOf(texts, now));
+  const word = $derived(wordOf(texts, now, plate.names));
+  const words = $derived(wordsOf(texts, now, plate.names));
   const bars = $derived(barsOf(now));
   // The number stays while the part fades away
   let channel = $state(0);
@@ -62,7 +62,7 @@
 
 <style>
   .plates {
-    --u: calc(var(--p) * var(--plate-scale, 1) * 0.76);
+    --u: calc(var(--p) * var(--plate-scale, 1) * 0.94);
     position: absolute;
     display: flex;
     gap: calc(12 * var(--u));

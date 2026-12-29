@@ -1,5 +1,5 @@
 --@ Not sent to players, and gone with the process
-local SEATS <const> = "raven_voice_seats"
+local SEATS <const>, AWAY <const> = "raven_voice_seats", "raven_voice_away"
 local MINE <const> = "raven_voice_audio"
 local OTHER <const> = "pma-voice"
 
@@ -8,6 +8,7 @@ RegisterNetEvent("raven_voice:ready", function()
     if VoicePlayers.seat(id) then
         VoiceRadio.ready(id)
         VoiceCalls.ready(id)
+        VoiceMute.ready(id)
     end
 end)
 
@@ -24,8 +25,13 @@ local function audio()
 end
 
 local function restore()
-    local text = GetConvar(SEATS, "")
+    local text, away = GetConvar(SEATS, ""), GetConvar(AWAY, "")
     SetConvar(SEATS, "")
+    SetConvar(AWAY, "")
+    if away ~= "" then
+        local ok, list = pcall(json.decode, away)
+        VoiceMute.setAway(ok and list)
+    end
     if text == "" then
         return
     end
@@ -43,6 +49,8 @@ end
 Voice.onStop(function()
     local rows = VoiceSeats.pack(VoiceRadio.everyone(), VoiceCalls.everyone(), VoiceMute.everyone())
     SetConvar(SEATS, #rows > 0 and json.encode(rows) or "")
+    local away = VoiceMute.away()
+    SetConvar(AWAY, next(away) and json.encode(away) or "")
 end)
 
 --@ Whether the folder of the other voice resource is on this server. GetResourceState would answer for this one, which provides the name

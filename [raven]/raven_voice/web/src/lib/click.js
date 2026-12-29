@@ -14,7 +14,7 @@ export function shape(given = {}) {
 let context;
 let rush;
 
-function noiseOf(seconds) {
+function noiseOf() {
   if (!rush) {
     rush = context.createBuffer(1, Math.ceil(context.sampleRate * 0.6), context.sampleRate);
     const data = rush.getChannelData(0);
@@ -22,7 +22,6 @@ function noiseOf(seconds) {
   }
   const source = context.createBufferSource();
   source.buffer = rush;
-  source.stop(context.currentTime + seconds + 0.05);
   return source;
 }
 
@@ -48,9 +47,11 @@ export function click(given, volume) {
       band.type = "bandpass";
       band.frequency.value = hz * 1.6;
       band.Q.value = 0.9;
-      const source = noiseOf(seconds);
+      const source = noiseOf();
       source.connect(band).connect(fade(at, loud * noise, seconds));
       source.start(at);
+      // Only after start, the browser throws otherwise
+      source.stop(at + seconds + 0.05);
     }
     if (noise < 1) {
       const tone = context.createOscillator();

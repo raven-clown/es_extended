@@ -33,6 +33,8 @@ local function release()
     pressed = false
     VoiceTargets.radio(false)
     TriggerServerEvent("pma-voice:setTalkingOnRadio", false)
+    --@ The server does not send it back to who talks, scripts wait for it
+    TriggerEvent("pma-voice:setTalkingOnRadio", me, false)
     TriggerEvent("pma-voice:radioActive", false)
     LocalPlayer.state:set("radioActive", false, true)
     VoicePage.click(false)
@@ -91,9 +93,14 @@ RegisterCommand("+radiotalk", function()
     pressed = true
     VoiceTargets.radio(true)
     TriggerServerEvent("pma-voice:setTalkingOnRadio", true)
+    TriggerEvent("pma-voice:setTalkingOnRadio", me, true)
     VoicePage.click(true)
     show()
     CreateThread(function()
+        --@ Let go again in the same moment
+        if not pressed then
+            return
+        end
         TriggerEvent("pma-voice:radioActive", true)
         LocalPlayer.state:set("radioActive", true, true)
         hold(animates())
@@ -173,7 +180,7 @@ RegisterNetEvent("pma-voice:setTalkingOnRadio", function(id, on)
     end
     Voice.onRadio[id] = on
     Voice.refresh(id)
-    if Voice.radioWorks() and not Voice.isOff(id) then
+    if id ~= me and Voice.radioWorks() and not Voice.isOff(id) then
         VoicePage.click(on)
     end
 end)
@@ -191,7 +198,12 @@ end
 
 Voice.export("setRadioChannel", ask)
 Voice.export("SetRadioChannel", ask)
-Voice.export("addPlayerToRadio", ask)
+--@ Nothing is no mistake here
+Voice.export("addPlayerToRadio", function(value)
+    if tonumber(value) then
+        ask(value)
+    end
+end)
 Voice.export("removePlayerFromRadio", function()
     ask(0)
 end)
@@ -217,11 +229,12 @@ local function radioChanged()
 end
 
 local function setProperty(name, value)
+    local on = value and value ~= "false" and true or false
     if name == "radioEnabled" then
-        Voice.radioOn = value == true or value == "true"
+        Voice.radioOn = on
         radioChanged()
     elseif name == "micClicks" then
-        VoicePage.setClicks(value == true or value == "true")
+        VoicePage.setClicks(on)
     end
 end
 

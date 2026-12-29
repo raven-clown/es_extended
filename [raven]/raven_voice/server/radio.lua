@@ -29,6 +29,10 @@ local function nameOf(id)
     return tostring(RavenHooks.ask("RadioName", GetPlayerName(id) or "", id))
 end
 
+--@ { [playerId] = name } as it was when they came to their channel
+local names = {}
+local pace = VoiceWish.pace(Voice.settings.limits.talk, SetTimeout, GetGameTimer)
+
 VoiceRadio = VoiceChannels.new({
     number = 1,
     feature = "radio",
@@ -42,19 +46,25 @@ VoiceRadio = VoiceChannels.new({
         if not Voice.settings.features.names then
             return nil
         end
-        local names = {}
+        local list = {}
         for i = 1, #ids do
-            names[i] = nameOf(ids[i])
+            list[i] = names[ids[i]] or GetPlayerName(ids[i]) or ""
         end
-        return names
+        return list
     end,
+    prepare = function(id)
+        if Voice.settings.features.names then
+            local name = nameOf(id)
+            names[id] = VoicePlayers.here(id) and name or nil
+        end
+    end,
+    --@ What they still wanted to say belongs to the channel before
+    moved = pace.forget,
 })
 
 RegisterNetEvent("pma-voice:setPlayerRadio", function(channel)
     VoiceRadio.ask(source, channel)
 end)
-
-local pace = VoiceWish.pace(Voice.settings.limits.talk, SetTimeout, GetGameTimer)
 
 local function talk(id, on)
     if on and (not Voice.settings.features.radio or VoiceMute.has(id)) then
@@ -72,7 +82,10 @@ RegisterNetEvent("pma-voice:setTalkingOnRadio", function(on)
     end
 end)
 
-VoicePlayers.onLeave(pace.leave)
+VoicePlayers.onLeave(function(id)
+    pace.leave(id)
+    names[id] = nil
+end)
 
 Voice.export("setPlayerRadio", VoiceRadio.set)
 

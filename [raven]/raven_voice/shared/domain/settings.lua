@@ -146,7 +146,7 @@ function VoiceSettings.read(config, convar, wrong)
         limits = {
             channel = pair("Limits.channel", limits.channel, { 6, 3000 }),
             talk = pair("Limits.talk", limits.talk, { 12, 3000 }),
-            highest = pick("Limits.highest", limits.highest, "number", 2147483647, between(1, 2 ^ 53)),
+            highest = pick("Limits.highest", limits.highest, "number", 9007199254740991, between(1, 2 ^ 53)),
         },
         external = {
             address = pick("External.address", external.address, "string", ""),

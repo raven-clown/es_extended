@@ -70,6 +70,17 @@ function VoiceHear.new(apply)
         end
     end
 
+    --@ Everybody sounds as usual again
+    function self.clear()
+        for id in pairs(volumes) do
+            apply.volume(id, VoiceHear.USUAL)
+        end
+        for id in pairs(effects) do
+            apply.effect(id, nil)
+        end
+        volumes, effects, turn = {}, {}, {}
+    end
+
     function self.forget(id)
         local had = effects[id] ~= nil
         volumes[id], effects[id], turn[id] = nil, nil, nil

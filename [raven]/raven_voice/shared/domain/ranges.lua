@@ -78,8 +78,10 @@ function VoiceRanges.new(list, start)
         custom, locked = nil, false
     end
 
+    --@ false also ends the lock of override
     function self.lock(on)
         lockedByScript = on == true
+        locked = locked and lockedByScript
     end
 
     function self.locked()

@@ -3,6 +3,12 @@ VoicePage = {}
 local KVP_CLICKS <const> = "raven_voice_clicks"
 local look <const> = Config.Plate
 
+--@ The ranges of the config in their order, before a script adds one or takes one away. range_1 of the texts is the first
+local names = {}
+for i = 1, #Voice.ranges do
+    names[i] = Voice.ranges[i][2]
+end
+
 local loaded = false
 --@ What the page knows, so only a change goes to it
 local shown = {}
@@ -62,7 +68,7 @@ RegisterNUICallback("ready", function(_, cb)
     cb({
         plate = {
             side = look.side, edge = look.edge, x = look.x, y = look.y, scale = look.scale,
-            range = look.range, radio = look.radio, call = look.call, withHud = look.withHud,
+            range = look.range, radio = look.radio, call = look.call, withHud = look.withHud, names = names,
         },
         clicks = Config.Clicks,
         texts = Config.Locale,

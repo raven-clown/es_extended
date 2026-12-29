@@ -75,8 +75,8 @@ Config.ServerDecides = {
 Config.Limits = {
     channel = { 6, 3000 },
     talk = { 12, 3000 },
-    --@ The highest number of a channel
-    highest = 2147483647,
+    --@ The highest number of a channel, so high that a phone can use a telephone number for a call
+    highest = 9007199254740991,
 }
 
 --@ Players who come to a channel or leave it within this time go out together, in ms
@@ -92,5 +92,5 @@ Config.External = {
 }
 
 --@ Names other scripts know the voice resource by. Its exports answer under all of them. "pma-voice" and "tokovoip_script" are
---@ also in the manifest as provided, for scripts that depend on them; "mumble-voip" and "toko-voip" can be added in both places
+--@ also in the manifest as provided, for scripts that depend on them; "mumble-voip", "tokovoip" and "toko-voip" can be added in both places
 Config.OldNames = { "pma-voice", "tokovoip_script" }

@@ -11,7 +11,7 @@ All notable changes to raven_voice. Versions follow [semantic versioning](https:
 - Volumes for the radio, calls and the clicks, each on its own, kept on the computer of the player
 - Clicks made by the page, with their pitch and length in the config
 - A small plate with the range, the channel, the call and the microphone, which stays away while raven_hud shows the range
-- `/muteply` keeps its time over a restart, and players stay on their channels
+- `/muteply` keeps its time over a restart and when the player leaves and comes back, and players stay on their channels
 - Hooks before and after every change, limits for what a game may ask, and a switch for every part
 
 ### Changed

@@ -24,7 +24,7 @@ local function set(on, quiet)
     if on then
         VoiceTalk.release()
     end
-    VoiceTargets.setMuted(on)
+    VoiceTargets.setMuted(VoiceOwn.muted())
     show()
     if not quiet then
         Voice.say(on and "mute_on" or "mute_off", "info")
@@ -53,8 +53,10 @@ exports("isMuted", function()
     return muted
 end)
 
+--@ The voice server of this server lets nobody hear them either, one on another machine knows nothing of it
 RegisterNetEvent("raven_voice:staffMute", function(on, seconds)
     byStaff = on and true or false
+    VoiceTargets.setMuted(VoiceOwn.muted())
     if on then
         VoiceTalk.release()
         Voice.say("staff_muted", "error", seconds)
