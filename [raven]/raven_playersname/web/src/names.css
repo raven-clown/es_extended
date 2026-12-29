@@ -128,14 +128,6 @@ body {
   background: var(--track);
   border-radius: calc(3 * var(--u));
 }
-/* Light on the upper half of the bar */
-.bar::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 60%);
-}
 .bar.armor {
   height: calc(3 * var(--u));
 }
@@ -250,7 +242,7 @@ body {
   min-width: calc(20 * var(--u));
   padding: 0 calc(5 * var(--u));
   border-radius: calc(9 * var(--u));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 60%), var(--accent);
+  background: var(--accent);
   color: var(--dark);
 }
 [data-style="chip"] .part.id + .between {

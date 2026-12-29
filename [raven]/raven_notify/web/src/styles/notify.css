@@ -219,12 +219,6 @@ body {
 }
 /* Pushed out to the left, so the end of the bar stays round */
 .card .line,
-.card .fill,
-.card .drain,
-.card .bar-run {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 58%), var(--kind);
-}
-.card .line,
 .card .time .drain { animation-name: line-away; }
 .card .fill { animation-name: line-in; }
 @keyframes line-away {
