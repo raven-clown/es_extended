@@ -285,6 +285,10 @@ ensure raven_garage
 ## Vehicle locks on U for owners, renters and given keys. Needs raven_garage.
 ensure raven_keys
 
+## Cars that take a crash in the engine, lose power and break down, and a top speed for each model. Optional. Needs raven_lib. Take out any
+## other script that changes the engine health, the power or the top speed of cars.
+ensure raven_breakdown
+
 ## Items, weapons and vehicles that run out. Optional. Its table is made when it starts.
 ensure raven_expire
 
