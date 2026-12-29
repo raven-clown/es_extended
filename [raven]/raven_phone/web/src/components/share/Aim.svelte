@@ -7,7 +7,7 @@
 </script>
 
 {#if aim.on}
-  <div class="aim" class:ok={aim.ok} style:zoom={size} transition:rise={{}}>
+  <div class="aim on-game" class:ok={aim.ok} style:zoom={size} transition:rise={{}}>
     <i></i>
     <p>{#key aim.ok}<span transition:fade={{}}>{t(aim.ok ? "shop_aim" : "shop_aim_far")}</span>{/key}</p>
     <span class="key" class:off={!aim.ok}><kbd>{t("shop_key_pin")}</kbd>{t("shop_aim_pin")}</span>
@@ -26,12 +26,10 @@
     height: 58px;
     margin-left: -310px;
     width: 620px;
-    padding: 0 20px;
-    border-radius: 14px;
+    padding: 0 26px;
+    border-radius: 999px;
     color: #f3f4f7;
     font: 400 16px/1.5 var(--body);
-    background: linear-gradient(180deg, rgba(30, 36, 50, 0.84), rgba(14, 17, 25, 0.84));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 34px -18px rgba(0, 0, 0, 0.8);
   }
   i {
     flex: none;
@@ -67,11 +65,11 @@
     opacity: 0.4;
   }
   kbd {
-    padding: 3px 10px;
-    border-radius: 7px;
+    padding: 3px 12px;
+    border-radius: 999px;
     font: 600 14px/1.6 var(--head);
     color: #fff;
-    background: rgba(255, 255, 255, 0.13);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 rgba(0, 0, 0, 0.35);
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
   }
 </style>

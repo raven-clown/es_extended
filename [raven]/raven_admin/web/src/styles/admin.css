@@ -38,9 +38,15 @@ button {
   outline: none;
 }
 
-button:focus-visible:not(.on):not([aria-selected="true"]) {
-  outline: none;
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+button:focus-visible {
+  outline: calc(2 * var(--u)) solid rgba(var(--accent-rgb), 0.6);
+  outline-offset: calc(2 * var(--u));
+}
+
+.scroll button:focus-visible,
+.skel-area > .t-skel-content button:focus-visible,
+.give-catalog > .shelves > .t-page button:focus-visible {
+  outline-offset: calc(-2 * var(--u));
 }
 
 button:disabled {
@@ -90,10 +96,6 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: calc(10 * var(--u));
-  background: var(--frame);
-  border-radius: var(--r-frame);
-  box-shadow: var(--shadow-frame);
-  backdrop-filter: blur(14px) saturate(1.15);
 }
 
 .raven-header {
@@ -102,16 +104,8 @@ button:disabled {
   align-items: center;
   gap: calc(12 * var(--u));
   height: calc(48 * var(--u));
-  padding: 0 calc(8 * var(--u)) 0 calc(16 * var(--u));
-  border-radius: var(--r-panel);
-  background: var(--glass-panel);
-  box-shadow: var(--shadow-panel);
+  padding: 0 calc(4 * var(--u)) 0 calc(8 * var(--u));
   font-family: var(--head);
-}
-
-.raven-header > .icon {
-  display: grid;
-  color: var(--accent);
 }
 
 .raven-header > .label {
@@ -119,6 +113,7 @@ button:disabled {
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
+  text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
 }
 
 .raven-header > .stats {
@@ -160,8 +155,8 @@ button:disabled {
   height: calc(26 * var(--u));
   padding: 0 calc(11 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--surface-2);
-  box-shadow: var(--ring), var(--highlight);
+  background: var(--knob);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-family: var(--head);
   font-size: calc(10.5 * var(--u));
   font-weight: 600;
@@ -183,13 +178,12 @@ button:disabled {
 
 .duty:hover {
   color: var(--text);
-  background: var(--surface-3);
 }
 
 .duty.on {
   color: var(--text);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .duty.on > i {
@@ -247,23 +241,24 @@ button:disabled {
 }
 
 .esc {
-  height: calc(28 * var(--u));
-  padding: 0 calc(10 * var(--u));
-  border-radius: var(--r-control);
-  background: var(--surface-2);
-  box-shadow: var(--ring);
+  height: calc(30 * var(--u));
+  padding: 0 calc(10 * var(--u)) 0 calc(5 * var(--u));
   font-family: var(--head);
   font-size: calc(9.5 * var(--u));
   font-weight: 700;
   color: var(--muted);
-  transition:
-    color var(--dur) var(--ease),
-    background var(--dur) var(--ease);
+  display: inline-flex;
+  gap: calc(7 * var(--u));
+  align-items: center;
 }
 
+.esc b {
+  padding: calc(2 * var(--u)) calc(8 * var(--u));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
 .esc:hover {
   color: var(--text);
-  background: var(--surface-3);
 }
 
 /* view stage: 08-page-side-by-side with keep-alive pages */
@@ -370,8 +365,8 @@ button:disabled {
   height: calc(32 * var(--u));
   padding: 0 calc(13 * var(--u));
   border-radius: var(--r-control);
-  background: var(--surface-2);
-  box-shadow: var(--ring), var(--highlight);
+  background: var(--knob);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-family: var(--head);
   font-size: calc(11 * var(--u));
   font-weight: 600;
@@ -385,12 +380,11 @@ button:disabled {
 }
 
 .btn:not(:disabled):hover {
-  background: var(--surface-3);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .btn:not(:disabled):active {
-  background: var(--surface-2);
+  opacity: 0.8;
 }
 
 .btn:disabled {
@@ -398,30 +392,24 @@ button:disabled {
 }
 
 .btn.primary {
-  color: var(--on-accent);
-  background: var(--accent);
-  box-shadow: 0 calc(6 * var(--u)) calc(16 * var(--u)) calc(-8 * var(--u)) rgba(var(--accent-rgb), 0.55), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.18);
+  color: var(--lit);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.12), rgba(var(--accent-rgb), 0.4)), #080b12;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), inset 0 calc(-8 * var(--u)) calc(17 * var(--u)) calc(-8 * var(--u)) rgba(var(--accent-rgb), 0.7);
 }
 
 .btn.primary:not(:disabled):hover {
-  background: #2bbaff;
-  box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-8 * var(--u)) rgba(var(--accent-rgb), 0.6), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.2);
-}
-
-.btn.primary:not(:disabled):active {
-  background: #079ee3;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), inset 0 0 calc(20 * var(--u)) rgba(var(--accent-rgb), 0.55);
 }
 
 .btn.danger {
   color: var(--dead);
-  background: var(--dead-soft);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--dead-line);
+  background: linear-gradient(180deg, rgba(var(--dead-rgb), 0.08), rgba(var(--dead-rgb), 0.24)), #080b12;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--dead-rgb), 0.6);
 }
 
 .btn.danger:not(:disabled):hover {
   color: #ff7a7a;
-  background: rgba(var(--dead-rgb), 0.18);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--dead-rgb), 0.6);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--dead), inset 0 0 calc(20 * var(--u)) rgba(var(--dead-rgb), 0.55);
 }
 
 .btn.small {
@@ -468,11 +456,11 @@ button:disabled {
 textarea.input {
   width: 100%;
   height: calc(34 * var(--u));
-  padding: 0 calc(11 * var(--u));
+  padding: 0 calc(15 * var(--u));
   border: 0;
   border-radius: var(--r-control);
-  background: var(--surface-2);
-  box-shadow: var(--ring), inset 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.25);
+  background: rgba(3, 5, 9, 0.6);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   outline: none;
   font-family: var(--body);
   font-size: calc(12 * var(--u));
@@ -484,14 +472,14 @@ textarea.input {
 
 textarea.input {
   height: calc(78 * var(--u));
-  padding: calc(9 * var(--u)) calc(11 * var(--u));
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(17 * var(--u));
   resize: none;
   line-height: 1.5;
 }
 
 .input:focus {
-  background: var(--surface-3);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .input::placeholder {
@@ -572,10 +560,10 @@ textarea.input {
   place-items: center;
   width: calc(56 * var(--u));
   height: calc(56 * var(--u));
-  border-radius: calc(16 * var(--u));
+  border-radius: 50%;
   color: var(--accent);
-  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
-  box-shadow: var(--shadow-card), var(--ring);
+  background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.75), 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.22);
 }
 
 .empty > .t {
@@ -708,7 +696,7 @@ textarea.input {
 
 .sk-tile > b {
   flex: 1;
-  border-radius: var(--r-control);
+  border-radius: calc(10 * var(--u));
   background: var(--surface-3);
 }
 
@@ -784,12 +772,12 @@ textarea.input {
 }
 
 .prow:hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .prow.on {
-  background: linear-gradient(90deg, var(--accent-soft), rgba(var(--accent-rgb), 0.04)), var(--surface-2);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line), var(--highlight);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .who {
@@ -860,7 +848,7 @@ textarea.input {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
+  background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   color: var(--accent);
   font-family: var(--head);
@@ -1014,7 +1002,7 @@ textarea.input {
 
 .qa:not(:disabled):hover {
   color: var(--text);
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .qa:not(:disabled):hover > svg {
@@ -1023,8 +1011,8 @@ textarea.input {
 
 .qa.on {
   color: var(--text);
-  background: var(--selected);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .qa.on > svg {
@@ -1071,7 +1059,7 @@ textarea.input {
   align-items: center;
   gap: calc(8 * var(--u));
   padding: calc(9 * var(--u)) calc(11 * var(--u));
-  border-radius: var(--r-control);
+  border-radius: calc(13 * var(--u));
   background: var(--surface-2);
   box-shadow: var(--ring);
   font-size: calc(11 * var(--u));
@@ -1139,7 +1127,7 @@ textarea.input {
   gap: calc(8 * var(--u));
   height: calc(34 * var(--u));
   padding: 0 calc(8 * var(--u)) 0 calc(6 * var(--u));
-  border-radius: var(--r-control);
+  border-radius: 999px;
   background: var(--surface-2);
   box-shadow: var(--ring);
   text-align: left;
@@ -1149,7 +1137,7 @@ textarea.input {
 }
 
 .idrow:not(:disabled):hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .idrow > .pill {
@@ -1189,8 +1177,8 @@ textarea.input {
   height: calc(32 * var(--u));
   padding: 0 calc(12 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--surface-2);
-  box-shadow: var(--ring);
+  background: var(--knob);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-family: var(--head);
   font-size: calc(11.5 * var(--u));
   font-weight: 600;
@@ -1203,13 +1191,13 @@ textarea.input {
 
 .char:hover {
   color: var(--text);
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .char.on {
   color: var(--text);
-  background: var(--selected);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .shot {
@@ -1220,7 +1208,7 @@ textarea.input {
   z-index: 8;
   width: calc(380 * var(--u));
   border-radius: var(--r-card);
-  background: var(--surface-3);
+  background: var(--surface-1);
   box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
@@ -1296,12 +1284,12 @@ textarea.input {
 }
 
 .item:not(:disabled):hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .item.on {
-  background: linear-gradient(180deg, var(--accent-soft), rgba(var(--accent-rgb), 0.03)), var(--surface-2);
-  box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .item > .img {
@@ -1309,7 +1297,7 @@ textarea.input {
   display: grid;
   place-items: center;
   height: calc(76 * var(--u));
-  border-radius: var(--r-control);
+  border-radius: calc(10 * var(--u));
   background: radial-gradient(80% 80% at 50% 35%, var(--surface-3), var(--well));
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   overflow: hidden;
@@ -1382,7 +1370,7 @@ textarea.input {
   max-width: calc(46 * var(--u));
   aspect-ratio: 1;
   border-radius: 28%;
-  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
+  background: linear-gradient(160deg, var(--surface-3), #10131c);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
   color: var(--faint);
   font-family: var(--head);
@@ -1544,7 +1532,7 @@ textarea.input {
   place-items: center;
   width: calc(38 * var(--u));
   height: calc(38 * var(--u));
-  border-radius: var(--r-control);
+  border-radius: calc(10 * var(--u));
   background: var(--well);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   color: var(--accent);
@@ -1592,8 +1580,8 @@ textarea.input {
   height: calc(28 * var(--u));
   padding: calc(2 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--surface-2);
-  box-shadow: var(--ring), inset 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.25);
+  background: rgba(3, 5, 9, 0.6);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
 }
 
 .stepper > button {
@@ -1704,7 +1692,7 @@ textarea.input {
   max-width: calc(260 * var(--u));
   padding: calc(5 * var(--u)) calc(9 * var(--u));
   border-radius: var(--r-small);
-  background: var(--surface-3);
+  background: var(--surface-1);
   box-shadow: var(--shadow-pop);
   font-family: var(--head);
   font-size: calc(10 * var(--u));
@@ -1875,7 +1863,7 @@ textarea.input {
   place-items: center;
   width: calc(52 * var(--u));
   height: calc(52 * var(--u));
-  border-radius: calc(16 * var(--u));
+  border-radius: 50%;
   color: var(--dead);
   background: var(--dead-soft);
 }
@@ -1995,9 +1983,9 @@ textarea.input {
   place-items: center;
   width: calc(56 * var(--u));
   height: calc(56 * var(--u));
-  border-radius: calc(14 * var(--u));
+  border-radius: 50%;
   color: var(--faint);
-  background: var(--surface-2);
+  background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
   box-shadow: var(--ring);
   transition:
     color var(--dur) var(--ease),
@@ -2040,13 +2028,13 @@ textarea.input {
 }
 
 .vcard.ready {
-  background: linear-gradient(120deg, var(--accent-soft), rgba(var(--accent-rgb), 0.03)), var(--surface-2);
-  box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .vcard.ready > .glyph {
   color: var(--accent);
-  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .vcard.ready .n {
@@ -2146,12 +2134,12 @@ textarea.input {
 }
 
 .boxrow:hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .boxrow.on {
-  background: var(--selected);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .boxrow > .glyph {
@@ -2311,12 +2299,12 @@ textarea.input {
 }
 
 .tile.pickable:not(:disabled):hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .tile.pickable.on {
-  background: var(--selected);
-  box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .item:disabled,
@@ -2367,7 +2355,7 @@ textarea.input {
   gap: calc(8 * var(--u));
   padding: calc(10 * var(--u));
   border-radius: var(--r-panel);
-  background: var(--surface-3);
+  background: var(--surface-1);
   box-shadow: var(--shadow-pop);
 }
 
@@ -2417,12 +2405,12 @@ textarea.input {
 }
 
 .vrow.pick:hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .vrow.pick.on {
-  background: var(--selected);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .vrow.pick.on .box {
@@ -2451,12 +2439,12 @@ textarea.input {
 }
 
 .check:hover {
-  background: var(--surface-2);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .check.on {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .box {
@@ -2612,8 +2600,8 @@ textarea.input {
   height: calc(34 * var(--u));
   padding: 0 calc(11 * var(--u));
   border-radius: var(--r-control);
-  background: var(--surface-2);
-  box-shadow: var(--ring), var(--highlight);
+  background: rgba(3, 5, 9, 0.6);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-size: calc(12 * var(--u));
   color: var(--text);
   text-align: left;
@@ -2623,7 +2611,7 @@ textarea.input {
 }
 
 .picker > .face:hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .picker > .face > span {
@@ -2633,7 +2621,7 @@ textarea.input {
 }
 
 .picker.open > .face {
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .picker > .face > .t-acc-chevron {
@@ -2656,7 +2644,7 @@ textarea.input {
   gap: calc(4 * var(--u));
   padding: calc(5 * var(--u));
   border-radius: var(--r-card);
-  background: var(--surface-3);
+  background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
   box-shadow: var(--shadow-pop);
 }
 
@@ -2668,7 +2656,7 @@ textarea.input {
 .picker > .menu > .input {
   height: calc(30 * var(--u));
   font-size: calc(11 * var(--u));
-  background: var(--surface-2);
+  background: rgba(3, 5, 9, 0.6);
 }
 
 .picker > .menu > .scroll {
@@ -2698,7 +2686,7 @@ textarea.input {
 }
 
 .opt.sel {
-  color: var(--accent);
+  color: var(--lit);
 }
 
 .opt > small {
@@ -2763,12 +2751,12 @@ textarea.input {
 }
 
 .tool:not(:disabled):hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .tool.on {
-  background: linear-gradient(160deg, var(--accent-soft), rgba(var(--accent-rgb), 0.03)), var(--surface-2);
-  box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .tool:disabled {
@@ -2786,9 +2774,9 @@ textarea.input {
   place-items: center;
   width: calc(34 * var(--u));
   height: calc(34 * var(--u));
-  border-radius: calc(10 * var(--u));
-  background: var(--surface-3);
-  box-shadow: var(--highlight);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.2);
   color: var(--text-2);
   transition:
     color var(--dur) var(--ease),
@@ -2797,12 +2785,12 @@ textarea.input {
 
 .glyph.red {
   color: var(--dead);
-  background: var(--dead-soft);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--dead-rgb), 0.6);
 }
 
 .tool.on .glyph {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--lit);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .tool > .t {
@@ -2885,14 +2873,14 @@ textarea.input {
 }
 
 .wx:not(:disabled):hover {
-  background: var(--surface-3);
   color: var(--text);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .wx.on {
   color: var(--text);
-  background: var(--selected);
-  box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.2) 60%, rgba(5, 12, 20, 0.6));
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 0 calc(3 * var(--u)) rgba(150, 170, 200, 0.12);
 }
 
 .wx.on > svg {
@@ -2927,7 +2915,7 @@ textarea.input {
 }
 
 .range::-webkit-slider-runnable-track {
-  height: calc(5 * var(--u));
+  height: calc(6 * var(--u));
   border-radius: var(--r-pill);
   background: linear-gradient(90deg, var(--accent) 0 var(--fill, 0%), var(--surface-3) var(--fill, 0%) 100%);
 }
@@ -2952,8 +2940,8 @@ textarea.input {
   height: calc(26 * var(--u));
   padding: 0 calc(11 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--surface-2);
-  box-shadow: var(--ring);
+  background: var(--knob);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   font-family: var(--head);
   font-size: calc(10 * var(--u));
   font-weight: 600;
@@ -2967,13 +2955,13 @@ textarea.input {
 
 .chip:not(:disabled):hover {
   color: var(--text);
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .chip.on {
   color: var(--text);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .toggle-row {
@@ -2994,7 +2982,7 @@ textarea.input {
 }
 
 .toggle-row:hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 /* staff */
@@ -3035,10 +3023,11 @@ textarea.input {
   gap: calc(12 * var(--u));
   width: calc(440 * var(--u));
   max-height: 92%;
-  padding: calc(16 * var(--u));
-  border-radius: var(--r-panel);
-  background: var(--surface-1);
+  padding: calc(20 * var(--u));
+  border-radius: calc(20 * var(--u));
+  background: radial-gradient(calc(420 * var(--u)) calc(200 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--surface-1);
   box-shadow: var(--shadow-pop);
+  position: relative;
 }
 
 .modal > .head {
@@ -3068,7 +3057,7 @@ textarea.input {
 
 .err {
   padding: calc(9 * var(--u)) calc(11 * var(--u));
-  border-radius: var(--r-control);
+  border-radius: calc(13 * var(--u));
   background: var(--dead-soft);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--dead-line);
   font-size: calc(11 * var(--u));
@@ -3095,7 +3084,7 @@ textarea.input {
   max-width: 70%;
   padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--surface-3);
+  background: var(--surface-1);
   box-shadow: var(--shadow-pop);
   font-size: calc(12 * var(--u));
   color: var(--text);
@@ -3138,8 +3127,8 @@ textarea.input {
   height: calc(28 * var(--u));
   padding: 0 calc(12 * var(--u)) 0 calc(10 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--frame);
-  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.7), 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
+  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   font-size: calc(11 * var(--u));
   font-weight: 600;
   color: var(--text);
@@ -3165,7 +3154,7 @@ textarea.input {
   height: calc(18 * var(--u));
   padding: 0 calc(7 * var(--u));
   border-radius: var(--r-pill);
-  background: var(--surface-3);
+  background: rgba(255, 255, 255, 0.12);
   font-size: calc(9.5 * var(--u));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -3198,10 +3187,10 @@ textarea.input {
   display: flex;
   flex-direction: column;
   gap: calc(5 * var(--u));
-  padding: calc(13 * var(--u)) calc(16 * var(--u)) calc(15 * var(--u));
-  border-radius: var(--r-panel);
-  background: var(--frame);
-  box-shadow: var(--shadow-frame);
+  padding: calc(13 * var(--u)) calc(18 * var(--u)) calc(20 * var(--u));
+  border-radius: calc(18 * var(--u));
+  background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   overflow: hidden;
 }
 
@@ -3241,10 +3230,10 @@ textarea.input {
 
 .notice > .timer {
   position: absolute;
-  left: calc(16 * var(--u));
-  right: calc(16 * var(--u));
-  bottom: calc(6 * var(--u));
-  height: calc(2 * var(--u));
+  left: calc(18 * var(--u));
+  right: calc(18 * var(--u));
+  bottom: calc(9 * var(--u));
+  height: calc(5 * var(--u));
   border-radius: var(--r-pill);
   background: var(--line-strong);
   overflow: hidden;
@@ -3254,16 +3243,13 @@ textarea.input {
   display: block;
   height: 100%;
   background: var(--accent);
-  transform-origin: left center;
   animation: drain linear forwards;
+  border-radius: inherit;
 }
 
 @keyframes drain {
-  from {
-    transform: scaleX(1);
-  }
   to {
-    transform: scaleX(0);
+    transform: translateX(-100%);
   }
 }
 
@@ -3278,12 +3264,12 @@ textarea.input {
 }
 
 .arow:hover {
-  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.28);
 }
 
 .arow.on {
-  background: var(--surface-2);
-  box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line), var(--highlight);
+  background: rgba(var(--accent-rgb), 0.24);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
 }
 
 .arow > .t-acc-head {
@@ -3299,7 +3285,7 @@ textarea.input {
 }
 
 .arow:not(.on) > .t-acc-head:focus-visible {
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line) !important;
+  outline-offset: calc(-2 * var(--u));
 }
 
 .arow > .t-acc-head > .top {

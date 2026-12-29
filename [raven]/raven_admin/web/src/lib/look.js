@@ -9,6 +9,13 @@ const VARS = {
   backdrop: "--scrim",
 };
 
+const WITH_RGB = { accent: "--accent-rgb", danger: "--dead-rgb", success: "--ok-rgb", warning: "--warn-rgb" };
+
+// The light letters on a lit button, more than half way from the accent to white
+export function litOf(rgb) {
+  return `rgb(${rgb.split(",").map((part) => Math.round(Number(part) + (255 - Number(part)) * 0.56)).join(", ")})`;
+}
+
 function rgbOf(color) {
   const probe = document.createElement("span");
   probe.style.color = color;
@@ -26,9 +33,9 @@ export function applyLook(look) {
   for (const [name, value] of Object.entries(look.colors || {})) {
     if (!VARS[name] || typeof value !== "string" || !CSS.supports("color", value)) continue;
     root.setProperty(VARS[name], value);
-    if (name === "accent" || name === "danger") {
-      const rgb = rgbOf(value);
-      if (rgb) root.setProperty(`${VARS[name]}-rgb`, rgb);
-    }
+    const rgb = WITH_RGB[name] && rgbOf(value);
+    if (!rgb) continue;
+    root.setProperty(WITH_RGB[name], rgb);
+    if (name === "accent") root.setProperty("--lit", litOf(rgb));
   }
 }

@@ -155,8 +155,8 @@
   }
 
   .pickrec.on {
-    background: var(--selected);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line), var(--highlight);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
 
   .n {

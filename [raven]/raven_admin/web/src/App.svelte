@@ -315,9 +315,10 @@
 
 {#if session}
   <div id="raven-wrapper" class:shown style:visibility={visible ? null : "hidden"}>
-    <div id="raven-app" class="t-modal {phase}">
+    <i class="r-shards"></i>
+    <div id="raven-app" class="r-win r-lit t-modal {phase}">
       <header class="raven-header">
-        <span class="icon"><Icon name="shield" size={20} /></span>
+        <span class="r-disc" style="--size:34"><Icon name="shield" size={18} /></span>
         <span class="label">{t("title")}</span>
         <span class="stats">
           <span class="hi">{session.me.label}</span>
@@ -340,7 +341,7 @@
             </button>
           {/each}
         </nav>
-        <button class="esc" onclick={hide}>{t("esc")}</button>
+        <button class="esc r-pill" onclick={hide}><b>{t("esc")}</b><Icon name="x" size={14} /></button>
       </header>
 
       <div class="raven-body t-page-slide">

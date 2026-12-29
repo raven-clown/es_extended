@@ -159,7 +159,7 @@
 <div class="show" bind:this={node} use:darkens={"feed"} use:drag={pull} transition:pop={{}}>
   {#if story}{#key story.id}<Card {story} onready={() => (seen_ = true)} />{/key}{/if}
   <i class="top"></i><i class="low"></i>
-  <div class="steps" aria-hidden="true">{#each list || [0] as one, i (one.id || i)}<i><b style:transform="scaleX({i < at ? 1 : i > at || !story ? 0 : Math.min(1, time / lasts(story, phone.cfg.stories.seconds))})"></b></i>{/each}</div>
+  <div class="steps" aria-hidden="true">{#each list || [0] as one, i (one.id || i)}<i><b style:transform="translateX({(i < at ? 1 : i > at || !story ? 0 : Math.min(1, time / lasts(story, phone.cfg.stories.seconds))) * 100 - 100}%)"></b></i>{/each}</div>
   <header>
     <button class="who press" onclick={() => { onclose(); onwho(uid); }}>
       <Avatar name={who.name || ""} picture={who.picture || null} size={42} />
@@ -237,8 +237,8 @@
   .steps b {
     display: block;
     height: 100%;
+    border-radius: 2px;
     background: #fff;
-    transform-origin: left;
   }
   header {
     position: absolute;

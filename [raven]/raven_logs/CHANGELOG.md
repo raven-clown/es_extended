@@ -2,6 +2,13 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.24.0] - 2026-12-29
+
+### Changed
+- A deeper look for the log page, dark and light: light from two corners, cards and sunken panels, round buttons, tabs and fields. The bars of the charts are plain with round ends
+- The chips of an item record have room to be read
+- Nothing changes in the config, the exports, the keys or the address of the page
+
 ## [1.23.0] - 2026-12-27
 
 ### Added

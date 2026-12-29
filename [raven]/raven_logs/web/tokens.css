@@ -1,32 +1,37 @@
 :root {
   --accent: #0aaffb;
-  --accent-strong: #0896d8;
+  --accent-rgb: 10, 175, 251;
   --accent-soft: rgba(10, 175, 251, 0.14);
-  --on-accent: #ffffff;
   --ok: #34c779;
   --warn: #ffb547;
   --danger: #ff5a5f;
 
-  --bg: #0b0d12;
-  --surface: #13161d;
-  --surface-2: #1a1e27;
-  --surface-3: #232835;
+  --bg: #06080d;
+  --surface: #0f121a;
+  --surface-2: #0a0c13;
+  --surface-3: #262c3b;
+  --card: linear-gradient(180deg, #1c212d, #0f121a);
+  --well: linear-gradient(180deg, #06080d, #0c0f16);
+  --lit: linear-gradient(180deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.46)), #080b12;
+  --lit-fg: #ffffff;
   --fg: #eef1f6;
-  --muted: #8b93a4;
+  --muted: #949cad;
   --faint: #5d6475;
   --line: rgba(255, 255, 255, 0.07);
   --line-strong: rgba(255, 255, 255, 0.13);
   --chip: rgba(255, 255, 255, 0.06);
   --chip-hover: rgba(255, 255, 255, 0.1);
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--line);
-  --shadow-2: 0 10px 32px -8px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--line);
-  --inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-1: inset 0 0 0 1px var(--line);
+  --shadow-2: inset 0 0 0 1px var(--line-strong), 0 0 0 3px rgba(150, 162, 190, 0.14), 0 16px 40px -12px rgba(0, 0, 0, 0.75);
+  --inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --ring-on: inset 0 0 0 1.5px var(--accent), 0 0 16px -2px rgba(var(--accent-rgb), 0.5);
 
-  --radius-xs: 2px;
-  --radius-s: 3px;
-  --radius: 4px;
-  --radius-l: 6px;
+  --radius-xs: 7px;
+  --radius-s: 10px;
+  --radius: 15px;
+  --radius-l: 20px;
+  --pill: 999px;
   --gap: 12px;
 
   --font: "Noto Sans Thai", "Leelawadee UI", "Segoe UI", system-ui, sans-serif;
@@ -43,13 +48,17 @@
 
 [data-theme="light"] {
   --accent: #0a9be0;
-  --accent-strong: #0884c0;
+  --accent-rgb: 10, 155, 224;
   --accent-soft: rgba(10, 155, 224, 0.12);
 
-  --bg: #f3f5f9;
+  --bg: #e9edf4;
   --surface: #ffffff;
   --surface-2: #f6f7fa;
-  --surface-3: #eceff4;
+  --surface-3: #dfe5ee;
+  --card: linear-gradient(180deg, #ffffff, #f7f9fc);
+  --well: linear-gradient(180deg, #e3e8f0, #edf1f6);
+  --lit: linear-gradient(180deg, #e6f5fe, #b4e1fb);
+  --lit-fg: #06314a;
   --fg: #12151c;
   --muted: #5f6778;
   --faint: #9aa1b0;
@@ -58,8 +67,8 @@
   --chip: rgba(15, 20, 30, 0.04);
   --chip-hover: rgba(15, 20, 30, 0.07);
 
-  --shadow-1: 0 1px 2px rgba(15, 20, 30, 0.06), 0 0 0 1px var(--line);
-  --shadow-2: 0 10px 32px -8px rgba(15, 20, 30, 0.16), 0 1px 3px rgba(15, 20, 30, 0.06), 0 0 0 1px var(--line);
+  --shadow-1: inset 0 0 0 1px var(--line);
+  --shadow-2: inset 0 0 0 1px var(--line-strong), 0 0 0 3px rgba(60, 80, 120, 0.1), 0 16px 40px -12px rgba(15, 20, 30, 0.28);
   --inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 

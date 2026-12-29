@@ -139,7 +139,7 @@
 </script>
 
 <div class="modal-back {phase}" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && dismiss()}>
-  <div class="modal t-modal {phase}">
+  <div class="modal r-cap t-modal {phase}">
     <div class="head">
       <span class="glyph" class:red><Icon name={TITLES[kind]} size={17} /></span>
       <div style="min-width: 0">
