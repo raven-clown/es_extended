@@ -43,7 +43,7 @@
   });
 </script>
 
-<div class="t-tabs seg" role="tablist" bind:this={bar}>
+<div class="t-tabs seg r-tabs" role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" aria-hidden="true" bind:this={pill}></span>
   {#each items as item (item.id)}
     <button

@@ -4,8 +4,8 @@ import { fits, follow, recent, span } from "./view.js";
 
 const ROW = 48;
 const HEAD = 62;
-const FOOT = 44;
-const AROUND = 28;
+const FOOT = 34;
+const AROUND = 12;
 // A row that left the list is still seen while the list glides
 const GONE_MS = 320;
 
@@ -144,7 +144,7 @@ export function createRows(message, setup, room) {
   // Gliding past thousands of rows would mean building all of them
   const leap = () => {
     jump();
-    if (!setup.still()) list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 * setup.motion, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    if (!setup.still()) slide.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 * setup.motion, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
   };
 
   const measure = () => {

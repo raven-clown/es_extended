@@ -2,8 +2,13 @@ import "@fontsource/bai-jamjuree/500.css";
 import "@fontsource/bai-jamjuree/600.css";
 import "@fontsource/noto-sans-thai/400.css";
 import "@fontsource/noto-sans-thai/600.css";
+import "./depth.css";
 import "./menu.css";
 import { createApp } from "./app.js";
+import { follow } from "./lit.js";
+
+follow();
+window.addEventListener("load", follow);
 
 const inGame = typeof window.GetParentResourceName === "function";
 let mock = null;

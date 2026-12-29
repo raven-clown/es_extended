@@ -1,6 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { fold } from "../lib/fold.js";
+  import { inkOf } from "../lib/look.js";
 
   // side is the way the row makes room: "height" in a list, "width" when the rows stand next to each other
   let { entry, color, design, kind = "", side = "height", children } = $props();
@@ -25,7 +26,7 @@
   });
 </script>
 
-<div class="t-row" class:beside={side === "width"} bind:this={row} style="--kind:{color}">
+<div class="t-row" class:beside={side === "width"} bind:this={row} style="--kind:{color};{inkOf(color)}">
   <div class="slot">
     <div class="{design.panel ? 'card' : 'free'} t-toast {kind}" class:is-open={open}>
       {@render children()}

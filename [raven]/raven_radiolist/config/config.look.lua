@@ -25,13 +25,13 @@ Config.Look = {
     playerId = true,
 
     --@ 1.0 is solid, 0.0 leaves only the text with an outline
-    opacity = 0.88,
+    opacity = 0.62,
 
     --@ The radio itself. position is "center" or one of the places above
     radio = { position = "center", scale = 1.0 },
 
     --@ How round the corners are, in pixels of a 1080p screen
-    radius = 10,
+    radius = 16,
 
     --@ 1.0 is the normal speed of the motion, 0.0 turns it off
     motion = 1.0,
@@ -41,6 +41,6 @@ Config.Look = {
         accent = "#0aaffb",
         panel = "#0d1017",
         text = "#eceef3",
-        muted = "#858b9c",
+        muted = "#b2b8c7",
     },
 }

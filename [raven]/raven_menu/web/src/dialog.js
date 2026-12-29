@@ -18,7 +18,7 @@ export function createDialog(message, setup, send) {
   if (message.big && setup.on.hints) hint(["Shift", "RETURN"], texts.line, tip);
   const foot = el("div", "ab", root);
   const cancel = el("button", "btn", foot, texts.cancel);
-  const accept = el("button", "btn main", foot, texts.accept);
+  const accept = el("button", "btn main r-go", foot, texts.accept);
 
   // A field nobody touched has no value at all, scripts tell that from an empty one
   let given = false;

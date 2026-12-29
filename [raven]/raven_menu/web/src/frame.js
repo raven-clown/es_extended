@@ -10,7 +10,7 @@ export function createFrame(parent, menu, setup) {
   place.dataset.kind = menu.kind;
   const margin = setup.margin.places?.[menu.align] ?? setup.margin;
   place.style.padding = `${units(margin.y)} ${units(margin.x)}`;
-  const panel = el("div", "fr off", place);
+  const panel = el("div", menu.kind === "default" ? "fr off" : `fr r-win ${menu.kind === "dialog" ? "r-cap" : "r-lit"} off`, place);
   panel.style.width = units(menu.width);
   const views = el("div", "views", el("div", "in", panel));
   const long = (ms) => (setup.still() ? 0 : ms * setup.motion);
