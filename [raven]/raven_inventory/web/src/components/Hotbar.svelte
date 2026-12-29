@@ -120,7 +120,7 @@
     flex-direction: row;
     transform: translateX(-50%);
     padding: calc(7 * var(--u));
-    background: rgba(8, 11, 18, 0.5);
+    background: var(--hud, rgba(8, 11, 18, 0.5));
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge);
     opacity: 0;
     pointer-events: none;
@@ -186,6 +186,10 @@
   .slot.off .art {
     filter: grayscale(1);
     opacity: 0.45;
+  }
+  .fake .num,
+  .slot.filled:hover .num {
+    color: var(--text);
   }
   .num {
     position: absolute;

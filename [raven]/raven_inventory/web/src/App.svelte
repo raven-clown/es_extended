@@ -15,6 +15,7 @@
   import Hotbar from "./components/Hotbar.svelte";
   import PaneHead from "./components/PaneHead.svelte";
   import Segmented from "./components/Segmented.svelte";
+  import { sideways } from "./lib/scroll.js";
   import ContextMenu from "./components/ContextMenu.svelte";
   import AmountDialog from "./components/AmountDialog.svelte";
   import KeyCard from "./components/KeyCard.svelte";
@@ -644,7 +645,7 @@
   <div class="stage">
     <div class="frame r-win r-lit t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} class:triple={panes.length > 1} bind:this={frame}>
       <div class="toolbar">
-        <div class="tabs-room"><Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} /></div>
+        <div class="tabs-room" use:sideways><Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} /></div>
         {#if ui.config.search !== false}
           <label class="search" class:filled={searching}>
             <Icon name="search" size={15} />
@@ -827,6 +828,9 @@
     padding: calc(6 * var(--u));
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  .tabs-room :global(.r-tabs .t-tab) {
+    padding: 0 calc(12 * var(--u));
   }
   .tabs-room::-webkit-scrollbar {
     display: none;

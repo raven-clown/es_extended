@@ -146,6 +146,7 @@
   .card.flat {
     margin: 0;
     background: transparent;
+    box-shadow: none;
   }
   .kind {
     margin-bottom: calc(6 * var(--u));

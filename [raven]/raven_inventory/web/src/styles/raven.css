@@ -147,7 +147,7 @@ input[type="number"]::-webkit-outer-spin-button {
 
 .t-tab[aria-selected="true"] .kcap {
   background: var(--accent);
-  color: #ffffff;
+  color: #04121d;
 }
 
 .act {

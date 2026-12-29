@@ -104,7 +104,7 @@
   }
   .on .tick {
     background: var(--accent);
-    color: #ffffff;
+    color: #04121d;
   }
   @media (prefers-reduced-motion: reduce) {
     .tick {

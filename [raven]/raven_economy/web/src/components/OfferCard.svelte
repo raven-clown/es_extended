@@ -180,6 +180,12 @@
   .chip.mute {
     color: var(--muted);
   }
+  .tile.on .chip {
+    background: rgba(5, 7, 12, 0.72);
+  }
+  .tile.on .chip.mute {
+    color: var(--text-2);
+  }
   .count {
     flex-shrink: 0;
     height: calc(16 * var(--u));

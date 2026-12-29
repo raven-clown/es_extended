@@ -181,7 +181,7 @@
     place-items: center;
     border-radius: 50%;
     background: var(--accent);
-    color: #ffffff;
+    color: #04121d;
     opacity: 0;
     transform: scale(0.7);
     transition:

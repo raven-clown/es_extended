@@ -52,6 +52,9 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  margin: calc(-6 * var(--u));
+  padding: calc(6 * var(--u));
+  overflow-x: auto;
 }
 
 .tabs-skel {

@@ -5,6 +5,7 @@
 .theme-crown {
   --accent-rgb: 255, 179, 64;
   --accent: rgb(255, 179, 64);
-  --glass-panel: rgba(20, 15, 6, 0.78);
+  --glass-panel: rgba(20, 15, 6, 0.42);
+  --plate: rgba(20, 15, 6, 0.86);
 }
 */

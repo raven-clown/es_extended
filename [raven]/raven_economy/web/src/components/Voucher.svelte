@@ -223,7 +223,8 @@
       linear-gradient(90deg, transparent var(--seam), rgba(var(--accent-rgb), 0.24) var(--seam), rgba(var(--accent-rgb), 0.07)),
       repeating-radial-gradient(circle at 100% 118%, transparent 0 calc(9 * var(--u)), rgba(var(--accent-rgb), 0.13) calc(9.6 * var(--u)), transparent calc(10.6 * var(--u))) right / calc(100% - var(--seam)) 100% no-repeat,
       radial-gradient(calc(460 * var(--u)) calc(260 * var(--u)) at 4% 0, var(--wash), transparent 72%),
-      linear-gradient(var(--frame), var(--frame));
+      linear-gradient(var(--frame), var(--frame)),
+      #080b12;
     -webkit-mask-image:
       radial-gradient(circle at var(--seam) 50%, transparent calc(2 * var(--u)), #000 calc(2.6 * var(--u))),
       radial-gradient(circle at var(--seam) 0, transparent var(--notch), #000 calc(var(--notch) + 0.6px)),

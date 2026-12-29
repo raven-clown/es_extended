@@ -6,7 +6,6 @@ All notable changes to raven_crafting. Versions follow [semantic versioning](htt
 
 ### Changed
 - A deeper look for the three kinds of tables and the list of vaults: a window with two edges and light from its corners, round buttons, lit recipes, a red card for what is missing, bars in one plain color with round ends
-- Success and warning colors of `look` also reach the glow and the light behind them
 - Nothing changes in the config, the exports or the messages to the page. A `custom.css` that changes single parts may need a look, some class names are new
 
 ## [1.5.2] - 2026-12-27

@@ -30,6 +30,22 @@ test("a color of the config reaches the glow and the light letters", () => {
   assert.equal("--red" in set, false);
 });
 
+test("warning and danger reach what is made from them", () => {
+  const set = page();
+  applyLook({ colors: { warning: "#ffb340", danger: "#3ecf8e" } });
+  assert.equal(set["--warn"], "#ffb340");
+  assert.equal(set["--warn-rgb"], "255, 179, 64");
+  assert.equal(set["--red-rgb"], "62, 207, 142");
+  assert.equal("--lit" in set, false);
+});
+
+test("a window color of the config reaches the shortcuts on the screen", () => {
+  const set = page();
+  applyLook({ colors: { window: "#3ecf8e" } });
+  assert.equal(set["--frame"], "#3ecf8e");
+  assert.equal(set["--hud"], "#3ecf8e");
+});
+
 test("the styles only use what the browser of the game knows", () => {
   const files = readdirSync(src, { recursive: true }).filter((name) => /\.(css|svelte)$/.test(name));
   assert.ok(files.length > 0);

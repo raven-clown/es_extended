@@ -77,6 +77,14 @@
   .key-card.expired::before {
     opacity: 0.3;
   }
+  .key-card.expired:hover::before {
+    opacity: 0.6;
+  }
+  .key-card:hover .chip.role,
+  .key-card:hover .chip.time {
+    background: rgba(5, 7, 12, 0.7);
+    color: var(--text);
+  }
   .ground {
     bottom: calc(40 * var(--u));
     width: 74%;

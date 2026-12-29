@@ -141,7 +141,7 @@
     border-radius: 50%;
     background: var(--tone);
     box-shadow: 0 0 0 calc(4 * var(--u)) var(--surface-1);
-    color: #ffffff;
+    color: #04121d;
   }
   @media (prefers-reduced-motion: reduce) {
     circle,

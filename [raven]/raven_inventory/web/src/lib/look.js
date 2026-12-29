@@ -32,6 +32,7 @@ export function applyLook(look) {
   for (const [name, value] of Object.entries(look.colors || {})) {
     if (!VARS[name] || typeof value !== "string" || !CSS.supports("color", value)) continue;
     root.setProperty(VARS[name], value);
+    if (name === "window") root.setProperty("--hud", value);
     const rgb = WITH_RGB[name] && rgbOf(value);
     if (!rgb) continue;
     root.setProperty(WITH_RGB[name], rgb);

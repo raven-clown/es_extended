@@ -33,6 +33,6 @@
   .on,
   .on:hover:not(:disabled) {
     background: var(--accent);
-    color: #ffffff;
+    color: #04121d;
   }
 </style>

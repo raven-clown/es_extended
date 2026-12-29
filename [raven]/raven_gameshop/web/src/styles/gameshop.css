@@ -22,8 +22,14 @@
 .world > * {
   --accent-soft: rgba(var(--accent-rgb), 0.14);
   --accent-line: rgba(var(--accent-rgb), 0.42);
+  --wash: rgba(var(--accent-rgb), 0.18);
   position: absolute;
   inset: 0;
+}
+
+/* A theme brings its own accent, these letters stay readable on all of them */
+[class*="theme-"] {
+  --lit: #eef3fa;
 }
 
 .dim {

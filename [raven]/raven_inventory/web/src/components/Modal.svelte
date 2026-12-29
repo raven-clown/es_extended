@@ -42,5 +42,8 @@
     gap: calc(14 * var(--u));
     padding: calc(20 * var(--u));
     color: var(--text);
+    background: radial-gradient(calc(300 * var(--u)) calc(170 * var(--u)) at 6% 0, var(--wash), transparent 72%),
+      linear-gradient(var(--frame), var(--frame)),
+      #080b12;
   }
 </style>

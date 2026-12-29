@@ -37,6 +37,28 @@ test("a card in a color of its own takes the glow and the letters with it", () =
   assert.equal(accentOf(undefined), "");
 });
 
+test("warning and danger reach what is made from them", () => {
+  const set = page();
+  applyLook({ colors: { warning: "#ffb340", danger: "#3ecf8e" } });
+  assert.equal(set["--warn"], "#ffb340");
+  assert.equal(set["--warn-rgb"], "255, 179, 64");
+  assert.equal(set["--red-rgb"], "62, 207, 142");
+  assert.equal("--lit" in set, false);
+});
+
+test("a panel color of the config reaches the plates of the machines", () => {
+  const set = page();
+  applyLook({ colors: { panel: "#3ecf8e" } });
+  assert.equal(set["--glass-panel"], "#3ecf8e");
+  assert.equal(set["--plate"], "#3ecf8e");
+});
+
+test("a theme that only sets the accent does not keep the light of the usual one", () => {
+  const css = readFileSync(new URL("styles/gameshop.css", src), "utf8");
+  assert.match(css, /\.world > \* \{[^}]*--wash: rgba\(var\(--accent-rgb\)/);
+  assert.match(css, /\[class\*="theme-"\] \{\s*--lit:/);
+});
+
 test("the styles only use what the browser of the game knows", () => {
   const files = readdirSync(src, { recursive: true }).filter((name) => /\.(css|svelte)$/.test(name));
   assert.ok(files.length > 0);

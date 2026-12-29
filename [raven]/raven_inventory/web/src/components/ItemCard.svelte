@@ -246,6 +246,9 @@
   .meta.soon {
     color: var(--red);
   }
+  .tile:hover:not(.bad) .meta {
+    color: var(--text);
+  }
   .star {
     display: flex;
     color: var(--warn);

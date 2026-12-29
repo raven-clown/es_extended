@@ -98,7 +98,7 @@
   </div>
   <span class="pin" bind:this={pin}></span>
 
-  <div class="hub r-win r-cap"><Cost size={34} /><Go size={56} wide={150} /><Say /></div>
+  <div class="hub r-win"><Cost size={34} /><Go size={56} wide={150} /><Say /></div>
 
   <div class="top air"><Head {set} center /><Tabs /></div>
   <div class="esc"><Close /></div>

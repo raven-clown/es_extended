@@ -144,7 +144,7 @@
     gap: calc(10 * var(--u));
     padding: calc(9 * var(--u)) calc(12 * var(--u));
     border-radius: calc(12 * var(--u));
-    background: radial-gradient(90% 90% at 50% 120%, var(--own), transparent), rgba(12, 15, 23, 0.9);
+    background: radial-gradient(90% 90% at 50% 120%, var(--own), transparent), var(--plate, rgba(12, 15, 23, 0.9));
     box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .pay i {
@@ -279,7 +279,7 @@
     gap: calc(10 * var(--u));
     padding: 0 calc(22 * var(--u));
     border-radius: 999px;
-    background: rgba(12, 15, 23, 0.86);
+    background: var(--plate, rgba(12, 15, 23, 0.86));
     box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     transition: background-color var(--dur) var(--ease);
   }

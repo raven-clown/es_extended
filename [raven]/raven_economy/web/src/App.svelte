@@ -4,6 +4,7 @@
   import Icon from "./components/Icon.svelte";
   import SubtleNumber from "./components/SubtleNumber.svelte";
   import Segmented from "./components/Segmented.svelte";
+  import { sideways } from "./lib/scroll.js";
   import OfferCard from "./components/OfferCard.svelte";
   import Detail from "./components/Detail.svelte";
   import Voucher from "./components/Voucher.svelte";
@@ -225,7 +226,7 @@
     <div class="frame r-win r-lit t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
       <div class="toolbar">
         <div class="lead t-page-slide" data-page={guide ? 2 : 1}>
-          <div class="t-page lead-page" data-page-id="1" inert={guide}>
+          <div class="t-page lead-page" data-page-id="1" inert={guide} use:sideways>
             <div class="t-skel tabs-skel" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
               <div class="t-skel-skeleton is-pulsing">
                 <div class="sk-tabs"><span class="sk sk-tab"></span><span class="sk sk-tab"></span><span class="sk sk-tab"></span></div>

@@ -40,12 +40,13 @@ export function accentOf(color) {
 export function applyLook(look) {
   if (!look || typeof look !== "object") return;
   const root = document.documentElement.style;
-  for (const name of ["--ui-scale", "--lit", ...Object.values(WITH_RGB), ...Object.values(VARS)]) root.removeProperty(name);
+  for (const name of ["--ui-scale", "--lit", "--plate", ...Object.values(WITH_RGB), ...Object.values(VARS)]) root.removeProperty(name);
   const scale = Number(look.scale);
   if (scale > 0) root.setProperty("--ui-scale", String(Math.min(2, Math.max(0.5, scale))));
   for (const [name, value] of Object.entries(look.colors || {})) {
     if (!VARS[name] || typeof value !== "string" || !CSS.supports("color", value)) continue;
     root.setProperty(VARS[name], value);
+    if (name === "panel") root.setProperty("--plate", value);
     const rgb = WITH_RGB[name] && rgbOf(value);
     if (!rgb) continue;
     root.setProperty(WITH_RGB[name], rgb);

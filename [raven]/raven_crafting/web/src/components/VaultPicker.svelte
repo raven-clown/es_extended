@@ -229,7 +229,7 @@
   }
   .on .tick {
     background: var(--accent);
-    color: #ffffff;
+    color: #04121d;
   }
   .list {
     position: fixed;
