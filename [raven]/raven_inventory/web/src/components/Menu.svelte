@@ -140,13 +140,14 @@
     display: flex;
     flex-direction: column;
     gap: calc(2 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(17, 20, 28, 0.98);
+    border-radius: calc(14 * var(--u));
+    background:
+      radial-gradient(circle at 0 0, var(--wash), transparent 70%),
+      rgba(9, 12, 19, 0.97);
     box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(8px);
+      inset 0 0 0 calc(1 * var(--u)) var(--edge),
+      0 0 0 calc(3 * var(--u)) var(--frame-ring),
+      0 calc(18 * var(--u)) calc(40 * var(--u)) calc(-14 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .long {
     max-height: calc(320 * var(--u));
@@ -168,12 +169,14 @@
     display: flex;
     flex-direction: column;
     gap: calc(2 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(17, 20, 28, 0.98);
+    border-radius: calc(14 * var(--u));
+    background:
+      radial-gradient(circle at 0 0, var(--wash), transparent 70%),
+      rgba(9, 12, 19, 0.97);
     box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+      inset 0 0 0 calc(1 * var(--u)) var(--edge),
+      0 0 0 calc(3 * var(--u)) var(--frame-ring),
+      0 calc(18 * var(--u)) calc(40 * var(--u)) calc(-14 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .sub.flip {
     left: auto;
@@ -185,7 +188,7 @@
     gap: calc(9 * var(--u));
     min-height: calc(32 * var(--u));
     padding: calc(5 * var(--u)) calc(9 * var(--u));
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(10 * var(--u));
     color: var(--text);
     cursor: pointer;
     transition:
@@ -194,7 +197,7 @@
   }
   .row:hover,
   .row.active {
-    background: var(--surface-3);
+    background: rgba(var(--accent-rgb), 0.2);
   }
   .row:hover .ic,
   .row.active .ic {

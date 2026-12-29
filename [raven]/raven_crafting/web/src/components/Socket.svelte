@@ -17,12 +17,12 @@
 {/snippet}
 
 {#if toggle}
-  <button type="button" class="socket plate" class:on {disabled} aria-pressed={on} onclick={onchange}>
+  <button type="button" class="socket r-card" class:on {disabled} aria-pressed={on} onclick={onchange}>
     {@render inside()}
     <span class="ctl"><span class="tick"><Icon name="check" size={12} /></span></span>
   </button>
 {:else}
-  <div class="socket plate" class:on={value > 0}>
+  <div class="socket r-card" class:on={value > 0}>
     {@render inside()}
     <span class="ctl"><Small {value} {max} {onchange} {label} /></span>
   </div>
@@ -42,14 +42,12 @@
     text-align: center;
   }
   button {
+    border: 0;
     cursor: pointer;
   }
   button:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-  .on {
-    background-color: var(--accent-soft);
   }
   .art {
     width: calc(34 * var(--u));
@@ -80,7 +78,7 @@
     margin-top: calc(1 * var(--u));
     font-size: calc(10 * var(--u));
     line-height: calc(12.5 * var(--u));
-    color: var(--muted);
+    color: var(--text-2);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -96,7 +94,7 @@
     height: calc(20 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(6 * var(--u));
+    border-radius: 50%;
     background: var(--surface-1);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     color: transparent;
@@ -106,7 +104,7 @@
   }
   .on .tick {
     background: var(--accent);
-    color: #061420;
+    color: #ffffff;
   }
   @media (prefers-reduced-motion: reduce) {
     .tick {

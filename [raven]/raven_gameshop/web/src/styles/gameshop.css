@@ -30,16 +30,6 @@
   background: var(--scrim);
 }
 
-.glass {
-  border-radius: calc(16 * var(--u));
-  background: var(--frame);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 calc(1 * var(--u)) var(--frame-ring),
-    var(--shadow-panel);
-  backdrop-filter: blur(14px) saturate(1.15);
-}
-
 .pane {
   border-radius: calc(12 * var(--u));
   background: var(--glass-panel);

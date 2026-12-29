@@ -24,7 +24,7 @@
 </script>
 
 <div
-  class="key-card"
+  class="key-card r-card"
   class:renter={k.role === "renter"}
   class:expired={k.state === "expired"}
   class:dragging
@@ -47,6 +47,7 @@
       <span class="chip time soon">{t.key_state_expired}</span>
     {/if}
   </div>
+  <i class="r-floor ground"></i>
   <div class="art"><Picture srcs={list} label={k.label || k.plate} glyph="car" /></div>
   <div class="foot">
     <div class="names">
@@ -64,22 +65,23 @@
     display: flex;
     flex-direction: column;
     padding: calc(8 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-card);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
     cursor: grab;
-    transition:
-      box-shadow var(--dur-fast) var(--ease),
-      opacity var(--dur-fast) var(--ease);
+    transition: opacity var(--dur-fast) var(--ease);
   }
-  .key-card:hover {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .key-card:hover::before {
+    opacity: 0.85;
+  }
+  .key-card.expired {
+    --own: var(--red-rgb);
+  }
+  .key-card.expired::before {
+    opacity: 0.3;
+  }
+  .ground {
+    bottom: calc(40 * var(--u));
+    width: 74%;
+    height: calc(15 * var(--u));
+    opacity: 0.6;
   }
   .key-card.dragging {
     opacity: 0.32;
@@ -99,8 +101,8 @@
     align-items: center;
     gap: calc(4 * var(--u));
     height: calc(17 * var(--u));
-    padding: 0 calc(6 * var(--u));
-    border-radius: calc(5 * var(--u));
+    padding: 0 calc(7 * var(--u));
+    border-radius: 999px;
     font-family: var(--font-head);
     font-size: calc(10 * var(--u));
     font-weight: 600;

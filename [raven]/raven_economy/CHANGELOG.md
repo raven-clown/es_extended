@@ -2,6 +2,13 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-29
+
+### Changed
+- A deeper look for the shops, the price guide and the gang tickets: a window with two edges and light from its corners, round buttons, lit offers, bars in one plain color with round ends
+- Success and warning colors of `Config.Look` also reach the glow and the light behind them
+- Nothing changes in the config, the exports or the messages to the page. A `custom.css` that changes single parts may need a look, some class names are new
+
 ## [1.7.2] - 2026-12-27
 
 ### Changed

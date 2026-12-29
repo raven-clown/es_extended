@@ -83,7 +83,7 @@
 <Modal open={!!ui.keyDialog} {onclose} width={view?.mode === "info" ? 440 : 352}>
   {#if view && k}
     <div class="head">
-      <div class="car"><Picture srcs={list} label={k.label || k.plate} glyph="car" /></div>
+      <div class="car r-card"><i class="r-floor ground"></i><Picture srcs={list} label={k.label || k.plate} glyph="car" /></div>
       <div class="title">
         <div class="label">{k.label || k.display || k.plate}</div>
         <div class="sub">
@@ -91,7 +91,7 @@
           <span class="where">{stateLabel(k, t)}{k.parking ? " · " + k.parking : ""}</span>
         </div>
       </div>
-      <button type="button" class="x" onclick={onclose} aria-label="Close"><Icon name="x" size={15} /></button>
+      <button type="button" class="tool" onclick={onclose} aria-label="Close"><Icon name="x" size={15} /></button>
     </div>
 
     {#if view.mode === "give" || view.mode === "rent"}
@@ -119,7 +119,7 @@
         {:else if ui.keys?.transferFee > 0}
           <div class="note">{t.key_give_fee.replace("%s", money(ui.keys.transferFee))}</div>
         {/if}
-        <button type="button" class="confirm" onclick={send}>{sc(view.mode === "give" ? t.key_give : t.rent_send)}</button>
+        <button type="button" class="act go confirm" onclick={send}>{sc(view.mode === "give" ? t.key_give : t.rent_send)}</button>
       </div>
     {:else}
       <div class="grid">
@@ -188,9 +188,12 @@
     height: calc(52 * var(--u));
     flex-shrink: 0;
     padding: calc(4 * var(--u)) calc(8 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  }
+  .ground {
+    bottom: calc(5 * var(--u));
+    width: 80%;
+    height: calc(13 * var(--u));
+    opacity: 0.7;
   }
   .title {
     flex: 1;
@@ -230,25 +233,9 @@
     font-weight: 700;
     letter-spacing: 0.06em;
   }
-  .x {
+  .tool {
     align-self: flex-start;
-    width: calc(28 * var(--u));
-    height: calc(28 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    transition:
-      color var(--dur-fast) var(--ease),
-      background-color var(--dur-fast) var(--ease);
-  }
-  .x:hover {
-    color: var(--text);
-    background: var(--surface-3);
+    flex-shrink: 0;
   }
   .form {
     display: flex;
@@ -272,9 +259,9 @@
     height: calc(38 * var(--u));
     padding: 0 calc(12 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14), inset 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.6);
     color: var(--text);
     font-family: var(--font-head);
     font-size: calc(13 * var(--u));
@@ -297,7 +284,7 @@
     flex-direction: column;
     gap: calc(5 * var(--u));
     padding: calc(10 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
     font-family: var(--font-head);
@@ -327,20 +314,8 @@
     color: var(--muted);
   }
   .confirm {
-    height: calc(38 * var(--u));
-    border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-10 * var(--u)) rgba(var(--accent-rgb), 0.6);
-    color: #061420;
-    font-family: var(--font-head);
-    font-size: calc(13 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
-  }
-  .confirm:hover {
-    background: #34bdfc;
+    height: calc(42 * var(--u));
+    font-size: calc(14 * var(--u));
   }
   .grid {
     display: grid;
@@ -352,7 +327,7 @@
     flex-direction: column;
     gap: calc(3 * var(--u));
     padding: calc(8 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   }
@@ -397,7 +372,7 @@
     justify-content: center;
     gap: calc(7 * var(--u));
     padding: 0 calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
   }
   .sk {
@@ -447,7 +422,7 @@
     gap: calc(8 * var(--u));
     min-height: calc(48 * var(--u));
     padding: calc(6 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   }

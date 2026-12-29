@@ -6,7 +6,7 @@
 </script>
 
 <div class="head" class:center>
-  <span class="ic"><Mark icon={set.icon ?? "gift"} size={21} /></span>
+  <span class="ic r-disc" style="--size:42"><Mark icon={set.icon ?? "gift"} size={21} /></span>
   <span class="names"><b>{ui.title || set.label}</b>{#if about && set.description}<small>{set.description}</small>{/if}</span>
 </div>
 
@@ -14,23 +14,12 @@
   .head {
     display: flex;
     align-items: center;
-    gap: calc(13 * var(--u));
+    gap: calc(18 * var(--u));
     min-width: 0;
   }
   .center {
     flex-direction: column;
     text-align: center;
-  }
-  .ic {
-    width: calc(44 * var(--u));
-    height: calc(44 * var(--u));
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    border-radius: calc(11 * var(--u));
-    background: linear-gradient(rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.16)), #0d1119;
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.28);
-    color: var(--accent);
   }
   .names {
     min-width: 0;

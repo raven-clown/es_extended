@@ -82,11 +82,9 @@
     min-height: calc(54 * var(--u));
     padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--glass-card), rgba(12, 15, 23, 0.7);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     color: var(--text);
     line-height: 1.25;
     text-align: left;
@@ -107,10 +105,10 @@
   }
   .on,
   .on:hover:not(:disabled) {
-    background-color: rgba(var(--accent-rgb), 0.2);
+    background-color: rgba(var(--accent-rgb), 0.3);
     box-shadow:
-      var(--hi),
-      0 0 0 calc(1.5 * var(--u)) var(--accent);
+      inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
+      0 0 calc(14 * var(--u)) rgba(var(--accent-rgb), 0.3);
   }
   button:disabled {
     cursor: default;

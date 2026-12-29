@@ -64,11 +64,11 @@
 </script>
 
 <div class="stepper" class:off={disabled}>
-  <button type="button" class="step" class:dim={disabled || value <= min} disabled={disabled || value <= min} onclick={(e) => bump(-1, e)} aria-label="Less">
+  <button type="button" class="step r-knob" class:dim={disabled || value <= min} disabled={disabled || value <= min} onclick={(e) => bump(-1, e)} aria-label="Less">
     <Icon name="minus" size={15} />
   </button>
   <div class="digits"><span class="t-digit-group" bind:this={group}></span></div>
-  <button type="button" class="step" class:dim={disabled || value >= max} disabled={disabled || value >= max} onclick={(e) => bump(1, e)} aria-label="More">
+  <button type="button" class="step r-knob" class:dim={disabled || value >= max} disabled={disabled || value >= max} onclick={(e) => bump(1, e)} aria-label="More">
     <Icon name="plus" size={15} />
   </button>
   <button type="button" class="max" class:on={!disabled && value >= max && max > min} disabled={disabled || max <= min} onclick={() => (value = clamp(max))}>{maxLabel}</button>
@@ -80,9 +80,9 @@
     align-items: center;
     gap: calc(8 * var(--u));
     padding: calc(5 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14), inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.6);
     transition: opacity var(--dur-fast) var(--ease);
   }
   .stepper.off {
@@ -91,19 +91,6 @@
   .step {
     width: calc(32 * var(--u));
     height: calc(32 * var(--u));
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--surface-3);
-    color: var(--text);
-    cursor: pointer;
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
-    transition:
-      transform var(--dur-fast) var(--ease),
-      opacity var(--dur-fast) var(--ease);
   }
   .step:active:not(:disabled) {
     transform: scale(0.95);

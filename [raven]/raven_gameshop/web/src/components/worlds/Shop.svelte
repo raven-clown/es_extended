@@ -261,7 +261,7 @@
     left: calc(16 * var(--u));
     top: calc(12 * var(--u));
     padding: 0 calc(7 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: var(--accent);
     font-family: var(--font-head);
     font-size: calc(15 * var(--u));

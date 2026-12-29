@@ -33,7 +33,7 @@
   }
 </script>
 
-<aside class="hotbar" class:fake class:shown={!fake || ui.flash} style="--slots:{size}">
+<aside class="hotbar r-well" class:fake class:shown={!fake || ui.flash} style="--slots:{size}">
   {#if !fake}
     <div class="head">
       <div class="switch">
@@ -51,7 +51,7 @@
           {@const live = item ? has(item) : false}
           {@const dragging = !!ui.drag && ui.drag.from === "slot" && ui.drag.row === r + 1 && ui.drag.slot === i + 1}
           <div
-            class="slot"
+            class="slot r-card"
             class:filled={!!item}
             class:empty={!item}
             class:off={item && !live}
@@ -93,10 +93,7 @@
     display: flex;
     flex-direction: column;
     gap: calc(10 * var(--u));
-    padding: calc(10 * var(--u)) calc(10 * var(--u)) calc(14 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: var(--glass-panel);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    padding: calc(12 * var(--u)) calc(10 * var(--u)) calc(14 * var(--u));
   }
   .rows {
     width: var(--slot);
@@ -122,8 +119,9 @@
     z-index: 1;
     flex-direction: row;
     transform: translateX(-50%);
-    background: var(--frame);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 calc(1 * var(--u)) var(--frame-ring), var(--shadow-panel);
+    padding: calc(7 * var(--u));
+    background: rgba(8, 11, 18, 0.5);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-quick) var(--ease);
@@ -148,34 +146,39 @@
     flex-direction: column;
     align-items: center;
     padding: calc(4 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    border-radius: calc(12 * var(--u));
     transition:
       box-shadow var(--dur-fast) var(--ease),
-      background-color var(--dur-fast) var(--ease),
       opacity var(--dur-fast) var(--ease);
+  }
+  .fake .slot {
+    background: rgba(10, 13, 20, 0.42);
+  }
+  .fake .slot.filled::before {
+    opacity: 0.35;
   }
   .slot.filled {
     cursor: grab;
   }
   .slot.empty {
-    background: transparent;
+    background: rgba(3, 5, 9, 0.28);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   }
-  .slot.filled:hover {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong), 0 calc(10 * var(--u)) calc(20 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.7);
+  .slot.filled:hover::before {
+    opacity: 0.85;
   }
   .slot.ready {
     box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.22);
   }
   .slot.filled.ready {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.22);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.4);
   }
   .slot.over,
   .slot.filled.over {
-    background: rgba(var(--accent-rgb), 0.1);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
+  }
+  .slot.over::before {
+    opacity: 0.6;
   }
   .slot.dragging {
     opacity: 0.32;
@@ -256,7 +259,7 @@
     padding: 0 calc(2 * var(--u));
     border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
   }
   .arrow {
     width: calc(22 * var(--u));

@@ -7,7 +7,7 @@
 </script>
 
 <header class="head">
-  <span class="ic"><Icon name={icon} size={17} /></span>
+  <span class="ic r-disc" style="--size:32"><Icon name={icon} size={16} /></span>
   <div class="names">
     <span class="title">{title}</span>
     {#if showName}<span class="name">{name}</span>{/if}
@@ -20,21 +20,10 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: calc(10 * var(--u));
+    gap: calc(14 * var(--u));
     height: calc(40 * var(--u));
     min-width: 0;
-  }
-  .ic {
-    width: calc(34 * var(--u));
-    height: calc(34 * var(--u));
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(9 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
+    padding-left: calc(5 * var(--u));
   }
   .names {
     flex: 1;
@@ -48,7 +37,8 @@
   .title {
     flex-shrink: 0;
     font-family: var(--font-head);
-    font-size: calc(15 * var(--u));
+    font-size: calc(16 * var(--u));
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
     font-weight: 600;
     color: var(--text);
   }

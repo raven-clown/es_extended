@@ -199,7 +199,7 @@
 <svelte:window onkeydown={onkey} />
 
 {#if ui.shown}
-  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}><i class="r-shards"></i></div>
 {/if}
 
 {#if ui.shown && voucher}
@@ -222,7 +222,7 @@
   </div>
 {:else if ui.shown}
   <div class="stage">
-    <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
+    <div class="frame r-win r-lit t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
       <div class="toolbar">
         <div class="lead t-page-slide" data-page={guide ? 2 : 1}>
           <div class="t-page lead-page" data-page-id="1" inert={guide}>
@@ -249,13 +249,13 @@
             <button type="button" class="clear" transition:fadeBlur onclick={() => (query[ui.mode] = "")} aria-label="Clear"><Icon name="x" size={12} /></button>
           {/if}
         </label>
-        <button type="button" class="close" onclick={() => close()} aria-label={t("close")}><Icon name="x" size={16} /></button>
+        <button type="button" class="r-pill close" onclick={() => close()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={15} /></button>
       </div>
 
       <div class="pages t-page-slide" data-page={guide ? 2 : 1}>
         <div class="t-page" data-page-id="1" inert={guide}>
           <div class="body">
-            <section class="pane offers">
+            <section class="pane r-well offers">
               <PaneHead icon={headIcon} title={title} name={subtitle}>
                 <div class="t-skel money-skel" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
                   <div class="t-skel-skeleton is-pulsing">
@@ -302,7 +302,7 @@
               </div>
             </section>
 
-            <section class="pane side">
+            <section class="pane r-well side">
               <div class="t-skel skel-wrap" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
                 <div class="t-skel-skeleton is-pulsing">
                   <div class="sk-detail">
@@ -323,7 +323,7 @@
         </div>
 
         <div class="t-page" data-page-id="2" inert={!guide}>
-          <section class="pane guide-pane">
+          <section class="pane r-well guide-pane">
             <PaneHead icon="map" title={t("guide")} />
             <Guide query={query.guide} onwaypoint={waypoint} />
           </section>

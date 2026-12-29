@@ -5,6 +5,7 @@
   import { lead, promotions, setOf, shop, visit, w } from "../../lib/shop.svelte.js";
   import { ui } from "../../lib/state.svelte.js";
   import { fill, span } from "../../lib/format.js";
+  import { accentOf } from "../../lib/look.js";
   import { dissolve, reduced } from "../../lib/motion.js";
 
   const TURN_MS = 8000;
@@ -30,7 +31,7 @@
 {#if now}
   <div class="banner" role="group" onpointerenter={() => (held = true)} onpointerleave={() => (held = false)}>
     {#key now.key}
-      <div class="slide" in:dissolve style={now.color ? `--accent:${now.color}` : ""}>
+      <div class="slide" in:dissolve style={accentOf(now.color)}>
         {#if now.image}<img src={now.image} alt="" />{:else}
           <span class="beam"></span>
           <span class="art">{#if now.to?.set}<Boxart set={now.to.set} size={300} />{:else}<Pile level={5} size={430} color={now.color} />{/if}</span>
@@ -39,7 +40,7 @@
           <h1>{now.label}</h1>
           {#if now.description}<p>{now.description}</p>{/if}
           {#if now.seconds}<span class="clock"><Icon name="clock" size={18} />{fill(ui.locale.ends, span(now.seconds, ui.locale))}</span>{/if}
-          {#if now.to}<button type="button" class="lead" onclick={now.to.run}>{now.to.label}</button>{/if}
+          {#if now.to}<button type="button" class="lead r-go" onclick={now.to.run}>{now.to.label}</button>{/if}
         </div>
       </div>
     {/key}
@@ -114,24 +115,7 @@
     height: calc(52 * var(--u));
     margin-top: calc(26 * var(--u));
     padding: 0 calc(34 * var(--u));
-    border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-    font-family: var(--font-head);
     font-size: calc(18 * var(--u));
-    font-weight: 600;
-    color: #04121d;
-    cursor: pointer;
-    transition:
-      transform var(--dur-fast) var(--ease),
-      filter var(--dur-fast) var(--ease);
-  }
-  .lead:hover {
-    filter: brightness(1.1);
-  }
-  .lead:active {
-    transform: scale(0.97);
   }
   .dots {
     position: absolute;
@@ -145,6 +129,7 @@
     height: calc(18 * var(--u));
     padding: calc(7 * var(--u)) 0;
     border: 0;
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.28);
     background-clip: content-box;
     cursor: pointer;

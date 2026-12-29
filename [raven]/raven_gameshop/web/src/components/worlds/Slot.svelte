@@ -143,11 +143,9 @@
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(9 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: var(--glass-panel);
-    box-shadow:
-      inset calc(3 * var(--u)) 0 0 var(--own),
-      0 0 0 calc(1 * var(--u)) var(--line-strong);
+    border-radius: calc(12 * var(--u));
+    background: radial-gradient(90% 90% at 50% 120%, var(--own), transparent), rgba(12, 15, 23, 0.9);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .pay i {
     display: flex;
@@ -182,7 +180,7 @@
     border-radius: calc(14 * var(--u));
     background: linear-gradient(180deg, #06080d, #141a27 50%, #06080d);
     box-shadow:
-      0 0 0 calc(1 * var(--u)) var(--frame-ring),
+      0 0 0 calc(3 * var(--u)) var(--frame-ring),
       0 calc(24 * var(--u)) calc(50 * var(--u)) calc(-24 * var(--u)) #000;
   }
   .drum::after {
@@ -279,10 +277,10 @@
     align-items: center;
     justify-content: space-between;
     gap: calc(10 * var(--u));
-    padding: 0 calc(16 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-panel);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--line-strong);
+    padding: 0 calc(22 * var(--u));
+    border-radius: 999px;
+    background: rgba(12, 15, 23, 0.86);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     transition: background-color var(--dur) var(--ease);
   }
   .meters small {
@@ -301,8 +299,8 @@
   }
   .meters .lit {
     box-shadow:
-      inset 0 calc(-3 * var(--u)) 0 var(--own),
-      0 0 0 calc(1 * var(--u)) var(--own);
+      inset 0 0 0 calc(1.5 * var(--u)) var(--own),
+      0 0 calc(16 * var(--u)) var(--own);
   }
   .meters > span:only-child {
     grid-column: 1 / -1;

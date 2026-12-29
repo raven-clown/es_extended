@@ -29,10 +29,10 @@
 
 <style>
   .tabs {
-    --bleed: calc(2 * var(--u));
+    --bleed: calc(8 * var(--u));
     flex-shrink: 0;
     display: flex;
-    height: calc(40 * var(--u));
+    height: calc(41 * var(--u) + 2 * var(--bleed));
     max-width: calc(100% + 2 * var(--bleed));
     margin: calc(var(--bleed) * -1);
     padding: var(--bleed);

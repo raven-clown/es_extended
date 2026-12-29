@@ -11,11 +11,12 @@
   const fmt = $derived((n) => (thing.kind === "account" ? amount(thing, n) : `x${amount(thing, n)}`));
 </script>
 
-<div class="slot" class:lacking>
+<div class="slot r-card" class:bad={lacking}>
   <span class="top">
     <span class="mark-tool">{#if tool}<Icon name="wrench" size={11} />{/if}</span>
     <b><SubtleNumber value={need} format={fmt} /></b>
   </span>
+  <i class="ground r-floor"></i>
   <span class="art"><Thing {thing} /></span>
   <span class="name">{labelOf(thing, ui.names)}</span>
   <span class="note">{note}</span>
@@ -30,13 +31,13 @@
     flex-direction: column;
     align-items: center;
     padding: calc(5 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: var(--glass-card);
     text-align: center;
-    transition: background-color var(--dur-fast) var(--ease);
   }
-  .lacking {
-    background-color: rgba(var(--red-rgb), 0.1);
+  .ground {
+    top: calc(57 * var(--u));
+    width: 60%;
+    height: calc(12 * var(--u));
+    opacity: 0.7;
   }
   .top {
     width: 100%;
@@ -91,11 +92,10 @@
     overflow: hidden;
     transition: color var(--dur-fast) var(--ease);
   }
-  .lacking .note {
+  .bad .note {
     color: var(--red);
   }
   @media (prefers-reduced-motion: reduce) {
-    .slot,
     .note {
       transition: none;
     }

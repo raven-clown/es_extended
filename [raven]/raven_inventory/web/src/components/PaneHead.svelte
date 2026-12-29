@@ -13,7 +13,7 @@
 </script>
 
 <header class="head">
-  <span class="ic"><Icon name={iconName(icon, "bag")} size={17} /></span>
+  <span class="ic r-disc" style="--size:32"><Icon name={iconName(icon, "bag")} size={16} /></span>
   <div class="names">
     <span class="title" use:tooltip={tight ? { title, lines: showName ? [name] : [] } : null}>{title}</span>
     {#if tag}<span class="tag">{tag}</span>{/if}
@@ -35,7 +35,7 @@
         <span class="max"><SubtleNumber value={cap.max} format={fmt(cap.decimals)} /></span>
         {#if cap.unit}<span class="of">{cap.unit}</span>{/if}
       </div>
-      <div class="bar"><span class="fill" style="transform:scaleX({ratio})"></span></div>
+      <div class="bar r-bar"><i style="transform:translateX({ratio * 100 - 100}%)"></i></div>
     </div>
   {:else if stat}
     <div class="stat">
@@ -49,21 +49,10 @@
   .head {
     display: flex;
     align-items: center;
-    gap: calc(10 * var(--u));
+    gap: calc(14 * var(--u));
     height: calc(40 * var(--u));
     min-width: 0;
-  }
-  .ic {
-    width: calc(34 * var(--u));
-    height: calc(34 * var(--u));
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(9 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
+    padding-left: calc(4 * var(--u));
   }
   .names {
     flex: 1;
@@ -80,9 +69,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--font-head);
-    font-size: calc(15 * var(--u));
+    font-size: calc(16 * var(--u));
     font-weight: 600;
     color: var(--text);
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
   }
   .name {
     flex: 0 100 auto;
@@ -100,9 +90,10 @@
     height: calc(18 * var(--u));
     display: inline-flex;
     align-items: center;
-    padding: 0 calc(6 * var(--u));
-    border-radius: calc(5 * var(--u));
+    padding: 0 calc(8 * var(--u));
+    border-radius: 999px;
     background: var(--accent-soft);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
     color: var(--accent);
     font-family: var(--font-head);
     font-size: calc(11 * var(--u));
@@ -188,27 +179,16 @@
   }
   .bar {
     width: 100%;
-    height: calc(4 * var(--u));
-    border-radius: 999px;
-    background: var(--surface-3);
-    overflow: hidden;
+    height: calc(8 * var(--u));
   }
-  .fill {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transform-origin: left center;
-    transition:
-      transform var(--subtle-dur) var(--ease),
-      background-color var(--dur) var(--ease);
+  .bar i {
+    transition: transform var(--subtle-dur) var(--ease);
   }
-  .high .fill {
-    background: var(--warn);
+  .high .bar {
+    --fill: var(--warn);
   }
-  .full .fill {
-    background: var(--red);
+  .full .bar {
+    --fill: var(--red);
   }
   .full .used {
     color: var(--red);
@@ -237,7 +217,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fill {
+    .bar i {
       transition: none;
     }
   }

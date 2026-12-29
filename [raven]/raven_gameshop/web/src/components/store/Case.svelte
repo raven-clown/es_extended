@@ -14,7 +14,7 @@
   );
 </script>
 
-<button type="button" class="case" class:wide class:shut={!!shut} disabled={!!shut} onclick={() => visit(set)}>
+<button type="button" class="case r-card" class:wide class:shut={!!shut} disabled={!!shut} onclick={() => visit(set)}>
   <Boxart {set} {size} />
   <span class="body">
     <b>{set.label}</b>
@@ -39,13 +39,14 @@
     padding: calc(26 * var(--u)) calc(18 * var(--u)) calc(20 * var(--u));
     overflow: hidden;
     border: 0;
-    border-radius: calc(12 * var(--u));
-    background: linear-gradient(180deg, rgba(24, 29, 43, 0.9), rgba(13, 16, 25, 0.94));
+    border-radius: calc(16 * var(--u));
     color: var(--text);
     font: inherit;
     text-align: center;
     cursor: pointer;
-    transition: background-color var(--dur) var(--ease);
+  }
+  .case:hover:not(.shut)::before {
+    opacity: 0.45;
   }
   .body {
     position: relative;
@@ -98,7 +99,7 @@
     right: calc(12 * var(--u));
     top: calc(12 * var(--u));
     padding: calc(1 * var(--u)) calc(9 * var(--u));
-    border-radius: calc(6 * var(--u));
+    border-radius: 999px;
     background: var(--accent);
     font-family: var(--font-head);
     font-size: calc(14 * var(--u));

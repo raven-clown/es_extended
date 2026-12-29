@@ -41,6 +41,7 @@
     {/if}
     <circle class="time" cx="50" cy="50" r={R} stroke-dasharray={LENGTH} stroke-dashoffset={LENGTH} bind:this={bar} />
   </svg>
+  <i class="r-floor"></i>
   <div class="art">{@render children()}</div>
   {#if outcome}
     <span class="stamp" transition:fadeBlur><Icon name={OUTCOMES[outcome] ?? "check"} size={17} /></span>
@@ -57,7 +58,11 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015) 68%);
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+    box-shadow:
+      0 0 0 calc(4 * var(--u)) rgba(5, 7, 12, 0.8),
+      0 0 0 calc(5 * var(--u)) rgba(150, 170, 200, 0.16),
+      0 0 calc(34 * var(--u)) rgba(var(--accent-rgb), 0.2);
   }
   .ring[data-outcome="success"],
   .ring[data-outcome="guaranteed"],
@@ -115,6 +120,11 @@
   .live .time {
     opacity: 1;
   }
+  .r-floor {
+    top: 72%;
+    width: 52%;
+    height: 9%;
+  }
   .art {
     position: relative;
     width: 58%;
@@ -131,7 +141,7 @@
     border-radius: 50%;
     background: var(--tone);
     box-shadow: 0 0 0 calc(4 * var(--u)) var(--surface-1);
-    color: #061420;
+    color: #ffffff;
   }
   @media (prefers-reduced-motion: reduce) {
     circle,

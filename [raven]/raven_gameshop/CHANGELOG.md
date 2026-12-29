@@ -2,6 +2,14 @@
 
 All notable changes to raven_gameshop. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-29
+
+### Changed
+- A deeper look for the store, the top up and the sixteen prize machines: round buttons, lit cards, light under every prize in the color of its rarity, bars in one plain color with round ends
+- The color of a package or a promotion also reaches the glow and the letters of its button
+- Success and warning colors of `look` also reach the glow and the light behind them
+- Nothing changes in the config, the exports or the messages to the page. A `custom.css` that changes single parts may need a look, some class names are new
+
 ## [1.1.3] - 2026-12-27
 
 ### Changed

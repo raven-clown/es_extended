@@ -15,7 +15,7 @@
 {#if p.mounted}
   <div class="dim t-scrim" class:is-open={p.open} class:is-closing={p.closing}></div>
   <div class="wrap" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onclose?.()}>
-    <div class="dialog t-modal" class:is-open={p.open} class:is-closing={p.closing} style="width:calc({width} * var(--u))" role="dialog">
+    <div class="dialog r-win r-cap t-modal" class:is-open={p.open} class:is-closing={p.closing} style="width:calc({width} * var(--u))" role="dialog">
       {@render children()}
     </div>
   </div>
@@ -40,13 +40,7 @@
     display: flex;
     flex-direction: column;
     gap: calc(14 * var(--u));
-    padding: calc(18 * var(--u));
-    border-radius: calc(14 * var(--u));
-    background: var(--surface-1);
+    padding: calc(20 * var(--u));
     color: var(--text);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      var(--shadow-panel);
   }
 </style>

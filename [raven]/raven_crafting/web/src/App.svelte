@@ -201,11 +201,11 @@
 <svelte:window onkeydown={onkey} onkeydowncapture={touch} onpointermove={touch} onpointerdown={touch} onwheel={touch} />
 
 {#if ui.shown && ui.table}
-  <div class="scrim t-scrim at-{position}" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+  <div class="scrim t-scrim at-{position}" class:is-open={ui.visible} class:is-closing={ui.closing}>{#if position === "center"}<i class="r-shards"></i>{/if}</div>
   <div class="stage at-{position}" class:hang={hang}>
-    <div class="frame t-modal as-{layout} {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} style="--cols:{cols};--lines:{lines};--sockets:{plan.sockets};--tall:{plan.tall}" bind:this={frame}>
+    <div class="frame r-win {layout === "side" ? "r-cap" : "r-lit"} t-modal as-{layout} {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} style="--cols:{cols};--lines:{lines};--sockets:{plan.sockets};--tall:{plan.tall}" bind:this={frame}>
       <header class="toolbar">
-        <span class="mark"><Mark icon={ui.table.icon ?? "hammer"} size={21} /></span>
+        <span class="mark r-disc"><Mark icon={ui.table.icon ?? "hammer"} size={20} /></span>
         <div class="titles">
           <h1>{ui.table.label}</h1>
           {#if !hide.recipes && recipes.length > 1}<span class="sum">{fill(t("ready_count"), readyCount, recipes.length)}</span>{/if}
@@ -219,12 +219,12 @@
             {/if}
           </label>
         {/if}
-        <button type="button" class="close" onclick={() => close()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={14} /></button>
+        <button type="button" class="r-pill close" onclick={() => close()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={15} /></button>
       </header>
 
       <div class="body">
         {#if layout !== "side" && !hide.recipes && recipes.length > 1}
-          <section class="pane list" class:bare={layout === "stage" && tabs.length < 2}>
+          <section class="pane r-well list" class:bare={layout === "stage" && tabs.length < 2}>
             {#if layout === "grid" || tabs.length > 1}
               <div class="filters">
                 <div class="slide" use:sideways>{#if tabs.length > 1}<Segmented items={tabs} value={tab} onchange={openTab} />{/if}</div>
@@ -258,7 +258,7 @@
         {#if recipe && layout === "stage"}
           <Stage {recipe} {pick} tabbed={plan.tabbed} flow={plan.flow} onmethod={(index) => select(recipe.index, index)} oncraft={craft} onstop={stop} />
         {:else if recipe}
-          <section class="pane side">
+          <section class="pane r-well side">
             {#if layout === "side" && tabs.length > 1}
               <div class="slide only" use:sideways><Segmented items={tabs} value={tab} onchange={openTab} /></div>
             {/if}

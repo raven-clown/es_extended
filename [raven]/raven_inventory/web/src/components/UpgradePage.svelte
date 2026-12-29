@@ -66,8 +66,9 @@
   .step {
     flex-shrink: 0;
     padding: calc(10 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: calc(12 * var(--u));
+    background: var(--row);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07);
     transition: background-color var(--dur) var(--ease);
   }
   .step.next {

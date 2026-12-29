@@ -80,8 +80,7 @@
     align-items: center;
     justify-content: center;
     border-radius: calc(10 * var(--u));
-    background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 70%);
     color: var(--muted);
     animation: ph-in var(--dur) var(--ease) both;
   }

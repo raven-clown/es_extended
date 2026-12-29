@@ -8,7 +8,7 @@
   <Pile level={5} size={420} />
   <h2>{shop.paid.points > 0 ? `+${num(shop.paid.points)}` : w("paid")}</h2>
   <p>{w("paid_hint")}</p>
-  <button type="button" onclick={() => ((shop.paid = null), go("front"))}>{w("back")}</button>
+  <button type="button" class="r-go" onclick={() => ((shop.paid = null), go("front"))}>{w("back")}</button>
 </div>
 
 <style>
@@ -35,13 +35,6 @@
   button {
     height: calc(54 * var(--u));
     padding: 0 calc(40 * var(--u));
-    border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--accent);
-    color: #04121d;
-    font-family: var(--font-head);
     font-size: calc(18 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
   }
 </style>

@@ -41,7 +41,7 @@
   });
 </script>
 
-<div class="t-tabs seg" role="tablist" bind:this={bar}>
+<div class="t-tabs r-tabs seg" role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as f (f.name)}
     <button type="button" class="t-tab" role="tab" aria-selected={value === f.name ? "true" : "false"} onclick={() => value !== f.name && onchange(f.name)}>
@@ -56,16 +56,6 @@
   .seg {
     flex-shrink: 0;
     max-width: 100%;
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
-  }
-  .t-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: calc(6 * var(--u));
-    font-family: var(--font-head);
-    font-size: calc(12 * var(--u));
-    font-weight: 600;
-    white-space: nowrap;
   }
   .t-tab :global(.icon) {
     opacity: 0.75;
@@ -73,7 +63,7 @@
   }
   .t-tab[aria-selected="true"] :global(.icon) {
     opacity: 1;
-    color: var(--accent);
+    color: #ffffff;
   }
   .count {
     min-width: calc(18 * var(--u));
@@ -89,13 +79,7 @@
     transition: color var(--tabs-dur) var(--tabs-ease), background-color var(--tabs-dur) var(--tabs-ease);
   }
   .t-tab[aria-selected="true"] .count {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .seg :global(.t-tabs-pill) {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(var(--accent-rgb), 0.45);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
   }
 </style>

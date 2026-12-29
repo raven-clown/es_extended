@@ -43,7 +43,7 @@
   });
 </script>
 
-<div class="t-tabs seg" class:compact role="tablist" bind:this={bar}>
+<div class="t-tabs r-tabs seg" class:compact role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as f (f.name)}
     <button
@@ -68,19 +68,18 @@
   .seg {
     flex-shrink: 0;
     max-width: 100%;
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
-  .t-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: calc(6 * var(--u));
-    font-family: var(--font-head);
-    font-size: calc(12 * var(--u));
-    font-weight: 600;
-    white-space: nowrap;
+  .seg.compact {
+    gap: calc(5 * var(--u));
+    padding: calc(2 * var(--u));
   }
-  .compact .t-tab {
-    padding: 0 calc(9 * var(--u));
+  .seg.compact .t-tab {
+    height: calc(30 * var(--u));
+    padding: 0 calc(10 * var(--u));
+  }
+  .seg.compact .t-tabs-pill {
+    top: calc(2 * var(--u));
+    height: calc(30 * var(--u));
   }
   .word {
     max-width: var(--word, none);
@@ -93,12 +92,6 @@
   }
   .t-tab[aria-selected="true"] :global(.icon) {
     opacity: 1;
-    color: var(--accent);
-  }
-  .seg :global(.t-tabs-pill) {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(var(--accent-rgb), 0.45);
+    color: #ffffff;
   }
 </style>

@@ -36,7 +36,7 @@
         {#key offer.id}
           <div class="content" in:pageIn out:pageIn={{ from: -1 }}>
             <div class="head">
-              <span class="pic"><Art e={main} /></span>
+              <span class="pic"><i class="r-floor"></i><Art e={main} /></span>
               <div class="info">
                 <span class="name">{offer.label}</span>
                 {#if offer.description}<span class="desc">{offer.description}</span>{/if}
@@ -93,7 +93,7 @@
         <div class="step-slot" class:off={deal.state === "locked" || offer.max <= 1} inert={deal.state === "locked" || offer.max <= 1}>
           <Stepper bind:value={deal.times} min={1} max={Math.max(1, deal.max)} disabled={deal.max < 1 || deal.busy} maxLabel={t("max")} />
         </div>
-        <button type="button" class="confirm" disabled={!deal.can && !deal.flash} onclick={deal.confirm}>
+        <button type="button" class="confirm r-go" class:done={deal.flash} disabled={!deal.can && !deal.flash} onclick={deal.confirm}>
           <span class="face">
             <TextSwap value={deal.face}>
               {#snippet children(k)}
@@ -147,9 +147,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(12 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   }
   .empty b {
     font-family: var(--font-head);
@@ -202,10 +202,13 @@
     width: calc(64 * var(--u));
     height: calc(64 * var(--u));
     flex-shrink: 0;
-    padding: calc(7 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    position: relative;
+    padding: calc(4 * var(--u));
+  }
+  .pic .r-floor {
+    bottom: calc(-3 * var(--u));
+    width: 110%;
+    height: calc(16 * var(--u));
   }
   .info {
     min-width: 0;
@@ -273,22 +276,21 @@
     gap: calc(10 * var(--u));
     height: calc(46 * var(--u));
     padding: 0 calc(10 * var(--u)) 0 calc(6 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     transition: box-shadow var(--dur-fast) var(--ease);
   }
   .row.short {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.3);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--red-rgb), 0.45), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .well {
     width: calc(34 * var(--u));
     height: calc(34 * var(--u));
     flex-shrink: 0;
     padding: calc(4 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--surface-2);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--line);
+    border-radius: calc(9 * var(--u));
+    background: rgba(5, 7, 12, 0.5);
   }
   .well :global(.ph) {
     border-radius: calc(6 * var(--u));
@@ -373,8 +375,8 @@
       color var(--dur-fast) var(--ease);
   }
   .chip.warn {
-    background: rgba(245, 181, 69, 0.12);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.3);
+    background: rgba(var(--warn-rgb), 0.12);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--warn-rgb), 0.3);
     color: var(--warn);
   }
   .chip.red {
@@ -388,28 +390,8 @@
     gap: calc(8 * var(--u));
   }
   .confirm {
-    position: relative;
-    height: calc(40 * var(--u));
-    border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-10 * var(--u)) rgba(var(--accent-rgb), 0.6);
-    color: #061420;
-    font-family: var(--font-head);
-    font-size: calc(13 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
-    overflow: hidden;
-    transition:
-      opacity var(--dur-fast) var(--ease),
-      transform var(--dur-fast) var(--ease);
-  }
-  .confirm:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-  .confirm:disabled {
-    opacity: 0.4;
-    cursor: default;
+    height: calc(46 * var(--u));
+    font-size: calc(14.5 * var(--u));
   }
   .face {
     position: absolute;
@@ -427,8 +409,8 @@
     gap: calc(6 * var(--u));
   }
   .t-shimmer {
-    --shimmer-base: rgba(6, 20, 32, 0.55);
-    --shimmer-highlight: #061420;
+    --shimmer-base: var(--muted);
+    --shimmer-highlight: #ffffff;
   }
   .error {
     min-height: calc(16 * var(--u));
@@ -437,7 +419,6 @@
     color: var(--red);
   }
   @media (prefers-reduced-motion: reduce) {
-    .confirm,
     .rh,
     .need,
     .chip,

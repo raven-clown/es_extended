@@ -164,9 +164,9 @@
     align-items: center;
     gap: calc(7 * var(--u));
     padding: 0 calc(10 * var(--u)) 0 calc(8 * var(--u));
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     font-size: calc(11.5 * var(--u));
     color: var(--text-2);
     transition:
@@ -219,7 +219,7 @@
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    border-radius: calc(5 * var(--u));
+    border-radius: 50%;
     background: var(--surface-1);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     color: transparent;
@@ -229,18 +229,18 @@
   }
   .on .tick {
     background: var(--accent);
-    color: #061420;
+    color: #ffffff;
   }
   .list {
     position: fixed;
     z-index: 40;
     width: calc(268 * var(--u));
-    padding: calc(5 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-1);
+    padding: calc(6 * var(--u));
+    border-radius: calc(16 * var(--u));
+    background: radial-gradient(calc(220 * var(--u)) calc(140 * var(--u)) at 6% 0, rgba(var(--accent-rgb), 0.18), transparent 72%), var(--surface-1);
     box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
+      inset 0 0 0 calc(1 * var(--u)) var(--edge),
+      0 0 0 calc(3 * var(--u)) var(--frame-ring),
       0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
     color: var(--text);
   }
@@ -251,7 +251,7 @@
     gap: calc(8 * var(--u));
     margin-bottom: calc(5 * var(--u));
     padding: 0 calc(9 * var(--u));
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     background: var(--surface-1);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
     color: var(--muted);
@@ -293,7 +293,7 @@
     align-items: center;
     gap: calc(8 * var(--u));
     padding: 0 calc(9 * var(--u));
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(10 * var(--u));
     background: transparent;
     font-size: calc(12 * var(--u));
     text-align: left;
