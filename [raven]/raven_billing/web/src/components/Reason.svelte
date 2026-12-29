@@ -48,7 +48,7 @@
     gap: calc(14 * var(--u));
     height: calc(52 * var(--u));
     padding: 0 calc(14 * var(--u));
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: var(--paper-field);
     color: var(--ink);
     transition: opacity var(--dur-fast) var(--ease);

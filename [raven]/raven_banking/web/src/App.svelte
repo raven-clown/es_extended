@@ -79,6 +79,7 @@
 {#if bank.shown}
   {#key session}
     <div class="stage t-scrim" class:is-open={bank.visible} class:is-closing={bank.closing}>
+      {#if bank.screen !== "slip"}<i class="r-shards"></i>{/if}
       {#if bank.screen === "slip"}
         {#if bank.slips.length}<Slip bind:this={paper} slips={bank.slips} bare {close} />{/if}
       {:else}

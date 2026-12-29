@@ -99,11 +99,11 @@
   input {
     width: 100%;
     height: calc(48 * var(--u));
-    padding: 0 calc(42 * var(--u));
+    padding: 0 calc(44 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
-    background: rgba(4, 6, 11, 0.5);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+    border-radius: 999px;
+    background: rgba(4, 6, 11, 0.6);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
     color: var(--text);
     font-family: var(--font-body);
     font-size: calc(14.5 * var(--u));
@@ -174,9 +174,9 @@
     right: 0;
     top: 0;
     height: calc(60 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    border-radius: calc(13 * var(--u));
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     opacity: 0;
     transition:
       transform var(--dur) var(--ease),
@@ -195,7 +195,7 @@
     height: calc(60 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -214,7 +214,7 @@
     height: calc(36 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.08);
     color: var(--text-2);
   }

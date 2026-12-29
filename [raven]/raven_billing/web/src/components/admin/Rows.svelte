@@ -64,9 +64,9 @@
     right: 0;
     top: 0;
     height: calc(62 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    border-radius: calc(14 * var(--u));
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     opacity: 0;
     transition:
       transform var(--dur) var(--ease),
@@ -84,7 +84,7 @@
     height: calc(62 * var(--u));
     padding: 0 calc(12 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: transparent;
     color: var(--text);
     text-align: left;

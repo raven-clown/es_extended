@@ -36,7 +36,7 @@
   });
 </script>
 
-<div class="t-tabs" class:small role="tablist" bind:this={bar}>
+<div class="t-tabs r-tabs" class:small role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as item (item.name)}
     <button type="button" class="t-tab" role="tab" aria-selected={value === item.name ? "true" : "false"} onclick={() => value !== item.name && onchange(item.name)}>
@@ -48,27 +48,14 @@
 <style>
   .t-tabs {
     flex-shrink: 0;
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
-  .t-tab {
+  .r-tabs .t-tab {
     flex: 1 1 auto;
-    height: calc(34 * var(--u));
-    display: inline-flex;
-    align-items: center;
+    height: calc(33 * var(--u));
     justify-content: center;
     gap: calc(6 * var(--u));
-    padding: 0 calc(6 * var(--u));
-    font-family: var(--font-head);
+    padding: 0 calc(4 * var(--u));
     font-size: calc(13 * var(--u));
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .t-tabs-pill {
-    height: calc(34 * var(--u));
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(var(--accent-rgb), 0.45);
   }
   .t-tab :global(svg) {
     opacity: 0.75;
@@ -76,14 +63,13 @@
   }
   .t-tab[aria-selected="true"] :global(svg) {
     opacity: 1;
-    color: var(--accent);
   }
-  .small .t-tab {
+  .r-tabs.small .t-tab {
     height: calc(26 * var(--u));
     padding: 0 calc(11 * var(--u));
     font-size: calc(12 * var(--u));
   }
-  .small .t-tabs-pill {
+  .r-tabs.small .t-tabs-pill {
     height: calc(26 * var(--u));
   }
 </style>

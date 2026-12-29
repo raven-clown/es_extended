@@ -79,8 +79,8 @@
   }
   i {
     flex: 1 1 0;
-    border-radius: calc(4 * var(--u)) calc(4 * var(--u)) 0 0;
-    background: linear-gradient(180deg, var(--accent), rgba(var(--accent-rgb), 0.55));
+    border-radius: calc(8 * var(--u)) calc(8 * var(--u)) 0 0;
+    background: var(--accent);
     transform-origin: 50% 100%;
   }
   em {

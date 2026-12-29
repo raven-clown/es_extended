@@ -26,10 +26,10 @@
   .keys {
     display: flex;
     gap: calc(6 * var(--u));
-    height: calc(57 * var(--u));
-    padding: calc(8 * var(--u));
+    height: calc(60 * var(--u));
+    padding: calc(9 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u));
     border-top: 1px solid var(--line);
-    background: rgba(0, 0, 0, 0.2);
+    background: rgba(3, 5, 9, 0.34);
   }
 
   .key {
@@ -40,7 +40,7 @@
     min-width: 0;
     height: calc(40 * var(--u));
     padding: 0 calc(14 * var(--u)) 0 calc(8 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     overflow: hidden;
     font: 500 calc(15 * var(--u)) / 1.4 var(--font-head);
     white-space: nowrap;
@@ -66,12 +66,12 @@
   }
 
   .key::before {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-line);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.42));
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
 
   .key::after {
-    box-shadow: inset 0 0 0 1px var(--red-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--red-line);
   }
 
   .main::before,
@@ -83,13 +83,13 @@
     position: absolute;
     inset: 0;
     background: var(--red-soft);
-    transform: scaleX(0);
-    transform-origin: left;
+    transform: translateX(-100%);
     transition: transform var(--hold) linear;
+    border-radius: inherit;
   }
 
   .held .fill {
-    transform: scaleX(1);
+    transform: none;
   }
 
   .title,
@@ -105,7 +105,7 @@
   }
 
   .main em {
-    color: var(--accent);
+    color: var(--lit);
   }
 
   .off,

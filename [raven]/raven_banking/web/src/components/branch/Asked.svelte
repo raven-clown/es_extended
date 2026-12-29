@@ -72,9 +72,9 @@
   .ask {
     flex-shrink: 0;
     padding: calc(11 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    border-radius: calc(16 * var(--u));
+    background: rgba(var(--accent-rgb), 0.18);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.7);
   }
   b,
   em,

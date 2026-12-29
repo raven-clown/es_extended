@@ -2,6 +2,13 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-29
+
+### Changed
+- A deeper look for the board of cases, the charges, the identity card and the dialogs: two edges and light from the corners, round buttons, lit cards, bars in one plain color with round ends
+- What stands on the screen while you play lets the game show through
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working
+
 ## [1.3.1] - 2026-12-27
 
 ### Changed

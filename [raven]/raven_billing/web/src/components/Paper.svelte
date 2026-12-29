@@ -68,8 +68,8 @@
     display: flex;
     flex-direction: column;
     padding: calc(20 * var(--u)) calc(22 * var(--u)) calc(18 * var(--u));
-    border-radius: calc(14 * var(--u)) calc(14 * var(--u)) 0 0;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0) 40%), #171d2a;
+    border-radius: calc(20 * var(--u)) calc(20 * var(--u)) 0 0;
+    background: radial-gradient(calc(300 * var(--u)) calc(170 * var(--u)) at 6% 0, var(--wash), transparent 72%), linear-gradient(180deg, #1a202d, #10141d);
     -webkit-mask: radial-gradient(circle at 50% 100%, transparent calc(var(--cut) * 0.62), #000 calc(var(--cut) * 0.66)) 0 0 / calc(var(--cut) * 2) 100%;
     mask: radial-gradient(circle at 50% 100%, transparent calc(var(--cut) * 0.62), #000 calc(var(--cut) * 0.66)) 0 0 / calc(var(--cut) * 2) 100%;
   }
@@ -175,7 +175,7 @@
   }
   .buttons :global(.act:not(.go)),
   .buttons :global(.act:disabled) {
-    background-color: #1d2433;
+    background: linear-gradient(180deg, #0d1018, #171b26);
   }
   @media (prefers-reduced-motion: reduce) {
     .hint {

@@ -17,7 +17,7 @@
       <span class="name">{view.killer}</span>
       <small class="how">
         {#if view.weapon}<span class="weapon">{view.weapon}</span>{/if}
-        {#if view.health}<span class="hp"><i style:transform="scaleX({Math.min(1, view.health / 100)})"></i></span>{num(view.health)}{/if}
+        {#if view.health}<span class="r-bar hp"><i style:transform="translateX({Math.min(1, view.health / 100) * 100 - 100}%)"></i></span>{num(view.health)}{/if}
       </small>
     {:else}
       <span class="name">{view.mode.label}</span>
@@ -68,19 +68,10 @@
   .hp {
     flex: none;
     width: calc(74 * var(--u));
-    height: calc(5 * var(--u));
+    height: calc(7 * var(--u));
     margin-right: calc(8 * var(--u));
-    border-radius: calc(3 * var(--u));
-    background: rgba(255, 255, 255, 0.12);
-    overflow: hidden;
-  }
-
-  .hp i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: #f0924a;
-    transform-origin: left;
+    background: rgba(255, 255, 255, 0.14);
+    --fill: #f0924a;
   }
 
   .top {

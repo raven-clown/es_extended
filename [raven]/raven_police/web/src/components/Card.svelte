@@ -41,7 +41,7 @@
     width: calc(560 * var(--u));
     padding: calc(24 * var(--u));
     overflow: hidden;
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(20 * var(--u));
   }
   .face,
   .who {
@@ -53,10 +53,11 @@
     width: calc(140 * var(--u));
     height: calc(176 * var(--u));
     overflow: hidden;
-    border-radius: calc(8 * var(--u));
-    background: linear-gradient(180deg, #2f3a52, #222a3c);
+    border-radius: calc(14 * var(--u));
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
     font: 600 calc(40 * var(--u)) / 1 var(--font-head);
-    color: #cfd6e4;
+    color: var(--text);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .face img {
     position: absolute;

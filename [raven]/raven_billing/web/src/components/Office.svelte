@@ -27,7 +27,7 @@
   }
 </script>
 
-<div class="frame" class:left={!page.disputes} class:right={!tabs.length}>
+<div class="frame r-win r-lit" class:left={!page.disputes} class:right={!tabs.length}>
   <Head icon="scales" title={page.agency} {close}>{t("office")}</Head>
 
   {#if tabs.length}

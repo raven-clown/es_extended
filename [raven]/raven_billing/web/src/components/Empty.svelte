@@ -28,13 +28,12 @@
     place-items: center;
     margin-bottom: calc(14 * var(--u));
     border-radius: 50%;
-    background: rgba(62, 207, 142, 0.13);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(62, 207, 142, 0.35);
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--ok-rgb), 0.75), 0 0 calc(15 * var(--u)) rgba(var(--ok-rgb), 0.3);
     color: var(--ok);
   }
   .plain {
-    background: rgba(255, 255, 255, 0.06);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--line-strong);
     color: var(--text-2);
   }
   b {

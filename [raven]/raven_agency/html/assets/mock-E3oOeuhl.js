@@ -1,4 +1,4 @@
-import{u as B}from"./index-P0C-7Sp8.js";const L=`--@ Every text of raven_agency. The same file on server and client, and in the page
+import{u as B}from"./index-CD7uws2B.js";const L=`--@ Every text of raven_agency. The same file on server and client, and in the page
 
 Config.Locale = {
     --@ Why something did not work

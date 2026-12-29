@@ -45,7 +45,7 @@
 
 <div class="detail" bind:this={root}>
   <div class="hero">
-    <div class="pic"><ItemImg item={job.item} icon={job.icon} size={52} /></div>
+    <div class="pic"><i class="r-floor"></i><ItemImg item={job.item} icon={job.icon} size={52} /></div>
     <div class="titles">
       <span class="label">{job.label}</span>
       <span class="lvl">
@@ -73,14 +73,14 @@
 
   <div class="stats">
     <div class="stat">
-      <span class="s-ic"><Icon name="clock" size={15} /></span>
+      <span class="s-ic r-disc"><Icon name="clock" size={15} /></span>
       <div class="s-txt">
         <span class="v">{tpl(t.seconds, seconds(job.duration))}</span>
         <span class="k">{t.per_gather}</span>
       </div>
     </div>
     <div class="stat">
-      <span class="s-ic"><Icon name={job.trunk && trunkOn ? "truck" : "bag"} size={15} /></span>
+      <span class="s-ic r-disc"><Icon name={job.trunk && trunkOn ? "truck" : "bag"} size={15} /></span>
       <div class="s-txt">
         {#if job.trunk && trunkOn}
           <span class="v">{t.trunk_ok}</span>
@@ -161,7 +161,7 @@
 
   {#if !job.secret}
     <div class="dock">
-      <button type="button" class="go" disabled={current} onclick={() => onwaypoint?.(job.id)}>
+      <button type="button" class="go r-go" disabled={current} onclick={() => onwaypoint?.(job.id)}>
         <Icon name="pin" size={15} />{current ? t.working : t.waypoint}
       </button>
     </div>
@@ -187,12 +187,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--glass-card);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
+    position: relative;
+  }
+  .r-floor {
+    bottom: calc(6 * var(--u));
+    width: calc(54 * var(--u));
+    height: calc(14 * var(--u));
+  }
+  .pic > :global(:not(.r-floor)) {
+    position: relative;
   }
   .titles {
     min-width: 0;
@@ -218,7 +224,7 @@
     display: inline-flex;
     align-items: center;
     padding: 0 calc(7 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: var(--accent-soft);
     color: var(--accent);
     font-family: var(--font-head);
@@ -268,20 +274,13 @@
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(10 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: var(--glass-card);
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
   .s-ic {
     flex: none;
-    width: calc(28 * var(--u));
-    height: calc(28 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(8 * var(--u));
-    background: var(--accent-soft);
-    color: var(--accent);
+    --size: 30;
   }
   .s-txt {
     min-width: 0;
@@ -339,9 +338,9 @@
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(9 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(245, 181, 69, 0.08);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.22);
+    border-radius: calc(13 * var(--u));
+    background: rgba(var(--warn-rgb), 0.08);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--warn-rgb), 0.24);
     font-size: calc(12.5 * var(--u));
     color: var(--text);
   }
@@ -358,7 +357,7 @@
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(8 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: var(--glass-card);
     box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
     text-align: left;
@@ -370,7 +369,8 @@
     background: rgba(255, 255, 255, 0.05);
   }
   .car.on {
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
+    background: rgba(var(--accent-rgb), 0.24);
   }
   .car:disabled {
     cursor: default;
@@ -382,7 +382,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(8 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
     color: var(--muted);
     transition:
@@ -421,14 +421,14 @@
     gap: calc(4 * var(--u));
   }
   .on .c-act {
-    color: var(--accent);
+    color: var(--lit);
   }
   .rung {
     display: flex;
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(8 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: var(--glass-card);
     box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
     font-size: calc(12 * var(--u));
@@ -440,7 +440,7 @@
   }
   .rung.next {
     color: var(--text);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.7);
   }
   .badge {
     flex: none;
@@ -449,7 +449,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(8 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
     color: var(--muted);
     font-family: var(--font-head);
@@ -484,35 +484,12 @@
     bottom: calc(-16 * var(--u));
     margin: auto calc(-16 * var(--u)) calc(-16 * var(--u));
     padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
-    background: linear-gradient(180deg, rgba(10, 12, 18, 0), rgba(10, 12, 18, 0.96) 40%);
+    background: linear-gradient(180deg, rgba(5, 7, 12, 0), #05070c 40%);
   }
   .go {
     width: 100%;
-    height: calc(38 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    height: calc(42 * var(--u));
     gap: calc(8 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-line);
-    color: var(--text);
-    font-family: var(--font-head);
     font-size: calc(12.5 * var(--u));
-    font-weight: 600;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      opacity var(--dur-fast) var(--ease);
-  }
-  .go :global(.icon) {
-    color: var(--accent);
-  }
-  .go:hover {
-    background: rgba(var(--accent-rgb), 0.22);
-  }
-  .go:disabled {
-    cursor: default;
-    opacity: 0.55;
-    background: var(--accent-soft);
   }
 </style>

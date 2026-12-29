@@ -49,8 +49,8 @@
 <div class="lu-dock">
   <Stack items={levelUps} max={2}>
     {#snippet banner(lu)}
-      <div class="glass levelup">
-        <span class="head-icon"><Icon name="up" size={20} /></span>
+      <div class="glass r-cap levelup">
+        <span class="r-disc" style="--size:40"><Icon name="up" size={20} /></span>
         <div class="lu-txt">
           <span class="lu-title">{t.level_up}</span>
           <span class="lu-sub">{tpl(t.level_up_sub, lu.label, lu.level)}</span>
@@ -104,7 +104,7 @@
           <div class="glass card">
             <div class="pane">
               <div class="row">
-                <span class="tile dim"><Icon name="lock" size={16} /></span>
+                <span class="r-disc off" style="--size:34"><Icon name="lock" size={16} /></span>
                 <div class="names">
                   <span class="small">{t.locked_here}</span>
                   <span class="label">{lk.label}</span>
@@ -123,7 +123,7 @@
           <div class="glass card">
             <div class="pane">
               <div class="row">
-                <span class="tile"><Icon name={h.job.icon || "pick"} size={16} /></span>
+                <span class="r-disc" style="--size:34"><Icon name={h.job.icon || "pick"} size={16} /></span>
                 <div class="names">
                   <span class="label">{h.job.label}</span>
                   <span class="small">{h.job.itemLabel}</span>
@@ -157,7 +157,7 @@
                 <div class="t-acc-panel">
                   <div class="t-acc-panel-inner">
                     <div class="wbody">
-                      <div class="wbar"><span class="wfill" style:transform={`scaleX(${elapsed})`}></span></div>
+                      <div class="r-bar wbar"><i style:transform={`translateX(${elapsed * 100 - 100}%)`}></i></div>
                       <span class="small whint">{t.cancel}</span>
                     </div>
                   </div>
@@ -195,12 +195,8 @@
 
 <style>
   .glass {
-    background: var(--frame);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 0 0 calc(1 * var(--u)) var(--frame-ring),
-      var(--shadow-panel);
-    backdrop-filter: blur(14px) saturate(1.15);
+    background: radial-gradient(calc(260 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), var(--hud, rgba(8, 11, 18, 0.68));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
   }
   .dock {
     position: fixed;
@@ -214,44 +210,18 @@
     pointer-events: none;
   }
   .card {
-    padding: calc(6 * var(--u));
-    border-radius: calc(14 * var(--u));
+    border-radius: calc(18 * var(--u));
   }
   .pane {
     display: flex;
     flex-direction: column;
     gap: calc(10 * var(--u));
-    padding: calc(10 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-panel);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
-  }
-  .hint,
-  .gain,
-  .levelup {
-    background: var(--glass-panel);
+    padding: calc(14 * var(--u));
   }
   .row {
     display: flex;
     align-items: center;
     gap: calc(10 * var(--u));
-  }
-  .tile {
-    flex: none;
-    width: calc(32 * var(--u));
-    height: calc(32 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(9 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
-  }
-  .tile.dim {
-    background: rgba(245, 181, 69, 0.12);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.24);
-    color: var(--warn);
   }
   .names {
     flex: 1;
@@ -271,7 +241,7 @@
   }
   .small {
     font-size: calc(10.5 * var(--u));
-    color: var(--muted);
+    color: var(--text-2);
   }
   .small b {
     font-family: var(--font-head);
@@ -285,7 +255,7 @@
     align-items: center;
     justify-items: end;
     padding: 0 calc(7 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: var(--accent-soft);
     color: var(--accent);
     font-family: var(--font-head);
@@ -297,7 +267,7 @@
       color var(--dur) var(--ease);
   }
   .lv.max {
-    background: rgba(62, 207, 142, 0.14);
+    background: rgba(var(--ok-rgb), 0.16);
     color: var(--ok);
   }
   .xp {
@@ -333,7 +303,7 @@
     font-family: var(--font-head);
     font-size: calc(10.5 * var(--u));
     font-weight: 500;
-    color: var(--muted);
+    color: var(--text-2);
   }
   .work {
     margin-top: calc(-10 * var(--u));
@@ -344,19 +314,12 @@
     gap: calc(5 * var(--u));
     padding-top: calc(10 * var(--u));
   }
-  .wbar {
-    height: calc(4 * var(--u));
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    overflow: hidden;
+  .wbar i {
+    transition: none;
   }
-  .wfill {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transform-origin: left center;
+  .wbar {
+    height: calc(7 * var(--u));
+    background: rgba(255, 255, 255, 0.12);
   }
   .whint {
     text-align: right;
@@ -366,13 +329,13 @@
     flex-direction: column;
     gap: calc(7 * var(--u));
     padding: calc(9 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    border-radius: calc(12 * var(--u));
+    background: rgba(3, 5, 9, 0.4);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07);
     transition: box-shadow var(--dur) var(--ease);
   }
   .trunk.full {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.3);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--warn-rgb), 0.5);
   }
   .thead {
     display: flex;
@@ -461,8 +424,8 @@
     display: flex;
     flex-direction: column;
     gap: calc(4 * var(--u));
-    padding: calc(7 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(12 * var(--u));
+    padding: calc(9 * var(--u)) calc(13 * var(--u));
+    border-radius: calc(16 * var(--u));
   }
   .gline {
     display: flex;
@@ -487,7 +450,7 @@
     align-items: center;
     gap: calc(4 * var(--u));
     padding: 0 calc(6 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.07);
     color: var(--text-2);
     font-size: calc(10.5 * var(--u));
@@ -501,7 +464,7 @@
     color: var(--red);
   }
   .chip.broke {
-    background: rgba(245, 181, 69, 0.12);
+    background: rgba(var(--warn-rgb), 0.12);
     color: var(--warn);
   }
   .gxp {
@@ -509,7 +472,7 @@
     font-family: var(--font-head);
     font-size: calc(11 * var(--u));
     font-weight: 600;
-    color: var(--accent);
+    color: var(--lit);
     font-variant-numeric: tabular-nums;
   }
   .needs {
@@ -523,8 +486,8 @@
     align-items: center;
     gap: calc(4 * var(--u));
     padding: 0 calc(7 * var(--u));
-    border-radius: calc(5 * var(--u));
-    background: rgba(245, 181, 69, 0.12);
+    border-radius: 999px;
+    background: rgba(var(--warn-rgb), 0.12);
     color: var(--warn);
     font-size: calc(10.5 * var(--u));
     font-weight: 500;
@@ -614,23 +577,10 @@
     display: flex;
     align-items: center;
     gap: calc(12 * var(--u));
-    padding: calc(10 * var(--u)) calc(20 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(14 * var(--u));
+    padding: calc(12 * var(--u)) calc(22 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+    border-radius: calc(18 * var(--u));
     pointer-events: none;
-  }
-  .head-icon {
-    flex: none;
-    width: calc(40 * var(--u));
-    height: calc(40 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(10 * var(--u));
-    background: linear-gradient(180deg, #1b2233, #141926);
-    box-shadow:
-      0 0 0 1px var(--accent-line),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    color: var(--accent);
+    position: relative;
   }
   .lu-txt {
     display: flex;

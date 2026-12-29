@@ -12,7 +12,7 @@
   begin();
 </script>
 
-<div class="frame">
+<div class="frame r-win r-lit">
   <Head icon="badge" title={bank.title} {close}>{t("admin_sub")}</Head>
   <div class="body">
     <Finder />
@@ -59,9 +59,10 @@
     height: calc(76 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(16 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
     color: var(--muted);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--line-strong);
   }
   p {
     margin: 0;

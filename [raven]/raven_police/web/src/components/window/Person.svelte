@@ -156,8 +156,9 @@
     gap: calc(20 * var(--u));
     height: calc(146 * var(--u));
     padding: 0 calc(24 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
+    border-radius: calc(18 * var(--u));
+    background: var(--glass-panel);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .face {
     flex: none;
@@ -165,10 +166,11 @@
     place-items: center;
     width: calc(92 * var(--u));
     height: calc(92 * var(--u));
-    border-radius: calc(9 * var(--u));
-    background: linear-gradient(180deg, #2f3a52, #222a3c);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 0, #1b202c, #05070c 75%);
     font: 600 calc(28 * var(--u)) / 1 var(--font-head);
-    color: #cfd6e4;
+    color: var(--text);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--accent-rgb), 0.75), 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.22);
   }
   .who {
     flex: 1;
@@ -274,8 +276,9 @@
   .totals > div {
     height: calc(88 * var(--u));
     padding: calc(12 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
+    border-radius: calc(16 * var(--u));
+    background: linear-gradient(180deg, rgba(50, 58, 76, 0.62), rgba(14, 17, 25, 0.8) 62%, rgba(7, 9, 14, 0.9));
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   small {
     display: block;
@@ -297,7 +300,7 @@
     align-items: center;
     column-gap: calc(24 * var(--u));
     width: 100%;
-    height: calc(56 * var(--u));
+    height: calc(52 * var(--u));
     padding: 0 calc(18 * var(--u));
     border: 0;
     background: none;
@@ -346,7 +349,9 @@
     overflow-y: auto;
   }
   article {
-    box-shadow: inset 0 1px 0 var(--line-strong);
+    background: rgba(255, 255, 255, 0.035);
+    border-radius: calc(14 * var(--u));
+    margin-bottom: calc(5 * var(--u));
   }
   article p {
     padding: 0 calc(18 * var(--u)) calc(16 * var(--u)) calc(160 * var(--u));

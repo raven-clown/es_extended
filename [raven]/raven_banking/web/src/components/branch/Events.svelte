@@ -66,7 +66,7 @@
     height: calc(34 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.06);
     color: var(--text-2);
   }

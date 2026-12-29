@@ -222,7 +222,7 @@
   .lift i {
     display: block;
     height: 100%;
-    border-radius: calc(4 * var(--u)) calc(4 * var(--u)) 0 0;
+    border-radius: calc(10 * var(--u)) calc(10 * var(--u)) 0 0;
     background: var(--bar);
   }
   .today .lift i {
@@ -275,8 +275,9 @@
     height: calc(72 * var(--u));
     margin-bottom: calc(6 * var(--u));
     padding: 0 calc(16 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: calc(14 * var(--u));
+    background: var(--glass-card);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .name {
     flex: 1;

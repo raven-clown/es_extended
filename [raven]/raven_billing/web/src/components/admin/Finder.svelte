@@ -107,11 +107,11 @@
   input {
     width: 100%;
     height: calc(46 * var(--u));
-    padding: 0 calc(42 * var(--u));
+    padding: 0 calc(44 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.06);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+    border-radius: 999px;
+    background: rgba(4, 6, 11, 0.6);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
     color: var(--text);
     font-family: var(--font-body);
     font-size: calc(14 * var(--u));
@@ -192,9 +192,9 @@
     right: 0;
     top: 0;
     height: calc(60 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    border-radius: calc(14 * var(--u));
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     opacity: 0;
     transition:
       transform var(--dur) var(--ease),
@@ -212,7 +212,7 @@
     height: calc(60 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -262,7 +262,7 @@
     min-height: calc(48 * var(--u));
     margin: 0;
     padding: calc(8 * var(--u)) calc(18 * var(--u));
-    background: #0d1118;
+    background: #070a10;
     pointer-events: none;
     font-size: calc(13 * var(--u));
     line-height: 1.35;

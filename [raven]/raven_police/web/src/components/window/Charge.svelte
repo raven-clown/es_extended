@@ -285,7 +285,7 @@
   }
   .few {
     height: calc(132 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(16 * var(--u));
     background: rgba(255, 255, 255, 0.025);
   }
   .wait i {
@@ -344,7 +344,7 @@
     width: calc(38 * var(--u));
     height: calc(38 * var(--u));
     padding: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 50%;
     color: rgba(255, 255, 255, 0.22);
     transition: color var(--dur) var(--ease);
   }
@@ -368,9 +368,9 @@
   aside {
     margin-bottom: calc(20 * var(--u));
     padding: calc(22 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.035));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    border-radius: calc(18 * var(--u));
+    background: var(--glass-panel);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   .head {
     flex: none;

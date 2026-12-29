@@ -31,7 +31,7 @@
   }
 </script>
 
-<div class="frame">
+<div class="frame r-win r-cap">
   <Head icon="atm" title={bank.title} {close}>{t("cash")} <b><SubtleNumber value={bank.cash} format={money} /></b></Head>
   <div class="card">
     {#key account?.number}<div in:dissolve><Card {account} room={bank.accounts.length > 1 ? 104 : 0} /></div>{/key}
@@ -75,7 +75,7 @@
     align-items: center;
     gap: calc(4 * var(--u));
     padding: calc(2 * var(--u));
-    border-radius: calc(9 * var(--u));
+    border-radius: 999px;
     background: rgba(5, 8, 14, 0.32);
     font-family: var(--font-head);
     font-size: calc(12 * var(--u));
@@ -83,12 +83,12 @@
     color: rgba(255, 255, 255, 0.82);
   }
   .turn button {
-    width: calc(28 * var(--u));
+    width: calc(26 * var(--u));
     height: calc(26 * var(--u));
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 50%;
     background: transparent;
     color: inherit;
     cursor: pointer;

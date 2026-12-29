@@ -27,7 +27,7 @@
     height: calc(40 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: transparent;
     color: var(--text-2);
     font-size: calc(13.5 * var(--u));
@@ -41,7 +41,7 @@
     background-color: rgba(255, 255, 255, 0.05);
   }
   button[aria-checked="true"] {
-    background-color: rgba(255, 255, 255, 0.075);
+    background-color: rgba(var(--accent-rgb), 0.18);
     color: var(--text);
   }
   .name {

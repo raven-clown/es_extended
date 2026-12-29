@@ -70,7 +70,7 @@
   };
 </script>
 
-<div class="frame">
+<div class="frame r-win r-lit">
   <Head icon="bank" title={bank.title} {close}>{t("cash")} <b><SubtleNumber value={bank.cash} format={money} /></b></Head>
   <div class="body" style="grid-template-columns:{columns}">
     <Wallet {choose} creating={mode === "create"} create={() => (wanted = "create")} edit={() => (wanted = "settings")} />
@@ -127,8 +127,8 @@
     font-size: calc(12.5 * var(--u));
   }
   .add.on {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   p {
     margin: auto;

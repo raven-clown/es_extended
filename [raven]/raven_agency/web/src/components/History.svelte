@@ -94,7 +94,7 @@
     flex: none;
   }
   .line {
-    height: calc(56 * var(--u));
+    height: calc(51 * var(--u));
   }
   .time {
     color: var(--muted);

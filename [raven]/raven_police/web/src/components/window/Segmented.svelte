@@ -1,6 +1,6 @@
 <script>
-  // items = { name, label, off }. plain has no ground of its own, for the header
-  let { items = [], value, onchange, plain = false } = $props();
+  // items = { name, label, off }
+  let { items = [], value, onchange } = $props();
 
   let bar;
   let pill;
@@ -35,7 +35,7 @@
   });
 </script>
 
-<div class="t-tabs" class:plain role="tablist" bind:this={bar}>
+<div class="t-tabs r-tabs" role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as item (item.name)}
     <button type="button" class="t-tab" role="tab" disabled={item.off} aria-selected={value === item.name ? "true" : "false"} onclick={() => value !== item.name && onchange(item.name)}>{item.label}</button>

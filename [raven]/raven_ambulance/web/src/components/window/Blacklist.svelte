@@ -108,8 +108,9 @@
     display: grid;
     gap: calc(10 * var(--u));
     padding: calc(20 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(255, 255, 255, 0.045);
+    border-radius: calc(18 * var(--u));
+    background: var(--glass-panel);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), inset 0 calc(14 * var(--u)) calc(28 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.9);
   }
   h3 {
     margin: 0 0 calc(4 * var(--u));
@@ -119,15 +120,16 @@
     height: calc(110 * var(--u));
     padding-top: calc(10 * var(--u));
     resize: none;
+    border-radius: calc(18 * var(--u));
   }
   .target {
     display: flex;
     align-items: center;
     justify-content: space-between;
     height: calc(42 * var(--u));
-    padding: 0 calc(6 * var(--u)) 0 calc(13 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--accent-soft);
+    padding: 0 calc(6 * var(--u)) 0 calc(18 * var(--u));
+    border-radius: 999px;
+    background: rgba(var(--accent-rgb), 0.24);
   }
   .target b {
     overflow: hidden;
@@ -142,7 +144,7 @@
     height: calc(30 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(6 * var(--u));
+    border-radius: 50%;
     background: none;
     color: var(--text-2);
     cursor: pointer;

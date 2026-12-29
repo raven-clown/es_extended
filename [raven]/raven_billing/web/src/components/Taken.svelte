@@ -33,7 +33,7 @@
 
 <aside bind:this={node} class:open data-side={slip.side} data-top={slip.top === true} role="status">
   <header>
-    <span class="ic"><Icon name="bill" size={21} /></span>
+    <span class="r-disc"><Icon name="bill" size={21} /></span>
     <div>
       <strong><SubtleNumber value={total} format={money} /></strong>
       <p>{t("slip")}</p>
@@ -61,13 +61,10 @@
     right: calc(28 * var(--u));
     bottom: calc(150 * var(--u));
     width: calc(312 * var(--u));
-    padding: calc(16 * var(--u)) calc(18 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: rgba(12, 15, 23, 0.86);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.07),
-      0 0 0 calc(1 * var(--u)) var(--frame-ring),
-      0 calc(14 * var(--u)) calc(34 * var(--u)) calc(-16 * var(--u)) rgba(0, 0, 0, 0.7);
+    padding: calc(18 * var(--u)) calc(20 * var(--u));
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(calc(260 * var(--u)) calc(140 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
     opacity: 0;
     transform: translateX(var(--from));
     pointer-events: none;
@@ -94,15 +91,6 @@
     display: flex;
     align-items: center;
     gap: calc(12 * var(--u));
-  }
-  .ic {
-    width: calc(42 * var(--u));
-    height: calc(42 * var(--u));
-    display: grid;
-    place-items: center;
-    border-radius: calc(8 * var(--u));
-    background: var(--accent);
-    color: #061420;
   }
   strong {
     display: block;

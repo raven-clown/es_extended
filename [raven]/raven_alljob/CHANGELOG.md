@@ -2,6 +2,14 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-29
+
+### Changed
+- A deeper look for the board of jobs: a window with two edges and light from its corners, round buttons, lit cards, bars in one plain color with round ends
+- The cards on the screen let the game show through. `window` of `Config.Look` still sets their color
+- The success, warning and danger colors of `Config.Look` also reach the tinted parts
+- Nothing changes in the config, the exports or the messages to the page.
+
 ## [2.1.5] - 2026-12-27
 
 ### Changed

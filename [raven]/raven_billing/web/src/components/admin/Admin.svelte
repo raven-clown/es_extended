@@ -25,7 +25,7 @@
   }
 </script>
 
-<div class="frame">
+<div class="frame r-win r-lit">
   <Head icon="scales" title={t("staff")} {close}>{t("staff_sub")}</Head>
   <Finder />
   <div class="side">

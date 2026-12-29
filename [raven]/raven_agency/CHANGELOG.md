@@ -2,6 +2,12 @@
 
 All notable changes to raven_agency. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-29
+
+### Changed
+- A deeper look for the window of an agency, its lists, menus and dialogs: two edges and light from the corners, round buttons, lit cards, bars in one plain color with round ends
+- Nothing changes in the config, the exports or the messages to the page. Colors in `custom.css` keep working
+
 ## [1.1.1] - 2026-12-27
 
 ### Changed

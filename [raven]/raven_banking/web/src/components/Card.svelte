@@ -36,7 +36,7 @@
   <div class="low">
     <span class="cap"><span class:frozen>{t(frozen ? "frozen" : "balance")}</span>{#if goal}<span class="aim">{#if goal.done}<Icon name="check" size={13} />{t("goal_done")}{:else}{fill(t("goal_of"), `${goal.percent}%`, money(account.goal))}{/if}</span>{/if}</span>
     <span class="sum" style="--fit:{long > 15 ? 21 : long > 11 ? 26 : 31}">{#if hidden}<i>{t("hidden")}</i>{:else}{#key account?.number}<SubtleNumber value={account.balance} format={money} />{/key}{/if}</span>
-    {#if account?.goal !== undefined && !hidden}<span class="bar" class:off={!goal} role="progressbar" aria-label={t("goal")} aria-valuemin="0" aria-valuemax="100" aria-valuenow={goal?.percent ?? 0}><i style="transform:scaleX({goal?.part ?? 0})"></i></span>{/if}
+    {#if account?.goal !== undefined && !hidden}<span class="r-bar" class:off={!goal} role="progressbar" aria-label={t("goal")} aria-valuemin="0" aria-valuemax="100" aria-valuenow={goal?.percent ?? 0}><i style="transform:translateX({(goal?.part ?? 0) * 100 - 100}%)"></i></span>{/if}
     {#if account?.role && account.role !== "owner" && account.person && account.person !== account.name}<span class="whose">{account.person}</span>{/if}
     {#if plain}
       <span class="number">{account?.text ?? ""}</span>
@@ -54,13 +54,13 @@
     flex-direction: column;
     justify-content: space-between;
     padding: 0 calc(16 * var(--u)) calc(14 * var(--u));
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(16 * var(--u));
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 34%),
       repeating-radial-gradient(circle at 104% 118%, rgba(255, 255, 255, 0.055) 0 calc(1 * var(--u)), transparent calc(1.6 * var(--u)) calc(13 * var(--u))),
       radial-gradient(130% 150% at 100% 100%, rgba(var(--tone), 0.62) 0%, rgba(var(--tone), 0.26) 46%, rgba(var(--tone), 0.12) 100%),
       #141926;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--tone), 0.85), inset 0 0 calc(24 * var(--u)) rgba(var(--tone), 0.28);
     transition: background-color var(--dur) var(--ease);
   }
   .top {
@@ -100,7 +100,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 50%;
     background: rgba(5, 8, 14, 0.28);
     color: rgba(255, 255, 255, 0.82);
     cursor: pointer;
@@ -154,24 +154,18 @@
     gap: calc(4 * var(--u));
     color: rgba(255, 255, 255, 0.82);
   }
-  .bar {
+  .r-bar {
     width: 100%;
-    height: calc(5 * var(--u));
+    height: calc(7 * var(--u));
     margin: calc(6 * var(--u)) 0 calc(7 * var(--u));
-    overflow: hidden;
-    border-radius: calc(3 * var(--u));
     background: rgba(5, 8, 14, 0.42);
     transition: opacity var(--dur) var(--ease);
+    --fill: #ffffff;
   }
-  .bar.off {
+  .r-bar.off {
     opacity: 0;
   }
-  .bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.62), #fff);
-    transform-origin: 0 50%;
+  .r-bar i {
     transition: transform var(--dur) var(--ease);
   }
   .whose {
@@ -219,8 +213,8 @@
   @media (prefers-reduced-motion: reduce) {
     .short,
     .low,
-    .bar,
-    .bar i,
+    .r-bar,
+    .r-bar i,
     .tool {
       transition: none;
     }

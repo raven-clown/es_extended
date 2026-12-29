@@ -86,6 +86,7 @@
 {#if ui.shown}
   {#key session}
     <div class="stage t-scrim" data-side={ui.look.side} class:is-open={ui.visible} class:is-closing={ui.closing}>
+      {#if ui.look.side !== "left" && ui.look.side !== "right"}<i class="r-shards"></i>{/if}
       <div class="t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
         {#if ui.screen === "pad"}<Pad {close} bind:this={screen} />{:else if ui.screen === "office"}<Office {close} bind:this={screen} />{:else if ui.screen === "admin"}<Admin {close} bind:this={screen} />{:else}<Bills {close} bind:this={screen} />{/if}
       </div>

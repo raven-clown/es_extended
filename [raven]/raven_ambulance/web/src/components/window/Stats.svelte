@@ -51,7 +51,7 @@
       {#each list as row, i (row.who)}
         <div class="line" animate:flip={glide} in:dissolve>
           <span class="dim">{i + 1}</span><b>{row.name}</b>
-          <span class="cases"><i><i style="transform:scaleX({row.cases / most})"></i></i><b>{num(row.cases)}</b></span>
+          <span class="cases"><i class="r-bar"><i style="transform:translateX({(row.cases / most) * 100 - 100}%)"></i></i><b>{num(row.cases)}</b></span>
           <span class="end">{time(row.arrive)}</span><span class="end">{time(row.finish)}</span><span class="end dim">{num(row.skips)}</span><span class="end">{long(row.duty, L)}</span>
           <span class="end">{config.currency}{num(row.fees)}</span>
         </div>
@@ -72,17 +72,9 @@
     align-items: center;
     gap: calc(12 * var(--u));
   }
-  .cases i {
+  .cases .r-bar {
     display: block;
     height: calc(8 * var(--u));
-    overflow: hidden;
-    border-radius: calc(4 * var(--u));
-    background: rgba(255, 255, 255, 0.07);
-  }
-  .cases i i {
-    height: 100%;
-    background: var(--accent);
-    transform-origin: left;
-    transition: transform 250ms var(--ease);
+    background: rgba(255, 255, 255, 0.1);
   }
 </style>

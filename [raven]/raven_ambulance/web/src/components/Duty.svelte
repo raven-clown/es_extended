@@ -25,7 +25,7 @@
 {#if which}
   <aside class:off={!shown} style="{setup.side}:calc(28 * var(--u));top:{setup.top}%">
     {#key which === "queue" ? which : `${which}${(offer ?? job).n}`}
-      <div class="frame" class:small={which === "queue"} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
+      <div class="frame" class:r-cap={which !== "queue"} class:small={which === "queue"} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
         <div class="card {which}">
           {#if which === "queue"}
             <span><small>{L.your_place}</small><b><SubtleNumber value={queue[0]} format={() => fill(L.place_of, { n: queue[0], all: queue[1] })} /></b></span>
@@ -38,7 +38,7 @@
             {#if offer}
               {#if entry.helper}<p>{L.helper}</p>{/if}
               <div class="keys"><span><kbd>{config.keys.take}</kbd>{L.do_take}</span><span><kbd>{config.keys.pass}</kbd>{L.do_pass}</span><em><SubtleNumber value={rest(entry, entry.seconds)} even /></em></div>
-              <i class="line" style="animation-duration:{entry.seconds}s"></i>
+              <span class="r-bar"><i style="animation-duration:{entry.seconds}s"></i></span>
             {:else}
               <div class="keys">
                 {#if entry.left !== undefined}<span class="up">{L.up_in}<b><SubtleNumber value={rest(entry, entry.left)} format={clock} even /></b></span>{/if}
@@ -65,22 +65,18 @@
     grid-area: 1 / 1;
     align-self: start;
     width: calc(430 * var(--u));
-    padding: calc(5 * var(--u));
-    border-radius: calc(13 * var(--u));
-    background: var(--frame);
-    box-shadow: inset 0 0 0 1px var(--frame-ring), 0 calc(18 * var(--u)) calc(44 * var(--u)) calc(-18 * var(--u)) rgba(0, 0, 0, 0.7);
+    border-radius: calc(20 * var(--u));
+    background: radial-gradient(calc(300 * var(--u)) calc(150 * var(--u)) at 6% 0, var(--wash), transparent 72%), rgba(8, 11, 18, 0.72);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge), 0 0 0 calc(3 * var(--u)) var(--frame-ring);
+    position: relative;
   }
   .card {
-    position: relative;
-    overflow: hidden;
-    padding: calc(16 * var(--u)) calc(18 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(10, 12, 18, 0.8);
+    padding: calc(19 * var(--u)) calc(23 * var(--u));
   }
   .card.queue {
     display: flex;
     justify-content: space-between;
-    padding: calc(12 * var(--u)) calc(18 * var(--u));
+    padding: calc(14 * var(--u)) calc(22 * var(--u));
   }
   .frame.small {
     width: calc(300 * var(--u));
@@ -145,19 +141,18 @@
     font: 600 calc(17 * var(--u)) / 1.4 var(--font-head);
     color: var(--text);
   }
-  .line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(4 * var(--u));
-    background: var(--accent);
-    transform-origin: left;
+  .r-bar {
+    display: block;
+    height: calc(7 * var(--u));
+    margin-top: calc(14 * var(--u));
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .r-bar i {
     animation: drain linear both;
   }
   @keyframes drain {
     to {
-      transform: scaleX(0);
+      transform: translateX(-100%);
     }
   }
 </style>

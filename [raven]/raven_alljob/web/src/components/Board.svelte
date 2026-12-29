@@ -81,18 +81,18 @@
   }
 </script>
 
-<div class="scrim t-scrim" class:is-open={open} class:is-closing={closing} class:gone={!open && !closing}></div>
+<div class="scrim t-scrim" class:is-open={open} class:is-closing={closing} class:gone={!open && !closing}><i class="r-shards"></i></div>
 <div class="stage" class:gone={!open && !closing}>
-  <section class="frame t-modal" class:is-open={open} class:is-closing={closing}>
+  <section class="frame r-win r-lit t-modal" class:is-open={open} class:is-closing={closing}>
     <header class="head">
-      <span class="head-icon"><Icon name="pick" size={22} /></span>
+      <span class="r-disc" style="--size:42"><Icon name="pick" size={22} /></span>
       <div class="head-titles">
         <span class="head-title">{t.title}</span>
         <span class="head-sub">{uses.levels ? t.subtitle : t.subtitle_plain}</span>
       </div>
       <div class="head-tools">
         {#if uses.locks}
-        <div class="t-tabs seg" role="tablist" use:tabsPill={tab} transition:fadeBlur>
+        <div class="t-tabs r-tabs seg" role="tablist" use:tabsPill={tab} transition:fadeBlur>
           <span class="t-tabs-pill"></span>
           {#each tabs as item, i}
             <button type="button" class="t-tab" role="tab" aria-selected={tab === i ? "true" : "false"} onclick={() => tab !== i && pickTab(i)}>
@@ -116,14 +116,14 @@
           </span>
         </span>
         {/if}
-        <button type="button" class="close-btn" onclick={() => onclose?.()}>
+        <button type="button" class="r-pill close-btn" onclick={() => onclose?.()}>
           <kbd>{t.close}</kbd><Icon name="close" size={16} />
         </button>
       </div>
     </header>
 
     <div class="body">
-      <div class="pane list t-skel" class:is-revealed={!!data} class:is-resetting={resetting}>
+      <div class="pane r-well list t-skel" class:is-revealed={!!data} class:is-resetting={resetting}>
         <div class="t-skel-skeleton is-pulsing" aria-hidden="true">
           {#each Array(9) as _}
             <div class="sk-card">
@@ -153,7 +153,7 @@
         </div>
       </div>
 
-      <aside class="pane side t-skel" class:is-revealed={!!(data && picked)} class:is-resetting={resetting}>
+      <aside class="pane r-well side t-skel" class:is-revealed={!!(data && picked)} class:is-resetting={resetting}>
         <div class="t-skel-skeleton is-pulsing" aria-hidden="true">
           <div class="sk-row"><span class="sk sk-pic"></span><span class="sk sk-line wide"></span></div>
           <span class="sk sk-bar"></span>
@@ -201,13 +201,6 @@
     flex-direction: column;
     gap: calc(14 * var(--u));
     padding: calc(16 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: var(--frame);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 0 0 calc(1 * var(--u)) var(--frame-ring),
-      var(--shadow-panel);
-    backdrop-filter: blur(14px) saturate(1.15);
   }
   .head {
     flex: none;
@@ -216,20 +209,6 @@
     gap: calc(12 * var(--u));
     height: calc(48 * var(--u));
     padding: 0 calc(2 * var(--u));
-  }
-  .head-icon {
-    flex: none;
-    width: calc(44 * var(--u));
-    height: calc(44 * var(--u));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(10 * var(--u));
-    background: linear-gradient(180deg, #1b2233, #141926);
-    box-shadow:
-      0 0 0 1px var(--accent-line),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    color: var(--accent);
   }
   .head-titles {
     flex: 1;
@@ -259,9 +238,6 @@
     align-items: center;
     gap: calc(10 * var(--u));
   }
-  .seg {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
-  }
   .seg .t-tab {
     display: inline-flex;
     align-items: center;
@@ -279,12 +255,11 @@
   }
   .seg .t-tab[aria-selected="true"] :global(.icon) {
     opacity: 1;
-    color: var(--accent);
   }
   .tab-count {
     width: calc(22 * var(--u));
     height: calc(16 * var(--u));
-    border-radius: calc(5 * var(--u));
+    border-radius: 999px;
     background: rgba(255, 255, 255, 0.07);
     color: var(--muted);
     font-size: calc(10.5 * var(--u));
@@ -308,14 +283,8 @@
     background: var(--surface-3);
   }
   .seg .t-tab[aria-selected="true"] .tab-count {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .seg :global(.t-tabs-pill) {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(var(--accent-rgb), 0.45);
+    background: rgba(5, 7, 12, 0.5);
+    color: var(--lit);
   }
   .vip {
     height: calc(36 * var(--u));
@@ -325,7 +294,7 @@
     padding: 0 calc(12 * var(--u));
     border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
     color: var(--muted);
     font-family: var(--font-head);
     font-size: calc(12 * var(--u));
@@ -358,33 +327,17 @@
   }
   .close-btn {
     height: calc(36 * var(--u));
-    display: flex;
-    align-items: center;
-    gap: calc(8 * var(--u));
-    padding: 0 calc(10 * var(--u)) 0 calc(8 * var(--u));
-    border-radius: 999px;
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--line-strong);
-    color: var(--text-2);
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      color var(--dur-fast) var(--ease);
-  }
-  .close-btn:hover {
-    background: var(--surface-3);
-    color: var(--text);
+    padding: 0 calc(12 * var(--u)) 0 calc(6 * var(--u));
   }
   kbd {
-    height: calc(18 * var(--u));
     display: inline-flex;
     align-items: center;
-    padding: 0 calc(5 * var(--u));
-    border-radius: calc(4 * var(--u));
-    background: var(--surface-1);
-    box-shadow: 0 0 0 1px var(--line-strong);
-    color: var(--muted);
+    padding: calc(2 * var(--u)) calc(9 * var(--u));
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text);
     font-family: var(--font-head);
-    font-size: calc(10.5 * var(--u));
+    font-size: calc(12 * var(--u));
     font-weight: 600;
   }
   .body {
@@ -395,9 +348,6 @@
   }
   .pane {
     min-width: 0;
-    border-radius: calc(12 * var(--u));
-    background: var(--glass-panel);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
     overflow: hidden;
   }
   .list {
@@ -441,7 +391,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(12 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
@@ -482,7 +432,7 @@
     flex-direction: column;
     gap: calc(16 * var(--u));
     padding: calc(12 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--glass-card);
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
@@ -499,7 +449,7 @@
   .sk-tile {
     width: calc(34 * var(--u));
     height: calc(34 * var(--u));
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
   }
   .sk-line {
     flex: 1;

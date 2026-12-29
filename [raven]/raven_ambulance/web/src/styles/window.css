@@ -1,14 +1,14 @@
 :root {
   --dur-fast: 150ms;
   --scrim: rgba(5, 7, 12, 0.55);
-  --surface-1: #11141c;
-  --surface-2: #171b26;
-  --surface-3: #1f2432;
+  --surface-1: #0a0d15;
+  --surface-2: linear-gradient(180deg, #0a0c13, #12151e);
   --faint: #5a6072;
   --warn: #f0b13f;
   --medic: #5cc9ff;
   --water: #0f141e;
   --land: #1f2838;
+  --glass-card: linear-gradient(180deg, rgba(50, 58, 76, 0.46), rgba(16, 19, 28, 0.62));
 }
 
 *::-webkit-scrollbar {
@@ -35,35 +35,42 @@
   height: calc(42 * var(--u));
   padding: 0 calc(16 * var(--u));
   border: 0;
-  border-radius: calc(8 * var(--u));
-  background: rgba(255, 255, 255, 0.075);
+  border-radius: 999px;
+  background: var(--surface-2);
   color: var(--text);
   font: 600 calc(14.5 * var(--u)) / 1.6 var(--font-head);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
 }
 .act:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.3);
 }
 .act.go {
-  background: var(--accent);
-  color: #061420;
+  background: linear-gradient(180deg, rgba(var(--own), 0.12), rgba(var(--own), 0.4)), #080b12;
+  color: var(--lit);
+  --own: var(--accent-rgb);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own)), inset 0 calc(-8 * var(--u)) calc(17 * var(--u)) calc(-8 * var(--u)) rgba(var(--own), 0.7);
 }
 .act.go:hover:not(:disabled) {
-  background-color: rgba(var(--accent-rgb), 0.86);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own)), inset 0 0 calc(20 * var(--u)) rgba(var(--own), 0.55);
 }
 .act.bad {
-  background: rgba(var(--red-rgb), 0.16);
+  background: linear-gradient(180deg, rgba(var(--own), 0.08), rgba(var(--own), 0.24)), #080b12;
   color: #ff9c9c;
+  --own: var(--red-rgb);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--own), 0.6);
 }
 .act.bad:hover:not(:disabled) {
-  background-color: rgba(var(--red-rgb), 0.26);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(var(--own)), inset 0 0 calc(20 * var(--u)) rgba(var(--own), 0.55);
 }
 .act:disabled {
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface-2);
   color: var(--muted);
   cursor: default;
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.09);
 }
 .act.square {
   width: calc(42 * var(--u));
@@ -73,17 +80,18 @@ button:focus {
   outline: none;
 }
 button:focus-visible {
-  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
+  outline: calc(2 * var(--u)) solid rgba(var(--accent-rgb), 0.6);
+  outline-offset: calc(2 * var(--u));
 }
 
 .field {
   width: 100%;
   height: calc(42 * var(--u));
-  padding: 0 calc(13 * var(--u));
+  padding: 0 calc(18 * var(--u));
   border: 0;
-  border-radius: calc(8 * var(--u));
+  border-radius: 999px;
   outline: none;
-  background: rgba(4, 6, 11, 0.5);
+  background: rgba(4, 6, 11, 0.6);
   box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--text);
   font: 400 calc(14.5 * var(--u)) / 1.5 var(--font-body);
@@ -99,8 +107,8 @@ button:focus-visible {
 
 .chip {
   flex: none;
-  padding: 0 calc(8 * var(--u));
-  border-radius: calc(6 * var(--u));
+  padding: 0 calc(10 * var(--u));
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.09);
   font: 500 calc(12.5 * var(--u)) / calc(21 * var(--u)) var(--font-body);
   color: var(--text-2);
@@ -143,13 +151,15 @@ button:focus-visible {
   color: var(--muted);
 }
 .line {
-  height: calc(56 * var(--u));
-  border-radius: calc(8 * var(--u));
+  height: calc(52 * var(--u));
+  border-radius: calc(14 * var(--u));
   font-size: calc(15 * var(--u));
   transition: background-color var(--dur-fast) var(--ease);
+  margin-bottom: calc(5 * var(--u));
+  background: rgba(255, 255, 255, 0.035);
 }
 .line:hover {
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.075);
 }
 .names > *,
 .line > *,
@@ -209,7 +219,7 @@ button:focus-visible {
   display: block;
   height: calc(40 * var(--u));
   margin: calc(8 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
-  border-radius: calc(7 * var(--u));
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
 }
 
@@ -237,41 +247,26 @@ button:focus-visible {
 }
 
 .t-tabs {
-  position: relative;
-  display: inline-flex;
   flex: none;
-  gap: calc(3 * var(--u));
-  padding: calc(3 * var(--u));
-  border-radius: calc(9 * var(--u));
-  background: rgba(4, 6, 11, 0.55);
 }
 .t-tab {
-  position: relative;
-  z-index: 1;
-  height: calc(36 * var(--u));
-  padding: 0 calc(16 * var(--u));
   border: 0;
-  border-radius: calc(7 * var(--u));
-  background: transparent;
-  color: var(--muted);
-  font: 600 calc(14.5 * var(--u)) / 1.6 var(--font-head);
-  white-space: nowrap;
   cursor: pointer;
   transition: color 250ms var(--ease);
 }
-.t-tab:hover,
-.t-tab[aria-selected="true"] {
-  color: var(--text);
+.r-tabs .t-tab {
+  height: calc(36 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  font-size: calc(14.5 * var(--u));
+  border-radius: 999px;
+}
+.r-tabs .t-tabs-pill {
+  height: calc(36 * var(--u));
 }
 .t-tabs-pill {
   position: absolute;
-  top: calc(3 * var(--u));
   left: 0;
   width: 0;
-  height: calc(36 * var(--u));
-  border-radius: calc(7 * var(--u));
-  background: var(--surface-3);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   pointer-events: none;
   transition: transform 250ms var(--ease), width 250ms var(--ease);
 }

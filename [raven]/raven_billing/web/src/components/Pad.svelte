@@ -85,7 +85,7 @@
 
 <svelte:window onpointerdown={away} />
 
-<div class="frame">
+<div class="frame r-win r-cap">
   <Head icon="pad" title={page.agency} {close}>{page.where ?? ""}</Head>
 
   <div class="block">
@@ -177,13 +177,13 @@
     position: relative;
     height: calc(806 * var(--u));
     padding-bottom: calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(14 * var(--u));
     overflow: hidden;
   }
   .under {
     position: absolute;
     inset: calc(40 * var(--u)) calc(3 * var(--u)) calc(5 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--paper-under);
     box-shadow: inset 0 calc(-1 * var(--u)) 0 rgba(20, 28, 44, 0.3);
   }
@@ -198,7 +198,7 @@
     display: flex;
     flex-direction: column;
     padding: calc(40 * var(--u)) calc(26 * var(--u)) calc(22 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: linear-gradient(170deg, var(--paper-1), var(--paper-2));
     color: var(--ink);
     -webkit-mask:
@@ -218,15 +218,21 @@
     color: var(--ink-2);
   }
   .title :global(.t-tabs) {
-    width: calc(230 * var(--u));
-    background: rgba(38, 52, 78, 0.1);
-    box-shadow: none;
-    --tabs-text-muted: var(--ink-2);
-    --tabs-text-active: var(--ink);
+    width: calc(238 * var(--u));
   }
-  .title :global(.t-tabs-pill) {
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(20, 28, 44, 0.18);
+  .title :global(.r-tabs .t-tab) {
+    color: var(--ink-2);
+  }
+  .title :global(.r-tabs .t-tab[aria-selected="true"]) {
+    color: #ffffff;
+  }
+  .title :global(.r-tabs .t-tab::before) {
+    background: var(--paper-field);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--ink-line);
+  }
+  .title :global(.r-tabs .t-tabs-pill) {
+    background: linear-gradient(180deg, #20304a, #131c2d);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   h2 {
     margin: 0;
@@ -266,7 +272,7 @@
     margin: 0 calc(-8 * var(--u));
     padding: 0 calc(8 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: transparent;
     color: var(--ink);
     text-align: left;
@@ -337,7 +343,7 @@
     left: calc(-8 * var(--u));
     right: calc(-8 * var(--u));
     padding: calc(6 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(16 * var(--u));
     background: #fbfcfe;
     box-shadow:
       0 0 0 calc(1 * var(--u)) rgba(38, 52, 78, 0.14),
@@ -362,7 +368,7 @@
     height: calc(52 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: calc(11 * var(--u));
     background: transparent;
     color: var(--ink);
     text-align: left;
@@ -396,9 +402,9 @@
     flex-shrink: 0;
     height: calc(42 * var(--u));
     margin-top: calc(10 * var(--u));
-    padding: 0 calc(13 * var(--u));
+    padding: 0 calc(17 * var(--u));
     border: 0;
-    border-radius: calc(7 * var(--u));
+    border-radius: 999px;
     background: var(--paper-field);
     color: var(--ink);
     font-family: var(--font-body);
@@ -476,9 +482,9 @@
     font-size: calc(15 * var(--u));
   }
   .act:disabled {
-    background-color: rgba(38, 52, 78, 0.12);
     box-shadow: none;
     color: var(--ink-3);
+    background: rgba(38, 52, 78, 0.12);
   }
   @media (prefers-reduced-motion: reduce) {
     .said,

@@ -105,7 +105,7 @@
     flex: 1 1 0;
   }
   .two .on:not(:disabled) {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
 </style>

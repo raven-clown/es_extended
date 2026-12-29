@@ -368,9 +368,9 @@
   .quick button {
     height: calc(44 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: 999px;
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     font-family: var(--font-head);
     font-size: calc(14 * var(--u));
     font-weight: 600;
@@ -386,12 +386,11 @@
     font-size: calc(15.5 * var(--u));
   }
   .quick button:hover:not(:disabled):not(.on) {
-    background-color: rgba(255, 255, 255, 0.05);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.55);
   }
   .quick button.on {
-    background-color: var(--accent-soft);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
+    background: rgba(var(--accent-rgb), 0.24);
   }
   .quick button:disabled {
     opacity: 0.38;
@@ -426,8 +425,8 @@
     gap: calc(6 * var(--u));
   }
   .kinds .on {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   footer {
     flex-shrink: 0;

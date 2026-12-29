@@ -99,7 +99,7 @@
     height: calc(54 * var(--u));
     padding: 0 calc(8 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(13 * var(--u));
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -113,15 +113,15 @@
     background-color: rgba(255, 255, 255, 0.05);
   }
   .row.on {
-    background-color: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    background-color: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   .ic {
     width: calc(34 * var(--u));
     height: calc(34 * var(--u));
     display: grid;
     place-items: center;
-    border-radius: calc(9 * var(--u));
+    border-radius: 50%;
     background: rgba(255, 255, 255, 0.07);
     font-family: var(--font-head);
     font-size: calc(14 * var(--u));
