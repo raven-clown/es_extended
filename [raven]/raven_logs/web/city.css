@@ -22,7 +22,7 @@ button.city-now:focus-visible, button.city-row:focus-visible { outline: 2px soli
 .city-name, .city-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .city-note { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
 .city-side { color: var(--muted); font-size: 12.5px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.city-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: var(--radius-xs); box-shadow: 0 0 0 1px var(--line-strong); }
+.city-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); }
 
 .city-wait { display: block; height: 34px; margin-bottom: 10px; border-radius: var(--radius-s); background: var(--chip); animation: wait 1.4s var(--ease) 180ms infinite alternate both; }
 .city-head + .city-wait { width: 62%; height: 42px; }
@@ -31,13 +31,14 @@ button.city-now:focus-visible, button.city-row:focus-visible { outline: 2px soli
 .sheet-card.talk-card { display: flex; flex-direction: column; width: min(980px, calc(100vw - 48px)); height: min(780px, calc(100vh - 48px)); overflow: hidden; }
 .talk-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .talk-bar p { margin: 0; font-size: 13px; }
-.talk-tabs { display: flex; gap: 2px; }
+.talk-tabs { display: flex; gap: 4px; }
 .talk-messages { flex: 1; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; min-height: 0; }
 .talk-messages[hidden], .talk-calls[hidden] { display: none; }
 .talk-chats { overflow-y: auto; min-height: 0; }
 .talk-chats .city-row { padding: 7px 8px; }
-.talk-chats .city-row[aria-current] { background: var(--accent-soft); }
-.talk-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface-2); }
+.talk-chats .city-row[aria-current] { background: var(--lit); color: var(--lit-fg); box-shadow: var(--ring-on); }
+.talk-chats .city-row[aria-current] .city-side, .talk-chats .city-row[aria-current] .city-note { color: inherit; opacity: 0.85; }
+.talk-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--well); box-shadow: var(--shadow-1); }
 .talk-chat header { padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .talk-chat h4 { margin: 0; font-size: 14.5px; font-weight: 600; }
 .talk-chat h4, .talk-chat header p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -54,7 +55,7 @@ button.city-now:focus-visible, button.city-row:focus-visible { outline: 2px soli
 .talk-msg.own { align-self: flex-end; justify-items: end; }
 .talk-from { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 500; text-align: left; }
 button.talk-from { cursor: pointer; }
-.talk-body { display: grid; gap: 6px; max-width: 100%; padding: 8px 12px; border-radius: var(--radius-l); background: var(--surface-3); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-body { display: grid; gap: 6px; max-width: 100%; padding: 9px 14px; border-radius: 16px; background: var(--surface-3); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .own .talk-body { background: color-mix(in srgb, var(--accent) 24%, var(--surface-2)); }
 .unsent .talk-body { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .unsent .talk-at { color: var(--warn); }

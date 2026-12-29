@@ -14,7 +14,7 @@
   input::-webkit-slider-runnable-track {
     height: 8px;
     border-radius: 4px;
-    background: linear-gradient(90deg, #0a9cf2 var(--p), var(--card2) var(--p));
+    background: linear-gradient(90deg, var(--accent) var(--p), var(--card2) var(--p));
     box-shadow: inset 0 0 0 1px var(--line);
   }
   input::-webkit-slider-thumb {

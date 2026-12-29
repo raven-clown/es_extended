@@ -145,7 +145,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: calc(8 * var(--u));
     padding: calc(10 * var(--u));
-    border-radius: var(--r-control);
+    border-radius: var(--r-card);
     background: var(--well);
   }
 

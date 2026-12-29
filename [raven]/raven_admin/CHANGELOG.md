@@ -2,6 +2,14 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.14.0] - 2026-12-29
+
+### Changed
+- A deeper look for the staff panel: a window with two edges and light from its corners, round buttons, tabs and fields, lit cards and chosen rows
+- The announcement, the signs of the tools and the sign of watching let the game show through. Every bar is one plain color with round ends
+- The accent, success, warning and danger colors of `Config.Look` also reach the tinted parts and the letters on lit buttons. Counts and check marks on a dark accent are white
+- Nothing changes in the config, the exports or the messages to the page
+
 ## [1.13.1] - 2026-12-27
 
 ### Changed

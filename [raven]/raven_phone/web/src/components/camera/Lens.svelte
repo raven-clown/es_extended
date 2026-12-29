@@ -254,7 +254,7 @@
     </div>
 
     {#if SHAPES.length > 1}
-      <div class="top glass">
+      <div class="top on-game">
         {#if K.shape}<kbd>{keyText(K.shape)}</kbd>{/if}
         <div class="shapes">
           <i class="pill" style:transform="translateX({shape * 72}px)"></i>
@@ -262,7 +262,7 @@
         </div>
       </div>
     {/if}
-    {#if phone.toast}{#key phone.toast.id}<div class="toast glass" class:bad={phone.toast.bad} transition:rise={{}} role="status">{phone.toast.text}</div>{/key}{/if}
+    {#if phone.toast}{#key phone.toast.id}<div class="toast on-game" class:bad={phone.toast.bad} transition:rise={{}} role="status">{phone.toast.text}</div>{/key}{/if}
 
     <div class="side">{#each toLeft as one (one.id)}<Hint {...one} />{/each}</div>
     <div class="side right">{#each toRight as one (one.id)}<Hint {...one} right />{/each}</div>
@@ -274,7 +274,7 @@
         {#if saving}<i class="busy" transition:fade={{}}></i>{/if}
       </div>
       <div class="shutter" class:stop={left > 0}><i></i><span>{K.take ? keyText(K.take) : ""}</span></div>
-      <div class="leave glass"><kbd>{keyText(K.leave || "ESCAPE")}</kbd>{t("camera_leave")}</div>
+      <div class="leave on-game"><kbd>{keyText(K.leave || "ESCAPE")}</kbd>{t("camera_leave")}</div>
     </div>
   </div>
   <i class="dark" class:on={dark}></i>
@@ -387,21 +387,17 @@
       transform: scale(0.94);
     }
   }
-  .glass {
-    background: linear-gradient(180deg, rgba(28, 34, 47, 0.86), rgba(13, 16, 24, 0.86));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  }
   kbd {
     display: grid;
     place-items: center;
     min-width: 38px;
     height: 38px;
     padding: 0 11px;
-    border-radius: 9px;
+    border-radius: 999px;
     font: 600 17px var(--head);
     color: #fff;
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 rgba(0, 0, 0, 0.38);
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
   }
   .top {
     position: absolute;
@@ -411,7 +407,7 @@
     align-items: center;
     gap: 10px;
     padding: 8px;
-    border-radius: 14px;
+    border-radius: 999px;
     transform: translateX(-50%);
   }
   .shapes {
@@ -436,9 +432,9 @@
     top: 0;
     width: 72px;
     height: 38px;
-    border-radius: 9px;
-    background: #0a8fe0;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(10, 175, 251, 0.16), rgba(10, 175, 251, 0.5)), #080b12;
+    box-shadow: inset 0 0 0 1.5px #0aaffb, 0 0 15px rgba(10, 175, 251, 0.38);
     transition: transform var(--dur) var(--ease);
   }
   .toast {
@@ -449,8 +445,8 @@
     width: max-content;
     max-width: 620px;
     margin: 0 auto;
-    padding: 11px 20px;
-    border-radius: 12px;
+    padding: 11px 22px;
+    border-radius: 999px;
     font-weight: 500;
     font-size: 17px;
   }
@@ -544,8 +540,8 @@
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 8px 18px 8px 8px;
-    border-radius: 14px;
+    padding: 8px 20px 8px 8px;
+    border-radius: 999px;
     font-weight: 500;
     font-size: 17px;
     white-space: nowrap;

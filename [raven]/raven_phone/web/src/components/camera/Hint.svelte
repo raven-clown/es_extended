@@ -3,7 +3,7 @@
   let { keys, label, value, on = false, away = false, right = false } = $props();
 </script>
 
-<div class="hint" class:on class:away class:right>
+<div class="hint on-game" class:on class:away class:right>
   <span class="keys">{#each keys as key (key.text)}<kbd class:down={key.on} class:long={key.text.length > 2}>{key.text}</kbd>{/each}</span>
   <p><b>{label}</b><em>{value}</em></p>
 </div>
@@ -16,9 +16,7 @@
     width: 224px;
     height: 62px;
     padding: 0 11px;
-    border-radius: 14px;
-    background: linear-gradient(180deg, rgba(28, 34, 47, 0.86), rgba(13, 16, 24, 0.86));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
     transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
   }
   .right {
@@ -39,12 +37,12 @@
     min-width: 38px;
     height: 38px;
     padding: 0 6px;
-    border-radius: 9px;
+    border-radius: 12px;
     font: 600 17px var(--head);
     color: #fff;
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 rgba(0, 0, 0, 0.38);
-    transition: background-color var(--dur) var(--ease);
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    transition: box-shadow var(--dur) var(--ease);
   }
   kbd.long {
     padding: 0 10px;
@@ -52,7 +50,8 @@
   }
   .on kbd,
   kbd.down {
-    background: #0a8fe0;
+    background: linear-gradient(180deg, rgba(10, 175, 251, 0.16), rgba(10, 175, 251, 0.5)), #080b12;
+    box-shadow: inset 0 0 0 1.5px #0aaffb, 0 0 15px rgba(10, 175, 251, 0.38);
   }
   p {
     flex: 1;

@@ -8,6 +8,7 @@
   import Card from "./Card.svelte";
   import Seen from "./Seen.svelte";
   import { awake } from "../../lib/awake.js";
+  import { filled } from "../../lib/bar.js";
   import { drag } from "../../lib/drag.js";
   import { feed, hideAuthor } from "../../lib/feed.svelte.js";
   import { pop } from "../../lib/motion.js";
@@ -159,7 +160,7 @@
 <div class="show" bind:this={node} use:darkens={"feed"} use:drag={pull} transition:pop={{}}>
   {#if story}{#key story.id}<Card {story} onready={() => (seen_ = true)} />{/key}{/if}
   <i class="top"></i><i class="low"></i>
-  <div class="steps" aria-hidden="true">{#each list || [0] as one, i (one.id || i)}<i><b style:transform="scaleX({i < at ? 1 : i > at || !story ? 0 : Math.min(1, time / lasts(story, phone.cfg.stories.seconds))})"></b></i>{/each}</div>
+  <div class="steps" aria-hidden="true">{#each list || [0] as one, i (one.id || i)}<i><b style:transform="{filled(i < at ? 1 : i > at || !story ? 0 : time / lasts(story, phone.cfg.stories.seconds))}"></b></i>{/each}</div>
   <header>
     <button class="who press" onclick={() => { onclose(); onwho(uid); }}>
       <Avatar name={who.name || ""} picture={who.picture || null} size={42} />
@@ -237,8 +238,8 @@
   .steps b {
     display: block;
     height: 100%;
+    border-radius: 2px;
     background: #fff;
-    transform-origin: left;
   }
   header {
     position: absolute;

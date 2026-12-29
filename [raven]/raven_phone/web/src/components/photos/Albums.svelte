@@ -1,6 +1,7 @@
 <script>
   import Icon from "../Icon.svelte";
   import Skeleton from "../Skeleton.svelte";
+  import { filled } from "../../lib/bar.js";
   import { can, phone, pictureUrl, t } from "../../lib/phone.svelte.js";
   import { inside, photos, spaceText } from "../../lib/photos.svelte.js";
 
@@ -33,7 +34,7 @@
   {/if}
   <div class="group space">
     <p><b>{spaceText(shelf.bytes)}</b><span>{t("photos_count", photos.list.length, most)}</span></p>
-    <i><u style:transform="scaleX({Math.min(1, photos.list.length / most)})"></u></i>
+    <i><u style:transform="{filled(photos.list.length / most)}"></u></i>
     {#if can("trash")}<button onclick={ontrash}><Icon name="trash" size={21} /><span>{t("trash")}</span><em>{shelf.trash || ""}</em><Icon name="next1" size={17} width={2.2} /></button>{/if}
   </div>
 {/if}
@@ -171,8 +172,7 @@
     display: block;
     height: 100%;
     border-radius: 4px;
-    background: linear-gradient(90deg, #0a8fe8, #36bcff);
-    transform-origin: 0 0;
+    background: var(--accent);
     transition: transform var(--dur) var(--ease);
   }
   .space button {

@@ -5,7 +5,7 @@
   --s2: #9887ef;
   --s3: #d28e05;
   --s4: #e24d8b;
-  --h0: #1a1e27;
+  --h0: #1d222e;
   --h1: #12314f;
   --h2: #14426e;
   --h3: #17548f;
@@ -31,15 +31,14 @@
   --h7: #0e3d7e;
 }
 
-.eco-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1), var(--inset); }
+.eco-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 12px; border-radius: var(--radius-l); background: var(--card); box-shadow: var(--shadow-1), var(--inset); }
 .eco-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.eco-line .kinds { padding: 3px; border-radius: var(--radius); background: var(--surface-2); box-shadow: var(--inset); }
-.eco-line .kind { height: 32px; }
+.eco-line .kinds { padding: 4px; border-radius: var(--pill); background: var(--well); box-shadow: var(--shadow-1); }
+.eco-line .kind { height: 30px; }
 .eco-line .kind:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .eco-line > .field { flex: 1 1 170px; min-width: 0; }
 .eco-dates { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.eco-dates .field { width: 148px; color-scheme: dark; }
-[data-theme="light"] .eco-dates .field { color-scheme: light; }
+.eco-dates .field { width: 148px; }
 .eco-about { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 14px 2px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .eco-about b { font-weight: 600; }
 .eco-about .late { color: var(--warn); }
@@ -48,7 +47,7 @@
 .eco-body.waiting { opacity: 0.5; }
 
 .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.tile { display: flex; flex-direction: column; min-width: 0; min-height: 138px; padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--inset); }
+.tile { display: flex; flex-direction: column; min-width: 0; min-height: 138px; padding: 15px 16px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-1), var(--inset); }
 .tile h4 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-value { margin-top: 4px; font-size: 25px; font-weight: 600; line-height: 1.3; letter-spacing: -0.2px; }
 .tile-note { margin-bottom: 8px; font-size: 12px; line-height: 16px; color: var(--muted); }
@@ -56,21 +55,21 @@
 .spark-line { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
-.card { display: flex; flex-direction: column; min-width: 0; min-height: 264px; padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--inset); }
+.card { display: flex; flex-direction: column; min-width: 0; min-height: 264px; padding: 16px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-1), var(--inset); }
 .card.wide { grid-column: span 2; }
 .card.full { grid-column: 1 / -1; min-height: 0; }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 40px; margin-bottom: 8px; }
 .card-head h4 { margin: 0; font-size: 14px; font-weight: 600; }
 .card-head p { margin: 0; font-size: 12px; color: var(--muted); }
-.card .pick { display: flex; flex: none; gap: 1px; padding: 2px; border-radius: var(--radius-s); background: var(--surface-2); }
-.pick button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.card .pick { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--pill); background: var(--well); }
+.pick button { position: relative; isolation: isolate; height: 24px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: color var(--dur) var(--ease); }
 .pick button:hover { color: var(--fg); }
-.pick button[aria-pressed="true"] { background: var(--surface-3); color: var(--fg); }
+.pick button[aria-pressed="true"] { color: var(--lit-fg); }
 .pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .card-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .card-empty { margin: auto; padding: 24px 0; color: var(--muted); font-size: 13px; text-align: center; }
 
-.key { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
+.key { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .key.none { visibility: hidden; }
 .c-in { --c: var(--in); }
 .c-out { --c: var(--out); }
@@ -109,14 +108,14 @@ button.bar { cursor: pointer; }
 .bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; }
 .bar-value { font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
 .bar-note { font-size: 12px; line-height: 18px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-.bar-track { grid-column: 1 / -1; height: 5px; border-radius: 0 3px 3px 0; background: var(--chip); }
-.bar-fill { display: block; height: 100%; border-radius: 0 3px 3px 0; background: var(--c); }
+.bar-track { grid-column: 1 / -1; height: 6px; border-radius: var(--pill); background: var(--chip-hover); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: var(--pill); background: var(--c); }
 .card .fact-more { align-self: flex-start; }
 
 .heat { display: grid; flex: 1; grid-template-columns: 30px repeat(24, minmax(0, 1fr)); grid-template-rows: repeat(7, minmax(24px, 1fr)) 18px; gap: 2px; }
 .heat-name { align-self: center; font-size: 11px; color: var(--muted); }
 .heat-hour { grid-column: span 3; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cell { display: block; border-radius: 2px; background: var(--h0); }
+.cell { display: block; border-radius: 4px; background: var(--h0); }
 .cell:hover { outline: 1px solid var(--fg); outline-offset: 0; }
 .h1 { background: var(--h1); } .h2 { background: var(--h2); } .h3 { background: var(--h3); } .h4 { background: var(--h4); }
 .h5 { background: var(--h5); } .h6 { background: var(--h6); } .h7 { background: var(--h7); }
@@ -126,7 +125,7 @@ button.bar { cursor: pointer; }
 .heat-scale span:first-child { margin-right: 4px; }
 .heat-scale span:last-child { margin-left: 4px; }
 
-.tip { position: fixed; top: 0; left: 0; z-index: 60; min-width: 150px; max-width: 300px; padding: 9px 11px; border-radius: var(--radius); background: var(--surface-3); box-shadow: var(--shadow-2); font-size: 12.5px; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--dur-fast) var(--ease); }
+.tip { position: fixed; top: 0; left: 0; z-index: 60; min-width: 150px; max-width: 300px; padding: 10px 13px; border-radius: 13px; background: var(--card); box-shadow: var(--shadow-2); font-size: 12.5px; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--dur-fast) var(--ease); }
 .tip.show { opacity: 1; visibility: visible; }
 .tip-title { margin-bottom: 4px; font-weight: 600; }
 .tip-row { display: grid; grid-template-columns: 9px auto minmax(0, 1fr); align-items: center; gap: 7px; line-height: 20px; }
@@ -134,7 +133,7 @@ button.bar { cursor: pointer; }
 .tip-row span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tip-foot { margin-top: 5px; color: var(--muted); font-size: 11.5px; }
 
-.eco-scroll { overflow-x: auto; margin: 0 -14px; }
+.eco-scroll { overflow-x: auto; margin: 0 -16px; }
 .eco-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .eco-table th, .eco-table td { padding: 7px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .eco-table th { font-size: 12px; font-weight: 600; color: var(--muted); }

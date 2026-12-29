@@ -2,6 +2,13 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] - 2026-12-29
+
+### Changed
+- What the phone draws on the game itself has the look of the other scripts and lets the game show through: the keys and the shapes of the camera, and the bar for the place of a shop
+- The bars for the room of the pictures and the time of a story are plain with round ends, sliders follow the accent of `custom.css`
+- Nothing changes in the config, the exports or the messages to the page
+
 ## [1.9.2] - 2026-12-27
 
 ### Changed
