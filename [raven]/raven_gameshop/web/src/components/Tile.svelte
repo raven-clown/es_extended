@@ -12,7 +12,7 @@
 
 <div class="tile" class:rare class:gone class:plain style="--t:{size};--k:{tall};--rarity:{toneOf(prize)}">
   <div class="top"><span>{hidden || long ? "" : corner}</span><b class:money={prize.kind === "account"}>{hidden ? "" : amount}</b></div>
-  <div class="art"><Art {prize} {hidden} size={size * (tall > 1.1 ? 0.56 : below && !hidden ? 0.46 : 0.5)} /></div>
+  <div class="art"><i class="ground r-floor"></i><Art {prize} {hidden} size={size * (tall > 1.1 ? 0.56 : below && !hidden ? 0.46 : 0.5)} /></div>
   <div class="label">{hidden ? t("unknown") : label}</div>
   {#if below && !hidden}<div class="note">{below}</div>{/if}
   {#if lock}<span class="lock"><Lock g={lock} size={Math.max(20, size * 0.19)} /></span>{/if}
@@ -28,28 +28,25 @@
     flex-direction: column;
     align-items: center;
     padding: calc(7 * var(--e)) calc(8 * var(--e)) calc(9 * var(--e));
-    border-radius: calc(10 * var(--e));
+    border-radius: calc(13 * var(--e));
     background: var(--glass-card), rgba(12, 15, 23, 0.84);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     text-align: center;
     text-shadow: none;
   }
   .plain {
     background: var(--glass-card);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line);
   }
-  .rare::after {
-    content: "";
-    position: absolute;
-    inset: auto calc(12 * var(--e)) 0;
-    height: calc(2 * var(--e));
-    border-radius: calc(2 * var(--e));
-    background: var(--rarity);
-    box-shadow: 0 0 calc(12 * var(--e)) var(--rarity);
+  .ground {
+    top: auto;
+    bottom: calc(-2 * var(--e));
+    width: 62%;
+    height: calc(12 * var(--e));
+    opacity: 0.55;
+  }
+  .rare .ground {
+    background: radial-gradient(closest-side, var(--rarity), transparent);
+    opacity: 1;
   }
   .gone {
     opacity: 0.38;
@@ -78,8 +75,12 @@
   .art {
     flex: 1;
     min-height: 0;
+    position: relative;
     display: grid;
     place-items: center;
+  }
+  .art > :global(.thing) {
+    position: relative;
   }
   .label,
   .note {

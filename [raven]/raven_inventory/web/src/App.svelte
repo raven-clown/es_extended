@@ -15,6 +15,7 @@
   import Hotbar from "./components/Hotbar.svelte";
   import PaneHead from "./components/PaneHead.svelte";
   import Segmented from "./components/Segmented.svelte";
+  import { sideways } from "./lib/scroll.js";
   import ContextMenu from "./components/ContextMenu.svelte";
   import AmountDialog from "./components/AmountDialog.svelte";
   import KeyCard from "./components/KeyCard.svelte";
@@ -640,11 +641,11 @@
 {/if}
 
 {#if ui.shown}
-  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}><i class="r-shards"></i></div>
   <div class="stage">
-    <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} class:triple={panes.length > 1} bind:this={frame}>
+    <div class="frame r-win r-lit t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} class:triple={panes.length > 1} bind:this={frame}>
       <div class="toolbar">
-        <Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} />
+        <div class="tabs-room" use:sideways><Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} /></div>
         {#if ui.config.search !== false}
           <label class="search" class:filled={searching}>
             <Icon name="search" size={15} />
@@ -661,7 +662,7 @@
           <Hotbar onpick={pick} onswitch={switchRow} />
         {/if}
 
-        <section class="pane" role="presentation" onpointerenter={() => (ui.hovered = "primary")}>
+        <section class="pane r-well" role="presentation" onpointerenter={() => (ui.hovered = "primary")}>
           <PaneHead
             icon="bag"
             title={sc(t.title)}
@@ -798,15 +799,8 @@
     pointer-events: auto;
     display: flex;
     flex-direction: column;
-    gap: calc(14 * var(--u));
+    gap: calc(13 * var(--u));
     padding: calc(16 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: var(--frame);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 0 0 calc(1 * var(--u)) var(--frame-ring),
-      var(--shadow-panel);
-    backdrop-filter: blur(14px) saturate(1.15);
   }
   .frame.dual {
     --cols: 5;
@@ -824,26 +818,41 @@
     align-items: center;
     justify-content: space-between;
     gap: calc(12 * var(--u));
+    width: 0;
+    min-width: 100%;
+  }
+  /* With many categories they scroll, the room around them is for the glow */
+  .tabs-room {
     min-width: 0;
+    margin: calc(-6 * var(--u));
+    padding: calc(6 * var(--u));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs-room :global(.r-tabs .t-tab) {
+    padding: 0 calc(12 * var(--u));
+  }
+  .tabs-room::-webkit-scrollbar {
+    display: none;
   }
   .search {
-    flex: 0 1 calc(220 * var(--u));
+    flex: 0 1000 calc(220 * var(--u));
     min-width: calc(140 * var(--u));
     height: calc(36 * var(--u));
     display: flex;
     align-items: center;
     gap: calc(8 * var(--u));
-    padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
+    padding: 0 calc(8 * var(--u)) 0 calc(14 * var(--u));
     border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14), inset 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.6);
     color: var(--muted);
     transition:
       box-shadow var(--dur-fast) var(--ease),
       color var(--dur-fast) var(--ease);
   }
   .search:focus-within {
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
     color: var(--accent);
   }
   .search input {
@@ -872,10 +881,10 @@
     background: var(--surface-3);
     color: var(--text-2);
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease);
   }
   .clear:hover {
-    background: #2a3042;
+    color: var(--text);
   }
   .body {
     display: flex;
@@ -950,9 +959,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(12 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
   }
   .keys-empty b {
     font-family: var(--font-head);
@@ -975,12 +984,12 @@
     flex-direction: column;
     align-items: center;
     padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(7 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: linear-gradient(180deg, #222838 0%, var(--surface-3) 100%);
+    border-radius: calc(12 * var(--u));
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0.18) 55%), #0b1019;
     transform: scale(1.04);
     box-shadow:
       var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--accent-line),
+      inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
       0 calc(22 * var(--u)) calc(40 * var(--u)) calc(-14 * var(--u)) rgba(0, 0, 0, 0.85);
     animation: lift var(--duration-quick) var(--ease) both;
   }

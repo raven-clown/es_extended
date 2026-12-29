@@ -70,7 +70,7 @@
 </script>
 
 <div class="panel dim">
-  <section class="glass" class:busy={busy()}>
+  <section class="r-win r-cap" class:busy={busy()}>
     <header>
       <span class="box" bind:this={box}>{#if images.length}<Picture srcs={images} eager />{:else if mine}<Art prize={mine.thing} size={76} />{:else}<Mark icon={set.icon ?? "gift"} size={34} />{/if}</span>
       <span class="names">
@@ -112,7 +112,7 @@
     {#if tells}<p class="tell">{#if told && !won()}<b>{told.prize.label}</b> {told.prize.description ?? told.note}{:else if set.description}{set.description}{/if}</p>{/if}
     <Pledge />
     {#if !mine || set.most > 1}<div class="pay">{#if !mine}<Cost column={ways().length > 2} />{/if}<Count /></div>{/if}
-    <footer>{#if !won()}<button type="button" class="shut" onclick={() => act.close()}>{t("close")}</button>{/if}<Go size={48} wide={0} /></footer>
+    <footer>{#if !won()}<button type="button" class="shut r-pill" onclick={() => act.close()}>{t("close")}</button>{/if}<Go size={48} wide={0} /></footer>
   </section>
   <div class="say air"><Say /></div>
 </div>
@@ -127,7 +127,7 @@
     display: flex;
     flex-direction: column;
     gap: calc(16 * var(--u));
-    padding: calc(20 * var(--u));
+    padding: calc(22 * var(--u)) calc(20 * var(--u)) calc(20 * var(--u));
   }
   header {
     display: flex;
@@ -262,20 +262,24 @@
     min-height: calc(66 * var(--u));
     padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(5 * var(--u)) calc(12 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
-    background: transparent;
+    border-radius: calc(14 * var(--u));
+    background: var(--glass-card);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     color: var(--text);
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--dur) var(--ease);
+    transition:
+      background-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease);
   }
   .row:hover:not(:disabled) {
     background-color: rgba(255, 255, 255, 0.05);
   }
   .row.on,
   .row.on:hover:not(:disabled) {
-    background-color: rgba(var(--accent-rgb), 0.14);
+    background-color: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 calc(14 * var(--u)) rgba(var(--accent-rgb), 0.25);
   }
   .row:disabled {
     cursor: default;
@@ -363,21 +367,9 @@
   .shut {
     height: calc(48 * var(--u));
     padding: 0 calc(20 * var(--u));
-    border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-3);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong);
-    color: var(--text-2);
     font-family: var(--font-head);
     font-size: calc(16 * var(--u));
     font-weight: 600;
-    cursor: pointer;
-    transition: color var(--dur-fast) var(--ease);
-  }
-  .shut:hover {
-    color: var(--text);
   }
   .say {
     position: absolute;

@@ -100,7 +100,7 @@
 <Modal open={!!ui.dialog} onclose={() => (ui.dialog = null)} width={348}>
   {#if snap}
     <div class="head">
-      <div class="pic"><Picture src={imageOf(ui.config, ui.images, snap.item)} label={snap.item.label || snap.item.name} glyph={glyphOf(snap.item)} /></div>
+      <div class="pic r-card"><i class="r-floor ground"></i><Picture src={imageOf(ui.config, ui.images, snap.item)} label={snap.item.label || snap.item.name} glyph={glyphOf(snap.item)} /></div>
       <div class="info">
         <span class="mode">{sc(t[snap.mode] || snap.mode)}</span>
         <span class="label">{snap.item.label || snap.item.name}</span>
@@ -155,8 +155,8 @@
     {/if}
 
     <div class="actions">
-      <button type="button" class="btn ghost" onclick={() => (ui.dialog = null)}>{sc(t.cancel)}</button>
-      <button type="button" class="btn primary" class:danger={snap.mode === "drop"} onclick={confirm}>{sc(t.confirm)}</button>
+      <button type="button" class="act wide" onclick={() => (ui.dialog = null)}>{sc(t.cancel)}</button>
+      <button type="button" class="act wide go" class:bad={snap.mode === "drop"} onclick={confirm}>{sc(t.confirm)}</button>
     </div>
   {/if}
 </Modal>
@@ -172,9 +172,12 @@
     height: calc(56 * var(--u));
     flex-shrink: 0;
     padding: calc(6 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  }
+  .ground {
+    bottom: calc(5 * var(--u));
+    width: 74%;
+    height: calc(13 * var(--u));
+    opacity: 0.7;
   }
   .info {
     min-width: 0;
@@ -229,9 +232,9 @@
     gap: calc(6 * var(--u));
     padding: 0 calc(10 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
     color: var(--text-2);
     font-family: var(--font-head);
     font-size: calc(11 * var(--u));
@@ -297,9 +300,9 @@
     gap: calc(8 * var(--u));
     height: calc(40 * var(--u));
     padding: 0 calc(12 * var(--u));
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14), inset 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.6);
     color: var(--muted);
     transition: box-shadow var(--dur-fast) var(--ease);
   }
@@ -387,43 +390,9 @@
     gap: calc(8 * var(--u));
     margin-top: calc(2 * var(--u));
   }
-  .btn {
+  .act.wide {
     flex: 1;
-    height: calc(38 * var(--u));
-    border: 0;
-    border-radius: calc(8 * var(--u));
-    font-family: var(--font-head);
-    font-size: calc(13 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      box-shadow var(--dur-fast) var(--ease),
-      color var(--dur-fast) var(--ease);
-  }
-  .ghost {
-    background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
-    color: var(--text-2);
-  }
-  .ghost:hover {
-    background: var(--surface-3);
-    color: var(--text);
-  }
-  .primary {
-    background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-10 * var(--u)) rgba(var(--accent-rgb), 0.6);
-    color: #061420;
-  }
-  .primary:hover {
-    background: #34bdfc;
-  }
-  .primary.danger {
-    background: var(--red);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-10 * var(--u)) rgba(var(--red-rgb), 0.6);
-    color: #1d0707;
-  }
-  .primary.danger:hover {
-    background: #ff7676;
+    height: calc(42 * var(--u));
+    font-size: calc(14 * var(--u));
   }
 </style>

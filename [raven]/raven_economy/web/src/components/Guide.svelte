@@ -45,7 +45,7 @@
     <div class="shop t-acc" class:open data-open={open ? "true" : "false"} in:tileIn>
       <div class="bar">
         <button type="button" class="toggle" aria-expanded={open} onclick={() => (openId = openId === s.id ? "" : s.id)}>
-          <span class="ic"><Icon name={s.icon ?? "cart"} size={16} /></span>
+          <span class="ic r-disc" style="--size:30"><Icon name={s.icon ?? "cart"} size={15} /></span>
           <span class="names">
             <span class="title">{sc(s.label)}</span>
             {#if s.description}<span class="desc">{s.description}</span>{/if}
@@ -103,13 +103,13 @@
   }
   .shop {
     flex-shrink: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     transition: box-shadow var(--dur-fast) var(--ease);
   }
   .shop.open {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .bar {
     display: flex;
@@ -131,16 +131,7 @@
     cursor: pointer;
   }
   .ic {
-    width: calc(34 * var(--u));
-    height: calc(34 * var(--u));
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: calc(9 * var(--u));
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
-    color: var(--accent);
+    margin: calc(4 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u));
   }
   .names {
     flex: 1;
@@ -310,7 +301,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(12 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }

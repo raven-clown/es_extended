@@ -76,7 +76,7 @@
   {/if}
 {/snippet}
 
-<section class="pane" role="presentation" in:pageIn|global onpointerenter={() => (ui.hovered = pane)}>
+<section class="pane r-well" role="presentation" in:pageIn|global onpointerenter={() => (ui.hovered = pane)}>
   {#if picker}
     <PaneHead icon={picker.icon || "vault"} title={sc(picker.title || t.pick_title)} tools={back} />
     <div class="pages"><VaultList {picker} {slot} onask={onpickask} /></div>

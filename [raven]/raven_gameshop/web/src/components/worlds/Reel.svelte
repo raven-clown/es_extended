@@ -112,10 +112,10 @@
     right: 0;
     top: calc(50% - 178 * var(--u));
     height: calc(286 * var(--u));
-    background: var(--glass-panel);
+    background: var(--plate, linear-gradient(180deg, rgba(14, 18, 28, 0.86), rgba(5, 7, 12, 0.72)));
     box-shadow:
-      inset 0 1px 0 var(--frame-ring),
-      inset 0 -1px 0 var(--frame-ring);
+      inset 0 calc(3 * var(--u)) 0 var(--frame-ring),
+      inset 0 calc(-3 * var(--u)) 0 var(--frame-ring);
     animation: open 460ms var(--ease) both;
   }
   .band::after {

@@ -8,7 +8,7 @@
 {#if at}
   <div class="pledge" class:next={at.next}>
     <p><b>{at.text}</b><span>{at.of}</span></p>
-    <span class="line"><i style="transform:scaleX({(at.points + (at.next ? 1 : 0)) / at.after})"></i></span>
+    <span class="line r-bar"><i style="transform:translateX({((at.points + (at.next ? 1 : 0)) / at.after) * 100 - 100}%)"></i></span>
     {#if at.ask}<small><Icon name="lock" size={12} />{at.ask}</small>{/if}
   </div>
 {/if}
@@ -45,16 +45,6 @@
     font-size: calc(13.5 * var(--u));
   }
   .line {
-    height: calc(5 * var(--u));
-    border-radius: calc(2 * var(--u));
-    background: rgba(255, 255, 255, 0.12);
-    overflow: hidden;
-  }
-  i {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transform-origin: 0 50%;
-    transition: transform 400ms var(--ease);
+    height: calc(8 * var(--u));
   }
 </style>

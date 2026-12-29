@@ -97,7 +97,7 @@
         <div class="haul">{#each haul as row, i (i)}<Loot {row} size={haul.length > 6 ? 98 : 134} />{/each}</div>
       {:else if !secret()}
         {#each all as g (g.id)}
-          <div class="rank pane" class:gone={g.gone} style="--own:{g.tone}">
+          <div class="rank r-well" class:gone={g.gone} style="--own:{g.tone}">
             <Art prize={g.prize} size={62} />
             <span class="words"><b>{g.prize.label} <i class:money={g.prize.kind === "account"}>{g.amount}</i></b><small>{g.kind ? g.note : g.gone ? t("gone") : g.note}</small></span>
             <Lock {g} />

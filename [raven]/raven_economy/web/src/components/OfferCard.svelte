@@ -46,7 +46,7 @@
   </TextSwap>
 {/snippet}
 
-<button type="button" class="tile {state}" class:selected onclick={() => onpick?.(offer.id)} title={offer.description || undefined}>
+<button type="button" class="tile r-card {state}" class:on={selected} onclick={() => onpick?.(offer.id)} title={offer.description || undefined}>
   <div class="top">
     <span class="badge-cell">
       {#key badge ? badge.icon + badge.tone : ""}
@@ -57,6 +57,7 @@
     </span>
     {#if main.t === "item" && main.count > 1}<span class="count">x{short(main.count)}</span>{/if}
   </div>
+  <i class="ground r-floor"></i>
   <div class="art"><Art e={main} /></div>
   <div class="label">{offer.label}</div>
   {#if simple}
@@ -91,32 +92,29 @@
     align-items: center;
     padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-card);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
     color: var(--text);
     text-align: center;
     cursor: pointer;
-    transition:
-      box-shadow var(--dur-fast) var(--ease),
-      background-color var(--dur-fast) var(--ease),
-      opacity var(--dur-fast) var(--ease);
+    transition: opacity var(--dur-fast) var(--ease);
   }
-  .tile:hover {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .tile:hover:not(.on)::before {
+    opacity: 0.4;
   }
-  .tile.selected {
-    background-color: var(--accent-soft);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--accent-line),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .ground {
+    top: calc(74 * var(--u));
+    width: 66%;
+    height: calc(15 * var(--u));
+    opacity: 0.6;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .tile:hover .ground,
+  .tile.on .ground {
+    opacity: 1;
+  }
+  .tile.locked .ground,
+  .tile.done .ground,
+  .tile.sold_out .ground {
+    opacity: 0;
   }
   .tile.locked,
   .tile.done,
@@ -157,8 +155,8 @@
     gap: calc(3 * var(--u));
     height: calc(16 * var(--u));
     padding: 0 calc(5 * var(--u));
-    border-radius: calc(5 * var(--u));
-    background: rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
     color: var(--text-2);
     font-family: var(--font-head);
     font-size: calc(9.5 * var(--u));
@@ -172,7 +170,7 @@
     text-overflow: ellipsis;
   }
   .chip.warn {
-    background: rgba(245, 181, 69, 0.12);
+    background: rgba(var(--warn-rgb), 0.16);
     color: var(--warn);
   }
   .chip.red {
@@ -182,15 +180,20 @@
   .chip.mute {
     color: var(--muted);
   }
+  .tile.on .chip {
+    background: rgba(5, 7, 12, 0.72);
+  }
+  .tile.on .chip.mute {
+    color: var(--text-2);
+  }
   .count {
     flex-shrink: 0;
     height: calc(16 * var(--u));
     display: inline-flex;
     align-items: center;
     padding: 0 calc(5 * var(--u));
-    border-radius: calc(5 * var(--u));
-    background: #0f1219;
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--line);
+    border-radius: 999px;
+    background: rgba(5, 7, 12, 0.7);
     color: var(--text);
     font-family: var(--font-head);
     font-size: calc(10.5 * var(--u));
@@ -219,7 +222,7 @@
     text-overflow: ellipsis;
   }
   .tile:hover .label,
-  .tile.selected .label {
+  .tile.on .label {
     color: var(--text);
   }
   .sub {
@@ -247,8 +250,8 @@
     align-items: center;
     justify-content: center;
     gap: calc(4 * var(--u));
-    border-radius: calc(6 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: 999px;
+    background: rgba(5, 7, 12, 0.62);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
     padding: 0 calc(5 * var(--u));
     min-width: 0;
@@ -314,6 +317,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .tile,
+    .ground,
     .chip,
     .art,
     .sub,

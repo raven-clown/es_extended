@@ -131,8 +131,9 @@
     min-height: calc(52 * var(--u));
     margin-bottom: calc(4 * var(--u));
     padding: calc(8 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: calc(12 * var(--u));
+    background: var(--row);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07);
   }
   .face {
     width: calc(32 * var(--u));
@@ -184,8 +185,8 @@
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: calc(7 * var(--u));
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: 999px;
+    background: var(--surface-2);
     color: var(--faint);
     cursor: pointer;
     transition:
@@ -232,7 +233,7 @@
     justify-content: center;
     gap: calc(7 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--surface-2);
     color: var(--muted);
     font-family: var(--font-head);

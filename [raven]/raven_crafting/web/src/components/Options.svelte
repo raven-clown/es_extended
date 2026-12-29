@@ -56,7 +56,7 @@
     min-width: 0;
     padding: 0;
     border: 0;
-    border-radius: calc(9 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: none;
     color: inherit;
     text-align: left;
@@ -78,7 +78,7 @@
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    border-radius: calc(6 * var(--u));
+    border-radius: 50%;
     background: var(--surface-1);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     color: transparent;
@@ -88,7 +88,7 @@
   }
   .on .tick {
     background: var(--accent);
-    color: #061420;
+    color: #04121d;
   }
   @media (prefers-reduced-motion: reduce) {
     .choice,

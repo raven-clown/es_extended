@@ -35,12 +35,14 @@
     display: flex;
     flex-direction: column;
     gap: calc(2 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(17, 20, 28, 0.98);
+    border-radius: calc(11 * var(--u));
+    background:
+      radial-gradient(circle at 0 0, var(--wash), transparent 70%),
+      rgba(9, 12, 19, 0.97);
     box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(12 * var(--u)) calc(30 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.75);
+      inset 0 0 0 calc(1 * var(--u)) var(--edge),
+      0 0 0 calc(3 * var(--u)) var(--frame-ring),
+      0 calc(12 * var(--u)) calc(30 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.8);
     pointer-events: none;
     opacity: 0;
     transform: translateY(calc(4 * var(--u)));

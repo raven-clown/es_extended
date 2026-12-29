@@ -21,9 +21,10 @@
   const title = $derived(titleOf(recipe, ui.names));
 </script>
 
-<button type="button" class="card plate {status.kind}" class:selected class:running onclick={() => onpick(recipe.index)} title={title}>
+<button type="button" class="card r-card {status.kind}" class:on={selected} class:running onclick={() => onpick(recipe.index)} title={title}>
   {#if gives.count > 1}<span class="count">x{short(gives.count)}</span>{/if}
   {#if ICONS[status.kind]}<span class="corner"><Icon name={ICONS[status.kind]} size={11} /></span>{/if}
+  <i class="ground r-floor"></i>
   <span class="art"><Thing thing={gives} srcs={recipePictures(recipe, ui.images)} /></span>
   <span class="label">{title}</span>
   <span class="parts">
@@ -43,15 +44,24 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    border: 0;
     padding: calc(13 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u));
     color: var(--text);
     cursor: pointer;
   }
-  .card:hover {
-    background-color: rgba(255, 255, 255, 0.04);
+  .card:hover:not(.on)::before {
+    opacity: 0.4;
   }
-  .card.selected {
-    background-color: var(--accent-soft);
+  .ground {
+    top: calc(4 * var(--u) + var(--art, 60 * var(--u)));
+    width: 66%;
+    height: calc(15 * var(--u));
+    opacity: 0.5;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .ready .ground,
+  .on .ground {
+    opacity: 1;
   }
   .art {
     width: var(--art, calc(60 * var(--u)));
@@ -78,8 +88,8 @@
     display: grid;
     place-items: center;
     padding: 0 calc(5 * var(--u));
-    border-radius: calc(5 * var(--u));
-    background: var(--surface-1);
+    border-radius: 999px;
+    background: rgba(5, 7, 12, 0.7);
     font-family: var(--font-head);
     font-size: calc(10.5 * var(--u));
     font-weight: 600;
@@ -107,7 +117,7 @@
     transition: color var(--dur-fast) var(--ease);
   }
   .card:hover .label,
-  .selected .label {
+  .on .label {
     color: var(--text);
   }
   .parts {
@@ -163,6 +173,7 @@
     color: var(--accent);
   }
   @media (prefers-reduced-motion: reduce) {
+    .ground,
     .art,
     .label,
     .part {

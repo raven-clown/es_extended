@@ -34,20 +34,21 @@
     align-items: center;
     gap: calc(9 * var(--u));
     padding: calc(5 * var(--u)) calc(10 * var(--u)) calc(5 * var(--u)) calc(6 * var(--u));
-    border-radius: calc(9 * var(--u));
+    border-radius: calc(12 * var(--u));
     background: var(--glass-card);
-    transition: background-color var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
+    transition: box-shadow var(--dur-fast) var(--ease);
   }
   .lacking {
-    background-color: rgba(var(--red-rgb), 0.09);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(var(--red-rgb), 0.45), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
   }
   .well {
     width: calc(34 * var(--u));
     height: calc(34 * var(--u));
     flex-shrink: 0;
     padding: calc(3 * var(--u));
-    border-radius: calc(7 * var(--u));
-    background: var(--surface-2);
+    border-radius: calc(9 * var(--u));
+    background: rgba(5, 7, 12, 0.5);
   }
   .well :global(.ph) {
     width: 100%;

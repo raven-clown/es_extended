@@ -159,8 +159,9 @@
     height: calc(48 * var(--u));
     margin-bottom: calc(4 * var(--u));
     padding: 0 calc(12 * var(--u)) 0 calc(10 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: calc(12 * var(--u));
+    background: var(--row);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07);
   }
   .mark {
     display: flex;

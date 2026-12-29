@@ -148,7 +148,7 @@
             <span class="gang-has" transition:fadeBlur><Icon name="ticket" size={13} /><SubtleNumber value={view.gang.tickets} format={num} /></span>
           {/if}
         </div>
-        <button type="button" class="close" onclick={onclose} aria-label={t("close")}><Icon name="x" size={16} /></button>
+        <button type="button" class="r-pill close" onclick={onclose} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={15} /></button>
       </header>
 
       <div class="t-skel fill" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
@@ -182,7 +182,7 @@
               {/key}
             </div>
             <div class="error"><TextSwap value={deal.error}>{#snippet children(msg)}{msg}{/snippet}</TextSwap></div>
-            <button type="button" class="confirm" class:quiet={!deal.can && !deal.flash && !deal.busy} disabled={!deal.can && !deal.flash} title={offer.locked} onclick={deal.confirm}>
+            <button type="button" class="confirm r-go" class:done={deal.flash} disabled={!deal.can && !deal.flash} title={offer.locked} onclick={deal.confirm}>
               <span class="face"><TextSwap value={deal.face} children={face} /></span>
             </button>
           {/if}
@@ -218,13 +218,13 @@
   .sheet {
     position: absolute;
     inset: 0;
-    border-radius: calc(16 * var(--u));
+    border-radius: calc(20 * var(--u));
     background:
       linear-gradient(90deg, transparent var(--seam), rgba(var(--accent-rgb), 0.24) var(--seam), rgba(var(--accent-rgb), 0.07)),
       repeating-radial-gradient(circle at 100% 118%, transparent 0 calc(9 * var(--u)), rgba(var(--accent-rgb), 0.13) calc(9.6 * var(--u)), transparent calc(10.6 * var(--u))) right / calc(100% - var(--seam)) 100% no-repeat,
-      linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 45%),
-      linear-gradient(var(--glass-panel), var(--glass-panel)),
-      linear-gradient(var(--surface-1), var(--surface-1));
+      radial-gradient(calc(460 * var(--u)) calc(260 * var(--u)) at 4% 0, var(--wash), transparent 72%),
+      linear-gradient(var(--frame), var(--frame)),
+      #080b12;
     -webkit-mask-image:
       radial-gradient(circle at var(--seam) 50%, transparent calc(2 * var(--u)), #000 calc(2.6 * var(--u))),
       radial-gradient(circle at var(--seam) 0, transparent var(--notch), #000 calc(var(--notch) + 0.6px)),
@@ -609,33 +609,8 @@
     color: var(--red);
   }
   .confirm {
-    position: relative;
     flex-shrink: 0;
-    height: calc(44 * var(--u));
-    border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    color: #061420;
-    font-family: var(--font-head);
-    font-size: calc(14 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color var(--dur-fast) var(--ease),
-      color var(--dur-fast) var(--ease),
-      transform var(--dur-fast) var(--ease);
-  }
-  .confirm:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-  .confirm:disabled {
-    cursor: default;
-  }
-  .confirm.quiet {
-    background: rgba(255, 255, 255, 0.07);
-    box-shadow: var(--hi);
-    color: var(--text-2);
+    height: calc(48 * var(--u));
   }
   .face {
     position: absolute;
@@ -653,8 +628,8 @@
     gap: calc(6 * var(--u));
   }
   .t-shimmer {
-    --shimmer-base: rgba(6, 20, 32, 0.55);
-    --shimmer-highlight: #061420;
+    --shimmer-base: var(--muted);
+    --shimmer-highlight: #ffffff;
   }
 
   .sk-give,
@@ -688,7 +663,7 @@
   .sk-step {
     width: calc(236 * var(--u));
     height: calc(42 * var(--u));
-    border-radius: calc(10 * var(--u));
+    border-radius: 999px;
   }
   .sk-big {
     width: calc(130 * var(--u));
@@ -703,13 +678,12 @@
   .sk-stub .sk-btn {
     position: absolute;
     inset: auto 0 0;
-    height: calc(44 * var(--u));
+    height: calc(48 * var(--u));
     margin: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: 999px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .confirm,
     .need,
     .have,
     .amount {

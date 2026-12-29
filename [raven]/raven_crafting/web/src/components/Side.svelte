@@ -91,7 +91,7 @@
     min-width: 0;
   }
   .tabs {
-    --bleed: calc(2 * var(--u));
+    --bleed: calc(8 * var(--u));
     display: flex;
     max-width: calc(100% + 2 * var(--bleed));
     margin: calc(var(--bleed) * -1);

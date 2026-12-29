@@ -25,6 +25,7 @@
 </script>
 
 <div class="store" class:is-open={shop.visible} class:behind={ui.shown && !ui.closing} inert={ui.shown && !ui.closing}>
+  <i class="r-shards"></i>
   <nav>
     <h1>{store.label}</h1>
     {#each pages as page (page.name)}
@@ -52,7 +53,7 @@
     {/key}
   </main>
 
-  <button type="button" class="shut" onclick={() => leave()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={14} /></button>
+  <button type="button" class="r-pill shut" onclick={() => leave()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={15} /></button>
   <div class="say" role="status">
     {#if shop.message}{#key shop.message.serial}<span class={shop.message.kind} in:dissolve>{shop.message.text}</span>{/key}{/if}
   </div>
@@ -90,6 +91,7 @@
     font-size: calc(30 * var(--u));
     font-weight: 600;
     line-height: 1.15;
+    text-shadow: 0 0 calc(16 * var(--u)) rgba(255, 255, 255, 0.35);
   }
   nav button {
     position: relative;
@@ -97,9 +99,9 @@
     align-items: center;
     gap: calc(14 * var(--u));
     height: calc(52 * var(--u));
-    padding: 0 calc(14 * var(--u));
+    padding: 0 calc(20 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
     font-family: var(--font-head);
@@ -109,17 +111,21 @@
     cursor: pointer;
     transition:
       background-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease),
       color var(--dur) var(--ease);
   }
   nav button:hover {
     color: var(--text);
   }
   nav .on {
-    background: rgba(var(--accent-rgb), 0.16);
+    background-color: rgba(var(--accent-rgb), 0.26);
+    box-shadow:
+      inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
+      0 0 calc(16 * var(--u)) rgba(var(--accent-rgb), 0.3);
     color: var(--text);
   }
   nav .on :global(.icon) {
-    color: var(--accent);
+    color: var(--lit);
   }
   nav i {
     width: calc(8 * var(--u));
@@ -163,30 +169,17 @@
     position: absolute;
     right: calc(56 * var(--u));
     top: calc(44 * var(--u));
-    display: inline-flex;
-    align-items: center;
-    gap: calc(8 * var(--u));
     height: calc(36 * var(--u));
-    padding: 0 calc(11 * var(--u)) 0 calc(8 * var(--u));
-    border: 0;
-    border-radius: 999px;
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
-    color: var(--text-2);
-    cursor: pointer;
-  }
-  .shut:hover {
-    color: var(--text);
+    padding: 0 calc(12 * var(--u)) 0 calc(6 * var(--u));
   }
   kbd {
-    padding: 0 calc(6 * var(--u));
-    border-radius: calc(4 * var(--u));
-    background: #0e1118;
+    padding: calc(2 * var(--u)) calc(9 * var(--u));
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
     font-family: var(--font-head);
-    font-size: calc(10.5 * var(--u));
+    font-size: calc(12 * var(--u));
     font-weight: 600;
-    line-height: calc(18 * var(--u));
-    color: var(--muted);
+    line-height: 1.4;
   }
   .say {
     position: absolute;

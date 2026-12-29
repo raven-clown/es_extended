@@ -4,6 +4,7 @@
   import { baht, shop, w } from "../../lib/shop.svelte.js";
   import { ui } from "../../lib/state.svelte.js";
   import { fill, num, span } from "../../lib/format.js";
+  import { accentOf } from "../../lib/look.js";
   import { amountOf } from "../../lib/rules.js";
 
   let { pack, level = 1, on = false, art = 122, onpick } = $props();
@@ -14,7 +15,7 @@
   );
 </script>
 
-<button type="button" class="pack" class:on class:over disabled={over} aria-pressed={on} style={pack.color ? `--accent:${pack.color}` : ""} onclick={() => onpick(pack)}>
+<button type="button" class="pack r-card" class:on class:over disabled={over} aria-pressed={on} style={accentOf(pack.color)} onclick={() => onpick(pack)}>
   <span class="art">
     {#if pack.image}
       <img src={pack.image} alt="" />
@@ -45,28 +46,24 @@
     padding: 0;
     overflow: hidden;
     border: 0;
-    border-radius: calc(12 * var(--u));
-    background: linear-gradient(180deg, rgba(30, 36, 52, 0.86), rgba(15, 18, 28, 0.92));
+    border-radius: calc(16 * var(--u));
     color: var(--text);
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--dur) var(--ease);
   }
   .pack::after {
     content: "";
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(3 * var(--u));
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform var(--dur) var(--ease);
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--accent);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+    pointer-events: none;
   }
   .on::after {
-    transform: scaleX(1);
+    opacity: 1;
   }
   .art {
     position: relative;
@@ -179,7 +176,7 @@
     left: 0;
     top: calc(12 * var(--u));
     padding: calc(2 * var(--u)) calc(11 * var(--u)) calc(2 * var(--u)) calc(16 * var(--u));
-    border-radius: 0 calc(6 * var(--u)) calc(6 * var(--u)) 0;
+    border-radius: 0 999px 999px 0;
     background: var(--accent);
     font-family: var(--font-head);
     font-size: calc(13 * var(--u));

@@ -23,6 +23,7 @@
     font-size: calc(19 * var(--u));
     font-weight: 600;
     line-height: 1.25;
+    text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 255, 255, 0.35);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

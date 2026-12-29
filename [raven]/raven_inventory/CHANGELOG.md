@@ -2,6 +2,14 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.20.0] - 2026-12-29
+
+### Changed
+- A deeper look for the bag, the vaults, the keys, the shortcuts, the menus and the dialogs: a window with two edges and light from its corners, round buttons, lit items, bars in one plain color with round ends. The shortcuts on the screen let the game show through
+- With many categories the row of tabs scrolls, and the search box gives way first
+- The warning color of `Config.Look` also reaches the ring of a favourite
+- Nothing changes in the config, the exports or the messages to the page.
+
 ## [1.19.0] - 2026-12-27
 
 ### Added

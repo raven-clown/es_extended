@@ -68,9 +68,10 @@
 </script>
 
 <div
-  class="tile"
+  class="tile r-card"
   class:fav={favorite}
   class:blocked={blocked && !quiet}
+  class:bad={blocked && !quiet}
   class:quiet
   class:dragging
   class:cooling={countdown != null}
@@ -104,6 +105,7 @@
       </span>
     {/if}
   </div>
+  <i class="r-floor ground"></i>
   <div class="art"><Picture {src} label={item.label || item.name} glyph={glyphOf(item)} /></div>
   <div class="label">{item.label || item.name}</div>
   {#if blocked && !quiet}
@@ -129,56 +131,51 @@
     grid-template-rows: calc(13 * var(--u)) minmax(0, 1fr) auto;
     justify-items: center;
     row-gap: calc(2 * var(--u));
-    padding: calc(6 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: var(--glass-card);
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+    padding: calc(7 * var(--u)) calc(8 * var(--u)) 0;
+    border-radius: calc(12 * var(--u));
     cursor: grab;
-    transition:
-      box-shadow var(--dur-fast) var(--ease),
-      background-color var(--dur-fast) var(--ease),
-      opacity var(--dur-fast) var(--ease);
+    transition: opacity var(--dur-fast) var(--ease);
   }
-  .tile:hover {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .tile:hover:not(.bad)::before {
+    opacity: 0.85;
   }
   .tile.rare::after {
     content: "";
     position: absolute;
-    inset: auto calc(10 * var(--u)) 0;
-    height: calc(2 * var(--u));
-    border-radius: calc(2 * var(--u));
+    inset: auto 28% 0;
+    height: calc(3 * var(--u));
+    border-radius: calc(3 * var(--u)) calc(3 * var(--u)) 0 0;
     background: var(--rarity);
     box-shadow: 0 0 calc(10 * var(--u)) var(--rarity);
     pointer-events: none;
   }
   .tile.fav {
     box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.22),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+      inset 0 0 0 calc(1 * var(--u)) rgba(var(--warn-rgb), 0.34),
+      inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.13);
   }
-  .tile.fav:hover {
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.4),
-      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  .ground {
+    bottom: calc(19 * var(--u));
+    width: 62%;
+    height: calc(13 * var(--u));
+    opacity: 0.55;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .rare .ground {
+    background: radial-gradient(closest-side, var(--rarity), transparent);
+  }
+  .tile:hover .ground {
+    opacity: 1;
+  }
+  .tile.blocked .ground,
+  .tile.quiet .ground {
+    opacity: 0.2;
   }
   .tile.dragging {
     opacity: 0.32;
   }
   .tile.blocked {
     cursor: not-allowed;
-    box-shadow:
-      var(--hi),
-      0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.42),
-      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
   }
   .top,
   .art,
@@ -205,16 +202,16 @@
     position: absolute;
     left: 50%;
     top: 46%;
-    width: calc(26 * var(--u));
-    height: calc(26 * var(--u));
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: rgba(42, 16, 20, 0.88);
+    background: radial-gradient(circle at 50% 12%, var(--red), rgba(var(--red-rgb), 0.34) 95%) var(--deep);
     box-shadow:
-      0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.6),
-      0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0, 0, 0, 0.5);
-    color: var(--red);
+      0 0 0 calc(3 * var(--u)) var(--deep),
+      0 0 0 calc(4 * var(--u)) rgba(var(--red-rgb), 0.7);
+    color: #ffffff;
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
@@ -248,6 +245,9 @@
   }
   .meta.soon {
     color: var(--red);
+  }
+  .tile:hover:not(.bad) .meta {
+    color: var(--text);
   }
   .star {
     display: flex;
@@ -286,12 +286,17 @@
     pointer-events: none;
   }
   .label {
-    width: 100%;
+    width: calc(100% + 16 * var(--u));
+    height: calc(22 * var(--u));
+    margin: 0 calc(-8 * var(--u));
+    padding: 0 calc(7 * var(--u));
+    border-radius: 0 0 calc(12 * var(--u)) calc(12 * var(--u));
+    background: linear-gradient(180deg, rgba(3, 5, 9, 0.1), rgba(3, 5, 9, 0.52));
     text-align: center;
     font-family: var(--font-body);
-    font-size: calc(10.5 * var(--u));
+    font-size: calc(11 * var(--u));
     font-weight: 500;
-    line-height: 1.25;
+    line-height: calc(21 * var(--u));
     color: var(--text-2);
     white-space: nowrap;
     overflow: hidden;
@@ -324,15 +329,16 @@
     padding: 0 calc(10 * var(--u));
     border: 0;
     border-radius: 999px;
-    background: var(--surface-3);
-    color: var(--text);
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14);
+    color: var(--text-2);
     font-family: var(--font-head);
     font-size: calc(10.5 * var(--u));
     font-weight: 600;
     cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease);
+    transition: color var(--dur-fast) var(--ease);
   }
   .cancel:hover {
-    background: #2a3042;
+    color: var(--text);
   }
 </style>

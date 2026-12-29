@@ -17,7 +17,7 @@
   const v = viewOf(() => recipe, () => pick);
 </script>
 
-<section class="pane centre">
+<section class="pane r-well centre">
   {#if tabbed}
     <div class="tabs" use:sideways>
       {#if v.methods.length > 1}<Segmented items={v.methods} value={v.method.index} onchange={onmethod} />{/if}
@@ -33,7 +33,7 @@
 </section>
 
 {#if flow}
-  <section class="pane flow">
+  <section class="pane r-well flow">
     <div class="scroll" use:more>
       <Takes {v} rows />
       <Swap key={v.key}>
@@ -52,10 +52,10 @@
     align-items: center;
   }
   .tabs {
-    --bleed: calc(2 * var(--u));
+    --bleed: calc(8 * var(--u));
     flex-shrink: 0;
-    max-width: 100%;
-    height: calc(40 * var(--u));
+    max-width: calc(100% + 2 * var(--bleed));
+    height: calc(41 * var(--u) + 2 * var(--bleed));
     display: flex;
     margin: calc(var(--bleed) * -1);
     padding: var(--bleed);

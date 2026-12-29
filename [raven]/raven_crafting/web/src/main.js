@@ -7,6 +7,7 @@ import "@fontsource/noto-sans-thai/600.css";
 import "./styles/motion.css";
 import "./styles/recipes.css";
 import "./styles/raven.css";
+import "./styles/depth.css";
 import "./styles/crafting.css";
 import { mount } from "svelte";
 import App from "./App.svelte";

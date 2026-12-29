@@ -48,7 +48,7 @@
     padding: var(--bleed);
     overflow-x: hidden;
     overflow-y: auto;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     transition:
       box-shadow var(--dur-fast) var(--ease),
       background-color var(--dur-fast) var(--ease),
@@ -120,9 +120,9 @@
     align-items: center;
     justify-content: center;
     margin-bottom: calc(4 * var(--u));
-    border-radius: calc(12 * var(--u));
+    border-radius: 50%;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     color: var(--muted);
     transition: color var(--dur-fast) var(--ease);
   }

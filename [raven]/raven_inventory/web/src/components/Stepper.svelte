@@ -64,11 +64,11 @@
 </script>
 
 <div class="stepper">
-  <button type="button" class="step" class:dim={value <= min} disabled={value <= min} onclick={(e) => bump(-1, e)} aria-label="Less">
+  <button type="button" class="step r-knob" class:dim={value <= min} disabled={value <= min} onclick={(e) => bump(-1, e)} aria-label="Less">
     <Icon name="minus" size={16} />
   </button>
   <div class="digits"><span class="t-digit-group" bind:this={group}></span></div>
-  <button type="button" class="step" class:dim={value >= max} disabled={value >= max} onclick={(e) => bump(1, e)} aria-label="More">
+  <button type="button" class="step r-knob" class:dim={value >= max} disabled={value >= max} onclick={(e) => bump(1, e)} aria-label="More">
     <Icon name="plus" size={16} />
   </button>
 </div>
@@ -79,30 +79,13 @@
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(6 * var(--u));
-    border-radius: calc(12 * var(--u));
+    border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.14), inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.6);
   }
   .step {
     width: calc(40 * var(--u));
     height: calc(40 * var(--u));
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: calc(8 * var(--u));
-    background: var(--surface-3);
-    color: var(--text);
-    cursor: pointer;
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
-    transition:
-      transform 150ms var(--ease),
-      opacity 150ms var(--ease),
-      background-color 150ms var(--ease);
-  }
-  .step:hover:not(:disabled) {
-    background: #262c3c;
   }
   .step:active:not(:disabled) {
     transform: scale(0.95);

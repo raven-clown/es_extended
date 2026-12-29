@@ -89,6 +89,7 @@
     font-size: calc(16 * var(--u));
   }
   .row:nth-child(odd) {
+    border-radius: calc(14 * var(--u));
     background: rgba(17, 21, 32, 0.72);
   }
   .top {

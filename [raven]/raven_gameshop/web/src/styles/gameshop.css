@@ -22,22 +22,18 @@
 .world > * {
   --accent-soft: rgba(var(--accent-rgb), 0.14);
   --accent-line: rgba(var(--accent-rgb), 0.42);
+  --wash: rgba(var(--accent-rgb), 0.18);
   position: absolute;
   inset: 0;
 }
 
-.dim {
-  background: var(--scrim);
+/* A theme brings its own accent, these letters stay readable on all of them */
+[class*="theme-"] {
+  --lit: #eef3fa;
 }
 
-.glass {
-  border-radius: calc(16 * var(--u));
-  background: var(--frame);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 calc(1 * var(--u)) var(--frame-ring),
-    var(--shadow-panel);
-  backdrop-filter: blur(14px) saturate(1.15);
+.dim {
+  background: var(--scrim);
 }
 
 .pane {

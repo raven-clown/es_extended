@@ -107,7 +107,7 @@
 
     <form onsubmit={(e) => (e.preventDefault(), hand())}>
       <input type="text" autocomplete="off" spellcheck="false" maxlength="500" placeholder={voucher ? w("gift_field") : w("slip_field")} aria-label={voucher ? w("gift_field") : w("slip_field")} bind:value={text} />
-      <button type="submit" disabled={shop.asking || reading || !text.trim()}>{shop.asking ? w("checking") : w("hand_in")}</button>
+      <button type="submit" class="r-go" disabled={shop.asking || reading || !text.trim()}>{shop.asking ? w("checking") : w("hand_in")}</button>
     </form>
 
     <footer>
@@ -160,10 +160,11 @@
     display: flex;
     align-items: baseline;
     gap: calc(12 * var(--u));
-    padding: calc(4 * var(--u)) calc(12 * var(--u));
+    padding: calc(4 * var(--u)) calc(20 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: rgba(17, 21, 32, 0.88);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1);
     color: var(--text);
     font: inherit;
     cursor: pointer;
@@ -211,7 +212,7 @@
     gap: calc(4 * var(--u));
     padding: calc(30 * var(--u)) calc(24 * var(--u));
     border: calc(1.5 * var(--u)) dashed rgba(255, 255, 255, 0.24);
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(16 * var(--u));
     background: rgba(17, 21, 32, 0.7);
     color: var(--text);
     font: inherit;
@@ -242,9 +243,9 @@
     flex: 1;
     min-width: 0;
     height: calc(50 * var(--u));
-    padding: 0 calc(16 * var(--u));
+    padding: 0 calc(20 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: 999px;
     background: #0b0e16;
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     color: var(--text);
@@ -258,20 +259,9 @@
     color: var(--muted);
   }
   form button {
+    height: auto;
     padding: 0 calc(26 * var(--u));
-    border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--accent);
-    color: #04121d;
-    font-family: var(--font-head);
     font-size: calc(17 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
-  }
-  form button:disabled {
-    background: var(--surface-3);
-    color: var(--muted);
-    cursor: default;
   }
   footer {
     display: flex;

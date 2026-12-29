@@ -18,7 +18,7 @@
     height: calc(var(--s) * var(--u));
     padding: 0;
     border: 0;
-    border-radius: 28%;
+    border-radius: 50%;
     background: var(--surface-3);
     box-shadow: 0 0 0 1px var(--line-strong);
     color: var(--text-2);

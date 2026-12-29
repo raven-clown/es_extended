@@ -73,7 +73,7 @@
       </div>
     </div>
     {#if !fits}<p class="warn">{w("way_amount")}</p>{/if}
-    <button type="button" class="pay" disabled={!way || shop.asking || (way.kind !== "link" && !amount) || !fits} onclick={pay}>
+    <button type="button" class="pay r-go" disabled={!way || shop.asking || (way.kind !== "link" && !amount) || !fits} onclick={pay}>
       {way?.kind === "link" ? w("to_web") : amount ? fill(w("pay"), baht(amount)) : w("pay_none")}
     </button>
   </aside>
@@ -106,13 +106,13 @@
     align-items: center;
     gap: calc(18 * var(--u));
     padding: calc(16 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(16 * var(--u));
     background: rgba(17, 21, 32, 0.88);
-    box-shadow: inset calc(3 * var(--u)) 0 0 transparent;
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.08);
     transition: box-shadow var(--dur) var(--ease);
   }
   .own.on {
-    box-shadow: inset calc(3 * var(--u)) 0 0 var(--accent);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
   }
   label {
     display: flex;
@@ -133,8 +133,8 @@
     align-items: center;
     width: calc(170 * var(--u));
     height: calc(46 * var(--u));
-    padding: 0 calc(14 * var(--u));
-    border-radius: calc(10 * var(--u));
+    padding: 0 calc(18 * var(--u));
+    border-radius: 999px;
     background: #0b0e16;
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
     font-family: var(--font-head);
@@ -167,7 +167,7 @@
     height: calc(38 * var(--u));
     padding: 0 calc(14 * var(--u));
     border: 0;
-    border-radius: calc(8 * var(--u));
+    border-radius: 999px;
     background: var(--surface-3);
     color: var(--text);
     font-family: var(--font-head);
@@ -236,14 +236,16 @@
     min-height: calc(56 * var(--u));
     padding: calc(8 * var(--u)) calc(16 * var(--u));
     border: 0;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
     background: rgba(17, 21, 32, 0.88);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.08);
     color: var(--text-2);
     font: inherit;
     text-align: left;
     cursor: pointer;
     transition:
       background-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease),
       color var(--dur) var(--ease);
   }
   .ways button:hover {
@@ -251,7 +253,8 @@
   }
   .ways .on,
   .ways .on:hover {
-    background: rgba(var(--accent-rgb), 0.2);
+    background: rgba(var(--accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent), 0 0 calc(14 * var(--u)) rgba(var(--accent-rgb), 0.25);
     color: var(--text);
   }
   .ways .on :global(.icon) {
@@ -281,29 +284,6 @@
   .pay {
     flex-shrink: 0;
     height: calc(58 * var(--u));
-    border: 0;
-    border-radius: calc(10 * var(--u));
-    background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-    color: #04121d;
-    font-family: var(--font-head);
     font-size: calc(20 * var(--u));
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      transform var(--dur-fast) var(--ease),
-      filter var(--dur-fast) var(--ease);
-  }
-  .pay:hover:not(:disabled) {
-    filter: brightness(1.1);
-  }
-  .pay:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-  .pay:disabled {
-    background: var(--surface-3);
-    box-shadow: none;
-    color: var(--muted);
-    cursor: default;
   }
 </style>
