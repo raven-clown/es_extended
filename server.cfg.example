@@ -353,10 +353,13 @@ ensure raven_market
 ## Members of a job or a team on the map for each other. Optional.
 ensure raven_squad
 
-## The radio, only with pma-voice. Take out any other radio script.
-# setr voice_enableRadios 1
-# ensure pma-voice
-# ensure raven_radiolist
+## Voices near by, on the radio and in calls. Takes the place of pma-voice: scripts for it go on working, take its folder off the server.
+## The game reads the first line before any resource starts.
+setr voice_useNativeAudio true
+ensure raven_voice
+
+## The radio, with raven_voice or pma-voice. Take out any other radio script.
+ensure raven_radiolist
 
 ## Carrying other players: bodies, and living people who said yes. Optional. Take out any other script for it.
 ensure raven_hold
