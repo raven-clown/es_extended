@@ -358,7 +358,7 @@ test("a_dry_plant_has_no_time_left", function()
     eq(W.exports.getPlant(id).left, 0)
 end)
 
-test("who_is_frozen_at_the_end_still_gets_an_answer", function()
+test("who_is_frozen_at_the_end_gets_nothing_and_is_free_again", function()
     start()
     W.send(1, "begin", GardenWire.PLANT, 1, 100, 0, 0, W.GRASS)
     W.run(50)
@@ -367,7 +367,12 @@ test("who_is_frozen_at_the_end_still_gets_an_answer", function()
     W.frozen = 1
     W.send(1, "done", work[1])
     W.run(100)
+    eq({ W.rows(), W.count(1, "farm_seed_cabbage"), GardenWork.of(1) }, { 0, 9, "plant" })
+    W.send(1, "stop")
+    W.run(100)
     eq({ W.last(1, "over")[1], GardenWork.of(1) }, { work[1] })
+    W.frozen = nil
+    eq(W.plant(1, 1, 0), "planted")
 end)
 
 test("cans_do_not_mix", function()

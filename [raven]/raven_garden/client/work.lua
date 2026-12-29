@@ -5,7 +5,7 @@ GardenHands = {}
 local Hands, Field, Plate, Ground, Wire = GardenHands, GardenField, GardenPlate, GardenGround, GardenWire
 local settings <const>, features <const> = Field.settings, Field.settings.features
 --@ How long an answer of the server is waited for
-local PATIENCE <const>, LATE <const> = 5000, 10000
+local PATIENCE <const>, LATE <const>, GAME_LATE <const> = 5000, 10000, 300000
 
 --@ { action, at, asked, token, act }
 local job = nil
@@ -216,14 +216,12 @@ function Hands.work(token, action, duration)
         return Hands.stop()
     end
     TriggerServerEvent("raven_garden:done", token)
-    --@ A game can take long. Without one the answer comes at once, or it never got there
-    if not (features.games and features.games[name]) then
-        Wait(LATE)
-        if job == mine then
-            TriggerServerEvent("raven_garden:stop")
-            finish(mine)
-            Hands.tell("failed")
-        end
+    --@ The core lets nothing through from somebody who is frozen, so an answer may never come. A game can take long
+    Wait(features.games and features.games[name] and GAME_LATE or LATE)
+    if job == mine then
+        TriggerServerEvent("raven_garden:stop")
+        finish(mine)
+        Hands.tell("failed")
     end
 end
 
