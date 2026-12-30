@@ -48,13 +48,19 @@ Config.Hooks.CanOpen = function(shop)
     return true
 end
 
---@ A panel is open or closed again. Example: take the HUD away while a character is dressed
+--@ A panel is open or closed again. raven_hud is off the screen while a character is dressed
 ---@param shop string its name in config.shops.lua, "wardrobe" or "staff"
 Config.Hooks.Opened = function(shop)
+    if GetResourceState("raven_hud") == "started" then
+        exports.raven_hud:hide(true)
+    end
 end
 
 ---@param shop string its name in config.shops.lua, "wardrobe" or "staff"
 Config.Hooks.Closed = function(shop)
+    if GetResourceState("raven_hud") == "started" then
+        exports.raven_hud:hide(false)
+    end
 end
 
 --@ The player bought something. parts = { "torso", ... }. Example: a sound

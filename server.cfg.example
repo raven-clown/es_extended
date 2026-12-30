@@ -361,6 +361,9 @@ ensure raven_voice
 ## The radio, with raven_voice or pma-voice. Take out any other radio script.
 ensure raven_radiolist
 
+## Health, food, dials of the vehicle, a car panel and seat belts. Optional. Take out any other HUD, speedometer and seat belt script.
+ensure raven_hud
+
 ## Carrying other players: bodies, and living people who said yes. Optional. Take out any other script for it.
 ensure raven_hold
 

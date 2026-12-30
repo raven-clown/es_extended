@@ -110,6 +110,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
 ### On the screen
 
 <table>
+  <tr><td width="230"><a href="%5Braven%5D/raven_hud/README.md">raven_hud</a></td><td width="666">Health, food and voice, dials for every kind of vehicle in two layouts, a car panel and seat belts</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_notify/README.md">raven_notify</a></td><td width="666">Messages, items in and out, announcements, countdowns, prompts, bars and sounds in six designs</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_menu/README.md">raven_menu</a></td><td width="666">The menus scripts open with <code>ESX.UI.Menu.Open</code></td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_playersname/README.md">raven_playersname</a></td><td width="666">Names over heads, with rules for who sees which part of whom</td></tr>
