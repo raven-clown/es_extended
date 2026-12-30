@@ -87,6 +87,13 @@ function Self.home(src)
     end
 end
 
+--@ Somebody who is moved after a watch does not start the next one from the place of the last
+function Self.moved(src)
+    if watch[src] and watch[src].over then
+        watch[src] = nil
+    end
+end
+
 --@ A character who leaves is saved after this, and still at the place from before
 function Self.unwatch(src, leaving)
     local entry = watch[src]

@@ -293,6 +293,40 @@ test("admin watching: a bring ends in the dimension of before, a new dimension s
     end
 end)
 
+test("admin watching: a move to the dimension that is watched stays too", function()
+    for _, p in ipairs({ { "bucket", { license = 1, bucket = 4 } }, { "group", { op = "bucket", ids = { 1 }, bucket = 4, confirm = true } } }) do
+        moving(4)
+        act(p[1], 2, p[2])
+        AdminActions.spectateEnd.run({ src = 1 })
+        eq(world.bucket[1], 4)
+        act("back", 2, { license = 1 })
+        eq({ world.moved[1], world.bucket[1] }, { HOME, 0 })
+        --@ Nothing to do is no way back
+        act(p[1], 2, { license = 1, op = "bucket", ids = { 1 }, bucket = 0, confirm = true })
+        eq(AdminActions.back.run({ src = 2 }, { license = 1 }).error, "no_back")
+    end
+end)
+
+test("admin watching: the dimension of a watch whose end got lost is not used later", function()
+    moving(0)
+    act("bring", 2, { license = 1 })
+    GetGameTimer = function() return 1000 + HEARD end
+    world.bucket[1], world.bucket[9] = 5, 5
+    watch()
+    AdminActions.spectateEnd.run({ src = 1 })
+    eq(world.bucket[1], 5)
+end)
+
+test("admin watching: going somewhere right after a watch counts for the next one", function()
+    moving(0)
+    AdminActions.spectateEnd.run({ src = 1 })
+    act("goto", 1, { license = 2 })
+    GetEntityCoords = function() return BOSS end
+    world.bucket[9] = 7
+    watch()
+    eq(world.kept[#world.kept], { 1, { x = 200.0, y = 200.0, z = 50.0, w = 180.0 }, KEEP })
+end)
+
 test("admin watching: a way back from before the watch does not change where the watch ends", function()
     for _, dimension in ipairs({ 0, 4 }) do
         server()

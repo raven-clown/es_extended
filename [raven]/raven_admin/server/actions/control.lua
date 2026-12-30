@@ -48,7 +48,23 @@ local function homeBucket(src, bucket)
     end
 end
 
+--@ Returns the dimension from before, nil when there was nothing to change
+local function moveDimension(src, bucket)
+    local _, before = standsAt(src)
+    local now = Core.bucketOf(src)
+    if before == bucket and now == bucket then
+        return nil
+    end
+    remember(src)
+    homeBucket(src, bucket)
+    if now ~= bucket then
+        Core.setBucket(src, bucket)
+    end
+    return before
+end
+
 local function moveTo(src, coords, bucket)
+    AdminSelf.moved(src)
     if bucket ~= Core.bucketOf(src) then
         local _, before = standsAt(src)
         homeBucket(src, before)
@@ -160,14 +176,10 @@ A.bucket = { perm = "bucket", run = function(ctx, p)
     if not bucket then
         return fail("bad")
     end
-    local before = Core.bucketOf(src)
-    if before == bucket then
-        return { ok = true, bucket = bucket }
+    local before = moveDimension(src, bucket)
+    if before then
+        Core.log(ctx, "bucket", "Dimension", ("%d -> %d"):format(before, bucket), src)
     end
-    remember(src)
-    homeBucket(src, bucket)
-    Core.setBucket(src, bucket)
-    Core.log(ctx, "bucket", "Dimension", ("%d -> %d"):format(before, bucket), src)
     return { ok = true, bucket = bucket }
 end }
 
@@ -201,11 +213,7 @@ local function groupRun(ctx, op, src, i, n, extra)
     elseif op == "freeze" or op == "unfreeze" then
         Core.freeze(src, op == "freeze")
     elseif op == "bucket" then
-        if Core.bucketOf(src) ~= extra.bucket then
-            remember(src)
-            homeBucket(src, extra.bucket)
-            Core.setBucket(src, extra.bucket)
-        end
+        moveDimension(src, extra.bucket)
     end
     return true
 end
@@ -330,6 +338,10 @@ A.spectate = { perm = "spectate", run = function(ctx, p)
     local c, place = coordsOf(src), coordsOf(ctx.src)
     if not c or not place then
         return fail("offline")
+    end
+    --@ Left over from a watch whose end never came
+    if not AdminSelf.home(ctx.src) then
+        watchHome[ctx.src] = nil
     end
     local bucket = Core.bucketOf(src)
     if bucket ~= Core.bucketOf(ctx.src) then
