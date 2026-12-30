@@ -1199,6 +1199,28 @@ test("the table works while watching without asking the server, the window does 
     eq(world.focus, nil)
 end)
 
+test("the hud is off the screen behind a big screen and while watching, each for its own reason", function()
+    boot()
+    local told = {}
+    exports.raven_hud = { hide = function(_, on, reason) told[#told + 1] = { on, reason } end }
+    enter()
+    world.nui.stage({ name = "play" }, function() end)
+    world.nui.stage({ name = false }, function() end)
+    eq(told, {})
+    world.started.raven_hud = true
+    world.nui.stage({ name = "summary" }, function() end)
+    world.nui.stage({ name = false }, function() end)
+    eq(told, { { true, "screen" }, { false, "screen" } })
+    boot()
+    world.started.raven_hud, told = true, {}
+    exports.raven_hud = { hide = function(_, on, reason) told[#told + 1] = { on, reason } end }
+    sit()
+    watchOn(1)
+    eq(told, { { true, "seat" } })
+    hear("onResourceStop", "raven_battleworld")
+    eq(told, { { true, "seat" }, { false, "seat" } })
+end)
+
 test("without the feature there is nothing to sit on, and a restart lets the player go", function()
     boot(function(config)
         config.Features.spectate = false

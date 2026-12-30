@@ -322,6 +322,22 @@ test("the_camera_starts_again_right_after_it_stopped_and_not_when_the_phone_is_a
     eq({ got, world.cams }, { false, 0 })
 end)
 
+test("the_hud_goes_away_with_the_camera_when_it_runs", function()
+    start()
+    local stateBefore, exportsBefore, running, told = GetResourceState, exports, "missing", {}
+    GetResourceState = function(name) return name == "raven_hud" and running or "missing" end
+    exports = { raven_hud = { hide = function(_, ...) told[#told + 1] = { ... } end } }
+    load_module("raven_phone/config/functions/config.functions.client.lua")
+    Config.Hooks.CameraOn()
+    Config.Hooks.CameraOff()
+    eq(told, {})
+    running = "started"
+    Config.Hooks.CameraOn()
+    Config.Hooks.CameraOff()
+    GetResourceState, exports = stateBefore, exportsBefore
+    eq(told, { { true, "camera" }, { false, "camera" } })
+end)
+
 test("every_look_and_pose_of_the_config_has_a_text", function()
     start()
     load_module("raven_phone/config/config.locale.lua")

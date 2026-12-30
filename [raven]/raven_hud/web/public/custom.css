@@ -1,0 +1,7 @@
+/* Your own look. A build of the page writes this file again, so keep your changes in web/public/custom.css when you build.
+   The colors of config/config.look.lua win over the ones here as soon as they are not the delivered ones.
+
+:root {
+  --accent-rgb: 255, 179, 64;
+}
+*/
