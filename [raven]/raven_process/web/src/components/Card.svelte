@@ -6,17 +6,16 @@
   let { thing, on = false, size = 86, dim = false } = $props();
 
   let broken = $state(null);
-  let loaded = $state(null);
   const src = $derived(thing.name ? `${ui.images}/${thing.name}.png` : null);
   const letter = $derived(thing.more ? thing.label : (Array.from(String(thing.label || "?").trim())[0] || "?").toUpperCase());
 </script>
 
-<div class="r-card card" class:on class:dim={dim || thing.dim} style="--w:{size}" title={thing.label}>
+<div class="r-card card" class:on={on && !thing.maybe && !thing.more} class:dim={dim || thing.dim} style="--w:{size}" title={thing.label}>
   <i class="r-floor"></i>
   {#key src ?? thing.label}
     <div class="face" out:swap>
       {#if src && broken !== src}
-        <img {src} alt="" draggable="false" class:loaded={loaded === src} onload={() => (loaded = src)} onerror={() => (broken = src)} />
+        <img {src} alt="" draggable="false" onload={({ currentTarget }) => (currentTarget.style.opacity = 1)} onerror={({ currentTarget }) => (broken = currentTarget.getAttribute("src"))} />
       {:else}
         <span>{letter}</span>
       {/if}
@@ -60,9 +59,6 @@
     opacity: 0;
     filter: drop-shadow(0 calc(6 * var(--k)) calc(8 * var(--k)) rgba(0, 0, 0, 0.6));
     transition: opacity var(--in) var(--ease);
-  }
-  .loaded {
-    opacity: 1;
   }
   span {
     display: grid;

@@ -45,7 +45,7 @@
             </div>
             <span class="gap"><Lane w={58} /></span>
             {#each side.gives as thing, i}
-              <Card {thing} on={i === 0 && !thing.maybe} />
+              <Card {thing} on={i === 0} />
             {/each}
             {#key work.lucky}
               {#if work.lucky}<i class="lucky"></i>{/if}
