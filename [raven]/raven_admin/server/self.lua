@@ -47,16 +47,23 @@ end
 --@ Where everybody who watches a player stood before
 local watch = {}
 local WATCH_MS <const> = 20000
+--@ A game that hangs says nothing more, and is only dropped and saved about a minute later
+local KEEP_MS <const> = 120000
+--@ Until the ped is back and the server has seen it
+local AFTER_MS <const> = 5000
+
+local function keep(src, entry, ms, keepMs)
+    entry.ends = GetGameTimer() + ms
+    if Config.FrameworkKeepPlace then
+        Config.FrameworkKeepPlace(src, entry.place, keepMs)
+    end
+end
 
 local function renew(src)
-    local entry = watch[src]
-    entry.ends = GetGameTimer() + WATCH_MS
     for _, check in ipairs(Tools.extra(active[src], "spectate")) do
         Core.exempt(src, WATCH_MS, check)
     end
-    if Config.FrameworkKeepPlace then
-        Config.FrameworkKeepPlace(src, entry.place, WATCH_MS)
-    end
+    keep(src, watch[src], WATCH_MS, KEEP_MS)
 end
 
 --@ Whoever asks again while watching is under a player already, so the first place counts
@@ -64,22 +71,28 @@ function Self.watch(src, place)
     if GetPlayerName(src) then
         local entry = watch[src]
         if not entry or GetGameTimer() >= entry.ends then
-            watch[src] = { place = place }
+            entry = { place = place }
+            watch[src] = entry
         end
+        entry.over = nil
         renew(src)
     end
 end
 
 --@ A character who leaves is saved after this, and still at the place from before
 function Self.unwatch(src, leaving)
-    if watch[src] and not leaving and Config.FrameworkKeepPlace then
-        Config.FrameworkKeepPlace(src, nil)
+    local entry = watch[src]
+    if leaving then
+        watch[src] = nil
+    elseif entry and not entry.over then
+        entry.over = true
+        keep(src, entry, AFTER_MS, AFTER_MS)
     end
-    watch[src] = nil
 end
 
 A.spectatePing = { perm = "spectate", run = function(ctx)
-    if not watch[ctx.src] then
+    local entry = watch[ctx.src]
+    if not entry or entry.over then
         return fail("bad")
     end
     renew(ctx.src)
@@ -118,6 +131,9 @@ AddEventHandler("onResourceStop", function(resource)
         for _, check in ipairs(Tools.checks(set)) do
             Core.exempt(src, 0, check)
         end
+    end
+    for src in pairs(watch) do
+        Self.unwatch(src)
     end
 end)
 

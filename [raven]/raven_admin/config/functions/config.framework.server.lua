@@ -216,10 +216,11 @@ function Config.FrameworkExempt(playerId, ms, check)
 end
 
 --@ The place the framework saves for a player who watches somebody, because they are under that player meanwhile. It is
---@ told again every few seconds. Needs raven_core 3.23.0, an older one saves where the player really is
+--@ told again every few seconds, and once more with a short time at the end. Needs raven_core 3.23.0, an older one saves
+--@ where the player really is
 ---@param playerId integer the server id of the player
----@param place vector4|nil where they stood before, nil when they are back there
----@param ms integer|nil how long it counts, in milliseconds
+---@param place vector4 where they stood before
+---@param ms integer how long it counts from now, in milliseconds
 function Config.FrameworkKeepPlace(playerId, place, ms)
     if GetResourceState("raven_core") == "started" then
         pcall(function()

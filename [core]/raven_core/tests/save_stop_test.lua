@@ -237,6 +237,37 @@ test("a_kept_position_stays_for_the_last_save_of_a_player_who_leaves", function(
     eq(save(), "5 6 30 90")
     GetPlayerPed = function() return 0 end
     eq(save(), "5 6 30 90", "also without a ped")
+    GetPlayerPed = function() return 7 end
+    eq(save(90000), "5 6 30 90", "a save that is tried again")
+end)
+
+test("a_kept_position_that_ran_out_before_the_player_left_is_not_used", function()
+    local p, save = under()
+    Core.KeepPosition(1, { x = 5.0, y = 6.0, z = 30.0, heading = 90.0 }, 20000)
+    p.dropping = true
+    eq(save(21000), "90 90 25 0")
+end)
+
+test("a_kept_position_may_be_a_vector", function()
+    local _, save = under()
+    local plain = type
+    local function vector(kind, fields)
+        return setmetatable({}, { kind = kind, __index = function(_, key)
+            return fields[key] or error("no field " .. key)
+        end })
+    end
+    type = function(value)
+        local meta = plain(value) == "table" and getmetatable(value)
+        return meta and meta.kind or plain(value)
+    end
+    local ok, err = pcall(function()
+        eq(Core.KeepPosition(1, vector("vector4", { x = 5.0, y = 6.0, z = 30.0, w = 180.0 }), 20000), true)
+        eq(save(), "5 6 30 180")
+        eq(Core.KeepPosition(1, vector("vector3", { x = 7.0, y = 8.0, z = 9.0 }), 20000), true)
+        eq(save(), "7 8 9 0")
+    end)
+    type = plain
+    eq({ ok, err }, { true })
 end)
 
 test("a_kept_position_has_to_be_a_place_and_a_time", function()

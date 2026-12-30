@@ -7,7 +7,7 @@ All notable changes to raven_admin. Versions follow [semantic versioning](https:
 ### Fixed
 - A staff member who leaves, or is saved, while watching a player comes back where they stood before. The place under the watched player was saved. Needs raven_core 3.23.0, with an older one it stays as it was
 - Watching ends when the role changes or raven_admin stops, and the body and the dimension of before come back
-- Watching the next player right after the last one ended starts once the staff member is back at their own place
+- Watching the next player is refused until the staff member is back at their own place, a moment after the last watch ended
 
 A config with its own `config.framework.server.lua` needs `Config.FrameworkKeepPlace` from the new one for the first point.
 

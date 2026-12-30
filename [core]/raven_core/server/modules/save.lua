@@ -111,6 +111,11 @@ local function keptPosition(xPlayer)
         return nil
     end
 
+    -- the last save may be tried again for a while
+    if entry and xPlayer.dropping then
+        entry.ends = math.huge
+    end
+
     return entry and entry.position
 end
 

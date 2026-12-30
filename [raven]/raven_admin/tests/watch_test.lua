@@ -97,7 +97,9 @@ test("admin watching: stopping still gives the ped back a moment later", functio
     eq(AdminControl.spectating(), true)
 end)
 
-local HOME <const>, KEEP <const> = { x = 5.0, y = 6.0, z = 30.0, w = 180.0 }, 20000
+local HOME <const> = { x = 5.0, y = 6.0, z = 30.0, w = 180.0 }
+--@ A game that hangs is dropped after about a minute, and the ped needs a moment to be back
+local KEEP <const>, AFTER <const>, HEARD <const> = 120000, 5000, 20000
 
 local function server(route)
     world = { handlers = {}, bucket = { [1] = 0, [9] = 4 }, kept = {}, role = "admin" }
@@ -167,9 +169,26 @@ test("admin watching: the place of before is the one that is saved until it ends
     eq(watched(), true)
     eq(world.kept[2], { 1, HOME, KEEP })
     AdminActions.spectateEnd.run({ src = 1 })
-    eq({ world.kept[3], watched(), #world.kept }, { { 1, false }, false, 3 })
+    eq({ world.kept[3], watched(), #world.kept }, { { 1, HOME, AFTER }, false, 3 })
     AdminActions.spectateEnd.run({ src = 1 })
-    eq(#world.kept, 3, "nothing was kept any more")
+    eq(#world.kept, 3, "it ended already")
+end)
+
+test("admin watching: the next watch right after the last one still knows the place of before", function()
+    server()
+    local now = 1000
+    GetGameTimer = function() return now end
+    watch()
+    GetEntityCoords = function() return { x = 90.0, y = 90.0, z = 25.0 } end
+    AdminActions.spectateEnd.run({ src = 1 })
+    now = now + 300
+    watch()
+    eq({ world.kept[3], watched() }, { { 1, HOME, KEEP }, true })
+    AdminActions.spectateEnd.run({ src = 1 })
+    now = now + AFTER
+    GetEntityCoords = function() return { x = 7.0, y = 7.0, z = 7.0 } end
+    watch()
+    eq(world.kept[#world.kept], { 1, { x = 7.0, y = 7.0, z = 7.0, w = 180.0 }, KEEP })
 end)
 
 test("admin watching: asking again while watching does not move the place of before", function()
@@ -178,11 +197,11 @@ test("admin watching: asking again while watching does not move the place of bef
     GetGameTimer = function() return now end
     watch()
     GetEntityCoords = function() return { x = 90.0, y = 90.0, z = 25.0 } end
-    now = now + KEEP - 1
+    now = now + HEARD - 1
     watch()
     eq(world.kept[2], { 1, HOME, KEEP })
     --@ Nothing was heard for so long that the end got lost
-    now = now + KEEP
+    now = now + HEARD
     watch()
     eq(world.kept[3], { 1, { x = 90.0, y = 90.0, z = 25.0, w = 180.0 }, KEEP })
 end)
@@ -193,7 +212,13 @@ test("admin watching: a stop of the resource gives the dimension back", function
     game("onResourceStop", "raven_hud")
     eq(world.bucket[1], 4)
     game("onResourceStop", "raven_admin")
-    eq({ world.bucket[1], world.kept[#world.kept] }, { 0, { 1, false } })
+    eq({ world.bucket[1], world.kept[#world.kept], #world.kept }, { 0, { 1, HOME, AFTER }, 2 })
+    --@ In the same dimension
+    server()
+    world.bucket[9] = 0
+    watch()
+    game("onResourceStop", "raven_admin")
+    eq(world.kept[2], { 1, HOME, AFTER })
 end)
 
 test("admin watching: works with functions of the framework from before this version", function()
@@ -212,5 +237,5 @@ test("admin watching: who may not watch any more is put back", function()
     eq({ watched(), world.bucket[1] }, { true, 4 }, "still allowed")
     world.role = nil
     game("raven_admin:roleChanged", 1)
-    eq({ watched(), world.bucket[1], world.kept[#world.kept] }, { false, 0, { 1, false } })
+    eq({ watched(), world.bucket[1], world.kept[#world.kept] }, { false, 0, { 1, HOME, AFTER } })
 end)
