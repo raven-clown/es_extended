@@ -4,6 +4,8 @@
 
 An entry in `config/itemuses.lua` gives an item a number of uses. The bag shows it as one item with a bar and the number that is left, and every page of the suite that shows items draws the same bar. Items without an entry behave as before, in every script.
 
+<p align="center"><img src="../../../docs/media/ui/item-uses.webp" width="760" alt="Vests and watering cans with what is left of them, and the menu with repair and upgrade"></p>
+
 ## Set one up
 
 1. The item needs a row in the `items` table like any other, for example `tool_can`. Only this one.
@@ -138,6 +140,6 @@ The download comes with the item list, once for each version of it, and is kept 
 
 ## Not supported
 
-- Weapon skins and outfits that are items look for their exact name, leave them without uses
+- Weapon skins and outfits that are items look for their exact name, leave them without uses. The phone of raven_phone does too
 - With `ItemNetEvents` in `config/compat.lua` the pieces are sent as net events. The main name still comes as a local event on the client, for `AddEventHandler`
 - Crafting that takes ingredients out of a vault counts exact names there. An ingredient with uses has to be in the bag
