@@ -305,6 +305,10 @@ ensure raven_weather
 ## and raven_garage so gathered items can go into the player's parked vehicle.
 ensure raven_alljob
 
+## Plants of the players: seeds, water, fertiliser and harvests. Optional. Needs raven_lib and OneSync. Its tables are made when it starts,
+## its items are in [raven]/raven_garden/sql/items.sql.
+ensure raven_garden
+
 ## Staff panel (F10 or /admin): roles by rank, bans that cover hardware IDs and follow players to new
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.
 ensure raven_admin
