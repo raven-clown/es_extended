@@ -2,7 +2,7 @@ PhoneCalls = {}
 
 --@ Calls. The server knows who is in which one and puts the voices together, a phone only shows what it is told
 
-local Calls, Call, People, Outbox, Use = PhoneCalls, PhoneCall, PhonePeople, PhoneOutbox, PhoneUse
+local Calls, Call, People, Outbox, Use, Requests, Notices = PhoneCalls, PhoneCall, PhonePeople, PhoneOutbox, PhoneUse, PhoneRequests, PhoneWorkNotices
 local Number = PhoneNumber
 local C <const> = Config.Calls
 local MOST <const> = Config.Features.twoCalls and 2 or 1
@@ -39,10 +39,10 @@ local function legOf(person, id)
     return leg and call, leg
 end
 
---@ What others see of somebody. A hidden number shows nothing at all
+--@ What others see of somebody. A hidden number shows nothing at all, and who calls for a service only the number of that
 local function card(leg, at)
-    if leg.hidden then
-        return { -at, false, false, false, leg.state, leg.muted == true }
+    if leg.hidden or leg.as then
+        return { -at, not leg.hidden and leg.as.number, false, false, leg.state, leg.muted == true }
     end
     local person = leg.person
     return { leg.uid, person.number, person.name or false, person.picture or false, leg.state, leg.muted == true }
@@ -70,13 +70,17 @@ local function show(person, why)
                     if me.muted then
                         deaf[#deaf + 1] = leg.person.source
                     end
-                    if leg.muted and not leg.hidden then
+                    if leg.muted and not leg.hidden and not leg.as then
                         quiet[#quiet + 1] = leg.person.source
                     end
                 end
             end
         end
-        out[i] = { call.id, me.state, me.since and now - me.since or 0, people, me.muted == true, call.service and call.service.name or false, me.speaker == true }
+        out[i] = {
+            call.id, me.state, me.since and now - me.since or 0, people, me.muted == true, call.service and call.service.name or false, me.speaker == true,
+            --@ What the player turned off for calls of their service
+            call.service and me.state == Call.RINGING and Notices.bits(person, "call") or 0,
+        }
     end
     TriggerClientEvent("raven_phone:calls", person.source, out, Use.code(why) or false, quiet, deaf)
     Calls.changed(person)
@@ -280,10 +284,11 @@ local function open(from, hidden)
     return call
 end
 
-local function rings(call, targets, number)
+---@param hidden boolean|nil Whether who it rings at hid their number
+local function rings(call, targets, number, hidden)
     local ends = C.ring * 1000
     for i = 1, #targets do
-        enter(call, targets[i], Call.RINGING, call.hidden and "" or number).silent = call.service ~= nil or nil
+        enter(call, targets[i], Call.RINGING, call.hidden and "" or number, hidden).silent = call.service ~= nil or nil
     end
     showAll(call)
     SetTimeout(ends, function()
@@ -319,7 +324,60 @@ local function workers(service, person)
             out[#out + 1] = worker
         end
     end
+    for _, worker in ipairs(out) do
+        Notices.of(worker)
+    end
     return out
+end
+
+--@ Whether somebody can start a call right now
+---@param key string of pauses
+---@param same fun(call: table, leg: table): boolean It rings because the other one calls at the same moment
+---@return table|nil mine the calls they are in, string|nil why, table|nil call that only has to be answered
+local function ready(person, key, same)
+    local mine = list(person.uid)
+    for _, call in ipairs(mine) do
+        local leg = call.legs[person.uid]
+        if leg.state == Call.RINGING and same(call, leg) then
+            return nil, nil, call
+        elseif leg.state < Call.TALKING then
+            return nil, "call_wait"
+        end
+    end
+    if #mine >= MOST then
+        return nil, "call_two"
+    end
+    local pause = pauses[key]
+    if pause and pause.till and GetGameTimer() < pause.till then
+        return nil, "call_pause"
+    end
+    return mine
+end
+
+--@ Why it can not ring at somebody right now. They find the call in their list then
+---@param person table who calls
+---@param uid integer
+---@param target table|nil nobody when they are not here
+---@param to string the number in the list of who calls
+---@param from string the number in the list of the other one
+---@param hidden boolean|nil
+---@return string|nil why
+local function missed(person, uid, target, to, from, hidden)
+    local why
+    if not target or not Use.carries(target.source) then
+        why = "call_off"
+    else
+        local theirs = list(uid)
+        why = #theirs >= MOST and "call_busy" or nil
+        for _, call in ipairs(theirs) do
+            why = call.legs[uid].state < Call.TALKING and "call_busy" or why
+        end
+    end
+    if why then
+        wentOut(person, to)
+        missedBy(uid, target, from, hidden)
+    end
+    return why
 end
 
 ---@return integer|false id, string|nil why
@@ -332,24 +390,14 @@ local function dial(person, value, hidden)
         return false, "call_self"
     end
     hidden = hidden == true and C.hide
-    local mine = list(person.uid)
-    for _, call in ipairs(mine) do
-        local leg = call.legs[person.uid]
-        --@ They call each other at the same moment
-        if leg.state == Call.RINGING and leg.other == number then
-            return Calls.ASK.answer(person, call.id) and call.id
-        end
-        if leg.state < Call.TALKING then
-            return false, "call_wait"
-        end
-    end
-    if #mine >= MOST then
-        return false, "call_two"
-    end
-    local key, now = pairKey(person.uid, number), GetGameTimer()
-    local pause = pauses[key]
-    if pause and pause.till and now < pause.till then
-        return false, "call_pause"
+    local key = pairKey(person.uid, number)
+    local mine, no, comes = ready(person, key, function(_, leg)
+        return leg.other == number
+    end)
+    if comes then
+        return Calls.ASK.answer(person, comes.id) and comes.id
+    elseif not mine then
+        return false, no
     end
     local allowed, why = RavenHooks.allow("WillCall", person.source, number)
     if not allowed then
@@ -363,17 +411,22 @@ local function dial(person, value, hidden)
     if not same() then
         return false, "call_wait"
     end
-    local service = Call.service(Config.Services, number)
+    local service = Requests.callable(number)
     local targets
     if service then
+        local request = Requests.called(person, service, hidden, workers(service, person))
+        --@ Writing it down may have waited
+        if not same() then
+            return false, "call_wait"
+        end
         targets = workers(service, person)
-        TriggerEvent("raven_phone:serviceCalled", person.source, service.name, { number = person.number, hidden = hidden, rings = #targets })
+        TriggerEvent("raven_phone:serviceCalled", person.source, service.name, { number = person.number, hidden = hidden, rings = #targets, request = request, located = Config.Requests.locate == true })
         if #targets == 0 then
             wentOut(person, number)
             return false, "call_nobody"
         end
-        --@ The one who comes has to know whom to help
-        hidden = false
+        --@ Without a request nobody could help or call back somebody who hides
+        hidden = request ~= nil and hidden
     else
         local target = People.ofNumber(number)
         local uid = target and target.uid or (Config.DatabaseCards("number", { number })[1] or {}).uid
@@ -391,23 +444,9 @@ local function dial(person, value, hidden)
         if not same() then
             return false, "call_wait"
         end
-        if not target or People.ofNumber(number) ~= target or not Use.carries(target.source) then
-            wentOut(person, number)
-            missedBy(uid, target, person.number, hidden)
-            return false, "call_off"
-        end
-        local theirs = list(uid)
-        for _, call in ipairs(theirs) do
-            local leg = call.legs[uid]
-            if leg.state < Call.TALKING then
-                theirs = nil
-                break
-            end
-        end
-        if not theirs or #theirs >= MOST then
-            wentOut(person, number)
-            missedBy(uid, target, person.number, hidden)
-            return false, "call_busy"
+        local off = missed(person, uid, target and People.ofNumber(number) == target and target or nil, number, person.number, hidden)
+        if off then
+            return false, off
         end
         targets = { target }
     end
@@ -422,11 +461,72 @@ local function dial(person, value, hidden)
     return call.id
 end
 
+--@ Whoever has a request calls the caller back. It rings in the name of the service, and who hid their number stays hidden
+---@param r table of server/requests.lua
+---@return integer|false id, string|nil why
+local function back(person, r, hidden)
+    local own = Config.Requests.back.number == true
+    hidden = own and hidden == true and C.hide
+    --@ Never the key of the number, the pause would tell whose it is
+    local key = pairKey(person.uid, "request " .. r.uid)
+    local mine, no, comes = ready(person, key, function(call)
+        return call.from == r.uid
+    end)
+    if comes then
+        return Calls.ASK.answer(person, comes.id) and comes.id
+    elseif not mine then
+        return false, no
+    end
+    local to, from = r.hidden and "" or r.number, own and person.number or r.service.number
+    local allowed, why = RavenHooks.allow("WillCall", person.source, to, r.service.name)
+    if not allowed then
+        return false, why or "call_off"
+    end
+    --@ Whoever waits for help hears the service, also from somebody they blocked. After that, and under the own number, the block counts
+    if (own or r.till) and Config.DatabaseBlocks(r.uid, person.uid) then
+        wentOut(person, to)
+        return false, "call_busy"
+    end
+    --@ The hook and the database may have waited
+    local still, gone = Requests.held(person, r.id)
+    if still ~= r then
+        return false, gone
+    elseif People.known(person.source) ~= person or #list(person.uid) ~= #mine then
+        return false, "call_wait"
+    end
+    local target = People.ofUid(r.uid)
+    local off = missed(person, r.uid, target, to, from, hidden)
+    if off then
+        return false, off
+    end
+    holdOthers(person)
+    local call = open(person, hidden)
+    call.key = key
+    enter(call, person, Call.DIALING, to, hidden).as = not own and r.service or nil
+    tune(person)
+    rings(call, { target }, from, r.hidden)
+    return call.id
+end
+
 --@ Each returns what the page gets, or false and why not
 local ASK = {}
 Calls.ASK = ASK
 
 ASK.dial = dial
+
+---@param id integer the number of a request
+function ASK.back(person, id, hidden)
+    local r, why = Requests.held(person, id)
+    if not r then
+        return false, why
+    end
+    return back(person, r, hidden)
+end
+
+--@ The same for a job script, which only knows its own case
+function ASK.case(person, service, case, hidden)
+    return ASK.back(person, Requests.ofCase(person, service, case), hidden)
+end
 
 function ASK.answer(person, id)
     local call, leg = legOf(person, id)
@@ -539,6 +639,7 @@ function ASK.merge(person)
         if there then
             --@ Who hid the number or turned the microphone off in one of them did so for both
             there.hidden = there.hidden or leg.hidden
+            there.as = there.as or leg.as
             there.muted = there.muted or leg.muted
             there.speaker = there.speaker or leg.speaker
             if leg.state == Call.TALKING then

@@ -52,10 +52,46 @@ Config.Hooks.WillNotify = function(playerId, notice)
     return true
 end
 
---@ Before a message goes out. message = { chat, kind, text, group }. kind 1 is text, 2 a picture, 3 a place, 4 a contact.
---@ The place for a list of words nobody may use
+--@ Before a player has a new request at a service, by writing or by calling. request = { service, kind, text, call }, service is the name in
+--@ config.calls.lua, kind and text are the ones of WillSend and nil for a call. A call that is refused here still rings
 ---@param playerId integer the server id of the player
----@param message table { chat, kind, text, group }
+---@param request table { service, kind, text, call }
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
+Config.Hooks.WillRequest = function(playerId, request)
+    return true
+end
+
+--@ request = { id, service, state, playerId, name, number, coords, taker, at }, the same as the export getRequests answers
+---@param playerId integer the server id of the player
+---@param request table
+Config.Hooks.Requested = function(playerId, request)
+end
+
+--@ Before somebody on duty takes a request on the phone
+---@param playerId integer the server id of the player
+---@param request table the same as in Requested
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
+Config.Hooks.WillTakeRequest = function(playerId, request)
+    return true
+end
+
+--@ Somebody goes there, taken on the phone or in the job script
+---@param playerId integer the server id of the player
+---@param request table the same as in Requested
+Config.Hooks.RequestTaken = function(playerId, request)
+end
+
+---@param playerId integer the server id of who closed it on the phone, 0 when a script or the time did
+---@param request table the same as in Requested
+Config.Hooks.RequestClosed = function(playerId, request)
+end
+
+--@ Before a message goes out. message = { chat, kind, text, group, service }. kind 1 is text, 2 a picture, 3 a place, 4 a contact.
+--@ service is the name in config.calls.lua for one to a service or of one. The place for a list of words nobody may use
+---@param playerId integer the server id of the player
+---@param message table { chat, kind, text, group, service }
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillSend = function(playerId, message)
@@ -145,10 +181,11 @@ end
 
 --@ Before a player calls a number, digits only
 ---@param playerId integer the server id of the player
----@param number string the number, digits only
+---@param number string the number, digits only. Empty when it belongs to somebody who hid it and is called back
+---@param service string|nil the name of the service in Config.Services when somebody who asked it for help is called back
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
-Config.Hooks.WillCall = function(playerId, number)
+Config.Hooks.WillCall = function(playerId, number, service)
     return true
 end
 

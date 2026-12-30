@@ -61,13 +61,4 @@ function Call.row(call, leg, now, own)
     return { owner = leg.uid, id = call.id, number = leg.other or "", state = state, seconds = Call.seconds(leg, now) }
 end
 
---@ The service behind a number
-function Call.service(services, number)
-    for _, service in ipairs(services or {}) do
-        if service.number == number then
-            return service
-        end
-    end
-end
-
 return Call

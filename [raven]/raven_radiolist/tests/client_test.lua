@@ -1,102 +1,13 @@
+local kit = load_module("raven_radiolist/tests/game_kit.lua")
+local fire, nui, got, asked, list, talk = kit.fire, kit.nui, kit.got, kit.asked, kit.list, kit.talk
 local world
 
+--@ The plain radio, and the list next to it
 local function boot(change, kvp)
-    world = { exported = {}, events = {}, threads = {}, page = {}, sent = {}, commands = {}, maps = {}, kvp = kvp or {}, nui = {}, state = {}, told = {},
-        ran = {}, props = {}, me = { group = "user", job = { name = "police", grade = 0 } } }
-    GetCurrentResourceName = function() return "raven_radiolist" end
-    GetInvokingResource = function() return world.invoking end
-    AddEventHandler = function(name, fn)
-        world.events[name] = world.events[name] or {}
-        table.insert(world.events[name], fn)
-    end
-    RegisterNetEvent = AddEventHandler
-    TriggerServerEvent = function(name, ...) world.sent[#world.sent + 1] = { name, ... } end
-    TriggerEvent = function(name, text, kind) world.told[#world.told + 1] = text end
-    AddStateBagChangeHandler = function(key, bag, fn) world.changed = function(value)
-        eq({ key, bag }, { "radioChannel", "player:1" })
-        fn(bag, key, value)
-        world.state.radioChannel = value
-    end end
-    LocalPlayer = { state = world.state }
-    PlayerId = function() return 0 end
-    GetPlayerServerId = function() return 1 end
-    IsPauseMenuActive = function() return world.paused and 1 or false end
-    IsNuiFocused = function() return world.busy and 1 or false end
-    SetNuiFocus = function(on) world.focus = on end
-    ExecuteCommand = function(command) world.ran[#world.ran + 1] = command end
-    SendNUIMessage = function(message) world.page[#world.page + 1] = message end
-    RegisterNUICallback = function(name, fn) world.nui[name] = fn end
-    RegisterCommand = function(name, fn) world.commands[name] = fn end
-    RegisterKeyMapping = function(name, _, _, key) world.maps[name] = key end
-    GetResourceKvpInt = function(key) return world.kvp[key] or 0 end
-    SetResourceKvpInt = function(key, value) world.kvp[key] = value end
-    CreateThread = function(fn)
-        local thread = coroutine.create(fn)
-        world.threads[#world.threads + 1] = thread
-        assert(coroutine.resume(thread))
-    end
-    Wait = function() if coroutine.isyieldable() then coroutine.yield() end end
-    exports = setmetatable({}, {
-        __call = function(_, name, fn) world.exported[name] = fn end,
-        __index = function(_, name)
-            if name == "pma-voice" then
-                return { setVoiceProperty = function(_, key, value) world.props[key] = value end }
-            end
-            return { getSharedObject = function()
-                return {
-                    IsPlayerLoaded = function() return world.me ~= nil end,
-                    GetPlayerData = function() return world.me end,
-                    SearchInventory = function() return world.item end,
-                }
-            end }
-        end,
-    })
-    Config = nil
-    for _, path in ipairs({
-        "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/notice.lua", "raven_radiolist/config/config.general.lua",
-        "raven_radiolist/config/config.channels.lua", "raven_radiolist/config/config.look.lua", "raven_radiolist/config/config.locale.lua",
-        "raven_radiolist/config/config.events.lua", "raven_radiolist/shared/domain/tags.lua", "raven_radiolist/shared/domain/rules.lua",
-        "raven_radiolist/shared/domain/book.lua", "raven_radiolist/config/functions/config.framework.client.lua",
-        "raven_radiolist/config/functions/config.voice.client.lua", "raven_radiolist/config/functions/config.functions.client.lua",
-    }) do
-        load_module(path)
-    end
-    if change then change(Config) end
-    for _, name in ipairs({ "page", "main", "radio" }) do
-        load_module("raven_radiolist/client/" .. name .. ".lua")
-    end
-end
-
-local function fire(name, ...)
-    for _, fn in ipairs(world.events[name] or {}) do fn(...) end
-end
-
-local function nui(name, data)
-    local answer
-    world.nui[name](data or {}, function(value) answer = value end)
-    return answer
-end
-
-local function list(...) fire("raven_radiolist:list", ...) end
-local function talk(...) fire("pma-voice:setTalkingOnRadio", ...) end
-
---@ The messages the page got since the last call, or the last one with this action
-local function got(action)
-    local page = world.page
-    world.page = {}
-    if not action then
-        return page
-    end
-    for i = #page, 1, -1 do
-        if page[i].action == action then return page[i] end
-    end
-end
-
---@ The channel the client asked the server for since the last call
-local function asked()
-    local last = world.sent[#world.sent]
-    world.sent = {}
-    return last and last[1] == "raven_radiolist:join" and last[2] or nil
+    world = kit.boot(function(config)
+        config.Features.window = false
+        if change then change(config) end
+    end, kvp)
 end
 
 test("radiolist client: the list waits for the page", function()
@@ -109,7 +20,7 @@ test("radiolist client: the list waits for the page", function()
     eq({ setup.min, setup.max, setup.key }, { 1, 999, "F3" })
     local page = got()
     eq(page[1].action, "list")
-    eq({ page[1].channel, page[1].label, #page[1].rows }, { 4, "Emergency", 2 })
+    eq({ page[1].channel, page[1].label, #page[1].rows }, { "4", "Emergency", 2 })
     eq(page[2].visible, true)
     for _, row in ipairs(page[1].rows) do
         if row.id == 1 then

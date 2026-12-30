@@ -2,9 +2,11 @@
   import { onMount, untrack } from "svelte";
   import { inGame, onGame, send, setMock } from "./lib/nui.js";
   import { cityMinute, load as loadClock } from "./lib/clock.svelte.js";
-  import { applyMotion, can, dropUnsaved, goHome, isDark, lockPhone, notify, phone, putAway, t, visit } from "./lib/phone.svelte.js";
-  import { calls, front, onCalls, RINGING, tone } from "./lib/calls.svelte.js";
+  import { applyMotion, can, dropUnsaved, goHome, isDark, lockPhone, notify, phone, putAway, quietAt, t, vibrates, visit } from "./lib/phone.svelte.js";
+  import { calls, onCalls, shows, tone } from "./lib/calls.svelte.js";
   import { forgetChats, onLive, onPlanned } from "./lib/chats.svelte.js";
+  import { forgetDesk, onDesk, onDesks } from "./lib/desk.svelte.js";
+  import { forgetWork, onWork } from "./lib/work.svelte.js";
   import { bank, forgetBank, onBank, onBanks } from "./lib/bank.svelte.js";
   import { forgetBills, onBill } from "./lib/bills.svelte.js";
   import { forgetEnvelopes, onEnvelope } from "./lib/envelopes.svelte.js";
@@ -19,7 +21,7 @@
   import { forgetPeople } from "./lib/people.svelte.js";
   import { forgetPhotos } from "./lib/photos.svelte.js";
   import { moves } from "./lib/motion.js";
-  import { hearNear, onShake } from "./lib/sound.js";
+  import { buzz, hearNear, onShake } from "./lib/sound.js";
   import { lens } from "./lib/lens.svelte.js";
   import Lens from "./components/camera/Lens.svelte";
   import Aim from "./components/share/Aim.svelte";
@@ -52,7 +54,7 @@
     phone.shown = false;
     phone.banner = null;
     phone.panel = null;
-    if (phone.ring || front()?.state === RINGING) phone.peek = true;
+    if (phone.ring || shows()) phone.peek = true;
     document.activeElement?.blur?.();
   }
 
@@ -76,6 +78,8 @@
     forgetStories();
     forgetMusic();
     forgetPhotos();
+    forgetDesk();
+    forgetWork();
   }
   onPlanned(plansChanged);
 
@@ -117,6 +121,9 @@
       phone.dues = data.dues || null;
       if (data.sign || data.dues?.sign) bank.sign = data.sign || data.dues.sign;
       if (data.format) bank.format = data.format;
+      phone.services = Array.isArray(data.services) ? data.services : null;
+      if (data.work) onWork({ rows: data.work[0], quiet: data.work[1], now: data.work[2] });
+      onDesks({ places: data.desks?.[0], rows: data.desks?.[1], done: data.desks?.[2] });
       phone.booted = true;
       phone.opened = [];
       phone.app = null;
@@ -162,6 +169,11 @@
       forgetEnvelopes();
     },
     dues: (m) => onDues(m.on || null),
+    desk: onDesk,
+    desks: onDesks,
+    work: onWork,
+    // A notice of a job script, which shows it itself
+    buzz: () => vibrates() && !quietAt() && !phone.tone && !phone.ring && buzz(phone.cfg.vibrate),
     goto: goTo,
     aim: (m) => Object.assign(aim, { on: m.on === true, ok: m.ok === true }),
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),

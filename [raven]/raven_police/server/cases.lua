@@ -166,10 +166,18 @@ local function tick()
     end)
 end
 
+--@ The requests of another resource this case is for
+local function refer(case, ref)
+    if ref then
+        case.refs = case.refs or {}
+        case.refs[ref] = true
+    end
+end
+
 --@ Something was reported
 ---@param kindId string id in Config.Kinds
 ---@param coords any with x, y and z
----@param options table|nil { by = player id, name, phone, title, note, weapon, blur, bucket }
+---@param options table|nil { by = player id, name, phone, title, note, weapon, blur, bucket, ref }
 ---@return integer|false id, string|nil why
 function Cases.add(kindId, coords, options)
     local kind = settings.kindOf[kindId]
@@ -193,11 +201,12 @@ function Cases.add(kindId, coords, options)
         return false, "not in the city"
     end
     local player = options.by and Config.FrameworkPlayer(math.tointeger(tonumber(options.by))) or nil
-    if player and early(reported, kind.id .. " " .. player.identifier, kind.again) then
+    if player and not options.ref and early(reported, kind.id .. " " .. player.identifier, kind.again) then
         return false, "reported a moment ago"
     end
     local now, same = os.time(), pile.same(kind.index, x, y, os.time())
     if same then
+        refer(same, options.ref)
         pile.again(same, now)
         tell("again", same)
         return same.id
@@ -211,6 +220,7 @@ function Cases.add(kindId, coords, options)
         by = player and player.identifier or "", byName = PoliceBook.line(options.name or player and player.name() or "", 60), phone = options.phone and PoliceBook.line(options.phone, 24) or nil,
         weapon = math.tointeger(options.weapon), note = PoliceBook.line(options.note, 100),
     }, now)
+    refer(case, options.ref)
     toAll("raven_police:alert", Cases.alert(case))
     tick()
     tell("added", case)
@@ -219,6 +229,63 @@ function Cases.add(kindId, coords, options)
     RavenHooks.run("CaseAdded", public)
     Config.FrameworkLog("Case opened", ("%s: %s"):format(kind.label, case.title ~= "" and case.title or case.byName), player and player.source or nil, nil, { case = case.id })
     return case.id
+end
+
+--@ Who got the card of a new case, nil when it was added to one that was open already
+local function carded(case)
+    if not case or case.count > 1 or not features.board.cards then
+        return nil
+    end
+    local players = {}
+    for playerId, who in pairs(Officers.all()) do
+        if who.rights.board and who.rights.take then
+            players[#players + 1] = playerId
+        end
+    end
+    return { key = "case:" .. settings.kinds[case.kind].id, players = players }
+end
+
+--@ Somebody asks a service for help. The same ref again is the same case as long as it is open, without the pause between two reports
+---@param service string the one of Config.Kinds
+---@param request table { ref, playerId, name, phone, coords, bucket }, name nil for somebody who hides theirs
+---@return integer|false id
+---@return string|integer[]|nil why or the player ids of who goes there
+---@return string[]|nil ends how it can be closed
+---@return table|nil seen { key, players }, who got a card for it, only when the case is new
+function Cases.serve(service, request)
+    local ref = type(request) == "table" and request.ref or nil
+    if type(ref) ~= "number" and type(ref) ~= "string" then
+        return false, "there is no ref"
+    end
+    local found
+    for _, case in pairs(pile.all()) do
+        if case.refs and case.refs[ref] then
+            found = case.id
+        end
+    end
+    local why
+    local fresh = not found
+    if not found then
+        for _, kind in ipairs(settings.kinds) do
+            if kind.service and kind.service == service then
+                found, why = Cases.add(kind.id, request.coords, { by = request.playerId, name = request.name or "", phone = request.phone, bucket = request.bucket, ref = ref })
+                break
+            end
+        end
+    end
+    if not found then
+        return false, why or "no kind in Config.Kinds is for this service"
+    end
+    local crew, ends = {}, {}
+    for i, member in ipairs((pile.of(found) or { crew = {} }).crew) do
+        crew[i] = member.id
+    end
+    for code = 1, Wire.CHOSEN do
+        if rule.results[code] ~= nil then
+            ends[#ends + 1] = Wire.ENDS[code]
+        end
+    end
+    return found, crew, ends, fresh and carded(pile.of(found)) or nil
 end
 
 ---@return boolean ok, string|nil why
@@ -287,6 +354,17 @@ function Cases.finish(playerId, id, result)
         return false, "not_now"
     end
     return close(case, result), "case_gone"
+end
+
+--@ The same for a script, which only knows the names. One that can not be chosen here is no cheat then
+---@return boolean ok, string|nil why
+function Cases.finishAs(playerId, id, name)
+    local result = Wire.END[name]
+    if not result or rule.results[result] == nil then
+        return false, "not_now"
+    end
+    local ok, why = Cases.finish(playerId, id, result)
+    return ok, not ok and why or nil
 end
 
 --@ For scripts

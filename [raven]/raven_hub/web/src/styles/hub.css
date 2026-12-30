@@ -1,0 +1,79 @@
+:root {
+  --art-fill: url(#thing-body);
+  --art-line: rgba(255, 255, 255, 0.62);
+  --art-dark: rgba(6, 8, 16, 0.7);
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 calc(48 * var(--u));
+  background: var(--scrim);
+}
+.stage[data-side="left"] {
+  justify-items: start;
+  padding-left: calc(130 * var(--u));
+}
+.stage[data-side="right"] {
+  justify-items: end;
+}
+.stage .hub {
+  position: relative;
+  z-index: 1;
+}
+.paint {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* A narrow screen gets the whole window anyway */
+@media (max-aspect-ratio: 13 / 10) {
+  :root {
+    --px-to-vh: calc(1vw / 1330 * 100 * var(--ui-scale));
+  }
+}
+
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.two {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.fade[data-more="true"] {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 40 * var(--u)), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 40 * var(--u)), transparent);
+}
+
+p,
+h2,
+h3 {
+  margin: 0;
+}
+
+.none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(16 * var(--u));
+  height: 100%;
+  font-size: calc(15 * var(--u));
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -16,7 +16,7 @@
   import { complain, openApp, phone, t } from "../lib/phone.svelte.js";
   import { byDay, coming, dayKey, monthDays } from "../lib/plan.js";
   import { againText, dayOf, dropPlan, hourOf, loadPlans, mayChange, plans, remindText, savePlan } from "../lib/plans.svelte.js";
-  import { SERVICE } from "../lib/talk.js";
+  import { DESK, SERVICE } from "../lib/talk.js";
 
   const OWN = "#2ba9ff";
   const SHARED = "#a184f5";
@@ -111,7 +111,7 @@
     sheet = null;
     form.note = [form.note.trim(), n.name, n.body].filter(Boolean).join("\n").slice(0, phone.cfg.plans.note);
   }
-  const rooms = $derived((chats.list || []).filter((r) => r.kind !== SERVICE));
+  const rooms = $derived((chats.list || []).filter((r) => r.kind !== SERVICE && r.kind !== DESK));
   const focus = (node) => setTimeout(() => node.focus({ preventScroll: true }), 260);
 </script>
 

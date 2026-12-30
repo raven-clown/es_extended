@@ -155,6 +155,29 @@ function Config.Phone.number(identifier)
     return tostring(told and text or number)
 end
 
+--@ What a medic chose for one of their work notifications on the phone. Waits for the answer
+---@param playerId integer the server id of the player
+---@param row string "queue" is the question of the queue
+---@return table|nil { off = boolean, quiet = os.time until when they turned everything off }, nil when no phone knows
+function Config.Phone.work(playerId, row)
+    local answered, rows = Config.Call("raven_phone", "getWork", playerId, { row })
+    local found = answered and type(rows) == "table" and rows[row] or nil
+    return found and { off = found.bits & 1 ~= 0, quiet = found.quiet } or nil
+end
+
+---@param changed fun(playerId: integer) somebody changed their work notifications
+---@param gone fun() the phone does not run any more
+function Config.Phone.watch(changed, gone)
+    AddEventHandler("raven_phone:workChanged", function(playerId)
+        changed(tonumber(playerId))
+    end)
+    AddEventHandler("onResourceStop", function(name)
+        if name == "raven_phone" then
+            gone()
+        end
+    end)
+end
+
 Config.Carry = {}
 
 ---@return boolean

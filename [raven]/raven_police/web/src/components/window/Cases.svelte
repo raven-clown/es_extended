@@ -1,8 +1,8 @@
 <script>
   import { flip } from "svelte/animate";
   import SubtleNumber from "../SubtleNumber.svelte";
-  import { actions, kind } from "../../lib/desk.js";
-  import { desk, op, waypoint } from "../../lib/desk.svelte.js";
+  import { actions, callable, kind } from "../../lib/desk.js";
+  import { callBack, desk, op, waypoint } from "../../lib/desk.svelte.js";
   import { clock, distance, fill, when } from "../../lib/format.js";
   import { dissolve, glideOut, reduced } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
@@ -59,6 +59,7 @@
                     {#each actions(entry, board, config.full) as name (name)}
                       <button type="button" class="act" class:go={name !== "leave"} class:grow={name !== "leave"} onclick={() => press(name, entry)}>{L[name]}</button>
                     {/each}
+                    {#if callable(entry)}<button type="button" class="act" onclick={() => callBack(entry)}>{L.call_back}</button>{/if}
                     <button type="button" class="act" class:grow={!actions(entry, board, config.full).length} onclick={() => waypoint(entry.x, entry.y)}>{L.waypoint}</button>
                   </div>
                   <div class="row how" inert={ending !== entry.id}>

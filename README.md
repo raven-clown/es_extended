@@ -110,15 +110,16 @@ Each name leads to the page of the resource, with more pictures, its config and 
 ### On the screen
 
 <table>
+  <tr><td width="230"><a href="%5Braven%5D/raven_hub/README.md">raven_hub</a></td><td width="666">The front page of the city: who is online, rewards, banners, events, announcements, and buttons that open everything else</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_hud/README.md">raven_hud</a></td><td width="666">Health, food and voice, dials for every kind of vehicle in two layouts, a car panel and seat belts</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_notify/README.md">raven_notify</a></td><td width="666">Messages, items in and out, announcements, countdowns, prompts, bars and sounds in six designs</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_menu/README.md">raven_menu</a></td><td width="666">The menus scripts open with <code>ESX.UI.Menu.Open</code></td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_playersname/README.md">raven_playersname</a></td><td width="666">Names over heads, with rules for who sees which part of whom</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_voice/README.md">raven_voice</a></td><td width="666">Voices near by, on the radio and in calls. Takes the place of pma-voice, scripts for it go on working</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_radiolist/README.md">raven_radiolist</a></td><td width="666">The radio for pma-voice, with a list of who is on it and who talks</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_radiolist/README.md">raven_radiolist</a></td><td width="666">The radio: rooms with a frequency and a password, channels with rules, who is on them and who talks</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_squad/README.md">raven_squad</a></td><td width="666">Members of a job or a team on the map for each other</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_minigames/README.md">raven_minigames</a></td><td width="666">Twenty four short games a script starts and waits for</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_phone/README.md">raven_phone</a></td><td width="666">Messages, calls, bank, bills, music, photos, a world chat, shops of players and an app store for your own apps</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_phone/README.md">raven_phone</a></td><td width="666">Messages, calls, requests to the police and other services, bank, bills, music, photos, a world chat, shops of players and an app store for your own apps</td></tr>
 </table>
 
 ### Things and vehicles
@@ -145,6 +146,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_market/README.md">raven_market</a></td><td width="666">Shops with a cart, the shop of a gang for tickets, its welfare and its rewards</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_gameshop/README.md">raven_gameshop</a></td><td width="666">Store front, packages, top up, and boxes and prize machines in sixteen looks</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_rewards/README.md">raven_rewards</a></td><td width="666">Rewards for the time online today, a calendar of days and hours, and a bonus for days in a row</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_travel/README.md">raven_travel</a></td><td width="666">Pick a place from a picture and go there, with prices, opening hours, rules and a countdown</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_crafting/README.md">raven_crafting</a></td><td width="666">Crafting with several ways to make a thing, chances, boosters and guarantees</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_process/README.md">raven_process</a></td><td width="666">Raw goods into products: by hand, round after round, all at once, in furnaces and from station to station</td></tr>
 </table>
@@ -153,8 +155,8 @@ Each name leads to the page of the resource, with more pictures, its config and 
 
 <table>
   <tr><td width="230"><a href="%5Braven%5D/raven_agency/README.md">raven_agency</a></td><td width="666">Duty, members, ranks and pay for every job people work in together</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_police/README.md">raven_police</a></td><td width="666">Handcuffs, identity cards, cases on a map, charges, jail, warrants and curfews</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_ambulance/README.md">raven_ambulance</a></td><td width="666">Being down, calling, treating, and a dispatch with a map and a queue</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_police/README.md">raven_police</a></td><td width="666">Handcuffs, identity cards, cases on a map with the calls and messages to 191, charges, jail, warrants and curfews</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_ambulance/README.md">raven_ambulance</a></td><td width="666">Being down, calling, treating, and a dispatch with a map, a queue and the calls to 1669</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_council/README.md">raven_council</a></td><td width="666">The menu of the city council, and community service</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_alljob/README.md">raven_alljob</a></td><td width="666">Gathering by hand with levels, perks and delivery into the trunk</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_garden/README.md">raven_garden</a></td><td width="666">Plants of the players: seeds, water, fertiliser and harvests</td></tr>

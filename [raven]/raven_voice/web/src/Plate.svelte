@@ -15,7 +15,7 @@
   const words = $derived(wordsOf(texts, now, plate.names));
   const bars = $derived(barsOf(now));
   // The number stays while the part fades away
-  let channel = $state(0);
+  let channel = $state("");
   $effect.pre(() => {
     if (parts.radio) channel = parts.radio;
   });

@@ -1,5 +1,7 @@
 local notice = RavenNotice.new(Config.Locale)
-local book = RadioPage.book
+local book, frequency = RadioPage.book, RadioPage.frequency
+--@ With the window there are rooms, without it the radio is one field for the channel
+local windowed = RadioPage.settings.features.window
 local opened = false
 --@ The channel this player is on, and the one before the voice resource stopped
 local tuned, again = Config.VoiceChannel(), 0
@@ -30,6 +32,7 @@ local function close()
     opened = false
     SetNuiFocus(false, false)
     RadioPage.send({ action = "close" })
+    RadioWindow.close()
     RadioList.setOpen(false)
 end
 
@@ -58,20 +61,29 @@ local function open()
     ExecuteCommand(Config.VoiceRoute.release)
     SetNuiFocus(true, true)
     local channel, last = Config.VoiceChannel(), RadioPage.recall("channel")
-    RadioPage.send({
-        action = "open",
-        channel = channel,
-        label = book.label(channel),
-        value = channel > 0 and channel or last > 0 and last or book.min,
-        buttons = book.buttons(me),
-        clicks = GetResourceKvpInt("clicks") ~= 2,
-    })
+    if windowed then
+        RadioWindow.open(me, channel)
+    else
+        RadioPage.send({
+            action = "open",
+            channel = channel,
+            label = book.label(channel),
+            value = channel > 0 and channel or last > 0 and last or book.min,
+            buttons = book.buttons(me),
+            clicks = GetResourceKvpInt("clicks") ~= 2,
+        })
+    end
     RadioList.setOpen(true)
     CreateThread(function()
+        local job = me.job
         while opened do
             Wait(500)
+            local now = opened and Config.FrameworkMe()
             if opened and not mayOpen() then
                 close()
+            elseif now and now.job ~= job then
+                job = now.job
+                RadioWindow.job(now)
             end
         end
     end)
@@ -80,10 +92,12 @@ end
 AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayerServerId(PlayerId())), function(_, _, value)
     local channel, before = tonumber(value) or 0, tuned
     tuned = channel
-    RadioPage.send({ action = "tuned", channel = channel, label = book.label(channel) })
+    RadioPage.send({ action = "tuned", channel = channel, text = frequency.text(channel), room = frequency.isRoom(channel), label = book.label(channel) })
     if channel > 0 then
-        RadioPage.remember("channel", channel)
-        if Config.CloseOnJoin then
+        if book.valid(channel) then
+            RadioPage.remember("channel", channel)
+        end
+        if windowed and RadioPage.settings.rooms.closeOnJoin or not windowed and Config.CloseOnJoin then
             close()
         end
     end
@@ -92,6 +106,10 @@ AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayer
     end
     changes = changes + 1
     local mine = changes
+    --@ The window says it by itself
+    if windowed and opened then
+        return
+    end
     if channel == 0 then
         if not RadioList.shows(before) then
             sayKey("left", "info")
@@ -104,7 +122,7 @@ AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayer
             Wait(1500)
         end
         if changes == mine and not RadioList.shows(channel) then
-            sayKey("joined", "info", channel)
+            sayKey("joined", "info", frequency.text(channel))
         end
     end)
 end)
@@ -171,6 +189,13 @@ RadioPage.bind(Config.Keys and Config.Keys.open, Config.Locale.key_open, functio
     if not wanted then
         return open()
     end
+    if windowed and wanted ~= "0" then
+        return RadioWindow.enter(wanted, args[2], function(why, code)
+            if why then
+                say(why, "error", code)
+            end
+        end)
+    end
     local channel = math.tointeger(tonumber(wanted))
     if channel == 0 then
         return join(0)
@@ -215,4 +240,10 @@ end)
 
 exports("getChannel", function()
     return Config.VoiceChannel()
+end)
+
+--@ How a channel is written: "67.67" for a room, "5" for channel 5
+exports("frequencyOf", function(channel)
+    channel = math.tointeger(tonumber(channel))
+    return channel and frequency.text(channel) or nil
 end)

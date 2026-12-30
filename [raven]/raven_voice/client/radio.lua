@@ -9,6 +9,8 @@ local channel = 0
 local pressed = false
 local names = {}
 local noAnimation = false
+--@ The text of the channel, asked once for each
+local written = { channel = 0, text = "" }
 local animation = { dict = Config.Animation.dict, name = Config.Animation.name }
 
 function VoiceTalk.active()
@@ -16,7 +18,10 @@ function VoiceTalk.active()
 end
 
 local function show()
-    VoicePage.set({ radio = Voice.radioWorks() and channel or 0, sending = pressed })
+    if written.channel ~= channel then
+        written.channel, written.text = channel, channel > 0 and tostring(RavenHooks.ask("ChannelText", channel, channel)) or ""
+    end
+    VoicePage.set({ radio = Voice.radioWorks() and channel or 0, radioText = written.text, sending = pressed })
 end
 
 --@ Talking

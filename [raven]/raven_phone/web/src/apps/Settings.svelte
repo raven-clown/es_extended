@@ -11,6 +11,7 @@
   import Skeleton from "../components/Skeleton.svelte";
   import Slider from "../components/Slider.svelte";
   import Profile from "./Profile.svelte";
+  import Work from "./Work.svelte";
   import { ask } from "../lib/nui.js";
   import { calls } from "../lib/calls.svelte.js";
   import { block, forgetChats } from "../lib/chats.svelte.js";
@@ -21,6 +22,7 @@
   import { forgetPlans, longText, untilText } from "../lib/plans.svelte.js";
   import { NO_BANNER, NO_SOUND, NO_TEXT, OFF, clockText, quietByHand } from "../lib/rules.js";
   import { buzz, hush, play } from "../lib/sound.js";
+  import { breakEnds, worksHere } from "../lib/work.svelte.js";
 
   let { active } = $props();
   let open = $state(null);
@@ -165,6 +167,7 @@
     <Row icon="clock" label={t("set_clock")} value={t(s.clock === "game" ? "city" : "here")} go onclick={() => (open = "clock")} />
     <Row icon="vol" label={t("set_sound")} value={s.silent ? t(vibrates() ? "vibrates" : "silent") : `${d.volume}%`} go onclick={() => (open = "sound")} />
     <Row icon="bell" label={t("set_notices")} go onclick={() => (open = "notices")} />
+    {#if worksHere()}<Row icon="bolt" label={t("work_title")} value={t(breakEnds() ? "work_paused" : "on")} go onclick={() => (open = "work")} />{/if}
     {#if can("quiet")}<Row icon="moon" label={t("quiet")} value={t(quiet() ? "on" : "off")} go onclick={() => (open = "quiet")} />{/if}
   </div>
   <div class="group">
@@ -176,6 +179,7 @@
 </Page>
 
 {#if open === "profile"}<Profile onback={back} />{/if}
+{#if open === "work" && worksHere()}<Work onback={back} />{/if}
 
 {#if open === "look"}
   <Page title={t("set_look")} onback={back}>

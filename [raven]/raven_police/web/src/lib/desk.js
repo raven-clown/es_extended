@@ -60,5 +60,8 @@ export function actions(entry, board, full) {
   return [entry.crew.length ? "join" : "take"];
 }
 
+// Whether this officer can call back who asked for help. call is the service of the phone
+export const callable = (entry) => entry.state === "mine" && !!entry.call;
+
 // The name of a kind, a number when it is still in the config
 export const kind = (row, kinds) => row.title ?? (typeof row.kind === "number" ? kinds[row.kind - 1] : row.kind) ?? "";

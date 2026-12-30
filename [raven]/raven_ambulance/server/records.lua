@@ -7,7 +7,7 @@ local Crew = MedicCrew
 
 local features <const>, settings <const> = Medics.book.features, Medics.book.settings
 local TICK <const>, SAVE_EVERY <const>, MOVED <const> = 30, 2, 2
-local FAILED <const> = { MedicWire.END.expired, MedicWire.END.giveup, MedicWire.END.leave }
+local FAILED <const> = { MedicWire.END.expired, MedicWire.END.giveup, MedicWire.END.leave, MedicWire.END.nobody }
 
 --@ { [identifier] = { day, name, duty, skips, loaded, dirty } } of today, also of medics who left, so joining again never counts from an old number
 local days = {}

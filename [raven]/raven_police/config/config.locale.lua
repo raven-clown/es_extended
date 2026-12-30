@@ -158,6 +158,7 @@ Config.Locale = {
         leave = "Leave",
         finish = "Close the case",
         waypoint = "Waypoint",
+        call_back = "Call back",
         latest = "Closed last",
 
         caught = "Caught",

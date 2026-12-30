@@ -147,7 +147,7 @@ A restart of raven_voice leaves everybody on their channel. Who is muted by the 
 
 ## Hooks
 
-In `config/functions/config.functions.server.lua`: `WillJoinRadio`, `JoinedRadio`, `WillJoinCall`, `JoinedCall`, `WillMutePlayer`, `MutedPlayer` and `RadioName`. In `config.functions.client.lua`: `CanTalk`, `WillMute`, `Muted`, `RangeChanged`, `Covered` and `Notify`. Those that begin with `Will` or `Can` refuse with `false`.
+In `config/functions/config.functions.server.lua`: `WillJoinRadio`, `JoinedRadio`, `WillJoinCall`, `JoinedCall`, `WillMutePlayer`, `MutedPlayer` and `RadioName`. In `config.functions.client.lua`: `CanTalk`, `WillMute`, `Muted`, `RangeChanged`, `Covered`, `ChannelText` (how a channel is written on the plate) and `Notify`. Those that begin with `Will` or `Can` refuse with `false`.
 
 ## Building the page
 
