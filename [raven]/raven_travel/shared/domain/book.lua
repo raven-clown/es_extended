@@ -120,13 +120,16 @@ local function levelsOf(raw, say)
     if raw == nil then
         return nil
     end
-    local out = {}
+    --@ Every one of them has to hold, so one that can not be read closes the place
+    local out, wrong = {}, false
     for name, need in pairs(type(raw) == "table" and raw or {}) do
         if type(name) == "string" and isNumber(need) then
             out[#out + 1] = { name = name, level = need }
+        else
+            wrong = true
         end
     end
-    if #out == 0 then
+    if #out == 0 or wrong then
         say("level has to look like { mining = 5 }, nobody can go there until it does")
         return { { name = "", level = math.huge } }
     end
@@ -134,6 +137,19 @@ local function levelsOf(raw, say)
         return Things.before(a.name, b.name)
     end)
     return out
+end
+
+--@ Config.Pay, one name or a list of them
+local function accountsOf(raw, say)
+    local out = {}
+    for _, name in ipairs(type(raw) == "table" and raw or { raw }) do
+        if isWord(name) then
+            out[#out + 1] = name
+        else
+            say("%s is no name of an account, it is left out", tostring(name))
+        end
+    end
+    return #out > 0 and out or { "money", "bank" }
 end
 
 local function itemOf(raw, say)
@@ -272,7 +288,7 @@ end
 
 ---@param config table Config
 ---@param say fun(what: string, text: string)|nil
----@return table book { features, zones = { { name, label, list } }, list = destinations by number, byName, points }
+---@return table book { features, accounts, zones = { { name, label, list } }, list = destinations by number, byName, points }
 function Book.new(config, say)
     local function said(what)
         return function(text, ...)
@@ -283,6 +299,7 @@ function Book.new(config, say)
     end
     local self = { zones = {}, list = {}, byName = {}, points = {} }
     self.features = Features.read(config.Features, said("Config.Features"))
+    self.accounts = accountsOf(config.Pay, said("Config.Pay"))
 
     local zones = {}
     for i, raw in ipairs(type(config.Zones) == "table" and config.Zones or {}) do
@@ -333,19 +350,21 @@ function Book.new(config, say)
         return not at or not at.zones or at.zones[one.zone] == true
     end
 
-    --@ Which point somebody stands at
+    --@ Which point somebody stands at, the nearest one when there are several
     ---@param distance fun(at: table): number
     ---@param slack number
     ---@return table|nil
     function self.near(distance, slack)
+        local best, least
         for _, one in ipairs(self.points) do
             for _, at in ipairs(one.points) do
-                if distance(at) <= one.radius + slack then
-                    return one
+                local meters = distance(at)
+                if meters <= one.radius + slack and (not least or meters < least) then
+                    best, least = one, meters
                 end
             end
         end
-        return nil
+        return best
     end
 
     return self

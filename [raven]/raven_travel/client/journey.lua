@@ -13,7 +13,7 @@ local MOVE_MS <const> = 12000
 local LOAD_MS <const> = 4000
 local NEAR <const> = 25.0
 
-local going, moving, held = nil, false, nil
+local going, riding, moving, held = nil, false, false, nil
 
 local function release()
     if held and DoesEntityExist(held) then
@@ -35,20 +35,21 @@ end
 
 ---@return boolean true while the player can still stop it
 function Journey.counts()
-    return going ~= nil and not moving
+    return going ~= nil and not moving and not riding
 end
 
 ---@param index integer
 ---@param seconds integer
-function Journey.start(index, seconds)
+---@param rider boolean|nil They only sit in the vehicle and can not stop it, they have to get out
+function Journey.start(index, seconds, rider)
     local place = book.list[index]
     if not place then
         return
     end
-    going = place
+    going, riding = place, rider == true
     Window.close()
     if seconds > 0 then
-        local key = type(Config.Stop) == "table" and Config.Stop.key or ""
+        local key = not riding and type(Config.Stop) == "table" and Config.Stop.key or ""
         Window.send("trip", { locale = L.ui, look = Window.look(), label = place.label, seconds = seconds, key = key ~= "" and key or nil })
     end
     RavenHooks.run("Leaving", place.name, seconds)

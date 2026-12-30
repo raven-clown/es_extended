@@ -4,6 +4,9 @@ local ESX = exports.raven_core:getSharedObject()
 local MARK <const> = "raven_travel"
 --@ How long the anti-cheat of the core lets somebody be moved
 local EXEMPT_MS <const> = 10000
+local BACK_MS <const> = 3000
+--@ How many people one shot can hit, and from how far away
+local HITS <const>, HIT_METERS <const> = 8, 500
 
 local function read(xPlayer)
     local self = { source = xPlayer.source, identifier = xPlayer.identifier }
@@ -57,12 +60,13 @@ local function read(xPlayer)
     ---@param name string
     ---@param count integer
     ---@param reason string what the log says
+    ---@return boolean false when it could not be given. The limit of an item does not count, it was theirs before
     function self.give(kind, name, count, reason)
         if kind == "item" then
-            xPlayer.addInventoryItem(name, count, reason)
-        else
-            xPlayer.addAccountMoney(name, count, reason)
+            return xPlayer.addInventoryItem(name, count, reason, true) ~= false
         end
+        xPlayer.addAccountMoney(name, count, reason)
+        return true
     end
 
     --@ What was paid for a journey that is not over. It is saved in the same row as the money, so it is still known after a crash
@@ -123,6 +127,12 @@ function Config.FrameworkSeat(playerId)
     return seat
 end
 
+local function enter(playerId, dimension, options)
+    return pcall(function()
+        return exports.raven_core:setDimension(playerId, dimension, options)
+    end)
+end
+
 --@ Moves somebody, with the vehicle and everybody in it when seat is given. The anti-cheat of the core is told first
 ---@param playerId integer the server id of the player
 ---@param to table { x, y, z, w }
@@ -137,9 +147,14 @@ function Config.FrameworkMove(playerId, to, place, seat)
     end
     if place.dimension ~= nil then
         --@ Whether everybody may go in was asked before, so the core only looks for room
-        local ok, moved, why = pcall(function()
-            return exports.raven_core:setDimension(playerId, place.dimension, { key = place.room, vehicles = seat and "follow" or "leave" })
-        end)
+        local ok, moved, why = enter(playerId, place.dimension, { key = place.room, vehicles = seat and "follow" or "leave" })
+        --@ The core only takes the first seats of a vehicle along
+        local bucket = GetPlayerRoutingBucket(playerId)
+        for _, rider in ipairs(ok and moved and seat and seat.riders or {}) do
+            if moved and GetPlayerRoutingBucket(rider) ~= bucket then
+                ok, moved, why = enter(rider, bucket, { vehicles = "leave" })
+            end
+        end
         if not ok or not moved then
             return false, ({ full = "full", passenger = "passenger", vehicle = "not_driver" })[why] or "refused"
         end
@@ -156,26 +171,57 @@ function Config.FrameworkMove(playerId, to, place, seat)
     return true
 end
 
---@ They did not arrive: a dimension they were put into is left, and the anti-cheat looks at them again
----@param playerId integer the server id of the player
----@param before integer the dimension they were in, of Config.FrameworkDimension
+--@ They did not arrive: everybody goes back to the dimension they were in, and with at also to the place
+---@param people integer[] server ids of the players
+---@param before table the dimension, of Config.FrameworkDimension
+---@param at table|nil { x, y, z }, nil when nobody was moved yet
 ---@param seat table|nil of Config.FrameworkSeat, when a vehicle came along
-function Config.FrameworkBack(playerId, before, seat)
-    if Config.FrameworkDimension(playerId) ~= before then
-        pcall(function()
-            exports.raven_core:setDimension(playerId, before, { vehicles = seat and "follow" or "leave", force = true })
-        end)
+function Config.FrameworkBack(people, before, at, seat)
+    local vehicle, inside = seat and DoesEntityExist(seat.vehicle) and seat.vehicle or 0, false
+    for _, id in ipairs(people) do
+        local ped = GetPlayerPed(id)
+        if ped ~= 0 then
+            if GetPlayerRoutingBucket(id) ~= before.bucket then
+                enter(id, before.name, { key = before.key, vehicles = "leave", force = true })
+            end
+            exports.raven_core:setAntiCheatExempt(id, 0, "movement")
+            if at then
+                exports.raven_core:setAntiCheatExempt(id, BACK_MS, "movement")
+            end
+            if vehicle ~= 0 and GetVehiclePedIsIn(ped, false) == vehicle then
+                inside = true
+            elseif at then
+                SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
+            end
+        end
     end
-    exports.raven_core:setAntiCheatExempt(playerId, 0, "movement")
-    for _, rider in ipairs(seat and seat.riders or {}) do
-        exports.raven_core:setAntiCheatExempt(rider, 0, "movement")
+    if vehicle == 0 then
+        return
+    end
+    local bucket = GetPlayerRoutingBucket(people[1])
+    if GetEntityRoutingBucket(vehicle) ~= bucket then
+        SetEntityRoutingBucket(vehicle, bucket)
+    end
+    if at and inside then
+        SetEntityCoords(vehicle, at.x, at.y, at.z, false, false, false, false)
     end
 end
 
+--@ Somebody has landed, so the anti-cheat does not have to look away any longer
 ---@param playerId integer the server id of the player
----@return any the number of the dimension they are in
+function Config.FrameworkArrived(playerId)
+    exports.raven_core:setAntiCheatExempt(playerId, 0, "movement")
+end
+
+---@param playerId integer the server id of the player
+---@return table the dimension they are in: { bucket, name = its name when it has rooms and its number otherwise, key = the room }
 function Config.FrameworkDimension(playerId)
-    return GetPlayerRoutingBucket(playerId)
+    local ok, _, name, key = pcall(function()
+        return exports.raven_core:getDimension(playerId)
+    end)
+    local bucket = GetPlayerRoutingBucket(playerId)
+    --@ The number of a room is given to somebody else once it is empty
+    return { bucket = bucket, name = ok and key ~= nil and name or bucket, key = ok and key or nil }
 end
 
 --@ Every hit between two players the server is told about
@@ -183,15 +229,21 @@ end
 function Config.FrameworkHits(run)
     AddEventHandler("weaponDamageEvent", function(sender, data)
         sender = tonumber(sender)
-        if not sender or type(data) ~= "table" then
+        local own = sender and GetPlayerPed(sender) or 0
+        if own == 0 or type(data) ~= "table" or WasEventCanceled() then
             return
         end
         local list = type(data.hitGlobalIds) == "table" and #data.hitGlobalIds > 0 and data.hitGlobalIds or { data.hitGlobalId }
-        for _, netId in ipairs(list) do
+        local at, bucket = GetEntityCoords(own), GetPlayerRoutingBucket(sender)
+        for i = 1, math.min(#list, HITS) do
+            local netId = list[i]
             local ped = netId and netId ~= 0 and NetworkGetEntityFromNetworkId(netId) or 0
             local victim = ped ~= 0 and DoesEntityExist(ped) and IsPedAPlayer(ped) and NetworkGetEntityOwner(ped) or nil
-            if victim and victim > 0 and victim ~= sender then
-                run(sender, victim)
+            if victim and victim > 0 and victim ~= sender and GetPlayerRoutingBucket(victim) == bucket then
+                local there = GetEntityCoords(ped)
+                if (at.x - there.x) ^ 2 + (at.y - there.y) ^ 2 + (at.z - there.z) ^ 2 <= HIT_METERS ^ 2 then
+                    run(sender, victim)
+                end
             end
         end
     end)
@@ -222,32 +274,42 @@ function Config.FrameworkOnReady(run)
 end
 
 --@ Which of these the server does not have
----@param things table[] { kind = "item", "account" or "dimension", name }
----@return table<table, boolean>
+---@param things table[] { kind = "item", "account" or "dimension", name, room = true when a dimension is entered with a room }
+---@return table<table, boolean|string> true, or "room" for a dimension that needs one
 function Config.FrameworkUnknown(things)
     local items, accounts, dimensions, out = ESX.GetItems() or {}, {}, {}, {}
     for _, account in ipairs(ESX.GetConfig("Accounts") or {}) do
         accounts[account.name] = true
     end
-    for _, dimension in ipairs(exports.raven_core:getDimensions() or {}) do
-        dimensions[dimension.name] = true
+    --@ Dimensions can be turned off in the core
+    local ok, list = pcall(function()
+        return exports.raven_core:getDimensions()
+    end)
+    for _, dimension in ipairs(ok and list or {}) do
+        dimensions[dimension.name] = dimension
     end
     local known = { item = items, account = accounts, dimension = dimensions }
     for _, thing in ipairs(things) do
-        if type(thing.name) == "string" and not known[thing.kind][thing.name] then
+        local found = type(thing.name) ~= "string" or known[thing.kind][thing.name]
+        if not found then
             out[thing] = true
+        elseif thing.kind == "dimension" and type(found) == "table" and found.instanced and not thing.room then
+            out[thing] = "room"
         end
     end
     return out
 end
 
---@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
+--@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character.
+--@ Whoever is down or held still is let through, Config.State answers them with the reason
 ---@param name string the name of the event
 ---@param run fun(playerId: integer, ...: any) called when it passed the checks
 function Config.FrameworkEvent(name, run)
     local ok, why = exports.raven_core:secureEvent(name, {
         rate = Config.RateLimit,
         payload = { args = 6, string = 16, depth = 1, entries = 1 },
+        alive = false,
+        notFrozen = false,
     }, function(playerId, ...)
         local args = table.pack(...)
         CreateThread(function()

@@ -31,20 +31,33 @@ end)
 
 --@ What the config names and the server does not have
 local function check()
-    local things, names = {}, {}
-    local function add(kind, name, place)
-        if name ~= nil and not names[kind .. ":" .. name] then
-            things[#things + 1] = { kind = kind, name = name }
-            names[kind .. ":" .. name] = place.name
+    local things, seen, general = {}, {}, false
+    local function add(kind, name, by, room)
+        local key = name ~= nil and ("%s:%s:%s"):format(kind, name, room)
+        if key and not seen[key] then
+            seen[key] = true
+            things[#things + 1] = { kind = kind, name = name, by = by, room = room }
         end
     end
     for _, place in ipairs(book.list) do
-        add("item", place.item and place.item.name ~= "" and place.item.name or nil, place)
-        add("account", place.price > 0 and place.account or nil, place)
-        add("dimension", place.dimension, place)
+        add("item", place.item and place.item.name ~= "" and place.item.name or nil, place.name)
+        add("account", place.price > 0 and place.account or nil, place.name)
+        add("dimension", place.dimension, place.name, place.room ~= nil)
+        general = general or place.price > 0 and not place.account
     end
-    for thing in pairs(Config.FrameworkUnknown(things)) do
-        Console.warning("config", "%s: the server has no %s %s, nobody can go there", names[thing.kind .. ":" .. thing.name], thing.kind, thing.name)
+    for thing, wrong in pairs(Config.FrameworkUnknown(things)) do
+        if wrong == "room" then
+            Console.warning("config", "%s: the dimension %s has rooms, write room = \"own\" or a name", thing.by, thing.name)
+        else
+            Console.warning("config", "%s: the server has no %s %s, nobody can go there", thing.by, thing.kind, thing.name)
+        end
+    end
+    local accounts = {}
+    for i, name in ipairs(general and book.accounts or {}) do
+        accounts[i] = { kind = "account", name = name }
+    end
+    for thing in pairs(Config.FrameworkUnknown(accounts)) do
+        Console.warning("config", "Config.Pay: the server has no account %s, nobody can pay with it", thing.name)
     end
 end
 

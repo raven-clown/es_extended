@@ -25,7 +25,7 @@ Fast travel for raven_core. Players step up to a point on the map, pick a destin
 
 A player sends the number of a destination and nothing else. The server looks where they stand and asks every rule, when they set off and again when they leave. It takes the price and moves them in one step, and tells the anti-cheat of the core before it does.
 
-Whoever is not there after nine seconds gets the price back. The same goes for a player who leaves the server on the way, and after a crash it is given back when they return.
+Whoever is not there after nine seconds gets the price back, stands where they were before and can go again after a minute. The price also goes back to a player who leaves the server on the way, and after a crash it is given back when they return.
 
 ## Requirements
 
@@ -109,7 +109,7 @@ On the server. What changes something answers `true`, or `false` and a key of `c
 | Export | |
 | --- | --- |
 | `open(playerId)` | Opens the window away from the points, for two minutes |
-| `travel(playerId, name, options)` | Sends somebody to a destination, with the rules and the countdown. `{ free = true }` costs nothing and does not begin the time until it can be used again |
+| `travel(playerId, name, options)` | Sends somebody to a destination, with the rules and the countdown. `{ free = true }` costs nothing, not even an item that would be used up, and does not begin the time until it can be used again |
 | `stop(playerId)` | Ends the countdown |
 | `getJourney(playerId)` | Name of the destination they are on the way to |
 | `block(playerId, true)` | Keeps somebody from travelling until `block(playerId, false)`, or until your script stops |
@@ -145,7 +145,7 @@ end)
 
 One loop looks at everybody who is on the way, and there is none while nobody is. The window gets one number for each destination, names and pictures are on the client.
 
-2,000 simulated players who set off in the same moment: 15 ms to begin and 90 ms for the whole countdown and the way of all of them.
+2,000 simulated players who set off in the same moment: about 30 ms to begin and 230 ms for the whole countdown and the way of all of them.
 
 ## Tests
 

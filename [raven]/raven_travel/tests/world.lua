@@ -77,6 +77,8 @@ local HOME <const> = { x = 0.0, y = 0.0, z = 30.0 }
 
 function W.fresh()
     threads, W.each = {}, nil
+    --@ Every test begins with a full second
+    nowMs = (nowMs // 1000 + 1) * 1000
     W.epoch = 1798459200 - nowMs // 1000
     W.users, W.players, W.cars, W.states = {}, {}, {}, {}
     W.errors, W.stuck, W.refuse, W.locked, W.unknown, W.lag = {}, nil, nil, nil, nil, 0
@@ -184,7 +186,11 @@ local function reader(live)
     end
     function self.give(kind, name, count)
         local list = kind == "item" and live.items or live.money
+        if W.refuse == "give" and kind == "item" then
+            return false
+        end
         list[name] = (list[name] or 0) + count
+        return true
     end
     function self.marked()
         return live.meta.travel
@@ -217,7 +223,15 @@ local function framework()
         end
         return { vehicle = car, driver = car.people[1] == id, riders = riders }
     end
-    --@ W.stuck: the client never gets there. W.lag: it takes a while
+    --@ W.stuck: the client never gets there. W.lag: it takes a while, and does what it was told in that order
+    function W.lands(live, to)
+        if not W.stuck then
+            CreateThread(function()
+                Wait(live.lag or W.lag)
+                live.at = { x = to.x, y = to.y, z = to.z }
+            end)
+        end
+    end
     function Config.FrameworkMove(id, to, place, seat)
         if W.refuse == "break" then
             error("the framework is broken")
@@ -232,20 +246,24 @@ local function framework()
             local live = W.players[one]
             live.bucket = place.dimension or live.bucket
             live.exempt = true
-            if not W.stuck then
-                CreateThread(function()
-                    Wait(W.lag)
-                    live.at = { x = to.x, y = to.y, z = to.z }
-                end)
-            end
+            W.lands(live, to)
         end
         return true
     end
-    function Config.FrameworkBack(id, before)
-        W.players[id].bucket, W.players[id].exempt = before, false
+    function Config.FrameworkBack(people, before, at)
+        for _, id in ipairs(people) do
+            local live = W.players[id]
+            live.bucket, live.exempt = before.bucket, at ~= nil
+            if at then
+                W.lands(live, at)
+            end
+        end
+    end
+    function Config.FrameworkArrived(id)
+        W.players[id].exempt = false
     end
     function Config.FrameworkDimension(id)
-        return W.players[id].bucket
+        return { bucket = W.players[id].bucket }
     end
     function Config.FrameworkHits(run)
         W.hit = run
@@ -260,7 +278,8 @@ local function framework()
         W.asked = things
         local out = {}
         for _, thing in ipairs(things) do
-            out[thing] = W.unknown and W.unknown[thing.name] or nil
+            local wrong = W.unknown and W.unknown[thing.name]
+            out[thing] = wrong and (wrong ~= "room" or not thing.room) and wrong or nil
         end
         return out
     end

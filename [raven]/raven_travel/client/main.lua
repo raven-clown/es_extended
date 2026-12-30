@@ -45,12 +45,11 @@ local function open()
         if not ok then
             return first and Config.Hooks.Notify(first, second or "error")
         end
-        local at = book.points[first]
         --@ They walked on while the server answered
-        if next(blocked) or Journey.of() or not Config.FrameworkLoaded() or at and standing() ~= at then
+        if next(blocked) or Journey.of() or not Config.FrameworkLoaded() or standing() ~= point then
             return
         end
-        Window.show(at, second)
+        Window.show(book.points[first], second)
     end, "look")
     return true
 end

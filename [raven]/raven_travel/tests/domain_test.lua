@@ -59,11 +59,11 @@ test("who may go: jobs with grades, duty, gangs, types, levels and items", funct
 end)
 
 test("a mistake in a rule keeps everybody out instead of letting everybody in", function()
-    for _, raw in ipairs({ { jobs = "police" }, { jobs = { "police" } }, { gangs = {} }, { gangs = { -1 } }, { types = { 5 } }, { level = "mining" }, { level = { mining = "5" } }, { item = 5 }, { item = { name = "x", count = 0 } } }) do
+    for _, raw in ipairs({ { jobs = "police" }, { jobs = { "police" } }, { gangs = {} }, { gangs = { -1 } }, { types = { 5 } }, { level = "mining" }, { level = { mining = "5" } }, { level = { mining = "5", fishing = 1 } }, { item = 5 }, { item = { name = "x", count = 0 } } }) do
         raw.name, raw.to = "a", AT
         local one, said = read(raw)
         assert(#said > 0)
-        assert(Rules.admits(one, who({ items = { x = 9 }, levels = { mining = 99 } })) ~= nil, said[1])
+        assert(Rules.admits(one, who({ items = { x = 9 }, levels = { mining = 99, fishing = 99 } })) ~= nil, said[1])
     end
 end)
 

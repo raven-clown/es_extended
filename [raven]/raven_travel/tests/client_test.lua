@@ -187,6 +187,26 @@ test("the journey closes the window and shows the countdown, the key stops it", 
     eq(world.commands.raven_travel_stop(), false)
 end)
 
+test("a passenger sees the countdown without a key that does nothing for them", function()
+    boot()
+    world.handlers["raven_travel:trip"](2, 5, true)
+    eq({ world.page[#world.page].seconds, world.page[#world.page].key }, { 5, nil })
+    eq({ world.commands.raven_travel_stop(), #world.sent }, { false, 0 })
+end)
+
+test("a window that opens beside a point stays, one the player walked away from does not", function()
+    boot()
+    world.handlers["raven_travel:open"]()
+    answer(true, 1, { 0, 0, 0 })
+    eq(world.out.isOpen(), true)
+    world.out.close()
+    world.active = world.points[3]
+    world.inputs.G()
+    world.active = world.points[1]
+    answer(true, 2, { 0, 0, 0 })
+    eq(world.out.isOpen(), false)
+end)
+
 test("the screen is dark until the new place is loaded, and nobody falls", function()
     boot()
     world.handlers["raven_travel:trip"](1, 0)

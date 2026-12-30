@@ -28,7 +28,7 @@ test("the shipped config has no mistakes", function()
 end)
 
 --@ Words after an or that are no reason
-local KINDS <const> = { error = true, item = true, leave = true, dimension = true, info = true, default = true }
+local KINDS <const> = { error = true, item = true, leave = true, dimension = true, info = true, default = true, room = true }
 
 test("every reason has a text, and every kind of log a switch", function()
     local L, seen = Config.Locale, 0

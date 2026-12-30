@@ -19,7 +19,7 @@ test("somebody at a point opens, picks a number, waits, pays and is there", func
     W.run(4900)
     eq({ anna.at.x, anna.money.money }, { 0.0, 1000 })
     W.run(1200)
-    eq({ anna.at.x, anna.money.money, anna.exempt, anna.meta }, { 1000.0, 900, true, {} })
+    eq({ anna.at.x, anna.money.money, anna.exempt, anna.meta }, { 1000.0, 900, false, {} })
     eq({ W.got(1, "leave")[1], W.got(1, "there")[1] }, { { 1, 1, 0, n = 3 }, { 1, n = 1 } })
     eq({ W.logs, W.heard[1][1], W.heard[2] }, { { "Travelled" }, "raven_travel:left", { "raven_travel:arrived", 1, "square", 100, n = 4 } })
     clean()
@@ -79,6 +79,17 @@ test("a point with zones only offers those", function()
     local anna = start()
     anna.at.x = 604.0
     eq({ W.click(1, "look") }, { true, 2, { -1, -1, -1, -1, 0 } })
+    eq({ W.click(1, "go", 1) }, { false, "gone" })
+    eq(W.click(1, "go", 5), true)
+end)
+
+test("between two points the nearer one counts", function()
+    local anna = start(function(config)
+        config.Points = { { name = "a", points = { x = 0.0, y = 0.0, z = 30.0 }, zones = { "first" } }, { name = "b", points = { x = 3.0, y = 0.0, z = 30.0 }, zones = { "second" } } }
+    end)
+    eq(select(2, W.click(1, "look")), 1)
+    anna.at.x = 3.0
+    eq(select(2, W.click(1, "look")), 2)
     eq({ W.click(1, "go", 1) }, { false, "gone" })
     eq(W.click(1, "go", 5), true)
 end)
@@ -160,6 +171,49 @@ test("a hit ends the countdown, by a player or anything else", function()
     eq(anna.at.x, 1000.0)
 end)
 
+test("a hit counts until they are gone, also in the dark and while a hook thinks", function()
+    for _, slow in ipairs({ false, true }) do
+        local anna = start(function(config) config.Features.fight = false end)
+        W.enter(2, "char1:ben")
+        local asked = 0
+        Config.Hooks.WillTravel = function()
+            asked = asked + 1
+            if slow and asked == 2 then
+                Wait(1000)
+            end
+            return true
+        end
+        W.click(1, "go", 1)
+        W.run(5100)
+        if slow then
+            anna.health = 100
+        else
+            W.hit(2, 1)
+        end
+        W.run(5000)
+        eq({ anna.at.x, anna.money.money, W.got(1, "over")[1][1] }, { 0.0, 1000, "hit" })
+    end
+end)
+
+test("the countdown lasts as long as it shows, however slow a hook is", function()
+    start()
+    local asked = 0
+    Config.Hooks.WillTravel = function()
+        asked = asked + 1
+        if asked == 1 then
+            Wait(4500)
+        end
+        return true
+    end
+    W.click(1, "go", 1)
+    W.run(4500)
+    eq(W.got(1, "trip")[1][2], 5)
+    W.run(4900)
+    eq(#W.got(1, "leave"), 0)
+    W.run(300)
+    eq(#W.got(1, "leave"), 1)
+end)
+
 test("walking away ends the countdown, a few steps do not", function()
     local anna = start()
     W.click(1, "go", 1)
@@ -197,7 +251,7 @@ test("the same place waits, for the character and not for the id", function()
     W.run(6000)
     anna.at.x = 0.0
     local _, _, codes = W.click(1, "look")
-    eq(codes[1], 7 + 60 * 100)
+    eq(codes[1], 7 + 59 * 100)
     eq({ W.click(1, "go", 1) }, { false, "wait" })
     W.quit(1)
     W.enter(1, "char1:ben")
@@ -245,10 +299,89 @@ test("whoever can not be moved, or never arrives, has everything back", function
         W.run(16000)
         eq({ anna.at.x, anna.money, anna.items, anna.meta, anna.bucket }, { 0.0, { money = 1000, bank = 1000 }, { ticket = 1 }, {}, 0 }, how)
         eq(W.got(1, "over")[1][1], ({ move = "full", ["break"] = "failed", item = "failed", stuck = "returned" })[how])
-        eq(select(3, W.click(1, "look"))[3], 0)
-        eq(W.errors, {})
+        eq(select(3, W.click(1, "look"))[3] % 100, how == "stuck" and 7 or 0)
+        eq({ W.errors, W.flags }, { {}, {} })
         eq(W.logs, how == "stuck" and { "Price returned" } or {})
     end
+end)
+
+test("whoever has the price back is back where they were, however late they are", function()
+    for lag = 8600, 14000, 300 do
+        local anna = start()
+        W.lag = lag
+        W.click(1, "go", 1)
+        W.run(40000)
+        local paid = anna.money.money == 900
+        eq(anna.at.x, paid and 1000.0 or 0.0, lag)
+        eq(#W.got(1, "over"), paid and 0 or 1)
+    end
+    local anna = start()
+    W.lag = 2000
+    W.click(1, "go", 1)
+    W.run(6000)
+    eq(anna.money.money, 900)
+    W.fire("onResourceStop", "raven_travel")
+    W.run(9000)
+    eq({ anna.at.x, anna.money.money }, { 0.0, 1000 })
+end)
+
+test("a journey that failed cannot be begun again at once, whatever the destination asks for", function()
+    local anna = start(function(config) config.Zones[1].list[1].wait = 0 end)
+    W.stuck = true
+    local rounds = 0
+    for _ = 1, 4 do
+        rounds = rounds + (W.click(1, "go", 1) and 1 or 0)
+        W.run(15500)
+    end
+    eq(rounds, 1)
+    eq({ W.click(1, "go", 5) }, { false, "wait" })
+    eq(anna.money.money, 1000)
+    eq(W.out.travel(1, "square", { free = true }), true)
+end)
+
+test("whoever is somewhere else when the time is over is written down and brought back", function()
+    local anna = start()
+    W.stuck = true
+    W.click(1, "go", 1)
+    W.run(6000)
+    anna.at.x = -5000.0
+    W.stuck = false
+    W.run(12000)
+    eq({ anna.at.x, anna.money.money, #W.flags }, { 0.0, 1000, 1 })
+    anna = start()
+    W.stuck = true
+    W.click(1, "go", 1)
+    W.run(6000)
+    anna.at.x, W.states.jailed, W.stuck = -5000.0, { [1] = true }, false
+    W.run(12000)
+    eq({ anna.at.x, anna.money.money, W.flags, anna.exempt }, { -5000.0, 1000, {}, false })
+end)
+
+test("the anti-cheat looks away until somebody has landed, and no longer", function()
+    local anna = start(nil, { items = { ticket = 1 } })
+    local ben = W.enter(2, "char1:ben")
+    W.car({ 1, 2 })
+    ben.lag = 3000
+    W.click(1, "go", 3)
+    W.run(6500)
+    eq({ anna.exempt, ben.exempt, #W.got(1, "there") }, { false, true, 1 })
+end)
+
+test("an item that can not be given back is kept in mind until it can", function()
+    local anna = start(nil, { items = { ticket = 1 } })
+    W.stuck = true
+    W.click(1, "go", 3)
+    W.run(6000)
+    W.refuse = "give"
+    W.run(12000)
+    eq({ anna.money.money, anna.items.ticket, anna.meta.travel }, { 1000, 0, { { kind = "item", name = "ticket", count = 1 } } })
+    W.quit(1)
+    anna = W.enter(1, "char1:anna")
+    eq({ anna.items.ticket, #anna.meta.travel, #W.said }, { 0, 1, 0 })
+    W.refuse = nil
+    W.quit(1)
+    anna = W.enter(1, "char1:anna")
+    eq({ anna.items.ticket, anna.meta, #W.said, anna.money.money }, { 1, {}, 1, 1000 })
 end)
 
 test("whoever is moved late still arrives", function()
@@ -358,6 +491,7 @@ test("a vehicle comes along with everybody in it, the driver pays", function()
     W.run(6500)
     eq({ anna.at.x, ben.at.x, anna.money.money, ben.money.money, anna.items.ticket, ben.items.ticket }, { 3100.0, 3100.0, 800, 1000, 0, 1 })
     eq({ W.got(1, "leave")[1][3], W.got(2, "leave")[1][3], #W.got(2, "there") }, { 1, 2, 1 })
+    eq({ W.got(1, "trip")[1], W.got(2, "trip")[1] }, { { 3, 5, n = 2 }, { 3, 5, true, n = 3 } })
 end)
 
 test("a passenger who may not go there keeps the vehicle", function()
@@ -421,7 +555,7 @@ test("a dimension is entered, and left again when they do not arrive", function(
     W.run(1000)
     eq({ anna.bucket, anna.exempt }, { "club", true })
     W.run(10000)
-    eq({ anna.bucket, anna.exempt, W.got(1, "over")[1][1] }, { 0, false, "stopped" })
+    eq({ anna.bucket, anna.exempt, W.got(1, "over")[1][1] }, { 0, true, "stopped" })
 end)
 
 test("a hook can refuse, at the start and at the end, and may take its time", function()
@@ -466,6 +600,11 @@ test("other scripts send, stop, hold back and ask", function()
     W.run(6000)
     eq({ anna.at.x, anna.money.money }, { 1000.0, 1000 })
     eq(W.out.getDestinations(1)[1].why, nil)
+    anna.items.ticket = 1
+    eq(W.out.travel(1, "farm", { free = true }), true)
+    W.run(6000)
+    eq({ anna.at.x, anna.money.money, anna.items.ticket }, { 3000.0, 1000, 1 })
+    anna.items.ticket = 0
     W.caller = "game"
     W.out.travel(1, "square")
     W.out.block(1, true)
@@ -494,6 +633,12 @@ test("what the server does not have is said when it starts", function()
     W.boot()
     table.sort(W.console)
     eq(W.console, { "club: the server has no dimension club, nobody can go there", "farm: the server has no item ticket, nobody can go there" })
+    W.unknown = { club = "room", cash = true }
+    W.boot(function(config) config.Pay = "cash" end)
+    table.sort(W.console)
+    eq(W.console, { "Config.Pay: the server has no account cash, nobody can pay with it", "club: the dimension club has rooms, write room = \"own\" or a name" })
+    W.boot(function(config) config.Zones[2].list[2].room = "own" config.Pay = { 5 } end)
+    eq(W.console, { "Config.Pay: 5 is no name of an account, it is left out" })
 end)
 
 test("two thousand on the way at once take one thread and little time", function()

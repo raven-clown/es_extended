@@ -16,7 +16,11 @@ local arrive <const> = type(Config.Arrive) == "table" and Config.Arrive or {}
 local METERS <const> = math.max(5.0, tonumber(arrive.meters) or 60.0)
 --@ The anti-cheat of the core looks away for ten seconds
 local SECONDS <const> = math.max(2, math.min(9, tonumber(arrive.seconds) or 9))
-local ACCOUNTS <const> = type(Config.Pay) == "table" and #Config.Pay > 0 and Config.Pay or { "money", "bank" }
+local ACCOUNTS <const> = book.accounts
+--@ Whoever did not arrive waits that long before they go anywhere. No destination has a name like it
+local FAILED <const>, FAILED_SECONDS <const> = "*", 60
+--@ Until then they are back where they were
+local BACK_MS <const> = 4000
 
 --@ Everybody on the way, also those who only sit in the vehicle
 local riding = {}
@@ -62,8 +66,16 @@ end
 --@ Seconds until a character can go somewhere again
 local function waits(identifier, place)
     local mine = again[identifier]
-    local left = place.wait > 0 and mine and mine[place.name] and mine[place.name] - os.time() or 0
-    return math.max(0, left)
+    if place.free or not mine then
+        return 0
+    end
+    local till = math.max(place.wait > 0 and mine[place.name] or 0, mine[FAILED] or 0)
+    return math.max(0, till - os.time())
+end
+
+local function wait(identifier, name, seconds)
+    again[identifier] = again[identifier] or {}
+    again[identifier][name] = os.time() + seconds
 end
 
 local function who(playerId, player, seat)
@@ -185,19 +197,28 @@ local function stop(trip, why, value)
     TriggerEvent("raven_travel:stopped", trip.playerId, trip.place.name, why)
 end
 
-local function giveBack(trip)
-    for _, thing in ipairs(trip.paid or {}) do
-        trip.player.give(thing.kind, thing.name, thing.count, "Travel, did not arrive")
+--@ What can not be given now stays marked, and is tried again when they join
+---@return table[] what they have back
+local function hand(player, paid)
+    local back, left = {}, {}
+    for _, thing in ipairs(paid) do
+        local list = player.give(thing.kind, thing.name, thing.count, "Travel, did not arrive") and back or left
+        list[#list + 1] = thing
     end
-    trip.player.mark(nil)
+    player.mark(#left > 0 and left or nil)
+    return back
+end
+
+---@return table[] what they have back
+local function giveBack(trip)
+    local paid = trip.paid or {}
     trip.paid = nil
+    return hand(trip.player, paid)
 end
 
 local function rest(trip)
     if trip.place.wait > 0 then
-        local identifier = trip.player.identifier
-        again[identifier] = again[identifier] or {}
-        again[identifier][trip.place.name] = os.time() + trip.place.wait
+        wait(trip.player.identifier, trip.place.name, trip.place.wait)
     end
 end
 
@@ -243,6 +264,11 @@ local function finish(trip)
     rest(trip)
     close(trip)
     for _, id in ipairs(trip.people) do
+        local at = Config.FrameworkPlace(id)
+        --@ A passenger can be seen in the old place a little longer than the driver
+        if at and Rules.apart(at, trip.to) <= METERS then
+            Config.FrameworkArrived(id)
+        end
         TriggerClientEvent("raven_travel:there", id, trip.place.index)
     end
     local price = 0
@@ -260,6 +286,57 @@ local function returned(player, paid)
         things[i] = ("%s x%d"):format(thing.name, thing.count)
     end
     Config.FrameworkLog("Price returned", ("%s did not arrive"):format(player.name()), player.source, { { name = "Returned", value = table.concat(things, ", ") } })
+end
+
+--@ What ends the journey before they are gone
+---@param dark boolean|nil the screen is dark already, how far they walked does not matter any more
+local function broke(trip, dark)
+    for _, id in ipairs(trip.people) do
+        local at = Config.FrameworkPlace(id)
+        if not at then
+            return "stopped"
+        end
+        if features.countdown and features.countdown.hit and (trip.hit or at.health < trip.health[id]) then
+            return "hit"
+        end
+        trip.health[id] = at.health
+        if not dark and id == trip.playerId and features.countdown and features.countdown.meters > 0 and Rules.apart(at, trip.from) > features.countdown.meters then
+            return "walked"
+        end
+    end
+    return nil
+end
+
+--@ They were moved and are not there. The client can still do what it was told, so it is told to go back as well
+local function bring(trip)
+    local why = Trips.blocked(trip.playerId)
+    if why and why ~= "fight" then
+        --@ Somebody else has them now, for example the jail, and they stay there
+        if Config.FrameworkDimension(trip.playerId).bucket == trip.inside then
+            Config.FrameworkBack(trip.people, trip.before, nil, trip.seat)
+        else
+            for _, id in ipairs(trip.people) do
+                Config.FrameworkArrived(id)
+            end
+        end
+        return
+    end
+    local at = Config.FrameworkPlace(trip.playerId)
+    if at and Rules.apart(at, trip.left) > METERS then
+        Config.FrameworkFlag(trip.playerId, ("was somewhere else on the way to %s"):format(trip.place.name))
+    end
+    Config.FrameworkBack(trip.people, trip.before, trip.left, trip.seat)
+end
+
+--@ Whoever has the price back and is there anyway
+local function check(trip)
+    CreateThread(function()
+        Wait(BACK_MS)
+        local player = Config.FrameworkPlayer(trip.playerId)
+        if player and player.identifier == trip.player.identifier and not riding[trip.playerId] and reached(trip) then
+            Config.FrameworkFlag(trip.playerId, ("stayed at %s with the price back"):format(trip.place.name))
+        end
+    end)
 end
 
 local function depart(trip)
@@ -292,11 +369,11 @@ local function depart(trip)
         return stop(trip, why, value)
     end
     gather(trip)
-    trip.left = Config.FrameworkPlace(trip.playerId)
-    local before = Config.FrameworkDimension(trip.playerId)
-    if not trip.left then
-        return stop(trip, "refused")
+    why = broke(trip, true)
+    if why then
+        return stop(trip, why)
     end
+    trip.left, trip.before = Config.FrameworkPlace(trip.playerId), Config.FrameworkDimension(trip.playerId)
     --@ From here to the move nothing waits, so nobody has paid without having been moved
     if not pay(trip) then
         return stop(trip, "failed")
@@ -307,9 +384,10 @@ local function depart(trip)
             Console.error("travel", "%s could not be moved to %s: %s", trip.playerId, trip.place.name, tostring(moved))
         end
         giveBack(trip)
-        Config.FrameworkBack(trip.playerId, before, trip.seat)
+        Config.FrameworkBack(trip.people, trip.before, nil, trip.seat)
         return stop(trip, ok and reason or "failed")
     end
+    trip.inside = Config.FrameworkDimension(trip.playerId).bucket
     local limit = GetGameTimer() + SECONDS * 1000
     repeat
         Wait(TICK)
@@ -319,31 +397,16 @@ local function depart(trip)
             return finish(trip)
         end
     until GetGameTimer() >= limit
-    local paid = trip.paid
-    giveBack(trip)
-    Config.FrameworkBack(trip.playerId, before, trip.seat)
-    if #paid > 0 then
-        returned(trip.player, paid)
+    local back = giveBack(trip)
+    bring(trip)
+    if not trip.place.free then
+        wait(trip.player.identifier, FAILED, FAILED_SECONDS)
     end
-    stop(trip, #paid > 0 and "returned" or "stopped")
-end
-
---@ What ends the countdown early
-local function broke(trip)
-    for _, id in ipairs(trip.people) do
-        local at = Config.FrameworkPlace(id)
-        if not at then
-            return "stopped"
-        end
-        if features.countdown and features.countdown.hit and (trip.hit or at.health < trip.health[id]) then
-            return "hit"
-        end
-        trip.health[id] = at.health
-        if id == trip.playerId and features.countdown and features.countdown.meters > 0 and Rules.apart(at, trip.from) > features.countdown.meters then
-            return "walked"
-        end
+    if #back > 0 then
+        returned(trip.player, back)
     end
-    return nil
+    stop(trip, #back > 0 and "returned" or "stopped")
+    check(trip)
 end
 
 local function look()
@@ -394,9 +457,9 @@ function Trips.start(playerId, place, free)
         return false, "refused"
     end
     if free then
-        place = setmetatable({ price = 0, wait = 0 }, { __index = place })
+        place = setmetatable({ price = 0, wait = 0, free = true, item = not (place.item and place.item.take) and place.item }, { __index = place })
     end
-    local trip = { playerId = playerId, player = player, place = place, from = at, people = { playerId }, health = { [playerId] = at.health }, due = GetGameTimer() + place.countdown * 1000 }
+    local trip = { playerId = playerId, player = player, place = place, from = at, people = { playerId }, health = { [playerId] = at.health } }
     riding[playerId] = trip
     local why, value = refuses(trip)
     if not why then
@@ -409,9 +472,14 @@ function Trips.start(playerId, place, free)
         close(trip)
         return false, why or "refused", value
     end
-    trips[trip] = true
+    --@ It counts from here, the hook can have taken its time
+    trips[trip], trip.due = true, GetGameTimer() + place.countdown * 1000
     for _, id in ipairs(trip.people) do
-        TriggerClientEvent("raven_travel:trip", id, place.index, place.countdown)
+        if id == playerId then
+            TriggerClientEvent("raven_travel:trip", id, place.index, place.countdown)
+        else
+            TriggerClientEvent("raven_travel:trip", id, place.index, place.countdown, true)
+        end
     end
     TriggerEvent("raven_travel:left", playerId, place.name)
     tick()
@@ -435,19 +503,20 @@ function Trips.of(playerId)
 end
 
 --@ Puts right what somebody has paid who leaves in the middle of it. Nothing here waits, they are saved right after it
+---@return boolean moved false when they were moved and are not there
 local function settle(trip)
-    if trip.paid then
-        if reached(trip) then
-            trip.player.mark(nil)
-            rest(trip)
-        else
-            local paid = trip.paid
-            giveBack(trip)
-            if #paid > 0 then
-                returned(trip.player, paid)
-            end
-        end
+    if not trip.paid then
+        return true
+    elseif reached(trip) then
+        trip.player.mark(nil)
+        rest(trip)
+        return true
     end
+    local back = giveBack(trip)
+    if #back > 0 then
+        returned(trip.player, back)
+    end
+    return false
 end
 
 function Trips.leave(playerId)
@@ -474,18 +543,19 @@ function Trips.join(playerId)
     if not paid then
         return
     end
-    for _, thing in ipairs(paid) do
-        player.give(thing.kind, thing.name, thing.count, "Travel, did not arrive")
+    local back = hand(player, paid)
+    if #back > 0 then
+        returned(player, back)
+        Config.FrameworkNotify(playerId, "returned", "info")
     end
-    player.mark(nil)
-    returned(player, paid)
-    Config.FrameworkNotify(playerId, "returned", "info")
 end
 
 --@ The resource stops
 function Trips.finish()
     for trip in pairs(trips) do
-        settle(trip)
+        if not settle(trip) then
+            bring(trip)
+        end
     end
 end
 
