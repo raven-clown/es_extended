@@ -15,7 +15,8 @@ Config.EventRoute = {
 }
 
 --@ What raven_phone tells other scripts on the server. request is what the export getRequests answers for one:
---@   raven_phone:serviceCalled    (playerId, service, call)     call = { number, hidden, rings, request = the number of the request, nil without one }
+--@   raven_phone:serviceCalled    (playerId, service, call)     call = { number, hidden, rings, request = the number of the request, nil without one,
+--@                                                              located = false when the place of the caller is not to be used, see locate in config.requests.lua }
 --@   raven_phone:requestOpened    (request)
 --@   raven_phone:requestTaken     (request, playerId)
 --@   raven_phone:requestBack      (request)                     whoever took it does not go there any more

@@ -240,6 +240,11 @@ SELF.contact = inTurn(function(person, number, name, note, picture, mark, before
     return { card and card.name or false, card and card.about or false, card and card.picture or false }
 end)
 
+--@ For the list of services: which ones have somebody on duty
+function SELF.duty(person)
+    return Requests.staffed(person)
+end
+
 function SELF.dropContact(person, number)
     number = Number.clean(number)
     if number then
@@ -860,6 +865,17 @@ exports("call", function(playerId, number, options)
         return false, "no_phone"
     end
     return Calls.ASK.dial(person, number, type(options) == "table" and options.hidden == true)
+end)
+
+--@ Lets a player call back who a request came from, with every rule of the phone. options = { hidden }
+---@param id integer the number of a request they took
+---@return integer|false call, string|nil why
+exports("callBack", function(playerId, id, options)
+    local person = Config.Calls.enable and People.get(tonumber(playerId))
+    if not person or barred(person.source) then
+        return false, "no_phone"
+    end
+    return Calls.ASK.back(person, math.tointeger(tonumber(id)), type(options) == "table" and options.hidden == true)
 end)
 
 exports("endCall", function(playerId)

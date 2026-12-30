@@ -10,6 +10,17 @@ Config.Requests = {
     --@ The caller sees the name of who took it and who writes, not only the one of the service
     names = false,
 
+    --@ Whoever took a request can call the caller back: from its chat, and from the case in raven_police or raven_ambulance
+    back = {
+        enable = true,
+        --@ Also callers who hide their number. It works through the request, nobody gets to see the number. false: they can only be written to
+        hidden = true,
+        --@ Minutes it still works after the request is finished, for whoever had it. 0 = only while it is open
+        after = 10,
+        --@ The caller sees the number and the name of who calls. false: only the service, and a missed call goes back to the service
+        number = false,
+    },
+
     --@ Requests one player can have open at once, and new ones within an hour
     open = 3,
     hour = 10,

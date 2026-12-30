@@ -1667,6 +1667,9 @@ local function fakeCases()
                     return nil
                 end
                 C.last = r
+                if not r.coords then
+                    return nil
+                end
                 C.refs[r.ref] = C.refs[r.ref] or C.same or #C.asked + 70
                 return C.refs[r.ref], C.crew, { "caught", "nobody" }
             end,
@@ -3360,8 +3363,9 @@ test("a_service_rings_at_everybody_and_the_first_one_has_it", function()
         world.players[5].job = { name = "police", grade = 1, onDuty = false }
     end)
     local id = tap(1, "dial", "191", true)
-    eq({ line(3)[1][2], line(4)[1][2], line(5), line(3)[1][6], line(3)[1][4][1][2], #line(1)[1][4] }, { 2, 2, nil, "police", n[1], 0 })
+    eq({ line(3)[1][2], line(4)[1][2], line(5), line(3)[1][6], line(3)[1][4][1][2], #line(1)[1][4] }, { 2, 2, nil, "police", false, 0 })
     tap(4, "answer", id)
+    eq({ line(4)[1][4][1][1], line(4)[1][4][1][2] }, { -1, false })
     eq({ #line(3), line(4)[1][2], line(1)[1][4][1][2] }, { 0, 3, n[4] })
     tap(4, "hang", id)
     pass(2000)
@@ -3387,8 +3391,8 @@ test("a_call_of_a_service_is_told_to_other_resources_also_when_nobody_can_answer
         end
     end
     eq(calls, {
-        { "raven_phone:serviceCalled", 1, "police", { number = n[1], hidden = true, rings = 1, request = opened.police } },
-        { "raven_phone:serviceCalled", 1, "ambulance", { number = n[1], hidden = false, rings = 0, request = opened.ambulance } },
+        { "raven_phone:serviceCalled", 1, "police", { number = n[1], hidden = true, rings = 1, request = opened.police, located = true } },
+        { "raven_phone:serviceCalled", 1, "ambulance", { number = n[1], hidden = false, rings = 0, request = opened.ambulance, located = true } },
     })
     eq({ opened.police ~= nil, opened.ambulance ~= nil }, { true, true })
 end)
@@ -5523,7 +5527,7 @@ test("writing_to_a_service_reaches_everybody_on_duty_as_one_request", function()
     for _ in pairs(world.db.desk) do
         count = count + 1
     end
-    eq({ count, #ask(3, "desk", "list")[2], ask(5, "desk", "list"), ask(2, "desk", "list") }, { 1, 1, { {}, {} }, { {}, {} } })
+    eq({ count, #ask(3, "desk", "list")[2], ask(5, "desk", "list"), ask(2, "desk", "list") }, { 1, 1, { {}, {}, {} }, { {}, {}, {} } })
 end)
 
 test("the_way_there_is_only_for_who_took_it", function()
@@ -5646,7 +5650,7 @@ test("who_gets_another_job_or_no_phone_loses_the_request", function()
         run(3)
     end
     pass(500)
-    eq({ world.db.desk[r[1]].state, ask(3, "desk", "list") }, { 1, { {}, {} } })
+    eq({ world.db.desk[r[1]].state, ask(3, "desk", "list") }, { 1, { {}, {}, {} } })
 end)
 
 test("a_request_is_given_back_closed_and_a_new_message_is_a_new_one", function()
@@ -5938,8 +5942,8 @@ test("requests_and_work_notifications_can_be_off", function()
     station(function() Config.Features.requests, Config.Features.workNotices = false, false end)
     eq(world.net.desk, nil)
     eq({ ask(1, "chat", "send", "191", 1, "x", false) }, { false, "number_none" })
-    local id = tap(1, "dial", "191")
-    eq({ line(3)[1][2], next(world.db.desk), world.api.getRequests() }, { 2, nil, {} })
+    local id = tap(1, "dial", "191", true)
+    eq({ line(3)[1][2], line(3)[1][4][1][2] ~= false, next(world.db.desk), world.api.getRequests() }, { 2, true, nil, {} })
     tap(1, "hang", id)
     station(function() Config.Features.workNotices = false end)
     eq(ask(3, "desk", "set", "new", 1), "silent")
@@ -5966,6 +5970,234 @@ test("other_resources_open_take_and_close_requests_too", function()
     eq({ api("closeRequest", r.id), api("closeRequest", r.id) }, { true, false })
     Config.Hooks.WillRequest = function() return false, "Not today" end
     eq({ api("openRequest", 2, "police", "x") }, { false, "Not today" })
+end)
+
+--@ What a phone shows of the first person in its first call
+local function other(id)
+    return line(id)[1][4][1]
+end
+
+test("whoever_took_a_request_calls_back_in_the_name_of_the_service", function()
+    local n = station()
+    local r = wrote(1)
+    eq({ tap(3, "back", r[1]) }, { false, "desk_not_yours" })
+    ask(3, "desk", "take", r[1])
+    eq({ tap(4, "back", r[1]) }, { false, "desk_not_yours" })
+    eq({ tap(5, "back", r[1]) }, { false, "desk_gone" })
+    eq({ tap(3, "back", "x") }, { false, "desk_gone" })
+    local id = tap(3, "back", r[1])
+    eq({ line(3)[1][2], other(3)[2], line(1)[1][2], other(1), line(1)[1][6] }, { 1, n[1], 2, { -1, "191", false, false, 1, false }, false })
+    eq(tap(1, "answer", id), true)
+    tap(3, "mute", id, true)
+    eq({ other(1)[2], other(1)[6], last("calls", 1)[5], world.voice[1] == world.voice[3] }, { "191", true, {}, true })
+    tap(1, "hang", id)
+    pass(2000)
+    eq({ ask(1, "call", "list")[1][2], ask(1, "call", "list")[1][3], ask(3, "call", "list")[1][2], ask(3, "call", "list")[1][3] }, { "191", 2, n[1], 1 })
+end)
+
+test("a_hidden_caller_is_called_back_without_showing_the_number", function()
+    local n = station()
+    tap(1, "hang", tap(1, "dial", "191", true))
+    pass(2000)
+    local r = ask(3, "desk", "list")[2][1]
+    ask(3, "desk", "take", r[1])
+    local heard_ = {}
+    Config.Hooks.WillCall = function(playerId, number, service)
+        heard_ = { playerId, number, service }
+        return true
+    end
+    local id = tap(3, "back", r[1])
+    eq({ other(3), heard_ }, { { -1, false, false, false, 2, false }, { 3, "", "police" } })
+    tap(1, "answer", id)
+    eq({ other(3)[1], other(3)[2], other(3)[3] }, { -1, false, false })
+    tap(3, "hang", id)
+    pass(2000)
+    eq(ask(3, "call", "list")[1][2], "")
+    for _, sent in ipairs(world.db.calls) do
+        eq(sent.owner ~= 3 or sent.number ~= n[1], true)
+    end
+    Config.Requests.back.hidden = false
+    eq({ tap(3, "back", r[1]) }, { false, "desk_hides" })
+end)
+
+test("a_call_back_that_is_missed_is_one_from_the_service", function()
+    local n = station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    tap(3, "back", r[1])
+    during(31000)
+    pass(2000)
+    local row = ask(1, "call", "list")[1]
+    eq({ row[2], row[3], select(2, line(3)) }, { "191", 3, nil })
+    leave(1)
+    eq({ tap(3, "back", r[1]) }, { false, "call_off" })
+    pass(2000)
+    join(1)
+    row = ask(1, "call", "list")[1]
+    eq({ row[2], row[3], n[3] ~= "191" }, { "191", 3, true })
+end)
+
+test("calling_back_goes_on_for_a_while_after_the_request_is_over", function()
+    station(function() Config.Requests.back.after = 10 end)
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    ask(3, "desk", "close", r[1])
+    local list = ask(3, "desk", "list")
+    eq({ #list[2], #list[3], list[3][1][1][1], list[3][1][1][3], list[3][1][2] > 500 }, { 0, 1, r[1], 3, true })
+    eq({ #ask(4, "desk", "list")[3], tap(4, "back", r[1]) }, { 0, false, "desk_gone" })
+    local id = tap(3, "back", r[1])
+    eq(other(1)[2], "191")
+    tap(3, "hang", id)
+    pass(11 * 60000)
+    eq({ tap(3, "back", r[1]) }, { false, "desk_gone" })
+    eq(#ask(3, "desk", "list")[3], 0)
+end)
+
+test("who_closes_a_request_hears_how_long_they_can_call", function()
+    station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    world.sent = {}
+    world.net.desk[2](3, 9, "close", r[1])
+    pass(500)
+    eq({ heard(3)[1], heard(4)[1] }, { { 5, r[1], Config.Requests.back.after * 60 }, { 5, r[1] } })
+end)
+
+test("after_the_shift_or_with_an_erased_phone_nobody_calls_back", function()
+    station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    ask(3, "desk", "close", r[1])
+    duty(3, false)
+    eq({ tap(3, "back", r[1]) }, { false, "desk_gone" })
+    duty(3, true)
+    eq(#pushed(3, "desks")[1][6], 1)
+    r = wrote(2)
+    ask(3, "desk", "take", r[1])
+    ask(2, "self", "wipe")
+    pass(1000)
+    eq({ tap(3, "back", r[1]) }, { false, "desk_gone" })
+end)
+
+test("a_personal_number_only_shows_when_the_owner_wants_it", function()
+    local n = station(function() Config.Requests.back.number = true end)
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    tap(3, "hang", tap(3, "back", r[1]))
+    pass(2000)
+    eq(ask(1, "call", "list")[1][2], n[3])
+    tap(3, "back", r[1], true)
+    eq(other(1)[2], false)
+end)
+
+test("calling_back_can_be_off_and_stops_when_nobody_answers", function()
+    station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    for _ = 1, Config.Calls.pause.tries do
+        tap(3, "hang", tap(3, "back", r[1]))
+    end
+    eq({ tap(3, "back", r[1]) }, { false, "call_pause" })
+    station(function() Config.Requests.back.enable = false end)
+    r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    eq({ tap(3, "back", r[1]) }, { false, "desk_refused" })
+    ask(3, "desk", "close", r[1])
+    eq(#ask(3, "desk", "list")[3], 0)
+end)
+
+test("both_call_at_once_and_it_is_one_call", function()
+    station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    local id = tap(1, "dial", "191")
+    eq({ tap(3, "back", r[1]), line(3)[1][2], line(1)[1][2] }, { id, 3, 3 })
+    tap(1, "hang", id)
+    id = tap(3, "back", r[1])
+    eq({ tap(1, "dial", "191"), line(3)[1][2] }, { id, 3 })
+end)
+
+test("a_call_back_put_together_with_another_keeps_the_service", function()
+    local n = station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    local first = tap(3, "dial", n[4])
+    tap(4, "answer", first)
+    local second = tap(3, "back", r[1])
+    tap(1, "answer", second)
+    eq(tap(3, "merge"), true)
+    for _, card in ipairs(line(1)[1][4]) do
+        eq({ card[2] == n[3], card[1] == 3 }, { false, false })
+    end
+end)
+
+test("a_job_script_calls_back_by_the_number_of_its_case", function()
+    station(function() world.cases = { asked = {}, refs = {} } end)
+    local r = wrote(1)
+    local case = world.cases.refs[r[1]]
+    eq({ tap(3, "case", "police", case) }, { false, "desk_gone" })
+    ask(3, "desk", "take", r[1])
+    local id = tap(3, "case", "police", case)
+    eq({ math.type(id), other(1)[2] }, { "integer", "191" })
+    eq({ tap(4, "case", "police", case) }, { false, "desk_gone" })
+    eq({ tap(4, "case", "nothing", {}) }, { false, "desk_gone" })
+end)
+
+test("without_the_own_place_nobody_gets_it_until_it_is_sent", function()
+    local told, before = {}, TriggerEvent
+    station(function()
+        Config.Requests.locate = false
+        world.cases = { asked = {}, refs = {} }
+    end)
+    TriggerEvent = function(...) told[#told + 1] = { ... } end
+    local r = wrote(1)
+    tap(1, "hang", tap(1, "dial", "191"))
+    pass(1000)
+    TriggerEvent = before
+    local C = world.cases
+    eq({ r[9], r[10], C.last and C.last.coords or false, world.db.desk[r[1]].x or false }, { false, false, false, false })
+    for _, one in ipairs(told) do
+        if one[1] == "raven_phone:requestOpened" then
+            eq(one[2].coords, nil)
+        elseif one[1] == "raven_phone:serviceCalled" then
+            eq(one[4].located, false)
+        end
+    end
+    eq(world.api.getRequests("police")[1].coords, nil)
+    ask(3, "desk", "take", r[1])
+    ask(1, "chat", "send", "191", 3, "9.0 9.0", false)
+    pass(1000)
+    eq({ C.last.coords.x, ask(3, "desk", "list")[2][1][9] }, { 1234.5, 1234.5 })
+end)
+
+test("a_case_is_made_once_a_caller_without_a_place_sends_one", function()
+    station(function()
+        Config.Requests.locate = false
+        world.cases = { asked = {}, refs = {} }
+    end)
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    world.cases.asked = {}
+    ask(1, "chat", "send", "191", 3, "9.0 9.0", false)
+    pass(1000)
+    local asked = world.cases.asked
+    eq({ asked[1], asked[2][1], asked[2][3], #asked }, { { "open", r[1] }, "take", 3, 2 })
+    ask(1, "chat", "send", "191", 3, "9.0 9.0", false)
+    pass(1000)
+    eq(#asked, 2)
+end)
+
+test("the_list_says_whether_anybody_is_on_duty_and_nothing_more", function()
+    station()
+    eq(ask(1, "self", "duty"), { 1 })
+    duty(3, false)
+    pass(6000)
+    eq({ ask(1, "self", "duty"), ask(4, "self", "duty") }, { { 1 }, {} })
+    duty(4, false)
+    pass(6000)
+    eq(ask(1, "self", "duty"), {})
+    Config.ServiceStatus = false
+    eq(ask(1, "self", "duty"), false)
 end)
 
 test("a_hook_reads_a_post_first_and_an_empty_phone_has_none", function()

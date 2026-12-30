@@ -9,6 +9,7 @@ local M <const> = Config.Messages
 local on <const> = Config.Features.requests == true
 local HOUR <const>, CALLED_MS <const>, FRESH <const> = 3600000, 30000, 300
 local LIST <const> = 100
+local STAFF_MS <const> = 5000
 local NEVER <const> = 1 << 53
 --@ What a push to the people on duty is about, the page has the same numbers
 local ROW <const>, NEW <const>, MESSAGE <const>, TAKEN <const>, CLOSED <const> = 1, 2, 3, 4, 5
@@ -28,6 +29,8 @@ end
 --@ r = { id, chat, uid, service, state, taker, takerName, crew = { [uid] = name }, hidden, x, y, z, at, number, name, picture, last, unread, case }
 --@ { [id] = r }, { [pair] = r } and { [service][number of a case] = { [r] = true } }
 local open, mine, cases = {}, {}, {}
+--@ { [id] = r } closed a moment ago, r.till is the GetGameTimer until when whoever had it can call the caller back
+local over = {}
 local pace = PhoneQuota.new(R.pace.times, R.pace.within * 1000)
 local hours = PhoneQuota.new(R.hour, HOUR)
 --@ Characters who are making a request right now
@@ -52,6 +55,30 @@ function Requests.services()
     local out = {}
     for i, service in ipairs(services) do
         if exists(service) then
+            out[#out + 1] = i
+        end
+    end
+    return out
+end
+
+--@ { [place in the config] = { at, ids } } of the first two who are on duty, one of them may be who asks
+local staff = {}
+
+--@ The places in Config.Services where somebody is on duty right now, without how many or who
+---@return integer[]|false
+function Requests.staffed(person)
+    if Config.ServiceStatus == false then
+        return false
+    end
+    local out, now = {}, GetGameTimer()
+    for _, i in ipairs(Requests.services()) do
+        local one = staff[i]
+        if not one or now - one.at > STAFF_MS then
+            local ids = Config.FrameworkWorkers(services[i].jobs, services[i].duty)
+            one = { at = now, ids = { ids[1], ids[2] } }
+            staff[i] = one
+        end
+        if one.ids[1] and (one.ids[1] ~= person.source or one.ids[2]) then
             out[#out + 1] = i
         end
     end
@@ -255,12 +282,10 @@ local function link(r)
     end
     r.linking = true
     local caller = People.ofUid(r.uid)
-    local at, bucket = nil, 0
-    if caller then
-        at, bucket = spot(caller.source)
-    end
+    --@ Only a place the caller gave, never the one they stand at. A job script makes no case without one
     local ok, case, crew, ends = pcall(way.open, {
-        ref = r.id, playerId = caller and caller.source or nil, name = not r.hidden and r.name or nil, phone = not r.hidden and r.number or nil, coords = r.x and vector3(r.x, r.y, r.z) or at, bucket = bucket,
+        ref = r.id, playerId = caller and caller.source or nil, name = not r.hidden and r.name or nil, phone = not r.hidden and r.number or nil, coords = r.x and vector3(r.x, r.y, r.z) or nil,
+        bucket = caller and GetPlayerRoutingBucket(caller.source) or 0,
     })
     r.linking = nil
     if not ok then
@@ -281,6 +306,14 @@ local function link(r)
         joined(r, playerId)
     end
     return true
+end
+
+--@ A case for a request that had none, also when somebody goes there already
+local function attach(r)
+    local taker = r.taker and People.ofUid(r.taker)
+    if link(r) and taker and r.taker == taker.uid then
+        Config.Cases[r.service.name].take(r.case, taker.source)
+    end
 end
 
 --@ Nobody goes there any more
@@ -318,18 +351,48 @@ local function drop(r, uid)
     end
 end
 
+--@ The request whose caller somebody can call: an open one they go to, or one they had until a moment ago
+---@return table|nil r, string|nil why
+function Requests.held(person, id)
+    local B <const> = R.back
+    if not on or not B.enable then
+        return nil, "desk_refused"
+    end
+    local r = math.type(id) == "integer" and (open[id] or over[id]) or nil
+    if not r or not serves(person, r.service) or r.till and (GetGameTimer() >= r.till or not holds(r, person.uid)) then
+        return nil, "desk_gone"
+    elseif not holds(r, person.uid) then
+        return nil, "desk_not_yours"
+    elseif r.uid == person.uid then
+        return nil, "desk_own"
+    elseif r.hidden and not B.hidden then
+        return nil, "desk_hides"
+    end
+    return r
+end
+
+--@ How long somebody can still call the caller of a closed request
+---@return integer|nil seconds
+local function later(r, person)
+    return r.till and Requests.held(person, r.id) == r and (r.till - GetGameTimer()) // 1000 or nil
+end
+
 ---@param person table|nil who did it on the phone
-local function finish(r, person)
+---@param gone boolean|nil the caller wants to hear nothing more
+local function finish(r, person, gone)
     if open[r.id] ~= r then
         return
     end
     unlink(r)
     open[r.id], mine[Request.pair(r.service.name, r.uid)] = nil, nil
     r.state, r.closed = Request.CLOSED, os.time()
+    if R.back.enable and R.back.after > 0 and r.taker and not gone then
+        over[r.id], r.till = r, GetGameTimer() + math.floor(R.back.after * 60000)
+    end
     save(r)
     event(r, "closed")
-    tell(r, function()
-        return CLOSED, r.id
+    tell(r, function(other)
+        return CLOSED, r.id, later(r, other)
     end)
     local public = Requests.public(r)
     TriggerEvent("raven_phone:requestClosed", public, person and person.source or nil)
@@ -470,7 +533,7 @@ function Chats.toDesk(person, name, kind, body, count)
     end
     count()
     local id = Chats.post(room, person.uid, kind, body)
-    local seen = at ~= nil
+    local seen, first = at ~= nil, at ~= nil and r.x == nil
     if at then
         r.x, r.y, r.z = at.x + 0.0, at.y + 0.0, at.z + 0.0
     end
@@ -488,6 +551,11 @@ function Chats.toDesk(person, name, kind, body, count)
             show(r, ROW)
         end
         spread(r, id, kind, body)
+        if first then
+            CreateThread(function()
+                attach(r)
+            end)
+        end
     end
     RavenHooks.run("Sent", person.source, { chat = r.chat, id = id, kind = kind, text = body })
     return { r.chat, id, body, false }
@@ -578,10 +646,37 @@ local function places(person)
     return out
 end
 
+--@ The closed ones they can still call about, the newest first
+local function done(person)
+    local out = {}
+    for _, r in pairs(over) do
+        local seconds = later(r, person)
+        if seconds then
+            out[#out + 1] = { row(r, person), seconds }
+        end
+    end
+    table.sort(out, function(a, b)
+        return a[1][1] > b[1][1]
+    end)
+    return out
+end
+
 function ASK.list(person)
     local list = places(person)
     person.desks = table.concat(list, " ")
-    return { list, rows(person) }
+    return { list, rows(person), done(person) }
+end
+
+--@ The request behind a case of a job script, the newest when several people called about it
+---@return integer|nil id
+function Requests.ofCase(person, service, case)
+    local id
+    for _, r in ipairs(on and type(service) == "string" and math.type(case) == "integer" and linked(service, case) or {}) do
+        if holds(r, person.uid) and (not id or r.id > id) then
+            id = r.id
+        end
+    end
+    return id
 end
 
 ---@return table|nil list nil for somebody who is not on duty anywhere
@@ -767,7 +862,7 @@ function Requests.duty(playerId)
         return
     end
     person.desks = now
-    TriggerClientEvent("raven_phone:push", playerId, "desks", list, rows(person))
+    TriggerClientEvent("raven_phone:push", playerId, "desks", list, rows(person), done(person))
     if #list > 0 then
         --@ Read before the first request comes, not while everybody waits for it
         CreateThread(function()
@@ -789,9 +884,11 @@ end
 
 --@ A new number, name or picture
 function Requests.changed(person)
-    for _, r in pairs(open) do
-        if r.uid == person.uid then
-            r.number, r.name, r.picture = person.number, nameOf(person), person.picture
+    for _, list in ipairs({ open, over }) do
+        for _, r in pairs(list) do
+            if r.uid == person.uid then
+                r.number, r.name, r.picture = person.number, nameOf(person), person.picture
+            end
         end
     end
 end
@@ -805,7 +902,12 @@ function Requests.wiped(person)
         end
     end
     for _, r in ipairs(list) do
-        finish(r)
+        finish(r, nil, true)
+    end
+    for id, r in pairs(over) do
+        if r.uid == person.uid then
+            over[id] = nil
+        end
     end
 end
 
@@ -813,6 +915,11 @@ function Requests.tidy()
     local now = GetGameTimer()
     pace.tidy(now)
     hours.tidy(now)
+    for id, r in pairs(over) do
+        if now >= r.till then
+            over[id] = nil
+        end
+    end
     local list = {}
     for _, r in pairs(open) do
         list[#list + 1] = r
@@ -862,10 +969,7 @@ local function relink(name)
     for _, r in pairs(way and open or {}) do
         if r.service.name == name and not r.case and (r.state == Request.TAKEN or now - r.at < FRESH) then
             CreateThread(function()
-                local taker = r.taker and People.ofUid(r.taker)
-                if link(r) and taker and r.taker == taker.uid then
-                    way.take(r.case, taker.source)
-                end
+                attach(r)
             end)
         end
     end

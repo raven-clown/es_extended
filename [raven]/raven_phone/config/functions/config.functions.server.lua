@@ -181,10 +181,11 @@ end
 
 --@ Before a player calls a number, digits only
 ---@param playerId integer the server id of the player
----@param number string the number, digits only
+---@param number string the number, digits only. Empty when it belongs to somebody who hid it and is called back
+---@param service string|nil the name of the service in Config.Services when somebody who asked it for help is called back
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
-Config.Hooks.WillCall = function(playerId, number)
+Config.Hooks.WillCall = function(playerId, number, service)
     return true
 end
 

@@ -334,6 +334,7 @@ Config.Locale = {
     desk_asked = "Somebody else is being asked for this one right now",
     desk_refused = "This is not possible right now",
     desk_not_yours = "Only whoever took it can do this",
+    desk_hides = "They hide their number, write to them instead",
     work_locked = "The server keeps this one on",
 
     desk_title = "%s requests",

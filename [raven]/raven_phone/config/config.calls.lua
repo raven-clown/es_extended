@@ -15,6 +15,9 @@ Config.Calls = {
     keep = 30,
 }
 
+--@ The list of services says whether anybody is on duty there, never how many. false: it says nothing
+Config.ServiceStatus = true
+
 --@ The services of the city. A call rings at everybody with the job who has a phone and no call, the first one who answers has it.
 --@ A message is one request everybody with the job sees, and one of them takes it. One line is all another job needs for that.
 --@   name     its name is in config.locale.lua as service_<name>
