@@ -56,6 +56,7 @@ Config.Categories = {
     phone = { webhook = "raven_logs_phone", color = "white", discord = false, keep = 60 },
     clothes = { webhook = "raven_logs_clothes", color = "blue", discord = false, keep = 90 },
     alljob = { webhook = "raven_logs_alljob", color = "lightgreen", discord = false, keep = 30 },
+    garden = { webhook = "raven_logs_garden", color = "lightgreen", discord = false, keep = 30 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
     --@ Characters coming in and leaving with what they hold, jobs, duty, groups and ranks (Config.Record)
     character = { webhook = "raven_logs_character", color = "blue", discord = false, keep = 90 },

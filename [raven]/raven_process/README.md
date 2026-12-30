@@ -54,7 +54,7 @@ Five ways to work, chosen for each place:
 - raven_core 3.21.0 or newer
 - [raven_lib](../../[core]/raven_lib/README.md) 1.13.0 or newer
 - oxmysql
-- Optional: [raven_notify](../raven_notify/README.md) for prompts and sounds, [raven_minigames](../raven_minigames/README.md), raven_alljob, [raven_gangsystem](../raven_gangsystem/README.md), [raven_logs](../raven_logs/README.md) 1.27.0 or newer, raven_garden for the harvests of one sample place
+- Optional: [raven_notify](../raven_notify/README.md) for prompts and sounds, [raven_minigames](../raven_minigames/README.md), raven_alljob, [raven_gangsystem](../raven_gangsystem/README.md), [raven_logs](../raven_logs/README.md) 1.27.0 or newer, [raven_garden](../raven_garden/README.md) for the harvests of one sample place
 
 ## Install
 

@@ -8,6 +8,14 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 - A category `process` for raven_process, kept 60 days in SQL. `discord = true` also sends it to `raven_logs_process`. To get it in a config you already changed, copy the line into `Config.Categories`. Without it these logs use the `default` category
 - `Config.History.Watch.Events` marks players with `process:suspicious` or `process:high_output`
 
+## [1.26.0] - 2026-12-30
+
+In a config you already changed:
+- Copy the line `garden` of `Config.Categories` from `config/config.general.lua` when you use raven_garden
+
+### Added
+- Category `garden` for raven_garden
+
 ## [1.25.0] - 2026-12-29
 
 ### Added
