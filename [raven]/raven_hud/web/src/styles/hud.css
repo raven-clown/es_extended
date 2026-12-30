@@ -1,0 +1,204 @@
+.hud {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 150ms var(--ease),
+    visibility 0s 150ms;
+}
+.hud.shown {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease);
+}
+.hud:not(.shown) * {
+  animation-play-state: paused !important;
+}
+
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.solid {
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+.plate {
+  background:
+    radial-gradient(calc(190 * var(--u)) calc(90 * var(--u)) at 0 0, rgba(var(--accent-rgb), 0.13), transparent 74%),
+    linear-gradient(180deg, rgba(15, 17, 22, 0.9), rgba(6, 7, 10, 0.94));
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.085),
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.1),
+    0 0 0 calc(2.5 * var(--u)) rgba(5, 6, 9, 0.45),
+    0 calc(10 * var(--u)) calc(22 * var(--u)) rgba(0, 0, 0, 0.42);
+}
+
+/* Everything round: a clear rim, a dark gap, a thin lit line and a face lit from the top */
+.medal {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(5, 6, 9, 0.9);
+  box-shadow:
+    0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.07),
+    0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.45);
+}
+.medal > .face,
+.medal > .face.red {
+  position: absolute;
+  inset: calc(5 * var(--u));
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1c2028, #0c0e13 70%);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.09),
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.16);
+}
+.medal > .face.red {
+  background: linear-gradient(180deg, #2a1a1d, #100b0d 70%);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.3),
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.medal > .face.red.on {
+  opacity: 1;
+}
+.medal > .face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02) 40%, transparent 40.4%);
+}
+.medal > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.hole-face {
+  fill: #090b10;
+}
+
+/* Colors of discs on the HUD: only the filled one shines */
+.r-disc.calm {
+  box-shadow:
+    inset 0 calc(1 * var(--u)) calc(1 * var(--u)) rgba(255, 255, 255, 0.45),
+    0 0 0 calc(2 * var(--u)) var(--deep);
+}
+.r-disc.calm.hole {
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) var(--accent),
+    0 0 0 calc(2 * var(--u)) var(--deep);
+}
+
+.bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(3, 5, 9, 0.78);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.09);
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #ffffff;
+  transition:
+    transform var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.sweep {
+  fill: none;
+  stroke-linecap: round;
+  transition:
+    stroke-dasharray var(--needle),
+    opacity 100ms linear;
+}
+.sweep.calm {
+  transition:
+    stroke-dasharray var(--dur) var(--ease),
+    stroke var(--dur) var(--ease),
+    opacity 100ms linear;
+}
+.rest {
+  fill: none;
+  stroke-linecap: round;
+}
+.light-end {
+  stop-color: var(--accent);
+}
+.dark-end {
+  stop-color: rgb(var(--accent-deep));
+}
+
+.big {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: calc(-0.5 * var(--u));
+  text-shadow: 0 0 calc(14 * var(--u)) rgba(255, 255, 255, 0.28);
+}
+.little {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(12.5 * var(--u));
+  line-height: calc(15 * var(--u));
+  color: var(--quiet);
+}
+
+.signs {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  gap: calc(9 * var(--u));
+}
+.sign {
+  color: rgba(220, 232, 250, 0.24);
+  transition: color var(--dur) var(--ease);
+}
+.sign.on {
+  color: var(--lit);
+  filter: drop-shadow(0 0 calc(5 * var(--u)) rgba(var(--accent-rgb), 0.75));
+}
+.sign.good {
+  color: rgb(var(--good-rgb));
+  filter: drop-shadow(0 0 calc(5 * var(--u)) rgba(var(--good-rgb), 0.6));
+}
+.sign.bad {
+  color: rgb(var(--red-rgb));
+  filter: drop-shadow(0 0 calc(5 * var(--u)) rgba(var(--red-rgb), 0.8));
+}
+.sign.slow {
+  animation: slow-blink 1600ms ease-in-out infinite;
+}
+@keyframes slow-blink {
+  50% {
+    opacity: 0.28;
+  }
+}
+.blink {
+  animation: turn-blink 760ms linear infinite;
+}
+@keyframes turn-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  92% {
+    opacity: 0.12;
+  }
+}
