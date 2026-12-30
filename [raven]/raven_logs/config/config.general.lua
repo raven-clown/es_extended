@@ -38,6 +38,7 @@ Config.Categories = {
     useitems = { webhook = "raven_logs_useitems", color = "green", discord = false, keep = 30 },
     economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
     crafting = { webhook = "raven_logs_crafting", color = "yellow", discord = false, keep = 60 },
+    process = { webhook = "raven_logs_process", color = "green", discord = false, keep = 60 },
     stealjobs = { webhook = "raven_logs_stealjobs", color = "orange", discord = false, keep = 60 },
     gameshop = { webhook = "raven_logs_gameshop", color = "pink", discord = false, keep = 60 },
     radio = { webhook = "raven_logs_radio", color = "blue", discord = false, keep = 30 },
@@ -209,7 +210,7 @@ Config.History = {
         AntiCheat = true, --@ any anti-cheat log in the days shown. Default | true @boolean
         --@ Logs of other resources that say something was not right, by the name of their event on the log page
         Events = {
-            "alljob:suspicious", "crafting:suspicious", "stealjobs:suspicious", "minigames:refused",
+            "alljob:suspicious", "crafting:suspicious", "stealjobs:suspicious", "process:suspicious", "process:high_output", "minigames:refused",
             "banking:balance_is_wrong", "drive_check", "garage_copy", "garage_model_mismatch", "impound_copy", "trunk_copy",
         },
         MoneyPerHour = 1000000, --@ this much money came in within one hour. Default | 1000000 @number|false
