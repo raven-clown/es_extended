@@ -57,7 +57,7 @@ local FOLDERS <const> = {
     "raven_gameshop/config", "raven_gameshop/config/sets", "raven_gangsystem/config", "raven_garage/config", "raven_garage/config/garages",
     "raven_garage/config/pounds", "raven_garage/config/stores", "raven_market/config", "raven_market/config/goods", "raven_phone/config",
     "raven_radiolist/config", "raven_squad/config/squads", "raven_stealjobs/config/jobs", "raven_vault/config", "raven_fashions/config/items",
-    "raven_battleworld/config", "raven_hold/config", "raven_inventory/config", "raven_useitems/config",
+    "raven_battleworld/config", "raven_hold/config", "raven_inventory/config", "raven_useitems/config", "raven_rewards/config",
 }
 
 --@ Names older ESX databases have, config/status.lua keeps them working
