@@ -1,6 +1,8 @@
 import { fetchNui, inGame } from "./nui.js";
 import { fill, num } from "./format.js";
+import { held } from "./pieces.svelte.js";
 import { toneOf } from "./rules.js";
+import { picturesOf as namesOf } from "./uses.js";
 
 export const ui = $state({
   shown: false,
@@ -113,7 +115,8 @@ export function picturesOf(thing) {
   if (!folder || !name) return [];
   const slash = folder.endsWith("/") ? "" : "/";
   const ext = car ? (ui.cars?.ext ?? ".png") : ".png";
-  return [...new Set([name, name.toLowerCase()])].map((file) => `${folder}${slash}${encodeURIComponent(file)}${ext}`);
+  const names = thing.kind === "item" ? namesOf(held.pieces, name) : [name];
+  return [...new Set(names.flatMap((file) => [file, file.toLowerCase()]))].map((file) => `${folder}${slash}${encodeURIComponent(file)}${ext}`);
 }
 
 export function amountText(thing) {

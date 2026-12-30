@@ -48,7 +48,14 @@ function ESX.GetItemRules(kind, name)
     if not set or type(name) ~= "string" then
         return nil
     end
-    return set[key(kind, name)]
+    local own = set[key(kind, name)]
+    if own or kind ~= "item" then
+        return own
+    end
+
+    --@ What holds for an item holds for every piece of it
+    local item = ESX.Items and ESX.Items[name]
+    return item and item.base and set[item.base] or nil
 end
 
 ---@param action "give"|"drop"|"store"

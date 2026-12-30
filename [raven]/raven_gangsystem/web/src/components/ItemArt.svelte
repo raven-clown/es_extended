@@ -5,31 +5,36 @@
 
 <script>
   import Icon from "./Icon.svelte";
+  import UsesBar from "./UsesBar.svelte";
+  import { held } from "../lib/pieces.svelte.js";
   import { app } from "../lib/store.svelte.js";
   import { itemPictures } from "../lib/logic.js";
+  import { barOf } from "../lib/uses.js";
 
   // The picture of an item. A sign for its kind while there is none. kind: 1 items, 2 money, 3 weapons
-  // bare: without the box behind it. --art sets the size
-  let { item, kind, bare = false } = $props();
+  // bare: without the box behind it. price: what somebody hands in. --art sets the size
+  let { item, kind, bare = false, price = false } = $props();
 
-  const pictures = $derived(itemPictures(app.config, item));
+  const pictures = $derived(itemPictures(app.config, item, held.pieces));
+  const key = $derived(pictures.join());
+  const piece = $derived(kind === 1 ? barOf(held.pieces, item, price) : null);
   let missing = $state(0);
   let shown = $state(false);
 
   $effect.pre(() => {
-    missing = found.get(item) || 0;
-    shown = found.has(item) && missing < pictures.length;
+    missing = found.get(key) || 0;
+    shown = found.has(key) && missing < pictures.length;
   });
 
   function there() {
     shown = true;
-    found.set(item, missing);
+    found.set(key, missing);
   }
 
   function next() {
     shown = false;
     missing++;
-    if (missing >= pictures.length) found.set(item, missing);
+    if (missing >= pictures.length) found.set(key, missing);
   }
 </script>
 
@@ -40,6 +45,7 @@
       <img src={pictures[missing]} alt="" class:shown onload={there} onerror={next} />
     {/key}
   {/if}
+  {#if piece}<UsesBar {piece} over />{/if}
 </span>
 
 <style>

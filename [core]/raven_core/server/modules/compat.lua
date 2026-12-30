@@ -41,7 +41,10 @@ end
 if compat.ItemNetEvents then
     local function forward(clientEvent)
         return function(playerId, itemName, count)
-            if type(source) ~= "number" and type(playerId) == "number" then
+            --@ The main name of an item with uses is in no bag, the client tells its scripts about it
+            local record = Core.UsesOf and Core.UsesOf(itemName)
+
+            if type(source) ~= "number" and type(playerId) == "number" and not (record and record.main) then
                 TriggerClientEvent(clientEvent, playerId, itemName, count)
             end
         end

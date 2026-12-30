@@ -1,7 +1,7 @@
 <script>
   import Thing from "./Thing.svelte";
   import { ui, wordsFor } from "../lib/state.svelte.js";
-  import { faceOf, recipePictures, titleOf } from "../lib/rules.js";
+  import { faceOf, titleOf } from "../lib/rules.js";
 
   let { recipe, status, selected = false, onpick } = $props();
 
@@ -9,7 +9,7 @@
 </script>
 
 <button type="button" class="tile r-card {status.kind}" class:on={selected} aria-pressed={selected} title="{title}, {wordsFor(status)}" onclick={() => onpick(recipe.index)}>
-  <span class="art"><Thing thing={faceOf(recipe)} srcs={recipePictures(recipe, ui.images)} /></span>
+  <span class="art"><Thing thing={faceOf(recipe)} {recipe} /></span>
   <span class="name">{title}</span>
 </button>
 

@@ -1,7 +1,8 @@
 <script>
   import { untrack } from "svelte";
   import { ui } from "../lib/state.svelte.js";
-  import { imageOf, formatAmount, sc } from "../lib/items.js";
+  import { imagesOf, fillIn, formatAmount, sc } from "../lib/items.js";
+  import { pieceOf } from "../lib/uses.js";
   import { glyphOf } from "../lib/icons.js";
   import Modal from "./Modal.svelte";
   import Picture from "./Picture.svelte";
@@ -31,7 +32,8 @@
   let amountField = $state();
 
   const t = $derived(ui.config.locale);
-  const isWeapon = $derived(snap?.item.type === "weapon");
+  const piece = $derived(snap ? pieceOf(ui.pieces, snap.item.name) : null);
+  const isWeapon =$derived(snap?.item.type === "weapon");
   const max = $derived(Math.max(1, Math.floor(Number(snap?.item.count) || 1)));
   const chips = $derived([1, 10].filter((v) => v < max));
 
@@ -100,11 +102,11 @@
 <Modal open={!!ui.dialog} onclose={() => (ui.dialog = null)} width={348}>
   {#if snap}
     <div class="head">
-      <div class="pic r-card"><i class="r-floor ground"></i><Picture src={imageOf(ui.config, ui.images, snap.item)} label={snap.item.label || snap.item.name} glyph={glyphOf(snap.item)} /></div>
+      <div class="pic r-card"><i class="r-floor ground"></i><Picture srcs={imagesOf(ui.config, ui.images, ui.pieces, snap.item)} label={snap.item.label || snap.item.name} glyph={glyphOf(snap.item)} /></div>
       <div class="info">
         <span class="mode">{sc(t[snap.mode] || snap.mode)}</span>
         <span class="label">{snap.item.label || snap.item.name}</span>
-        {#if !isWeapon}<span class="owned">{formatAmount(snap.item, snap.item.count)} available</span>{/if}
+        {#if !isWeapon}<span class="owned">{formatAmount(snap.item, snap.item.count)} available{#if piece}, {fillIn(t.uses_left, piece.left, piece.max)}{/if}</span>{/if}
       </div>
     </div>
 

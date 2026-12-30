@@ -45,12 +45,13 @@ function R.rules(cfg)
     }
 end
 
-function R.allowed(rules, kind, name)
+---@param base string? the main name of an item with a number of uses
+function R.allowed(rules, kind, name, base)
     local rule = rules[kind == "weapon" and "weapons" or kind]
     if not rule then
         return false
     end
-    local listed = rule.set[string.lower(name)] == true
+    local listed = rule.set[string.lower(name)] == true or base ~= nil and rule.set[string.lower(base)] == true
     if rule.type == "whitelist" then
         return listed
     end

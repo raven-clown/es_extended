@@ -9,6 +9,12 @@ function Core.RegisterPlayerMethod(name, fn)
     end
 end
 
+---@param name string
+---@return function? fn nil for one that is switched off
+function Core.GetPlayerMethod(name)
+    return PlayerMethods[name]
+end
+
 Core.LoadFunctionFolder('server/classes/player/functions', Core.RegisterPlayerMethod)
 
 ---@param counts table<string, number> saved inventory, item name to count

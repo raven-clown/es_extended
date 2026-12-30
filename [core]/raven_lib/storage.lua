@@ -37,7 +37,12 @@ RavenStorage.toAmount = Rules.toAmount
 RavenStorage.validName = Rules.validName
 RavenStorage.rule = Rules.rule
 RavenStorage.rules = Rules.rules
-RavenStorage.allowed = Rules.allowed
+
+--@ A rule for an item holds for all its pieces when it has a number of uses
+function RavenStorage.allowed(rules, kind, name)
+    local item = kind == "items" and Adapter.core.item(name)
+    return Rules.allowed(rules, kind, name, item and item.base or nil)
+end
 RavenStorage.block = Rules.block
 
 function RavenStorage.item(name)
@@ -561,7 +566,7 @@ end
 local function carryRefusal(player, name, amount)
     local item = Adapter.core.item(name)
     local limit = item and tonumber(item.limit)
-    if limit and limit >= 0 and (Adapter.player.count(player, name) or 0) + amount > limit then
+    if limit and limit >= 0 and (Adapter.player.count(player, item.base or name) or 0) + amount > limit then
         return "player_limit"
     end
     return "player_full"
@@ -587,10 +592,15 @@ end
 
 local function moveItem(player, data, act, name, amount, rules)
     local P = Adapter.player
-    if not Adapter.core.item(name) then
+    local item = Adapter.core.item(name)
+    if not item then
         return false
     end
     if act == "put" then
+        --@ The main name of an item with uses does not say which piece it is, a bag only holds the pieces
+        if item.main then
+            return false
+        end
         local owned = P.count(player, name)
         if not owned or owned < amount then
             return false
@@ -598,7 +608,9 @@ local function moveItem(player, data, act, name, amount, rules)
         if not Rules.fits(data, rules, name, amount, weightOf) then
             return false, because(rules, select(2, Rules.room(data, rules, name, amount, weightOf)) or "storage_full")
         end
-        P.removeItem(player, name, amount)
+        if P.removeItem(player, name, amount) == false then
+            return false
+        end
         data.items[name] = (data.items[name] or 0) + amount
     else
         local have = data.items[name] or 0
@@ -887,9 +899,25 @@ function Store:purge(kind, name, dry, touched)
         self:flush()
     end
 
+    --@ An item with a number of uses goes with all its pieces, whatever is left in them
+    local item = kind == "items" and Adapter.core.item(name)
+    local pieces = item and item.main or false
+    local function held(data)
+        local out, total = {}, 0
+        for other in pairs(pieces and data.items or { [name] = true }) do
+            local piece = other ~= name and Adapter.core.item(other)
+            local n = (other == name or piece and piece.base == name) and Rules.held(data, kind, other) or 0
+            if n > 0 then
+                out[#out + 1] = { name = other, count = n }
+                total = total + n
+            end
+        end
+        return total, out
+    end
+
     local ids, seen = {}, {}
     for id, data in pairs(self.cache) do
-        if Rules.held(data, kind, name) > 0 then
+        if held(data) > 0 then
             seen[id] = true
             ids[#ids + 1] = id
         end
@@ -898,7 +926,7 @@ function Store:purge(kind, name, dry, touched)
     local column = kind == "weapon" and "weapons" or "items"
     local last = ""
     while true do
-        local ok, rows = pcall(self.adapter.db.find, self.tbl, self.key, column, name, last, PURGE_PAGE)
+        local ok, rows = pcall(self.adapter.db.find, self.tbl, self.key, column, name, last, PURGE_PAGE, pieces)
         if not ok then
             failed("looking for things to remove failed: %s", tostring(rows))
             return nil
@@ -923,19 +951,20 @@ function Store:purge(kind, name, dry, touched)
         local loaded = self:loadMany(batch)
         for _, id in ipairs(batch) do
             local data = loaded[id]
-            local n = data and Rules.held(data, kind, name) or 0
+            local n, found = 0, nil
+            if data then
+                n, found = held(data)
+            end
             if n > 0 then
                 stores, total = stores + 1, total + n
                 if not dry then
-                    if kind == "weapon" then
-                        data.weapons[name] = nil
-                    else
-                        data.items[name] = nil
-                    end
                     data.touched = GetGameTimer()
                     self:markDirty(id)
-                    self:changed(id, kind, name)
-                    self:ledger(id, kind, name, -n, 0)
+                    for _, one in ipairs(found) do
+                        data[Rules.BUCKET[kind]][one.name] = nil
+                        self:changed(id, kind, one.name)
+                        self:ledger(id, kind, one.name, -one.count, 0)
+                    end
                     if touched then
                         touched(id)
                     end

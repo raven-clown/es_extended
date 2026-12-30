@@ -6,6 +6,7 @@ local function boot()
     ESX = { Players = {}, AccountsIndex = { money = 1, bank = 2, black_money = 3 } }
     Core = {
         IsPlayerAdmin = function(id) return admins[id] == true end,
+        CountItem = function(xPlayer, name) return xPlayer.inventory[name] and xPlayer.inventory[name].count or 0 end,
     }
     exports = setmetatable({}, { __call = function(_, name, fn) exported[name] = fn end })
     load_module("raven_core/server/modules/reads.lua")

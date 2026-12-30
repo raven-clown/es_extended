@@ -275,6 +275,28 @@ pump = function()
     schedule(now)
 end
 
+local function enqueue(state, pending, now)
+    local seq = state.seq + 1
+    state.pending, state.seq = pending, seq
+
+    local tail = queueTail + 1
+    queueTail = tail
+    queueState[tail], queueSeq[tail], queueDue[tail] = state, seq, state.sentAt + syncInterval
+
+    if not pumping then
+        schedule(now)
+    end
+end
+
+--@ How many of an item somebody has. itemuses.lua makes the main name of an item with uses count all its pieces
+---@param xPlayer table
+---@param itemName string
+---@return integer
+function Core.CountItem(xPlayer, itemName)
+    local owned = itemName ~= nil and xPlayer.inventory[itemName]
+    return owned and owned.count or 0
+end
+
 ---@param xPlayer table
 ---@param itemName string
 ---@param count number new total of the item
@@ -303,15 +325,33 @@ function Core.QueueInventorySync(xPlayer, itemName, count)
         return
     end
 
-    local seq = state.seq + 1
-    state.pending, state.seq = { [itemName] = count }, seq
+    enqueue(state, { [itemName] = count }, now)
+end
 
-    local tail = queueTail + 1
-    queueTail = tail
-    queueState[tail], queueSeq[tail], queueDue[tail] = state, seq, sentAt + syncInterval
+--@ What changed together arrives together, so nobody sees a piece gone before the new one is there
+---@param xPlayer table
+---@param changes table item name, new total, item name, new total, ...
+function Core.QueueInventoryChanges(xPlayer, changes)
+    local state = syncState(xPlayer)
+    local now = GetGameTimer()
+    local sentAt = state.sentAt
 
-    if not pumping then
-        schedule(now)
+    if not state.pending and (syncInterval == 0 or not sentAt or now - sentAt >= syncInterval) then
+        if online(state) then
+            send(state, { 0, table.unpack(changes) }, now)
+        end
+
+        return
+    end
+
+    local pending = state.pending or {}
+
+    for i = 1, #changes, 2 do
+        pending[changes[i]] = changes[i + 1]
+    end
+
+    if not state.pending then
+        enqueue(state, pending, now)
     end
 end
 
@@ -414,9 +454,7 @@ function Core.MeetsRequirement(xPlayer, require)
 
     if require.items then
         for itemName, count in pairs(require.items) do
-            local item = xPlayer.inventory[itemName]
-
-            if (item and item.count or 0) < count then
+            if Core.CountItem(xPlayer, itemName) < count then
                 return false, "item"
             end
         end

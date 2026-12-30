@@ -48,7 +48,7 @@
 {#snippet handIn()}
   {#each data.trades as trade (trade.n)}
     <button type="button" class="trade" disabled={app.viewOnly || trade.have < trade.count} onclick={() => ask("ticket_trade", trade)}>
-      <ItemArt item={trade.name} kind={1} />
+      <ItemArt item={trade.name} kind={1} price />
       <span class="cut"><strong class="cut">{goodName(trade)}</strong><small class="cut">{fill(t.trade_line, { count: amountOf(trade.count, tag), have: amountOf(trade.have, tag) })}</small></span>
       <span class="price in"><Icon name="ticket" />{amountOf(trade.tickets, tag)}</span>
     </button>

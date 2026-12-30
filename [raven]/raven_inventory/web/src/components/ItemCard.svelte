@@ -1,12 +1,14 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight, rarityOf } from "../lib/items.js";
+  import { keyOf, favOf, nameOf, fillIn, imagesOf, showsCount, formatAmount, formatShort, isShortened, formatTime, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight, rarityOf } from "../lib/items.js";
+  import { pieceOf } from "../lib/uses.js";
   import { glyphOf } from "../lib/icons.js";
   import { clickOf, noRight, tileRefusal } from "../lib/moves.js";
   import { fadeBlur } from "../lib/motion.js";
   import Icon from "./Icon.svelte";
   import Picture from "./Picture.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
+  import UsesBar from "./UsesBar.svelte";
   import { tooltip } from "../lib/tip.svelte.js";
 
   let { item, from, onpick, onmenu, oncancel, onquick, onmove } = $props();
@@ -15,10 +17,12 @@
   const refused = $derived(ui.secondary && from !== "slot" ? tileRefusal(ui.boxes, ui.bound, item, from) : null);
   const blocked = $derived(refused != null);
   const quiet = $derived(blocked && noRight(ui.boxes, from));
-  const favorite = $derived(ui.favorites.includes(key));
+  const favorite = $derived(ui.favorites.includes(favOf(item)));
   const countdown = $derived(ui.countdowns[key]);
   const count = $derived(showsCount(ui.config, item));
-  const src = $derived(imageOf(ui.config, ui.images, item));
+  const piece = $derived(item.type === "items" ? pieceOf(ui.pieces, item.name) : null);
+  const bar = $derived(piece && ui.config.uses?.bar ? piece : null);
+  const srcs = $derived(imagesOf(ui.config, ui.images, ui.pieces, item));
   const expires = $derived(expiryOf(ui.expiry, item));
   const left = $derived(expires == null ? null : Math.max(0, expires - (ui.now + ui.expiry.offset)));
   const soon = $derived(left != null && left < ui.expiry.warn);
@@ -31,12 +35,13 @@
   const qty = $derived(count && (item.type !== "items" || limit > 0 || (Number(item.count) || 0) !== 1));
   const t = $derived(ui.config.locale);
   const rarity = $derived(rarityOf(ui.config, item));
-  const about = $derived(ui.config.descriptions?.[item.name] || item.description);
+  const about = $derived(ui.config.descriptions?.[item.name] || ui.config.descriptions?.[nameOf(item)] || item.description);
   const hint = $derived({
     title: item.label || item.name,
     lines: [
       rarity?.label || null,
       about || null,
+      piece ? fillIn(t.uses_left, piece.left, piece.max) : null,
       refused ? { text: t[refused === "take" ? "cannot_take" : refused === "put" ? "cannot_put" : "bound_take"], warn: true } : null,
       count && isShortened(item.count) ? formatAmount(item, item.count) : null,
       expires != null ? t.expires.replace("%s", formatDate(expires)) : null,
@@ -76,6 +81,7 @@
   class:dragging
   class:cooling={countdown != null}
   class:rare={rarity != null}
+  class:pieced={bar != null}
   style:--rarity={rarity?.color}
   data-key={key}
   data-from={from}
@@ -106,7 +112,8 @@
     {/if}
   </div>
   <i class="r-floor ground"></i>
-  <div class="art"><Picture {src} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+  <div class="art"><Picture {srcs} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+  {#if bar}<div class="bar"><UsesBar piece={bar} number={ui.config.uses.number} /></div>{/if}
   <div class="label">{item.label || item.name}</div>
   {#if blocked && !quiet}
     <div class="deny" transition:fadeBlur><Icon name="x" size={13} /></div>
@@ -135,6 +142,29 @@
     border-radius: calc(12 * var(--u));
     cursor: grab;
     transition: opacity var(--dur-fast) var(--ease);
+  }
+  .tile.pieced {
+    grid-template-rows: calc(13 * var(--u)) minmax(0, 1fr) calc(10 * var(--u)) auto;
+  }
+  .tile.pieced .ground {
+    bottom: calc(31 * var(--u));
+  }
+  .bar {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    transition:
+      opacity var(--dur) var(--ease),
+      filter var(--dur) var(--ease);
+  }
+  .tile.blocked .bar {
+    opacity: 0.34;
+    filter: grayscale(1);
+  }
+  .tile.quiet .bar {
+    opacity: 0.6;
   }
   .tile:hover:not(.bad)::before {
     opacity: 0.85;

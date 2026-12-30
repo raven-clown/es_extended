@@ -218,6 +218,68 @@ test("somebody_in_handcuffs_searches_robs_and_raises_nothing", function()
     eq(told(), { "rob_refused" })
 end)
 
+--@ Two bags with pieces. The main name answers the way the core does: it counts every piece, takes any and gives full ones
+local function withPieces()
+    local bags = { {}, { can__0_1 = 2, bread = 3 } }
+    local plain = Config.FrameworkPlayer
+    Config.FrameworkPlayer = function(id)
+        local player, bag = plain(id), bags[id]
+        player.count = function(name) return name == "can" and (bag.can__0_1 or 0) or bag[name] or 0 end
+        player.piece = function(name) return name:find("^can") and "can" or nil, name == "can" end
+        player.canCarry = function() return true end
+        player.flush = function() end
+        player.removeItem = function(name, amount)
+            if world.stuck then
+                return false
+            end
+            name = name == "can" and "can__0_1" or name
+            bag[name] = bag[name] - amount
+        end
+        player.addItem = function(name, amount)
+            name = name == "can" and "can__0_5" or name
+            bag[name] = (bag[name] or 0) + amount
+            return true
+        end
+        return player
+    end
+    return bags
+end
+
+test("a_search_moves_one_piece_as_it_is_and_never_the_main_name", function()
+    start("police", true)
+    Config.Search.jobs.police.confiscate = false
+    local bags = withPieces()
+    world.api.searchPlayer(1, 2, true)
+    fire(1, "searchAction", "take", "items", "can", 1)
+    eq(bags, { {}, { can__0_1 = 2, bread = 3 } })
+    world.time = world.time + 1000
+    fire(1, "searchAction", "take", "items", "can__0_1", 1)
+    eq(bags, { { can__0_1 = 1 }, { can__0_1 = 1, bread = 3 } })
+end)
+
+test("what_could_not_be_taken_is_not_given", function()
+    start("police", true)
+    local bags = withPieces()
+    world.stuck = true
+    world.api.searchPlayer(1, 2, true)
+    fire(1, "searchAction", "take", "items", "bread", 1)
+    eq(bags, { {}, { can__0_1 = 2, bread = 3 } })
+end)
+
+test("a_rule_with_the_main_name_holds_for_its_pieces", function()
+    start("unemployed")
+    Config.Rob.take = { items = { type = "blacklist", list = { "Can" } } }
+    load_module("raven_inventory/server/main.lua")
+    local bags = withPieces()
+    world.cuffed[2] = true
+    rob()
+    told()
+    fire(1, "searchAction", "take", "items", "can__0_1", 1)
+    world.time = world.time + 1000
+    fire(1, "searchAction", "take", "items", "bread", 1)
+    eq(bags, { { bread = 1 }, { can__0_1 = 2, bread = 2 } })
+end)
+
 test("both_are_saved_together_after_a_move_and_not_after_one_that_failed", function()
     start("police", true)
     local together, held = {}, { 500, 0 }

@@ -1,12 +1,14 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { keyOf, imageOf, showsCount, formatShort } from "../lib/items.js";
+  import { keyOf, imagesOf, nameOf, nextPiece, showsCount, formatShort } from "../lib/items.js";
+  import { pieceOf } from "../lib/uses.js";
   import { glyphOf } from "../lib/icons.js";
   import { tooltip } from "../lib/tip.svelte.js";
   import { ready, over, accepts } from "../lib/drag.js";
   import Icon from "./Icon.svelte";
   import Picture from "./Picture.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
+  import UsesBar from "./UsesBar.svelte";
 
   let { fake = false, onpick, onswitch } = $props();
 
@@ -15,6 +17,18 @@
     for (const it of ui.items) map.set(keyOf(it), it.count);
     return map;
   });
+  const families = $derived(new Set(ui.items.filter((it) => it.base).map((it) => it.base)));
+
+  // What is in a place: the item itself, or for one with a number of uses the piece that is used next
+  function shown(item) {
+    if (!item) return null;
+    if (item.type === "items" && families.has(nameOf(item))) {
+      const next = nextPiece(ui.items, ui.pieces, nameOf(item));
+      const piece = pieceOf(ui.pieces, next.item.name);
+      return { item: next.item, count: next.count, live: next.count > 0, piece: ui.config.uses?.bar ? piece : null, one: !!piece && next.count === 1 };
+    }
+    return { item, count: counts.get(keyOf(item)) || 0, live: has(item), piece: null, one: false };
+  }
 
   const plates = $derived(ui.keys ? new Set(ui.keys.list.map((k) => k.plate)) : null);
   const size = $derived(Math.max(0, Math.min(7, ui.config.slots || 0)));
@@ -47,14 +61,14 @@
     {#each rows as list, r}
       <div class="t-page page" data-page-id={r + 1}>
         {#each list as item, i}
-          {@const count = item ? counts.get(keyOf(item)) || 0 : 0}
-          {@const live = item ? has(item) : false}
+          {@const now = shown(item)}
           {@const dragging = !!ui.drag && ui.drag.from === "slot" && ui.drag.row === r + 1 && ui.drag.slot === i + 1}
           <div
             class="slot r-card"
             class:filled={!!item}
             class:empty={!item}
-            class:off={item && !live}
+            class:off={now && !now.live}
+            class:pieced={now?.piece != null}
             class:ready={slotReady}
             class:over={!fake && over(`slot:${r + 1}:${i + 1}`)}
             class:dragging
@@ -72,10 +86,11 @@
                 <div class="keyart"><Icon name="key" /></div>
                 <span class="plate">{item.name}</span>
               {:else}
-                {#if showsCount(ui.config, { ...item, count })}
-                  <span class="count"><SubtleNumber value={count} format={(n) => formatShort(item, n)} /></span>
+                {#if showsCount(ui.config, { ...item, count: now.count }) && !now.one}
+                  <span class="count"><SubtleNumber value={now.count} format={(n) => formatShort(item, n)} /></span>
                 {/if}
-                <div class="art"><Picture src={imageOf(ui.config, ui.images, item)} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+                <div class="art"><Picture srcs={imagesOf(ui.config, ui.images, ui.pieces, now.item)} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+                {#if now.piece}<div class="bar"><UsesBar piece={now.piece} number={ui.config.uses.number} /></div>{/if}
               {/if}
             {/if}
           </div>
@@ -219,6 +234,16 @@
     height: calc(100% - 4 * var(--u));
     margin-top: calc(4 * var(--u));
     pointer-events: none;
+  }
+  .slot.pieced .art {
+    height: calc(100% - 14 * var(--u));
+  }
+  .bar {
+    width: 100%;
+    height: calc(10 * var(--u));
+    padding: 0 calc(3 * var(--u));
+    display: flex;
+    align-items: center;
   }
   .keyart {
     width: 36%;

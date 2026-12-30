@@ -16,6 +16,8 @@ local function start()
         open = false,
         kind = "self",
         Find = function(name) return world.carried[name] or 0, world.carried[name] ~= nil end,
+        Held = function(name) return world.carried[name] or 0 end,
+        ForHooks = function(_, name) return name end,
         LabelOf = function(_, name) return "label " .. name end,
         FullList = function(target, list) world.kept[target] = list return list end,
         PatchList = function(target, list) world.kept[target] = list end,

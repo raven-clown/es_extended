@@ -11,7 +11,7 @@
 </script>
 
 {#snippet inside()}
-  <span class="art"><Thing {thing} /></span>
+  <span class="art"><Thing {thing} price /></span>
   <span class="name">{label}</span>
   <span class="note">{note}</span>
 {/snippet}

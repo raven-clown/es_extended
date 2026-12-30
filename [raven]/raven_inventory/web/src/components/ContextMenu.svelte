@@ -1,6 +1,6 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { actionAllowed, keyOf, boundOf, formatAmount, sc } from "../lib/items.js";
+  import { actionAllowed, favOf, boundOf, fillIn, formatAmount, priceText, sc } from "../lib/items.js";
   import Menu from "./Menu.svelte";
 
   let { onaction } = $props();
@@ -22,11 +22,17 @@
   const rows = $derived.by(() => {
     if (!item) return [];
     const t = ui.config.locale;
-    const fav = ui.favorites.includes(keyOf(item));
+    const fav = ui.favorites.includes(favOf(item));
     const bound = boundOf(ui.bound, item);
     const steps = amounts(item);
+    const works = (ui.menu.works || []).map((w) => {
+      const price = priceText(w.price);
+      const why = price ? fillIn(t.work_need, price) : t.work_free;
+      return { id: w.how, icon: w.how, label: t[w.how], hint: fillIn(t.work_after, w.left), note: w.ok ? price || t.work_free : why, why, disabled: !w.ok, ok: true };
+    });
     return [
       { id: "use", icon: "use", label: sc(t.use), ok: actionAllowed(ui.config, "use", item) },
+      ...works,
       { id: "give", icon: "send", label: sc(t.give), children: steps, ok: actionAllowed(ui.config, "give", item) && (!bound || bound.give) },
       { id: "drop", icon: "drop", label: sc(t.drop), children: steps, ok: actionAllowed(ui.config, "drop", item) && (!bound || bound.drop) },
       { id: "favorite", icon: fav ? "star-fill" : "star", label: sc(fav ? t.unfavorite : t.favorite), ok: true },

@@ -20,16 +20,23 @@ local function pack(it)
         return nil
     end
 
+    local kind, name = tostring(it.type or "items"), it.name:sub(1, 64)
+
     return {
-        name = it.name:sub(1, 64),
-        type = tostring(it.type or "items"),
+        --@ A place holds the item and not one piece of it, the number left changes with every use
+        name = Inv.ForHooks(kind, name),
+        type = kind,
         label = tostring(it.label or it.name):sub(1, 64),
         category = tostring(it.category or "items"),
     }
 end
 
 local function withCount(it, data)
-    it.count = Inv.Find(it.name, it.type, data)
+    if it.type == "items" then
+        it.count = Inv.Held(it.name, "items")
+    else
+        it.count = Inv.Find(it.name, it.type, data)
+    end
     return it
 end
 

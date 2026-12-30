@@ -1,4 +1,4 @@
-import { keyOf, refusal } from "./items.js";
+import { favOf, refusal } from "./items.js";
 
 // The bag is "primary", the containers next to it are "second" and "third"
 export const PANES = ["primary", "second", "third"];
@@ -88,19 +88,25 @@ export function clickOf(e, clicks) {
 
 // What goes when everything of a list goes: once each, without what stays in the bag or is not allowed there
 export function allOf(list, { boxes, bound, from, to, favorites = [], rules = null }) {
-  const seen = new Set();
+  const seen = new Map();
   const out = [];
   for (const item of list) {
     const type = item.type || "items";
     const id = `${type}:${item.name}`;
-    if (seen.has(id) || !["items", "accounts", "weapon"].includes(type)) continue;
+    if (seen.has(id)) {
+      // Pieces that do not stack have a tile each
+      if (type === "items") seen.get(id).count += Math.floor(Number(item.count) || 0);
+      continue;
+    }
+    if (!["items", "accounts", "weapon"].includes(type)) continue;
     if (from === "primary" && rules) {
       if (rules[type] === false) continue;
-      if (rules.favorites !== true && favorites.includes(keyOf(item))) continue;
+      if (rules.favorites !== true && favorites.includes(favOf(item))) continue;
     }
     if (moveRefusal(boxes, bound, item, from, to)) continue;
-    seen.add(id);
-    out.push({ type, name: item.name, count: Math.floor(Number(item.count) || 0) });
+    const entry = { type, name: item.name, count: Math.floor(Number(item.count) || 0) };
+    seen.set(id, entry);
+    out.push(entry);
   }
   return out;
 }

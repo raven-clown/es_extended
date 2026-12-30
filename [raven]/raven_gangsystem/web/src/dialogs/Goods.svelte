@@ -56,7 +56,7 @@
     <h2>{title}</h2>
     {#if !buy && !trade}<p class="text">{t.welfare_out_text}</p>{/if}
     <div class="show" class:car={good.kind === VEHICLE}>
-      {#if good.kind === VEHICLE}<CarArt car={good} />{:else}<ItemArt item={good.name} kind={good.kind || 1} bare />{/if}
+      {#if good.kind === VEHICLE}<CarArt car={good} />{:else}<ItemArt item={good.name} kind={good.kind || 1} bare price={!!trade} />{/if}
     </div>
     {#if !one}
       <div class="count">

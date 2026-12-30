@@ -14,7 +14,7 @@
   <div class="ways" class:column role="radiogroup" aria-label={t("pay")}>
     {#each all as way (way.id)}
       <button type="button" role="radio" aria-checked={way.on} class:on={way.on} class:lacking={way.lacking} disabled={busy()} onclick={() => Object.assign(game, { way: way.id, own: true })}>
-        <span class="arts">{#each way.prices as price (price.id)}<Art prize={price.thing} size={all.length > 2 ? 26 : 34} />{/each}</span>
+        <span class="arts">{#each way.prices as price (price.id)}<Art prize={price.thing} size={all.length > 2 ? 26 : 34} price />{/each}</span>
         <span class="text"><b class:money={way.prices.length === 1 && way.prices[0].thing.kind === "account"}>{way.prices.map((p) => p.text).join(" + ")}</b><small>{fill(t("have"), way.prices.map((p) => p.held).join(" / "))}</small></span>
       </button>
     {/each}
@@ -23,7 +23,7 @@
   <div class="cost">
     {#each one as price (price.id)}
       <span class="one" class:lacking={price.lacking}>
-        <Art prize={price.thing} {size} />
+        <Art prize={price.thing} {size} price />
         <span class="text"><b class:money={price.thing.kind === "account"}>{price.text}</b><small>{fill(t("have"), price.held)}</small></span>
       </span>
     {:else}

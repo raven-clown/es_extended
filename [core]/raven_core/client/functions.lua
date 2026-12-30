@@ -102,18 +102,29 @@ function ESX.SearchInventory(items, count)
         item, items = items, {items}
     end
 
-    local data = {}
+    local data, pieces = {}, nil
     for i = 1, #ESX.PlayerData.inventory do
         local e = ESX.PlayerData.inventory[i]
         for ii = 1, #items do
             if e.name == items[ii] then
                 data[table.remove(items, ii)] = count and e.count or e
                 break
+            elseif e.base == items[ii] then
+                --@ The main name of an item with uses counts all its pieces
+                pieces = pieces or {}
+                local sum = pieces[e.base] or { name = e.base, count = 0, label = e.label, weight = e.weight, limit = e.limit }
+                sum.count = sum.count + e.count
+                pieces[e.base] = sum
+                break
             end
         end
         if #items == 0 then
             break
         end
+    end
+
+    for name, sum in pairs(pieces or {}) do
+        data[name] = data[name] or count and sum.count or sum
     end
 
     return not item and data or data[item]

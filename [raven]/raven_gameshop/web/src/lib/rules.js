@@ -1,14 +1,16 @@
 import { short } from "./format.js";
+import { picturesOf as namesOf } from "./uses.js";
 
 export function list(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function picturesOf(prize, images, vehicles) {
+export function picturesOf(prize, images, vehicles, pieces) {
   const base = String((prize.kind === "vehicle" ? vehicles : images) || "").replace(/\/+$/, "");
   const own = prize.image ? [/[/:]/.test(prize.image) ? prize.image : `${base}/${prize.image}`] : [];
   if (prize.kind === "nothing" || prize.kind === "list" || !prize.name) return own;
-  return [...own, `${base}/${prize.name}.png`];
+  const names = prize.kind === "item" ? namesOf(pieces, prize.name) : [prize.name];
+  return [...own, ...names.map((name) => `${base}/${name}.png`)];
 }
 
 export function glyphOf(prize, icons, customs) {

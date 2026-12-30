@@ -463,6 +463,12 @@ ESX.RegisterCommand("refreshitems", "admin", function(xPlayer)
         report(TranslateCap("command_refreshitems_config", err))
     end
 
+    ok, err = Core.ReloadItemUses()
+
+    if not ok then
+        report(TranslateCap("command_refreshitems_uses", err))
+    end
+
     report(TranslateCap("command_refreshitems_success", ESX.RefreshItems()))
 end, true, { help = TranslateCap("command_refreshitems") })
 

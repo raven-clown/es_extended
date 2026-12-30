@@ -3,7 +3,7 @@
   import Thing from "./Thing.svelte";
   import TextSwap from "./TextSwap.svelte";
   import { ui, t, wordsFor } from "../lib/state.svelte.js";
-  import { faceOf, haveOf, recipePictures, titleOf, vaultsOf } from "../lib/rules.js";
+  import { faceOf, haveOf, titleOf, vaultsOf } from "../lib/rules.js";
   import { fill, short } from "../lib/format.js";
 
   let { recipe, status, selected = false, onpick } = $props();
@@ -25,11 +25,11 @@
   {#if gives.count > 1}<span class="count">x{short(gives.count)}</span>{/if}
   {#if ICONS[status.kind]}<span class="corner"><Icon name={ICONS[status.kind]} size={11} /></span>{/if}
   <i class="ground r-floor"></i>
-  <span class="art"><Thing thing={gives} srcs={recipePictures(recipe, ui.images)} /></span>
+  <span class="art"><Thing thing={gives} {recipe} /></span>
   <span class="label">{title}</span>
   <span class="parts">
     {#each method.uses.slice(0, 5) as use (use.id)}
-      <span class="part" class:short={haveOf(use, ui.held, vault) < use.count}><Thing thing={use} /></span>
+      <span class="part" class:short={haveOf(use, ui.held, vault) < use.count}><Thing thing={use} price /></span>
     {/each}
     {#if method.uses.length > 5}<span class="rest">+{method.uses.length - 5}</span>{/if}
   </span>

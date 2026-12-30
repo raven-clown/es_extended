@@ -1,24 +1,27 @@
 <script>
   import Icon from "./Icon.svelte";
+  import UsesBar from "./UsesBar.svelte";
+  import { held } from "../lib/pieces.svelte.js";
+  import { picturesOf, pieceOf } from "../lib/uses.js";
 
   let { base, name, label = "", kind = "item", size = 22 } = $props();
   let step = $state(0);
   let loaded = $state(false);
 
-  const sources = $derived(base && name ? [`${base}/${name}.png`, `${base}/${name.toLowerCase()}.png`] : []);
+  const piece = $derived(kind === "item" ? pieceOf(held.pieces, name) : null);
+  const sources = $derived(base && name ? [...new Set(picturesOf(piece ? held.pieces : null, name).flatMap((file) => [file, file.toLowerCase()]))].map((file) => `${base}/${file}.png`) : []);
   const src = $derived(sources[step]);
   const letter = $derived((label || name || "?").replace(/^weapon_/i, "").trim().charAt(0).toUpperCase() || "?");
 
   $effect(() => {
-    name;
-    base;
+    sources.join();
     step = 0;
     loaded = false;
   });
 
   function failed() {
     loaded = false;
-    step = step + (sources[step + 1] && sources[step + 1] !== sources[step] ? 1 : 9);
+    step += 1;
   }
 </script>
 
@@ -31,4 +34,14 @@
       <img {src} alt="" draggable="false" loading="lazy" decoding="async" class:ready={loaded} onload={() => (loaded = true)} onerror={failed} />
     {/key}
   {/if}
+  {#if piece}<span class="left"><UsesBar {piece} over /></span>{/if}
 </span>
+
+<style>
+  .left {
+    position: absolute;
+    right: 14%;
+    bottom: 9%;
+    left: 14%;
+  }
+</style>

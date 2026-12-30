@@ -1,4 +1,5 @@
 // Rules of the pages of a vault: history, people, prices. The server decides, this only shows what it would say
+import { nameOf } from "./items.js";
 
 export const RIGHTS = [
   { bit: 1, name: "put", icon: "drop" },
@@ -43,7 +44,7 @@ export const pageOf = (box) => (pagesOf(box).some((p) => p.name === box.page) ? 
 export function haveOf(items, entry) {
   let have = null;
   for (const item of items) {
-    if (item.type !== entry.kind || String(item.name).toLowerCase() !== String(entry.name).toLowerCase()) continue;
+    if (item.type !== entry.kind || ![item.name, nameOf(item)].some((name) => String(name).toLowerCase() === String(entry.name).toLowerCase())) continue;
     if (entry.kind === "weapon") return 1;
     have = (have || 0) + (Number(item.count) || 0);
   }

@@ -11,6 +11,10 @@ export async function fetchNui(name, body = {}) {
       const { mockVaults } = await import("./mockVaults.js");
       setTimeout(() => mockVaults(name, body).forEach((m) => window.postMessage(m, "*")), 200);
     }
+    if (name === "itemWorks") {
+      const { mockWorks } = await import("./mock.js");
+      return mockWorks(body.name);
+    }
     if (name === "nearby") {
       await new Promise((r) => setTimeout(r, 300));
       return [{ id: 7, dist: 1.2 }, { id: 23, dist: 2.6 }];

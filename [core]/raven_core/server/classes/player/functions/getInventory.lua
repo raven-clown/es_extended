@@ -11,7 +11,7 @@ return function(self, minimal)
 
     local index = 0
     for _, item in pairs(self.inventory) do
-        index += 1
+        index = index + 1
         inventory[index] = item
     end
 

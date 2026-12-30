@@ -22,7 +22,7 @@
 
 <div class="scroll" class:ready={isReady} class:over={isOver} class:refused class:blank={!list.length} data-drop={zone || undefined}>
   <div class="grid" bind:this={grid}>
-    {#each list as item (keyOf(item))}
+    {#each list as item (item.uid ?? keyOf(item))}
       <div class="cell" animate:shuffle out:tileOut>
         <div class="enter" in:tileIn>
           <ItemCard {item} {from} {onpick} {onmenu} {oncancel} {onquick} {onmove} />

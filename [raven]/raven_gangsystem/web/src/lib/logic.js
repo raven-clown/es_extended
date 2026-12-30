@@ -1,4 +1,5 @@
 // What is shown and what can be pressed. The server checks everything again
+import { picturesOf } from "./uses.js";
 
 export const fill = (text, values = {}) => String(text ?? "").replace(/\{(\w+)\}/g, (all, key) => String(values[key] ?? ""));
 
@@ -587,7 +588,7 @@ export function rideText(config, row, t) {
   return { text: fill(t[`ride_${what}`] || what, { who: row.who || "" }), small: [place, numbers].filter(Boolean).join(", ") };
 }
 
-const pictures = (folder, ext, name) => (folder && name ? [...new Set([name, name.toLowerCase()])].map((file) => `${folder}${encodeURIComponent(file)}${ext}`) : []);
+const pictures = (folder, ext, ...names) => (folder && names[0] ? [...new Set(names.flatMap((name) => [name, name.toLowerCase()]))].map((file) => `${folder}${encodeURIComponent(file)}${ext}`) : []);
 
 // The shop has vehicles and items also without the garage and the vaults
 export const carPictures = (config, car) => pictures(config.cars?.images ?? config.goods?.cars, config.cars?.ext ?? config.goods?.carExt, car.code);
@@ -618,7 +619,7 @@ export const dayLeft = (day, t, tag) =>
     return { what, label: t[`day_${what}`], text: fill(t.count_of, { count: text(left), most: text(most) }), none: !left };
   });
 
-export const itemPictures = (config, item) => pictures(config.vault?.images ?? config.goods?.items, config.vault?.ext ?? config.goods?.itemExt, item);
+export const itemPictures = (config, item, pieces) => pictures(config.vault?.images ?? config.goods?.items, config.vault?.ext ?? config.goods?.itemExt, ...picturesOf(pieces, item));
 
 // Ranking. The numbers are the ones of the server
 export const [POINTS, RESET, PRIZES] = [1, 2, 3];

@@ -222,7 +222,7 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
             onDuty = Config.Duty.StartOnDuty == true
         end
     end
-    local inventory, weight = Core.BuildInventory(decodeTable(result.inventory))
+    local inventory, weight, unknownItems = Core.BuildInventory(decodeTable(result.inventory))
     local loadout = {}
 
     local unknownLoadout
@@ -296,6 +296,7 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
 
     xPlayer.owner = owner
     xPlayer.unknownLoadout = unknownLoadout
+    xPlayer.unknownItems = unknownItems
     xPlayer.lastPosition = json.encode(coords)
 
     if hasIdentity then

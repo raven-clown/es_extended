@@ -28,13 +28,13 @@ local robOffDuty = RobRules.set(Rob.offDuty)
 local robWeapons = RobRules.hashes(Rob.weapons, GetHashKey)
 local pending = {}
 
-local function allowed(policy, kind, name)
+local function allowed(policy, kind, name, base)
     local rule = policy[kind == "weapon" and "weapons" or kind]
     if not rule then
         return false
     end
 
-    local listed = rule.set[string.lower(name)] == true
+    local listed = rule.set[string.lower(name)] == true or base ~= nil and rule.set[string.lower(base)] == true
 
     if rule.type == "blacklist" then
         return not listed
@@ -494,7 +494,9 @@ local function moveItem(from, to, name, amount, confiscate)
         return false, "search_full"
     end
 
-    from.removeItem(name, amount, confiscate and "confiscated" or "searched")
+    if from.removeItem(name, amount, confiscate and "confiscated" or "searched") == false then
+        return false
+    end
     if not confiscate and not to.addItem(name, amount, "searched") then
         from.addItem(name, amount, "Refund of a failed search move", true)
         return false, "search_full"
@@ -578,10 +580,6 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
         end
     end
 
-    if not allowed(s.policy, kind, name) then
-        return
-    end
-
     local player, target = Config.FrameworkPlayer(searcher), Config.FrameworkPlayer(s.target)
     if not player or not target then
         return endSession(searcher)
@@ -590,6 +588,14 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     local from, to = target, player
     if act == "put" then
         from, to = player, target
+    end
+
+    local base, main
+    if kind == "items" and from.piece then
+        base, main = from.piece(name)
+    end
+    if main or not allowed(s.policy, kind, name, base) then
+        return
     end
 
     local confiscate = act == "take" and s.confiscate

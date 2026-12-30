@@ -9,8 +9,6 @@
   import Swap from "./Swap.svelte";
   import Takes from "./Takes.svelte";
   import Thing from "./Thing.svelte";
-  import { ui } from "../lib/state.svelte.js";
-  import { recipePictures } from "../lib/rules.js";
   import { glide, more, sideways } from "../lib/scroll.js";
   import { viewOf } from "../lib/view.svelte.js";
 
@@ -26,7 +24,7 @@
       <div class="main">
         <div class="stand">
           <Ring base={v.base} more={(v.chance ?? 0) - (v.base ?? 0)} due={!!v.guarantee?.due} run={v.run} outcome={v.result?.outcome ?? null}>
-            <Swap key={recipe.index} class="face"><Thing thing={v.face} srcs={recipePictures(recipe, ui.images)} eager /></Swap>
+            <Swap key={recipe.index} class="face"><Thing thing={v.face} {recipe} eager /></Swap>
           </Ring>
         </div>
         <div class="about"><Headline {v} /></div>

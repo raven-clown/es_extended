@@ -27,6 +27,20 @@ Config.Locale = {
         locked = "You cannot move items with your hands up or while someone searches you",
         handsup_input = "Raise or lower your hands",
         hands_held = "Keep your hands up, you are being robbed",
+
+        --@ Items with a number of uses: the name, what is left now and the most it can hold
+        work_refill = "%s refilled, %s of %s uses left",
+        work_repair = "%s repaired, %s of %s uses left",
+        work_upgrade = "%s upgraded, %s of %s uses left",
+        work_price = "You do not have what it costs",
+        work_none = "You no longer have it",
+        work_full = "It is full already",
+        work_highest = "It can not be upgraded any further",
+        work_broken = "It is broken, repair it first",
+        work_not_broken = "It can only be repaired once it is broken",
+        work_off = "That is not possible with this one",
+        work_locked = "Not while your hands are up or someone searches you",
+        work_refused = "That is not possible right now",
     },
     UI = {
         title = "INVENTORY",
@@ -92,6 +106,15 @@ Config.Locale = {
         hours = "%dh %dm",
         minutes = "%dm",
         under_minute = "<1m",
+
+        --@ Items with a number of uses
+        uses_left = "%s of %s uses left",
+        refill = "Refill",
+        repair = "Repair",
+        upgrade = "Upgrade",
+        work_after = "%s uses",
+        work_need = "You need %s",
+        work_free = "Free",
 
         --@ With a vault or trunk open
         pass = "MOVE",

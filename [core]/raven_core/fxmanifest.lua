@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'raven_core, a framework core based on ESX Legacy'
 lua54 'yes'
-version '3.21.0'
+version '3.22.0'
 raven_release '1.0.0'
 
 shared_scripts {
@@ -15,6 +15,7 @@ shared_scripts {
     'config/inventory.lua',
     'config/compat.lua',
     'config/itemlimits.lua',
+    'config/itemuses.lua',
     'config/weapons.lua',
     'config/weaponskins.lua',
     'config/skin.lua',
@@ -45,6 +46,7 @@ server_scripts {
     'server/modules/logs.lua',
 
     'server/classes/player/players.lua',
+    'server/modules/itemuses.lua',
     'server/modules/save.lua',
     'server/modules/charhold.lua',
     'server/loaded.lua',
@@ -133,6 +135,7 @@ files {
 
     'client/imports/*.lua',
     'core.lua',
+    'lib/itempieces.lua',
     'lib/player.lua',
 }
 
