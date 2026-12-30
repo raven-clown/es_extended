@@ -21,8 +21,11 @@ Five ways to work, chosen for each place:
 | `chain` | From station to station, with stars for being quick or for winning a game |
 
 - A place for each file, with as many points as you like, blip, marker, prop, ped and text in the world
-- Several raw goods and several products in a recipe, each product with a chance and an amount of its own, items and money
+- Any number of raw goods for any number of products, items and money
+- Several rates of one recipe, like 3 for 1 or 25 for 9 to 11. The player picks one, what does not fill a round stays in the bag
+- Products that always come, come in a range, come with a chance, are one of several by weight, come on top as a bonus, or are picked by the player
 - Several recipes at one point, the arrow keys choose
+- Before the work begins the panel shows the rates, how many rounds the bag is enough for and what is left over
 - Tools that have to be in the bag and may break, things that make it faster, fuel for furnaces
 - People at the same point make each other faster, everybody with their own goods
 - Levels and experience of [raven_alljob](../raven_alljob/README.md)
@@ -51,7 +54,7 @@ Five ways to work, chosen for each place:
 - raven_core 3.21.0 or newer
 - [raven_lib](../../[core]/raven_lib/README.md) 1.13.0 or newer
 - oxmysql
-- Optional: [raven_notify](../raven_notify/README.md) for prompts and sounds, [raven_minigames](../raven_minigames/README.md), raven_alljob, [raven_gangsystem](../raven_gangsystem/README.md), [raven_logs](../raven_logs/README.md) 1.25.0 or newer
+- Optional: [raven_notify](../raven_notify/README.md) for prompts and sounds, [raven_minigames](../raven_minigames/README.md), raven_alljob, [raven_gangsystem](../raven_gangsystem/README.md), [raven_logs](../raven_logs/README.md) 1.27.0 or newer, raven_garden for the harvests of one sample place
 
 ## Install
 
@@ -63,15 +66,16 @@ ensure raven_process
 
 The table for the furnaces is made on the first start, or run `sql/raven_process.sql` yourself.
 
-The five places in `config/places` are samples, one for each way. Most of their items are in `examples.sql` of raven_core, `sql/items.sql` has the rest. A recipe with an item your server does not have is off, and the console names the item at the start.
+The six places in `config/places` are samples. Most of their items are in `examples.sql` of raven_core, `sql/items.sql` has the rest. A recipe with an item your server does not have is off, and the console names the item at the start.
 
 | Sample | Way | What it shows |
 | --- | --- | --- |
-| `rice_mill.lua` | steady | Two points, two recipes, a level. Explains every option |
-| `fish_table.lua` | hand | A tool and a small game |
-| `soy_press.lua` | batch | Several products |
-| `smelter.lua` | furnace | Three furnaces and fuel |
-| `foundry.lua` | chain | Three stations |
+| `rice_mill.lua` | steady | Two points, two rates, a bonus and a level. Explains every option |
+| `garden_kitchen.lua` | steady | The harvests of raven_garden, and an amount in a range |
+| `fish_table.lua` | hand | Two points and a small game |
+| `soy_press.lua` | batch | The player picks what comes out, and three cards that make it faster |
+| `smelter.lua` | furnace | Three furnaces, two rates, fuel, and one of several products by weight |
+| `foundry.lua` | chain | Three stations and a tool that may break |
 
 ## A place
 
@@ -94,7 +98,40 @@ AddPlace({
 })
 ```
 
-An item is `{ item = "food_bread", count = 2 }`, money is `{ account = "money", count = 500 }`. In `gives`, `count = { 1, 3 }` is one to three and `chance = 25` comes out in one of four rounds.
+An item is `{ item = "food_bread", count = 2 }`, money is `{ account = "money", count = 500 }`.
+
+### What comes out
+
+| Written | What the player gets |
+| --- | --- |
+| `{ item = "food_rice", count = 1 }` | Always one |
+| `{ item = "food_rice", count = { 1, 3 } }` | One to three |
+| `{ item = "farm_bran", count = 1, chance = 25 }` | One in a quarter of the rounds |
+| `{ oneOf = { { item = "mat_iron", weight = 60 }, { nothing = true, weight = 40 } } }` | One of the list, the bigger the weight the more often |
+
+All of them can stand next to each other in `gives`. `bonus` is written the same way and comes on top. A round only begins when the bag has room for the most that `gives` can bring. A bonus that does not fit is left out, or with `bonusFull = "stop"` the work ends before anything is taken.
+
+`Config.Features.chances = false` hides how likely something is. The cards then only say that it may come.
+
+### Rates and choices
+
+<p align="center"><img src="../../docs/media/ui/process-offer.webp" width="860" alt="The panel before the work begins, with two rates"></p>
+
+```lua
+{
+    name = "iron",
+    rates = {
+        { takes = { { item = "mat_scrap", count = 3 } }, gives = { { item = "mat_iron", count = 1 } }, duration = 20000 },
+        { takes = { { item = "mat_scrap", count = 25 } }, gives = { { item = "mat_iron", count = { 9, 11 } } }, duration = 150000 },
+    },
+}
+```
+
+The player picks a rate with the arrow keys. With 80 scrap the second one is three rounds, and 5 scrap stay in the bag. Everything a rate does not say comes from the recipe.
+
+`choices = { { name = "milk", gives = { ... } }, { name = "tofu", gives = { ... } } }` lets the player pick what the same goods become. `gives` of the recipe comes with every one of them.
+
+Exports, events and logs name them with a slash: `iron/25` is the rate that takes 25, `soy/milk` the choice, `iron/25/gold` both. A rate with a `name` uses that name.
 
 ### Fields of a place
 
@@ -117,21 +154,22 @@ An item is `{ item = "food_bread", count = 2 }`, money is `{ account = "money", 
 
 ### Fields of a recipe
 
-`name`, `label`, `takes` and `gives` belong to the recipe. `jobs` and `require` too, on top of what the place asks for. The rest can stand in the recipe, in its place for all recipes, or in `Config.Defaults` for all places. The recipe comes first.
+`name`, `label`, `takes`, `gives`, `bonus`, `rates` and `choices` belong to the recipe. `jobs` and `require` too, on top of what the place asks for. The rest can stand in a rate, in the recipe, in its place for all recipes, or in `Config.Defaults` for all places. The first of them that says it counts.
 
 | Field | Meaning |
 | --- | --- |
 | `duration` | ms of one round, 500 at least |
 | `most` | Rounds in a row |
 | `tools` | Have to be in the bag: `{ { item = "tool_hammer", breaks = 2 } }`. `breaks` is the chance in every round |
-| `boosts` | Make it faster while they are in the bag: `{ { item = "card_booster", faster = 25 } }`. The best one counts |
+| `boosts` | Make it faster while they are in the bag: `{ { item = "card_booster", faster = 25 } }`. The best one in the bag counts, looked up again in every round |
+| `bonusFull` | `"skip"` or `"stop"`, when a bonus does not fit into the bag |
 | `skill` | A level of raven_alljob: `{ name = "farmer", level = 5, xp = 2, faster = 1, extra = 0.5 }`. `faster` and `extra` are percent for every level |
 | `extra` | Chance for one more, for a game that was won or a chain with all stars |
 | `game` | `"ring"` or `{ name = "ring", difficulty = "easy" }`. By hand and in a chain |
 | `fuel` | Only for furnaces: `{ item = "mat_wood", count = 1, every = 5 }` burns one for every five rounds |
 | `act`, `effects` | Names of `config.effects.lua` |
 
-A mistake in a place is written to the console with its name, and only the recipe or the place it is in is left out.
+A mistake in a place is written to the console with its file and its recipe, and only the recipe or the place it is in is left out.
 
 ### Furnaces
 
@@ -181,7 +219,7 @@ The server counts what everybody makes in an hour. More than `Config.OutputMost`
 
 ### Look
 
-The colors are in `html/custom.css`, and `Config.Scale` sets the size. `hud = false` in `Config.Features` takes the panel away, the work goes on the same. Pictures come from raven_inventory. Another folder is one line in the server.cfg, for every raven resource:
+The colors are in `html/custom.css`, and `Config.Scale` sets the size. In `Config.Features`, `hud = false` takes the panel away and the work goes on the same, `offer = false` shows a line of text at the point instead of the panel before the work. Pictures come from raven_inventory. Another folder is one line in the server.cfg, for every raven resource:
 
 ```
 setr raven_item_images "nui://my_inventory/html/images"
@@ -195,7 +233,8 @@ The page is built from `web` with `npm install` and `npm run build`. You only ne
 | --- | --- |
 | E | Starts, goes on at the next station, opens the furnaces |
 | X | Stops |
-| Left, Right | Another recipe |
+| Up, Down | Another recipe |
+| Left, Right | Another rate |
 
 `Config.Keys` sets them for new players, everybody can change them in the settings of the game.
 

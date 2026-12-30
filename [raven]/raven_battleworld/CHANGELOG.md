@@ -2,6 +2,14 @@
 
 All notable changes to raven_battleworld. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-29
+
+### Added
+- The hook `Spectating` on the client, told when the player begins to watch a match from outside and when they are back
+
+### Changed
+- The big screens and watching a match take [raven_hud](../raven_hud/README.md) off the screen while it runs. In a config you already changed, copy `Config.Hooks.BigScreen` and `Config.Hooks.Spectating` from the new `config.functions.client.lua`
+
 ## [1.4.0] - 2026-12-29
 
 ### Changed

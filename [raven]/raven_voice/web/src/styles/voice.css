@@ -1,0 +1,49 @@
+:root {
+  --p: calc(1vh / 10.8);
+  --u: var(--p);
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 250ms;
+  --dur-fast: 150ms;
+
+  --text: #eceef3;
+  --muted: #858b9c;
+  --accent-rgb: 10, 175, 251;
+  --accent: rgb(var(--accent-rgb));
+  --red-rgb: 255, 93, 93;
+
+  --font-head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  --font-body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--text);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

@@ -54,7 +54,7 @@ local function shipped(change)
     for _, name in ipairs({ "general", "features", "effects", "locale", "events", "extensions" }) do
         load_module(("raven_process/config/config.%s.lua"):format(name))
     end
-    for _, name in ipairs({ "fish_table", "foundry", "rice_mill", "smelter", "soy_press" }) do
+    for _, name in ipairs({ "fish_table", "foundry", "garden_kitchen", "rice_mill", "smelter", "soy_press" }) do
         load_module(("raven_process/config/places/%s.lua"):format(name))
     end
     if change then
@@ -68,9 +68,9 @@ test("the places that come with it are read without a word and show all five way
     eq(book.problems, {})
     local ways = {}
     for _, mine in ipairs(book.places) do
-        ways[mine.way] = mine.name
+        ways[mine.way] = (ways[mine.way] and ways[mine.way] .. " " or "") .. mine.name
     end
-    eq(ways, { hand = "fish_table", steady = "rice_mill", batch = "soy_press", furnace = "smelter", chain = "foundry" })
+    eq(ways, { hand = "fish_table", steady = "garden_kitchen rice_mill", batch = "soy_press", furnace = "smelter", chain = "foundry" })
     eq(book.place("foundry").stations[2].icon, "flame")
     eq(book.place("smelter").recipes[1].fuel, { kind = "item", name = "mat_wood", count = 1, every = 5 })
 end)
@@ -80,7 +80,7 @@ test("every way and every part can be turned off", function()
         local book = shipped(function(c)
             c.Features[way] = false
         end)
-        eq(#book.places, 4, way)
+        eq(#book.places, way == "steady" and 4 or 5, way)
     end
     local mine = read({ helpers = 10, police = 2, blip = { sprite = 1 } }, { tools = "hammer", skill = "farmer", game = "ring", extra = 20 }, {
         Features = { helpers = false, police = false, blips = false, tools = false, levels = false, games = false, extras = false },
