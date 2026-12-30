@@ -11,9 +11,11 @@ local on <const> = features.dispatch and features.dispatch.service and rule.serv
 --@ { [request of the phone] = case }
 local refs = {}
 
-local function ofDown(playerId, down)
+local function ofDown(playerId, down, request)
     if Dispatch.of(down.id) then
         return down.id
+    elseif not request.coords then
+        return false, "coords is no place"
     end
     local ok, why = Calls.medic(playerId)
     if not ok then
@@ -53,7 +55,7 @@ function Service.open(request)
         local player = playerId and Config.FrameworkPlayer(playerId) or nil
         local down, why = player and Down.of(playerId), nil
         if down then
-            case, why = ofDown(playerId, down)
+            case, why = ofDown(playerId, down, request)
         else
             case, why = ofCaller(player, request)
         end
@@ -67,6 +69,7 @@ function Service.open(request)
         end
         if ref ~= nil then
             refs[ref] = case
+            Dispatch.asked(case)
         end
     end
     return case, Dispatch.public(Dispatch.of(case)).medics
@@ -75,8 +78,9 @@ end
 if on and Config.EventRoute.serviceCalled then
     AddEventHandler(Config.EventRoute.serviceCalled, function(playerId, service, call)
         call = type(call) == "table" and call or {}
-        --@ With a request the phone opens the case itself, so a message about the same thing is the same case
-        if service ~= rule.service or call.request then
+        --@ With a request the phone opens the case itself, so a message about the same thing is the same case. Where it does not tell the
+        --@ place of a caller, there is none
+        if service ~= rule.service or call.request or call.located == false then
             return
         end
         playerId = tonumber(playerId)

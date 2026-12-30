@@ -467,7 +467,8 @@ end
 local function back(person, r, hidden)
     local own = Config.Requests.back.number == true
     hidden = own and hidden == true and C.hide
-    local key = pairKey(person.uid, r.number)
+    --@ Never the key of the number, the pause would tell whose it is
+    local key = pairKey(person.uid, "request " .. r.uid)
     local mine, no, comes = ready(person, key, function(call)
         return call.from == r.uid
     end)
@@ -481,7 +482,12 @@ local function back(person, r, hidden)
     if not allowed then
         return false, why or "call_off"
     end
-    --@ The hook may have waited
+    --@ Whoever waits for help hears the service, also from somebody they blocked. After that, and under the own number, the block counts
+    if (own or r.till) and Config.DatabaseBlocks(r.uid, person.uid) then
+        wentOut(person, to)
+        return false, "call_busy"
+    end
+    --@ The hook and the database may have waited
     local still, gone = Requests.held(person, r.id)
     if still ~= r then
         return false, gone

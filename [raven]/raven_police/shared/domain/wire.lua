@@ -41,8 +41,9 @@ Wire.card = RavenRow.new({ "who", "name", "birth", "sex", "height", "job", "phot
 --@ A new case, for the cards and the number in the menu. taken is the name of who goes there. title only when a script gave one
 Wire.alert = RavenRow.new({ "id", "n", "kind", "title", "x", "y", "z", "taken" })
 
---@ The window. at and till are moments of the server clock, crew are player ids of officers, the first one owns the case. weapon is a hash
-Wire.case = RavenRow.new({ "id", "n", "kind", "title", "x", "y", "at", "till", "count", "by", "phone", "weapon", "note", "crew" })
+--@ The window. at and till are moments of the server clock, crew are player ids of officers, the first one owns the case. weapon is a hash.
+--@ call is there when the phone can call back who asked for help
+Wire.case = RavenRow.new({ "id", "n", "kind", "title", "x", "y", "at", "till", "count", "by", "phone", "weapon", "note", "crew", "call" })
 Wire.officer = RavenRow.new({ "id", "name", "case" })
 --@ Officers are never named by their identifier: who is a number that is only good until a restart, one for each name in crew
 Wire.old = RavenRow.new({ "id", "at", "kind", "title", "x", "y", "result", "crew", "who", "by", "taken", "count" })

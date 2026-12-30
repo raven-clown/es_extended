@@ -725,6 +725,25 @@ function Dispatch.of(case)
     return byCase[case]
 end
 
+--@ The phone has a request for this case, whoever goes there can call back
+function Dispatch.asked(case)
+    for _, patient in ipairs(byCase[case].patients) do
+        if patient.case == case then
+            patient.asked = true
+        end
+    end
+    soon()
+end
+
+---@return integer|nil case the first one of this job that came from the phone
+function Dispatch.callable(job)
+    for _, patient in ipairs(job.patients) do
+        if patient.asked then
+            return patient.case
+        end
+    end
+end
+
 --@ Ends a case of another script, or of somebody who called and is not down
 ---@param medicId integer|nil who helped
 ---@param how string|nil one of MedicWire.ENDS
