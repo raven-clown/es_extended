@@ -68,10 +68,12 @@ end
 
 --@ Runs before an item is used from the inventory or hotbar, return true when you handled it yourself
 --@ and the core should not be asked to use it. Other resources can do the same per item with
---@ exports.raven_inventory:registerClientUse(name, function(name) ... end)
+--@ exports.raven_inventory:registerClientUse(name, function(name, piece) ... end)
+--@ An item with a number of uses comes with its main name, and with the name of the one piece after it
 ---@param itemName string the name of the item
+---@param piece string|nil the piece, nil for an item without uses
 ---@return boolean|nil true when you handled it yourself
-Config.Hooks.ClientUse = function(itemName)
+Config.Hooks.ClientUse = function(itemName, piece)
     return false
 end
 
@@ -80,30 +82,52 @@ end
 --@ kind is "items", "accounts", "weapon" or "custom"
 ---@param kind string "items", "accounts", "weapon" or "custom"
 ---@param name string the name of what is used
+---@param piece string|nil the piece of an item with a number of uses
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
-Config.Hooks.WillUse = function(kind, name)
+Config.Hooks.WillUse = function(kind, name, piece)
     return true
 end
 
 ---@param kind string "items", "accounts", "weapon" or "custom"
 ---@param name string the name of what is used
-Config.Hooks.OnUse = function(kind, name)
+---@param piece string|nil the piece of an item with a number of uses
+Config.Hooks.OnUse = function(kind, name, piece)
+end
+
+--@ Refill, repair or upgrade from the menu of an item with a number of uses
+---@param name string the main name of the item
+---@param how string "refill", "repair" or "upgrade"
+---@param piece string the piece it is done with
+---@return boolean|nil false stops it
+---@return string|nil why, a text or a key of config.locale.lua
+Config.Hooks.WillWork = function(name, how, piece)
+    return true
+end
+
+--@ Runs after the server did it
+---@param name string the main name of the item
+---@param how string "refill", "repair" or "upgrade"
+---@param left integer the uses it has now
+---@param piece string the piece it became
+Config.Hooks.OnWork = function(name, how, left, piece)
 end
 
 ---@param kind string "items", "accounts" or "weapon"
 ---@param name string the name of what is dropped
 ---@param amount integer how much
+---@param piece string|nil the piece of an item with a number of uses
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
-Config.Hooks.WillDrop = function(kind, name, amount)
+Config.Hooks.WillDrop = function(kind, name, amount, piece)
     return true
 end
 
 ---@param kind string "items", "accounts" or "weapon"
 ---@param name string the name of what is dropped
 ---@param amount integer how much
-Config.Hooks.OnDrop = function(kind, name, amount)
+---@param piece string|nil the piece of an item with a number of uses
+Config.Hooks.OnDrop = function(kind, name, amount, piece)
 end
 
 --@ target is the server id of the other player
@@ -111,9 +135,10 @@ end
 ---@param kind string "items", "accounts" or "weapon"
 ---@param name string the name of what is given
 ---@param amount integer how much
+---@param piece string|nil the piece of an item with a number of uses
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
-Config.Hooks.WillGive = function(target, kind, name, amount)
+Config.Hooks.WillGive = function(target, kind, name, amount, piece)
     return true
 end
 
@@ -121,7 +146,8 @@ end
 ---@param kind string "items", "accounts" or "weapon"
 ---@param name string the name of what is given
 ---@param amount integer how much
-Config.Hooks.OnGive = function(target, kind, name, amount)
+---@param piece string|nil the piece of an item with a number of uses
+Config.Hooks.OnGive = function(target, kind, name, amount, piece)
 end
 
 --@ Moving between the inventory and a search or container. act is "put" or "take", where is "search" or the id of the container
@@ -130,9 +156,10 @@ end
 ---@param kind string "items", "accounts" or "weapon"
 ---@param name string the name of what is moved
 ---@param amount integer how much
+---@param piece string|nil the piece of an item with a number of uses
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
-Config.Hooks.WillMove = function(where, act, kind, name, amount)
+Config.Hooks.WillMove = function(where, act, kind, name, amount, piece)
     return true
 end
 

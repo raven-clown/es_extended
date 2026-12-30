@@ -36,6 +36,7 @@ The shop of a server on raven_core: a store front with boxes, packages, promotio
 - Machines only a few people can use at once, with a line for the others, and a window that closes when nobody touches it or when the time is up
 - Opening hours, dates, jobs, grades and groups
 - Animation, props, light, particles and sounds for every machine, and players close by see it
+- Items with a [number of uses](../../[core]/raven_core/docs/item-uses.md) show a bar with what is left. Needs raven_core 3.22.0 or newer, everything else runs with an older one
 
 Plain items like food stay in [raven_useitems](../raven_useitems/README.md). This one is for what has prizes in it.
 

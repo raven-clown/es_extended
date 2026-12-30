@@ -17,7 +17,7 @@
     <b><SubtleNumber value={need} format={fmt} /></b>
   </span>
   <i class="ground r-floor"></i>
-  <span class="art"><Thing {thing} /></span>
+  <span class="art"><Thing {thing} price /></span>
   <span class="name">{labelOf(thing, ui.names)}</span>
   <span class="note">{note}</span>
 </div>

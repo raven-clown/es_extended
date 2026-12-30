@@ -1,6 +1,6 @@
 <p align="center"><a href="../../../README.md"><img src="../../../docs/media/mark.svg" width="64" alt="raven core"></a></p>
 <h1 align="center">Configuration</h1>
-<p align="center"><a href="installation.md">Installation</a> | <b>Configuration</b> | <a href="api.md">API</a> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="network-and-desync.md">Network</a> | <a href="benchmarks.md">Benchmarks</a></p>
+<p align="center"><a href="installation.md">Installation</a> | <b>Configuration</b> | <a href="api.md">API</a> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="item-uses.md">Item uses</a> | <a href="network-and-desync.md">Network</a> | <a href="benchmarks.md">Benchmarks</a></p>
 
 Every file in `config/` is commented. This page maps the files and points out the settings most servers change. Comments starting with `--@` describe a setting and its default.
 
@@ -16,6 +16,7 @@ Files in `config/server/` are server scripts only. Clients never download them, 
 | `inventory.lua` | shared | Custom inventory switch, give distance, ammo limits, inventory sync timing (`InventorySyncInterval`, `InventorySyncPerTick`), item catalog download spread after `/refreshitems` (`CatalogRefreshSpread`), client event rate limits |
 | `compat.lua` | shared | Switches for scripts written for older ESX based cores: bank methods, `nc:setPlayerName` / `nc:setPlayerGroup`, old `esx_skin:save`, ammo owned by the inventory, per item net events, client `esx:onAddInventoryItem`, where notifications go. See [Compatibility switches](api.md#compatibility-switches) |
 | `itemlimits.lua` | shared | Per item limits that replace `items.limit`, see [Item limits](api.md#item-limits) |
+| `itemuses.lua` | shared | Items with a number of uses: how many, pictures, refill, repair, upgrades. See [Items with a number of uses](item-uses.md) |
 | `weapons.lua` | shared | Weapons the core knows |
 | `weaponskins.lua` | shared | Weapon skins, see [Weapon skins](weapon-skins.md) |
 | `skin.lua` | shared | Character skin and outfits, see [Skin and outfits](skin-and-outfits.md) |

@@ -102,8 +102,9 @@
         {#if row.icon}<span class="ic"><Icon name={row.icon} size={15} /></span>{/if}
         <span class="text">
           <span class="label">{row.label}</span>
-          {#if row.disabled && row.why}<span class="why">{row.why}</span>{/if}
+          {#if row.disabled && row.why}<span class="why">{row.why}</span>{:else if row.note}<span class="why">{row.note}</span>{/if}
         </span>
+        {#if row.hint}<span class="hint">{row.hint}</span>{/if}
         {#if row.children && !row.disabled}<span class="chev"><Icon name="chev-right" size={13} /></span>{/if}
       </div>
     {/each}

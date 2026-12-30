@@ -29,6 +29,16 @@ local function updateOnline(items)
     end
 end
 
+--@ What the clients download: the items, and the rules for the ones with uses instead of every name made from them
+local function publish()
+    local catalog = ESX.CompactCatalog(ESX.Items)
+    local uses = Core.ItemUsesWire and Core.ItemUsesWire()
+
+    Core.ItemCatalog, Core.ItemCatalogUses = catalog, uses
+    Core.ItemCatalogVersion = ESX.CatalogVersion(catalog, uses)
+    GlobalState["esx:items"] = Core.ItemCatalogVersion
+end
+
 return function()
     local rows = MySQL.query.await("SELECT name, label, weight, `limit` FROM items")
     local items = {}
@@ -43,14 +53,22 @@ return function()
         }
     end
 
-    ESX.Items = items
-    updateOnline(items)
+    local useItemUses = Core.BuildItemUses and Core.BuildItemUses(items)
 
-    local catalog = ESX.CompactCatalog(items)
-    Core.ItemCatalog = catalog
-    Core.ItemCatalogVersion = ESX.CatalogVersion(catalog)
-    GlobalState["esx:items"] = Core.ItemCatalogVersion
+    ESX.Items = items
+
+    if useItemUses then
+        useItemUses()
+    end
+
+    updateOnline(items)
+    Core.PublishItems = publish
+    publish()
     GlobalState.Items = nil
+
+    if useItemUses then
+        Core.SettlePieces()
+    end
 
     TriggerEvent("esx:itemsRefreshed")
 

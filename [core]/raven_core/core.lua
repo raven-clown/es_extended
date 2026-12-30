@@ -82,8 +82,8 @@ if not IsDuplicityVersion() then -- Only register this event for the client
                 entry.count = count
                 removed = removed or count <= 0
             elseif count > 0 then
-                local label, weight, limit = exports.raven_core:GetItemInfo(name)
-                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0, limit = limit }
+                local label, weight, limit, base = exports.raven_core:GetItemInfo(name)
+                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0, limit = limit, base = base }
                 index[name] = #inventory
             end
         end
@@ -120,8 +120,8 @@ if not IsDuplicityVersion() then -- Only register this event for the client
             end
         end
 
-        local infoLabel, infoWeight, limit = exports.raven_core:GetItemInfo(item)
-        inventory[#inventory + 1] = { name = item, count = count, label = label or infoLabel or item, weight = weight or infoWeight or 0, limit = limit }
+        local infoLabel, infoWeight, limit, base = exports.raven_core:GetItemInfo(item)
+        inventory[#inventory + 1] = { name = item, count = count, label = label or infoLabel or item, weight = weight or infoWeight or 0, limit = limit, base = base }
     end)
 
     ESX.SecureNetEvent("esx:inventoryFull", function(_, counts)
@@ -133,8 +133,8 @@ if not IsDuplicityVersion() then -- Only register this event for the client
 
         for name, count in pairs(counts) do
             if type(name) == "string" and type(count) == "number" and count > 0 then
-                local label, weight, limit = exports.raven_core:GetItemInfo(name)
-                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0, limit = limit }
+                local label, weight, limit, base = exports.raven_core:GetItemInfo(name)
+                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0, limit = limit, base = base }
             end
         end
 

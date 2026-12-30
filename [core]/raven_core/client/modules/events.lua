@@ -217,8 +217,7 @@ ESX.SecureNetEvent("esx:setAccountMoney", function(account)
 end)
 
 local function getItemDef(name)
-    local catalog = Core.ItemCatalog()
-    return catalog and catalog[name]
+    return ESX.ItemDef(Core.ItemCatalog(), name)
 end
 
 local compat <const> = Config.Compat or {}
@@ -236,6 +235,30 @@ local function itemChanged(name, count, previous, fireLocal)
 
     if clientOnAddItem and count > previous then
         TriggerEvent("esx:onAddInventoryItem", ESX.serverId, name, count)
+    end
+end
+
+--@ One piece that became another one is no news. What came or went is told once, under the name of the item
+---@param moved table<string, number>? main name to how many came
+---@param notify boolean
+local function piecesMoved(moved, notify)
+    for base, delta in pairs(moved or {}) do
+        if delta ~= 0 then
+            local total = 0
+
+            for _, entry in ipairs(ESX.PlayerData.inventory) do
+                if entry.base == base or entry.name == base then
+                    total = total + entry.count
+                end
+            end
+
+            if notify then
+                local def = getItemDef(base)
+                ESX.UI.ShowInventoryItemNotification(delta > 0, def and def[1] or base, math.abs(delta), base)
+            end
+
+            itemChanged(base, total, total - delta, true)
+        end
     end
 end
 
@@ -294,6 +317,7 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
 
     local notified = 0
     local removed = false
+    local moved
 
     for i = 2, #changes, 2 do
         local name, count = changes[i], changes[i + 1]
@@ -307,7 +331,8 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
             else
                 local def = getItemDef(name)
                 label = def and def[1] or name
-                inventory[#inventory + 1] = { name = name, count = count, label = label, weight = def and def[2] or 0, limit = def and def[3] or nil }
+                entry = { name = name, count = count, label = label, weight = def and def[2] or 0, limit = def and def[3] or nil, base = def and def[4] or nil }
+                inventory[#inventory + 1] = entry
                 index[name] = #inventory
             end
         elseif entry then
@@ -316,7 +341,12 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
         end
 
         if count ~= previous then
-            if notified < (Config.InventoryNotifyLimit or 8) then
+            local base = entry and entry.base
+
+            if base then
+                moved = moved or {}
+                moved[base] = (moved[base] or 0) + count - previous
+            elseif notified < (Config.InventoryNotifyLimit or 8) then
                 notified = notified + 1
                 ESX.UI.ShowInventoryItemNotification(count > previous, label or name, math.abs(count - previous), name)
             end
@@ -342,6 +372,8 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
             inventory[i] = nil
         end
     end
+
+    piecesMoved(moved, true)
 end)
 
 ESX.SecureNetEvent("esx:inventoryFull", function(rev, counts)
@@ -354,16 +386,25 @@ ESX.SecureNetEvent("esx:inventoryFull", function(rev, counts)
     inventoryRev = rev
     resyncAwaiting, resyncWanted = false, false
 
-    local before = {}
+    local before, moved = {}, {}
     for i = 1, #inventory do
-        before[inventory[i].name] = inventory[i].count
+        local entry = inventory[i]
+        before[entry.name] = entry.count
+
+        if entry.base then
+            moved[entry.base] = (moved[entry.base] or 0) - entry.count
+        end
     end
 
     local fresh = ESX.ExpandInventory(counts, Core.ItemCatalog())
     ESX.SetPlayerData("inventory", fresh)
 
     for i = 1, #fresh do
-        local name, count = fresh[i].name, fresh[i].count
+        local name, count, base = fresh[i].name, fresh[i].count, fresh[i].base
+
+        if base then
+            moved[base] = (moved[base] or 0) + count
+        end
 
         if count ~= (before[name] or 0) then
             itemChanged(name, count, before[name] or 0, true)
@@ -375,6 +416,8 @@ ESX.SecureNetEvent("esx:inventoryFull", function(rev, counts)
     for name in pairs(before) do
         TriggerEvent("esx:removeInventoryItem", name, 0)
     end
+
+    piecesMoved(moved, false)
 end)
 
 ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotification, label, weight)
@@ -399,7 +442,7 @@ ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotificatio
     end
 
     local def = getItemDef(item)
-    inventory[#inventory + 1] = { name = item, count = count, label = label or (def and def[1]) or item, weight = weight or (def and def[2]) or 0, limit = def and def[3] or nil }
+    inventory[#inventory + 1] = { name = item, count = count, label = label or (def and def[1]) or item, weight = weight or (def and def[2]) or 0, limit = def and def[3] or nil, base = def and def[4] or nil }
     ESX.UI.ShowInventoryItemNotification(true, label or item, count, item)
     itemChanged(item, count, 0, false)
 end)

@@ -18,6 +18,26 @@ const items = [
   { name: "shirt_black", label: "Black shirt", count: 1, type: "items", category: "fashion" },
 ];
 
+// ?uses adds items with a number of uses, what each piece is comes from the core in the game
+const can = (left) => ({ base: "tool_can", tier: 0, left, max: 5, pictures: left ? ["tool_can"] : ["tool_can_empty", "tool_can"] });
+const vest = (tier, left, max) => ({ base: "gear_vest", tier, left, max, pictures: [left === 0 ? "gear_vest_broken" : tier ? "gear_vest_heavy" : left <= max / 4 ? "gear_vest_worn" : "gear_vest", "gear_vest"] });
+const PIECES = { tool_can__0_5: can(5), tool_can__0_3: can(3), tool_can__0_0: can(0), gear_vest__0_8: vest(0, 8, 8), gear_vest__0_2: vest(0, 2, 8), gear_vest__1_13: vest(1, 13, 16), gear_vest__0_0: vest(0, 0, 8) };
+const piece = (name, label, count = 1) => ({ name, base: PIECES[name].base, label, count, type: "items", category: "work" });
+const PIECED = [piece("tool_can__0_5", "Watering can"), piece("tool_can__0_3", "Watering can"), piece("tool_can__0_0", "Watering can", 2), piece("gear_vest__0_8", "Vest", 3), piece("gear_vest__0_2", "Vest"), piece("gear_vest__1_13", "Heavy vest"), piece("gear_vest__0_0", "Vest")];
+
+export const mockPieces = () => PIECES;
+
+export function mockWorks(name) {
+  const p = PIECES[name];
+  const money = (count, ok) => ({ kind: "accounts", name: "money", label: "Cash", count, have: ok ? count : 0 });
+  const part = (item, label, count) => ({ kind: "items", name: item, label, count, have: count });
+  if (p.base === "tool_can") return p.left === p.max ? [] : [{ how: "refill", price: [part("water", "Water", 1)], left: 5, max: 5, ok: true }];
+  const list = [];
+  if (p.left < p.max) list.push({ how: "repair", price: [part("mat_fabric", "Fabric", 2), money(500, true)], left: p.max, max: p.max, ok: true });
+  if (p.left && !p.tier) list.push({ how: "upgrade", price: [part("mat_iron", "Iron", 5), money(2500, false)], left: p.left + 8, max: 16, ok: false });
+  return list;
+}
+
 const now = Math.floor(Date.now() / 1000);
 
 export function mockKeyInfo(plate) {
@@ -40,6 +60,7 @@ export function mockKeyInfo(plate) {
 export function mockMessages() {
   const params = new URLSearchParams(location.search);
   const secondary = params.has("search");
+  if (params.has("uses") && !items.some((i) => i.base)) items.push(...PIECED);
   const one = ({ id = "box", ...box }) => ({ action: "secondary", items, boxes: [{ id, ...box }] });
   // ?vaults=mine,family opens one or two owned vaults, ?vaults the list
   const owned = params.has("vaults") ? params.get("vaults").split(",").filter(Boolean).map((v) => `vault:${v}`) : null;
@@ -108,13 +129,14 @@ export function mockMessages() {
         { row: 1, slot: 2, item: items[2] },
         { row: 1, slot: 3, item: { name: "ABC 1234", type: "key", label: "Sultan", category: "keys" } },
         { row: 2, slot: 1, item: items[3] },
+        ...(params.has("uses") ? ["tool_can", "gear_vest"].map((name, i) => ({ row: 1, slot: 4 + i, item: { name, type: "items", label: i ? "Vest" : "Watering can", category: "work" } })) : []),
       ],
     },
     owned
       ? { action: "secondary", items, boxes: owned.map(mockBox), picker: owned.length ? null : mockPicker() }
       : params.has("trunk")
       ? one({
-          items: [items[1], items[2], items[5], items[12], items[13]],
+          items: [items[1], items[2], items[5], items[12], items[13], ...(params.has("uses") ? PIECED.slice(1, 6) : [])],
           block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } },
           title: "ABC 1234  18.5 / 60",
           label: "Trunk",

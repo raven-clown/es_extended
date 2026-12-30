@@ -6,14 +6,14 @@
   import { labelOf } from "../lib/rules.js";
   import { amount } from "../lib/format.js";
 
-  let { thing, have = null, need = null, note = "", tool = false, end } = $props();
+  let { thing, have = null, need = null, note = "", tool = false, price = true, end } = $props();
 
   const lacking = $derived(have != null && have < need);
   const fmt = $derived((n) => amount(thing, n));
 </script>
 
 <div class="part" class:lacking>
-  <span class="well"><Thing {thing} /></span>
+  <span class="well"><Thing {thing} {price} /></span>
   <span class="text">
     <span class="name">{labelOf(thing, ui.names)}</span>
     {#if note}<span class="note">{#if tool}<Icon name="wrench" size={10} />{/if}{note}</span>{/if}

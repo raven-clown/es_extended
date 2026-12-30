@@ -31,6 +31,14 @@ local function read(xPlayer)
             local held = xPlayer.getInventoryItem(item)
             return held and held.count or 0
         end,
+        --@ Items with a number of uses have a name for every number left. The first value is the main name of such a piece,
+        --@ the second is true when item is the main name itself: that is no single piece and can not be moved
+        ---@param item string the name of the item
+        ---@return string|nil, boolean
+        piece = function(item)
+            local held = xPlayer.getInventoryItem(item)
+            return held and held.base or nil, held ~= nil and held.main == true
+        end,
         ---@param item string the name of the item
         ---@param amount integer how much
         ---@return boolean true when it fits

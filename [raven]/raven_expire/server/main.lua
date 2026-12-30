@@ -79,10 +79,12 @@ local function vaultCounts(identifier, name)
         if not ok or type(data) ~= "table" then
             return out, nil
         end
-        local n = data.items and tonumber(data.items[name]) or 0
-        if n > 0 then
-            out[#out + 1] = { id = id, count = n }
-            total = total + n
+        for stored, count in pairs(data.items or {}) do
+            local n = tonumber(count) or 0
+            if n > 0 and (stored == name or Config.FrameworkItemBase and Config.FrameworkItemBase(stored) == name) then
+                out[#out + 1] = { id = id, name = stored, count = n }
+                total = total + n
+            end
         end
     end
     return out, total
@@ -127,7 +129,7 @@ local function takeAway(player, kind, name, count)
     local stores = vaultCounts(player.identifier, name)
     for _, s in ipairs(stores) do
         local n = math.min(left, s.count)
-        pcall(exports.raven_vault.removeItem, exports.raven_vault, s.id, "items", name, n)
+        pcall(exports.raven_vault.removeItem, exports.raven_vault, s.id, "items", s.name, n)
         left = left - n
         if left <= 0 then
             break

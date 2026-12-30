@@ -13,7 +13,7 @@
   {#each shown as way, i (i)}
     <span class="way">
       {#each way as one (one.id)}
-        <Art prize={one.thing} {size} tone="var(--accent)" />{#if one.was}<s>{text(one, one.was)}</s>{/if}<b>{text(one, one.count)}</b>
+        <Art prize={one.thing} {size} tone="var(--accent)" price />{#if one.was}<s>{text(one, one.was)}</s>{/if}<b>{text(one, one.count)}</b>
       {:else}
         <b>{t("free")}</b>
       {/each}

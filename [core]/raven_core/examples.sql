@@ -28,12 +28,14 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('tool_lockpick', 'Lockpick', 1),
     ('tool_pliers', 'Pliers', 1),
     ('tool_hammer', 'Hammer', 1),
-    ('tool_blowtorch', 'Blowtorch', 1);
+    ('tool_blowtorch', 'Blowtorch', 1),
+    ('tool_can', 'Watering can', 1);
 
 -- gear_, wear_ and ammo_: equipment, props to wear and rounds
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('gear_armor', 'Body armor', 1),
     ('gear_dive', 'Diving set', 1),
+    ('gear_vest', 'Plate vest', 1),
     ('wear_backpack', 'Backpack', 1),
     ('wear_radio', 'Chest radio', 1),
     ('wear_cuffs', 'Wrist cuffs', 1),

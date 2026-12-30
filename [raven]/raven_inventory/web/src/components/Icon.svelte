@@ -97,6 +97,12 @@
     <path d="m5 12.5 4.5 4.5L19 7" />
   {:else if name === "arrow-right"}
     <path d="M5 12h14M13 6l6 6-6 6" />
+  {:else if name === "refill"}
+    <path d="M12 3.5c3.6 4 5.8 7 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-3.2 2.2-6.2 5.8-10.2z" /><path d="M12 16.8a3.1 3.1 0 0 0 3-3.1" />
+  {:else if name === "repair"}
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.6 5.6 0 0 1-7.4 7.4l-6.2 6.2a2 2 0 0 1-3-3l6.2-6.2a5.6 5.6 0 0 1 7.4-7.4z" />
+  {:else if name === "upgrade"}
+    <path d="m6 11.500 6-6 6 6M6 18l6-6 6 6" />
   {:else if name === "ammo"}
     <path d="M9.5 11.5c0-3.4 1-6 2.5-8 1.5 2 2.5 4.6 2.5 8" /><path d="M9 11.5h6v9H9z" /><path d="M9 17.5h6" />
   {:else}

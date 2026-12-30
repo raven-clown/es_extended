@@ -41,7 +41,12 @@ Fertiliser counts from the moment it is given. A plant that runs dry waits. It d
 
 ### The watering can
 
-The core keeps no data on a single item. So every use that is left is an item of its own: `tool_wateringcan` is empty, `tool_wateringcan_3` waters three plants. The water stays with its can when it is traded or put into a trunk, and two cans never mix.
+The water stays with its can when it is traded or put into a trunk, and two cans never mix. There are two kinds, and both work next to each other:
+
+- **With a bar in the bag.** Needs raven_core 3.22.0 or newer. Run `sql/items.sql`, set `enabled = true` for `tool_can` in `config/itemuses.lua` of raven_core and sell `tool_can` in your shops. `uses` there is how much fits. When VIPs should fill in the 10 of `Config.Can.vip`, set `uses = 10`: everybody else still fills in `Config.Can.uses`. A new can comes with all of them
+- **Without it.** Every use that is left is an item of its own: `tool_wateringcan` is empty, `tool_wateringcan_3` waters three plants. This is what an older core uses, and what you get as long as `tool_can` is off
+
+Cans that players already have go on working after the switch. `was` in the same entry turns them into the new one with the same water in it, in every bag, the next time their player joins.
 
 ### What the server decides, and what it has to believe
 

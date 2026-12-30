@@ -2,6 +2,15 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.21.0] - 2026-12-30
+
+### Added
+- Items with a number of uses show a bar and the number that is left, in the bag, the shortcuts, trunks, vaults and a search. Pieces with a different number have a slot of their own. Needs raven_core 3.22.0 or newer, see [Items with a number of uses](../../%5Bcore%5D/raven_core/docs/item-uses.md)
+- Refill, repair and upgrade in the menu of such an item, with what it costs. `Config.ItemUses` in `config.items.lua` turns the bar, the number and every entry off one by one
+- Hooks `WillWork` and `OnWork`. The other hooks of an item get the main name as before and the one piece as their last value
+
+A `config.framework.client.lua` or `config.framework.server.lua` of your own goes on working without the bar. Copy `FrameworkPiece`, `FrameworkOnPieces`, `FrameworkItemWorks`, `FrameworkWorkItem` and `FrameworkOnItemWorked`, and `piece` of the player on the server, from the new ones before you give items uses.
+
 ## [1.20.1] - 2026-12-30
 
 ### Fixed

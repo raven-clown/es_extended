@@ -29,6 +29,9 @@ local function dressPrice(price)
     local out = {}
     for i, entry in ipairs(type(price) == "table" and price or {}) do
         local have, owned = Inv.Find(entry.name, entry.kind)
+        if entry.kind == "items" then
+            have = Inv.Held(entry.name, "items")
+        end
         out[i] = {
             kind = entry.kind,
             name = entry.name,
@@ -210,7 +213,8 @@ function Inv.MoveContainer(act, kind, item, amount)
     if not from or act == "pass" and (not to or to == from) then
         return
     end
-    if not Inv.Allowed("WillMove", from.id, act, kind, item.name, amount) then
+    local base, piece = Inv.ForHooks(kind, item.name)
+    if not Inv.Allowed("WillMove", from.id, act, kind, base, amount, piece) then
         return
     end
     Inv.Sound("move")
@@ -233,8 +237,11 @@ RegisterNUICallback("moveAll", function(data, cb)
     for i = 1, math.min(#data.items, MOST_MOVED) do
         local item = data.items[i]
         local kind = type(item) == "table" and KIND_NAMES[item.type]
-        if kind and type(item.name) == "string" and Inv.Allowed("WillMove", from.id, act, kind, item.name, tonumber(item.count) or 0) then
-            list[#list + 1] = { kind = kind, name = item.name, count = tonumber(item.count) or 0 }
+        if kind and type(item.name) == "string" then
+            local base, piece = Inv.ForHooks(kind, item.name)
+            if Inv.Allowed("WillMove", from.id, act, kind, base, tonumber(item.count) or 0, piece) then
+                list[#list + 1] = { kind = kind, name = item.name, count = tonumber(item.count) or 0 }
+            end
         end
     end
     if #list > 0 then

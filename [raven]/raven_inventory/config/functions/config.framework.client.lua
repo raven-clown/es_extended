@@ -63,6 +63,38 @@ function Config.FrameworkUseItem(name)
     TriggerServerEvent("esx:useItem", name)
 end
 
+--@ Items with a number of uses: every number left has a name of its own. Needs raven_core 3.22.0
+---@param name string any name of an item
+---@return table|nil { base = the main name, tier, left, max, alone, most }, nil for an ordinary item
+function Config.FrameworkPiece(name)
+    return RavenPieces and RavenPieces.of(name) or nil
+end
+
+--@ Calls run() after the server changed which items have uses, and once when they are there after joining
+---@param run fun()
+function Config.FrameworkOnPieces(run)
+    AddEventHandler("esx:itemPieces", run)
+end
+
+--@ What the menu can do with such an item, an entry that is not there does not show
+---@param name string the name of the piece
+---@return table { refill, repair, upgrade }, each { price = { { kind = "item" or "account", name, count } }, left, max } with what is left after it
+function Config.FrameworkItemWorks(name)
+    return exports.raven_core:GetItemWorks(name) or {}
+end
+
+---@param name string the name of the piece
+---@param how string "refill", "repair" or "upgrade"
+function Config.FrameworkWorkItem(name, how)
+    TriggerServerEvent("esx:itemWork", name, how)
+end
+
+--@ Calls run(how, ok, answer, piece) when the server did it or said no. answer is what is left, or the reason: a key of config.locale.lua without work_
+---@param run fun(how: string, ok: boolean, answer: integer|string, piece: string|nil)
+function Config.FrameworkOnItemWorked(run)
+    RegisterNetEvent("esx:itemWorked", run)
+end
+
 --@ kind is "items", "accounts" or "weapon". The server side of your framework checks what the player really has
 ---@param kind string "items", "accounts" or "weapon"
 ---@param name string the name of what is dropped

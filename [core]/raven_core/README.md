@@ -69,6 +69,7 @@ Full steps, upgrading from ESX Legacy and Discord webhook setup are in [Installa
 | [Dimensions and spawn](docs/dimensions-and-spawn.md) | Routing buckets, portals, crowd spreading |
 | [Skin and outfits](docs/skin-and-outfits.md) | Skin ownership, edit sessions, outfits, disguise checks |
 | [Status, paycheck, duty and ranks](docs/status-paycheck-duty-ranks.md) | Needs, playtime, salaries, duty, VIP style ranks |
+| [Items with a number of uses](docs/item-uses.md) | A bar for what is left, refill, repair, upgrades, how many one person may have |
 | [Weapon skins](docs/weapon-skins.md) | Component skins, levels, variants, upgrades, gacha pools |
 | [Benchmarks](docs/benchmarks.md) | SQL and load test results, how to rerun them |
 | [Network and desync](docs/network-and-desync.md) | Payload sizes, item catalog cache, recommended network settings, desync |

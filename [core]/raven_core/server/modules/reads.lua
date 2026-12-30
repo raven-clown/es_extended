@@ -48,8 +48,7 @@ local function itemMap(xPlayer, names)
             local name = names[i]
 
             if type(name) == "string" then
-                local owned = inventory[name]
-                out[name] = owned and owned.count or 0
+                out[name] = Core.CountItem(xPlayer, name)
             end
         end
 
@@ -85,6 +84,8 @@ local fieldReaders <const> = {
     job = function(xPlayer) return copyJob(xPlayer.job) end,
     accounts = accountMap,
     items = function(xPlayer) return itemMap(xPlayer) end,
+    --@ Items with uses by their main name. Not in items, where every piece is already
+    itemTotals = function(xPlayer) return Core.PieceTotals and Core.PieceTotals(xPlayer) end,
     weight = function(xPlayer) return xPlayer.weight end,
     maxWeight = function(xPlayer) return xPlayer.maxWeight end,
     isAdmin = function(xPlayer) return Core.IsPlayerAdmin(xPlayer.source) == true end,
@@ -128,8 +129,7 @@ exports("getItemCount", function(playerId, name)
         return nil
     end
 
-    local owned = name ~= nil and xPlayer.inventory[name]
-    return owned and owned.count or 0
+    return Core.CountItem(xPlayer, name)
 end)
 
 exports("getItemCounts", function(playerId, names)

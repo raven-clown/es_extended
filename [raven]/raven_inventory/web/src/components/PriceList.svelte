@@ -1,6 +1,6 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { formatAmount, imageOf } from "../lib/items.js";
+  import { formatAmount, imagesOf } from "../lib/items.js";
   import { haveOf } from "../lib/vaults.js";
   import Picture from "./Picture.svelte";
 
@@ -14,7 +14,7 @@
   <div class="price">
     {#each rows as p, i (i)}
       <div class="need" class:short={p.now < p.count}>
-        <span class="pic"><Picture src={imageOf(ui.config, ui.images, p)} label={p.label} glyph={p.kind === "accounts" ? "cash" : p.kind === "weapon" ? "pistol" : "box"} /></span>
+        <span class="pic"><Picture srcs={imagesOf(ui.config, ui.images, ui.pieces, p)} label={p.label} glyph={p.kind === "accounts" ? "cash" : p.kind === "weapon" ? "pistol" : "box"} /></span>
         <span class="label">{p.label}{#if p.keep}<i>{t.price_keep}</i>{/if}</span>
         <span class="num"><b>{formatAmount(p, p.now)}</b> / {formatAmount(p, p.count)}</span>
       </div>

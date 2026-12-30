@@ -142,7 +142,7 @@ function W.fresh()
     W.players, W.leaving, W.state = {}, {}, {}
     W.vehicle, W.bucket, W.dead, W.guarded, W.match, W.cuffed, W.locked = {}, {}, {}, {}, {}, {}, {}
     W.levels, W.xp, W.game, W.weather, W.may, W.change, W.queries = {}, {}, nil, nil, {}, nil, 0
-    W.noSave, W.known, W.frozen = nil, nil, nil
+    W.noSave, W.known, W.frozen, W.uses = nil, nil, nil, nil
     W.items.weight, W.items.limit = {}, {}
     threads = {}
     W.clear()
@@ -435,6 +435,37 @@ end
 function core:report(_, _, detail)
     W.flags[#W.flags + 1] = detail
     return true
+end
+--@ Items whose uses the core counts: W.uses = { tool_can = 5 }. nil is a core from before, which has none of these exports
+local function counted(name)
+    assert(W.uses, "No such export in resource raven_core")
+    local base, left = tostring(name):match("^(.+)__0_(%d+)$")
+    base = base or name
+    return W.uses[base] and { base = base, name = name, left = tonumber(left) or W.uses[base], max = W.uses[base] } or nil
+end
+function core:describeItem(name)
+    return counted(name)
+end
+function core:getItemPieces(playerId, name)
+    local out = {}
+    for item, count in pairs(W.players[playerId].bag) do
+        local piece = counted(item)
+        if piece and piece.base == name and count > 0 then
+            piece.count = count
+            out[#out + 1] = piece
+        end
+    end
+    return out
+end
+function core:setItemLeft(playerId, name, left)
+    local bag, piece = W.players[playerId].bag, counted(name)
+    if W.change == "stuck" or not piece or (bag[name] or 0) < 1 then
+        return false, "none"
+    end
+    local new = ("%s__0_%d"):format(piece.base, left)
+    bag[name] = bag[name] - 1
+    bag[new] = (bag[new] or 0) + 1
+    return true, left, new
 end
 function core:isItemGuarded(playerId)
     return W.guarded[playerId] == true

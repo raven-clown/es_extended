@@ -99,7 +99,12 @@ RavenStorageAdapter.db = {
     delete = function(tbl, key, ids)
         return MySQL.update.await(("DELETE FROM `%s` WHERE `%s` IN (%s)"):format(tbl, key, table.concat(marks(#ids, "?"), ", ")), ids)
     end,
-    find = function(tbl, key, column, name, after, limit)
+    --@ pieces = true also finds what the core makes of an item with a number of uses, their names go on after two underscores
+    find = function(tbl, key, column, name, after, limit, pieces)
+        if pieces then
+            return MySQL.query.await(("SELECT `%s` AS `id` FROM `%s` WHERE `%s` > ? AND (`%s` LIKE ? OR `%s` LIKE ?) ORDER BY `%s` LIMIT %d")
+                :format(key, tbl, key, column, column, key, limit), { after, likeKey(name), (likeKey(name .. "__"):gsub('"%%$', "%%")) })
+        end
         return MySQL.query.await(("SELECT `%s` AS `id` FROM `%s` WHERE `%s` > ? AND `%s` LIKE ? ORDER BY `%s` LIMIT %d")
             :format(key, tbl, key, column, key, limit), { after, likeKey(name) })
     end,

@@ -58,6 +58,19 @@ Config.Rarity = {
     },
 }
 
+--@ Items with a number of uses, which are set up in config/itemuses.lua of raven_core. false instead of the table turns all of it off here
+--@ bar                      a bar on the item with what is left
+--@ number                   the number next to the bar
+--@ refill, repair, upgrade  the entries in the menu of an item, for those that can do it
+--@ Everywhere in this file such an item goes by its main name, for example tool_can
+Config.ItemUses = {
+    bar = true,
+    number = true,
+    refill = true,
+    repair = true,
+    upgrade = true,
+}
+
 --@ Entries that are not items of the server, for example a button that shows the player's ID card.
 --@ They cannot be given, dropped or stored
 --@ name         unique name, also the name of the picture

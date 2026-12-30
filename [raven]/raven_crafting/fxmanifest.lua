@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_crafting"
 description "Crafting tables with several ways to make a thing, chances, boosters, protection and ingredients from vaults"
 author "raven-clown"
-version "1.6.0"
+version "1.7.0"
 
 dependencies {
     "raven_core",
@@ -28,6 +28,7 @@ shared_scripts {
 }
 
 client_scripts {
+    "@raven_core/lib/itempieces.lua",
     "@raven_lib/shared/domain/points.lua",
     "@raven_lib/adapters/points.lua",
     "@raven_lib/points.lua",

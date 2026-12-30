@@ -54,6 +54,8 @@ ensure raven_trunk
 
 Keeps storages in memory and writes changed ones to the database in one batched query every few seconds, on resource stop and before a txAdmin restart. It validates every move: whole amounts, whitelist or blacklist rules, capacity by count or weight, slot limits, `canCarryItem`, weapons with ammo, tint and components, bound items and the player's lock in raven_inventory. Every change is written to the core's item ledger.
 
+Items with a number of uses (raven_core 3.22.0) need nothing here: every number left is a name of its own. A rule for the main name holds for all pieces, the limit of the player counts them together, and `purge` with the main name takes all of them.
+
 Load the three files in this order, after oxmysql:
 
 ```lua

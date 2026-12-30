@@ -125,7 +125,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
 ### Things and vehicles
 
 <table>
-  <tr><td width="230"><a href="%5Braven%5D/raven_inventory/README.md">raven_inventory</a></td><td width="666">Bag, shortcuts, and searching players</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_inventory/README.md">raven_inventory</a></td><td width="666">Bag, shortcuts, items with a number of uses, and searching players</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_vault/README.md">raven_vault</a></td><td width="666">Vaults for one person, a family, a job or a gang, with rights, upgrades and history</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_trunk/README.md">raven_trunk</a></td><td width="666">Trunks that open next to the bag</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_garage/README.md">raven_garage</a></td><td width="666">Garages, impound lot and police impound</td></tr>
@@ -235,7 +235,7 @@ end
   <tr><td width="230"><a href="%5Bcore%5D/raven_core/docs/anticheat.md">Anti-cheat</a></td><td width="666">What is checked, what happens then, and how to secure your own events</td></tr>
   <tr><td width="230"><a href="%5Bcore%5D/raven_core/docs/saving-and-data-safety.md">Saving and data safety</a></td><td width="666">How data is saved, and what a crash costs</td></tr>
   <tr><td width="230"><a href="%5Bcore%5D/raven_core/docs/console.md">Console output</a></td><td width="666">What is printed, versions, and how to switch lines off</td></tr>
-  <tr><td width="230"><a href="%5Bcore%5D/raven_core/docs/skin-and-outfits.md">Skin</a>, <a href="%5Bcore%5D/raven_core/docs/status-paycheck-duty-ranks.md">status and pay</a>, <a href="%5Bcore%5D/raven_core/docs/dimensions-and-spawn.md">dimensions</a>, <a href="%5Bcore%5D/raven_core/docs/weapon-skins.md">weapon skins</a></td><td width="666">The systems inside the core</td></tr>
+  <tr><td width="230"><a href="%5Bcore%5D/raven_core/docs/skin-and-outfits.md">Skin</a>, <a href="%5Bcore%5D/raven_core/docs/status-paycheck-duty-ranks.md">status and pay</a>, <a href="%5Bcore%5D/raven_core/docs/dimensions-and-spawn.md">dimensions</a>, <a href="%5Bcore%5D/raven_core/docs/weapon-skins.md">weapon skins</a>, <a href="%5Bcore%5D/raven_core/docs/item-uses.md">items with uses</a></td><td width="666">The systems inside the core</td></tr>
   <tr><td width="230"><a href="%5Bcore%5D/raven_core/docs/network-and-desync.md">Network</a></td><td width="666">Payload sizes and settings against desync</td></tr>
   <tr><td width="230"><a href="%5Bcore%5D/raven_core/CHANGELOG.md">Changelog</a></td><td width="666">What changed in the core. Every resource has its own</td></tr>
 </table>

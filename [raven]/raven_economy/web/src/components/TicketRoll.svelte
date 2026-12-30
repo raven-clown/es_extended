@@ -48,13 +48,13 @@
         <div class="piece" animate:shuffle out:tileOut onoutroend={() => setTimeout(edges)}>
           <button type="button" class="stamp {state}" aria-pressed={offer.id === selectedId} title={offer.locked ?? offer.label} onclick={() => onpick?.(offer.id)} in:tileIn>
             <span class="sheet"></span>
-            <span class="pic"><Art e={pic} /></span>
+            <span class="pic"><Art e={pic} price={offer.give.includes(pic)} /></span>
             <span class="text">
               <span class="name">{offer.label}</span>
               <span class="gets tone-{toneOf(main)}" title={fullOf(main, main.count)}>
                 {#if main.t === "tickets"}<Icon name="ticket" size={15} />{/if}
                 <span>{main.t === "account" ? countOf(main)(main.count) : short(main.count)}</span>
-                {#if main.t === "item"}<span class="mini"><Art e={main} /></span>{/if}
+                {#if main.t === "item"}<span class="mini"><Art e={main} price={offer.give.includes(main)} /></span>{/if}
                 {#if more.length}<span class="more">+{more.length}</span>{/if}
               </span>
             </span>

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_economy"
 description "Shops, sell points, item exchanges and daily missions configured per shop point, checked by the server"
 author "raven-clown"
-version "1.8.0"
+version "1.9.0"
 
 dependencies {
     "raven_core",
@@ -28,6 +28,7 @@ shared_scripts {
 }
 
 client_scripts {
+    "@raven_core/lib/itempieces.lua",
     "@raven_lib/shared/domain/points.lua",
     "@raven_lib/adapters/points.lua",
     "@raven_lib/points.lua",

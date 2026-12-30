@@ -1,7 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { ui } from "../lib/state.svelte.js";
-  import { formatAmount, imageOf, sc } from "../lib/items.js";
+  import { formatAmount, imagesOf, sc } from "../lib/items.js";
   import { byDay, clockOf } from "../lib/vaults.js";
   import { fadeBlur } from "../lib/motion.js";
   import Icon from "./Icon.svelte";
@@ -93,7 +93,7 @@
       {#each day.rows as row (row.n)}
         <div class="row" in:fadeBlur>
           <span class="mark" class:out={row.act === 2 || row.act === 3}><Icon name={LOOK[row.act] || "drop"} size={14} /></span>
-          <span class="pic"><Picture src={imageOf(ui.config, ui.images, { name: row.name })} label={row.label} glyph={row.kind === "weapon" ? "pistol" : row.kind === "accounts" ? "cash" : "box"} /></span>
+          <span class="pic"><Picture srcs={imagesOf(ui.config, ui.images, ui.pieces, { name: row.name })} label={row.label} glyph={row.kind === "weapon" ? "pistol" : row.kind === "accounts" ? "cash" : "box"} /></span>
           <span class="what">
             <b>{row.label}</b>
             <span>{nameOf(row.who)}{note(row.act) ? `, ${note(row.act)}` : ""}</span>

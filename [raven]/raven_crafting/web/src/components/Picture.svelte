@@ -1,7 +1,7 @@
 <script>
   import Icon from "./Icon.svelte";
 
-  let { src = null, srcs = null, label = "", glyph = null, fit = "contain", eager = false } = $props();
+  let { src = null, srcs = null, label = "", glyph = null, fit = "contain", eager = false, children } = $props();
 
   const list = $derived((srcs && srcs.length ? srcs : src ? [src] : []).filter(Boolean));
   const sig = $derived(list.join("|"));
@@ -49,6 +49,7 @@
       {#if glyph}<Icon name={glyph} />{:else}<span>{initial}</span>{/if}
     </div>
   {/if}
+  {@render children?.()}
 </div>
 
 <style>

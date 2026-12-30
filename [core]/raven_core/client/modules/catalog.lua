@@ -1,8 +1,9 @@
 local KVP_VERSION <const> = "esx:items:version"
 local KVP_DATA <const> = "esx:items:data"
+local KVP_USES <const> = "esx:items:uses"
 local RETRY <const> = 10000
 
-local catalog, version = nil, nil
+local catalog, uses, version = nil, nil, nil
 local requestedAt = nil
 local spread = nil
 
@@ -20,6 +21,15 @@ local function wanted()
     return GlobalState["esx:items"]
 end
 
+local function hold(newVersion, data, rules)
+    local pages = uses and next(uses) or rules and next(rules)
+    catalog, uses, version = rules and ItemUses.expand(data, rules) or data, rules, newVersion
+
+    if pages then
+        TriggerEvent("esx:itemPieces")
+    end
+end
+
 local function fromCache(target)
     if GetResourceKvpString(KVP_VERSION) ~= target then
         return false
@@ -31,13 +41,17 @@ local function fromCache(target)
         return false
     end
 
-    local hashed, version = pcall(ESX.CatalogVersion, data)
+    local stored = GetResourceKvpString(KVP_USES)
+    local read, rules = pcall(json.decode, stored or "null")
+    rules = read and type(rules) == "table" and rules or nil
 
-    if not hashed or version ~= target then
+    local hashed, found = pcall(ESX.CatalogVersion, data, rules)
+
+    if not hashed or found ~= target then
         return false
     end
 
-    catalog, version = data, target
+    hold(target, data, rules)
     return true
 end
 
@@ -91,18 +105,21 @@ local function sync()
     TriggerServerEvent("esx:itemCatalog", version)
 end
 
-ESX.SecureNetEvent("esx:itemCatalog", function(newVersion, data)
+ESX.SecureNetEvent("esx:itemCatalog", function(newVersion, data, rules)
     if type(newVersion) ~= "string" or type(data) ~= "table" then
         return
     end
 
-    catalog, version, requestedAt = data, newVersion, nil
+    rules = type(rules) == "table" and rules or nil
+    requestedAt = nil
+    hold(newVersion, data, rules)
 
     if spread == "due" then
         spread = nil
     end
 
     SetResourceKvp(KVP_DATA, json.encode(data))
+    SetResourceKvp(KVP_USES, json.encode(rules or {}))
     SetResourceKvp(KVP_VERSION, newVersion)
     relabel()
 end)
@@ -151,11 +168,37 @@ function Core.AwaitItemCatalog(timeout)
 end
 
 exports("GetItemInfo", function(name)
-    local def = catalog and catalog[name]
+    local def = ESX.ItemDef(catalog, name)
 
     if def then
-        return def[1], def[2], def[3]
+        return def[1], def[2], def[3], def[4]
     end
+end)
+
+local pieces, piecesOf
+
+--@ Items with a number of uses, by every name they can have: { base, tier, left, max, state, pictures }. The main name stands for a new one
+---@param known string? the version from last time, nothing is sent when it is still that one
+---@return table<string, table>? pieces, string? version
+exports("GetItemPieces", function(known)
+    if known ~= nil and known == version then
+        return nil, version
+    end
+
+    if piecesOf ~= version then
+        pieces, piecesOf = ItemUses.pieces(uses or {}), version
+    end
+
+    return pieces, version
+end)
+
+---@param name string
+---@return table<string, table>? works refill, repair and upgrade as { price, left, max }
+exports("GetItemWorks", function(name)
+    local base, tier, left = ItemUses.parse(name)
+    local family = base and uses and uses[base]
+
+    return family and ItemUses.widest(family, tier) and ItemUses.works(family, tier, left) or nil
 end)
 
 exports("GetItemCatalog", function(known)

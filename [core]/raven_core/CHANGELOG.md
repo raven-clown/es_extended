@@ -2,6 +2,23 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.22.0] - 2026-12-30
+
+### Added
+- Items with a number of uses: a watering can for five plants, a vest for eight hits. An entry in `config/itemuses.lua` gives an item its uses, how many one player may have, pictures for low, empty and broken, refill, repair and upgrades with a price. Two examples are in there, turned off. See [Items with a number of uses](docs/item-uses.md)
+- Trunks, vaults, the market, trades and logs store such an item by name and count like any other. Scripts that use the main name go on working: it counts all pieces, gives a full one and takes the one that is used next
+- Server exports `spendItem`, `refillItem`, `repairItem`, `upgradeItem`, `setItemLeft`, `getItemLeft`, `getItemPieces` and `describeItem`, the events `esx:itemUsesChanging` and `esx:itemUsesChanged`
+- Client exports `GetItemPieces` and `GetItemWorks`, and `lib/itempieces.lua` for pages that show the bar
+- `examples.sql`: `tool_can` and `gear_vest`
+
+### Changed
+- `GetItemInfo` returns the main name of an item with uses as its fourth value
+
+### Database
+- Migration `008_item_uses.sql` adds the table `item_uses`. It remembers how many uses an item had, so nothing a player holds is lost when the config changes. No table of yours changes
+
+An item without an entry behaves as before.
+
 ## [3.21.0] - 2026-12-27
 
 ### Added

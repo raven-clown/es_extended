@@ -1,3 +1,5 @@
+import { picturesOf as namesOf } from "./uses.js";
+
 export function list(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -244,13 +246,12 @@ export function matches(recipe, names, query) {
   );
 }
 
-export function picturesOf(thing, images) {
+export function picturesOf(thing, images, pieces) {
   if (!images || thing.kind === "account") return [];
-  const lower = thing.name.toLowerCase();
-  return [...new Set([`${images}/${thing.name}.png`, `${images}/${lower}.png`])];
+  return [...new Set(namesOf(pieces, thing.name).flatMap((name) => [name, name.toLowerCase()]))].map((name) => `${images}/${name}.png`);
 }
 
-export function recipePictures(recipe, images) {
+export function recipePictures(recipe, images, pieces) {
   const own = recipe.image ? [/[/:]/.test(recipe.image) ? recipe.image : `${images}/${recipe.image}`] : [];
-  return [...own, ...picturesOf(faceOf(recipe), images)];
+  return [...own, ...picturesOf(faceOf(recipe), images, pieces)];
 }

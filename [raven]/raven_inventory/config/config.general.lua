@@ -28,7 +28,7 @@ Config.StoreAll = { items = true, accounts = true, weapon = true, favorites = fa
 Config.SearchBox = true
 
 --@ Shortest time between two of the same action (ms). 0 is no limit here, the server has its own
-Config.ActionCooldown = { use = 0, drop = 0, give = 0 }
+Config.ActionCooldown = { use = 0, drop = 0, give = 0, refill = 0, repair = 0, upgrade = 0 }
 
 --@ Sounds only the player hears, from the game's own sound sets. Leave one out for silence
 Config.Sounds = {
@@ -39,6 +39,8 @@ Config.Sounds = {
     drop = { name = "NAV_LEFT_RIGHT", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
     give = { name = "NAV_LEFT_RIGHT", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
     move = { name = "NAV_UP_DOWN", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
+    --@ After something was refilled, repaired or upgraded
+    work = { name = "SELECT", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
     error = { name = "ERROR", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
 }
 

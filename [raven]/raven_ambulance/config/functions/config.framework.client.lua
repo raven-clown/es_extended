@@ -13,15 +13,16 @@ function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
 
----@param item string the name of the item
+---@param item string the name of the item, the main name of an item with uses counts all its pieces
 ---@return integer
 function Config.FrameworkCount(item)
+    local count = 0
     for _, entry in pairs(ESX.GetPlayerData().inventory or {}) do
-        if entry.name == item then
-            return math.floor(tonumber(entry.count) or 0)
+        if entry.name == item or entry.base == item then
+            count = count + math.floor(tonumber(entry.count) or 0)
         end
     end
-    return 0
+    return count
 end
 
 --@ What a player reads for an item. The name when there is no label

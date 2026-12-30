@@ -1,9 +1,18 @@
+import { pieceOf, picturesOf } from "./uses.js";
+
 export const keyOf = (it) => {
   const base = `${String(it.type || "items").toLowerCase()}::${String(it.name).toLowerCase()}`;
   return it.slot != null ? `${base}#${it.slot}` : base;
 };
 
-export const weightOf = (it) => (it?.type === "items" ? Number(it.weight) || 0 : 0);
+// The name in the configs. An item with a number of uses has a name of its own for every number left
+export const nameOf = (it) => it.base || it.name;
+
+export const favOf = (it) => (it.base ? keyOf({ type: it.type, name: it.base }) : keyOf(it));
+
+let uids = 0;
+
+export const weightOf =(it) => (it?.type === "items" ? Number(it.weight) || 0 : 0);
 
 export const limitOf = (it) => {
   const n = Number(it?.limit);
@@ -26,8 +35,19 @@ export function patchList(list, set, del) {
   if (!Array.isArray(del)) del = [];
   if (del.length) {
     const gone = new Set(del);
+    const known = new Set(list.map(keyOf));
+    const added = set.filter((it) => it.base && !known.has(keyOf(it)));
     for (let i = list.length - 1; i >= 0; i--) {
-      if (gone.has(keyOf(list[i]))) list.splice(i, 1);
+      if (!gone.has(keyOf(list[i]))) continue;
+      // A piece with another number left is the same thing to the player, its tile stays
+      const next = list[i].base ? added.findIndex((it) => it.base === list[i].base) : -1;
+      if (next < 0) {
+        list.splice(i, 1);
+        continue;
+      }
+      const became = added.splice(next, 1)[0];
+      list[i].name = became.name;
+      list[i].slot = became.slot;
     }
   }
   if (!set.length) return;
@@ -36,7 +56,8 @@ export function patchList(list, set, del) {
   for (const fresh of set) {
     const i = at.get(keyOf(fresh));
     if (i === undefined) {
-      list.push(fresh);
+      uids += 1;
+      list.push({ ...fresh, uid: uids });
       at.set(keyOf(fresh), list.length - 1);
       continue;
     }
@@ -55,9 +76,9 @@ export function replaceList(list, fresh) {
 
 const lower = (v) => String(v || "").toLowerCase();
 
-export function ruleAllows(rule, name) {
+export function ruleAllows(rule, item) {
   if (!rule) return true;
-  const listed = (rule.list || []).some((v) => lower(v) === lower(name));
+  const listed = (rule.list || []).some((v) => lower(v) === lower(item.name) || lower(v) === lower(nameOf(item)));
   if (lower(rule.type) === "blacklist") return !listed;
   if (lower(rule.type) === "whitelist") return listed;
   return true;
@@ -65,7 +86,7 @@ export function ruleAllows(rule, name) {
 
 export function actionAllowed(config, action, item) {
   const policy = config.actions?.[item.type || "items"];
-  return ruleAllows(policy?.[action], item.name);
+  return ruleAllows(policy?.[action], item);
 }
 
 export function isBlocked(block, item) {
@@ -73,20 +94,38 @@ export function isBlocked(block, item) {
   const group = item.type === "weapon" ? "weapons" : item.type === "accounts" ? "accounts" : "items";
   const rule = block[group];
   if (!rule) return false;
-  return !ruleAllows(rule, item.name);
+  return !ruleAllows(rule, item);
 }
 
 export function hidesCount(config, item) {
   if (item.type === "weapon") return !!config.noAmmo?.[String(item.name).toUpperCase()];
-  if (item.type === "items") return !!config.noCount?.[item.name];
+  if (item.type === "items") return !!config.noCount?.[nameOf(item)];
   return false;
 }
 
-export function imageOf(config, overrides, item) {
-  if (overrides[item.name]) return overrides[item.name];
-  if (item.image) return item.image;
-  const ext = config.imageExt?.[item.name] || "png";
-  return `${config.imagePath || "img/items"}/${item.name}.${ext}`;
+// Pictures to try, the best one first
+export function imagesOf(config, overrides, pieces, item) {
+  if (item.image && !overrides[item.name]) return [item.image];
+  return picturesOf(pieces, item.name).map((name) => overrides[name] || `${config.imagePath || "img/items"}/${name}.${config.imageExt?.[name] || "png"}`);
+}
+
+// What a shortcut shows: the piece that is used next, and how many there are of all. The same order as Inv.PieceFor in client/main.lua
+export function nextPiece(list, pieces, name) {
+  let best = null;
+  let count = 0;
+  for (const it of list) {
+    if (it.type !== "items" || nameOf(it) !== name) continue;
+    count += Number(it.count) || 0;
+    if (!best || comesFirst(pieceOf(pieces, it.name), pieceOf(pieces, best.name))) best = it;
+  }
+  return { item: best, count };
+}
+
+function comesFirst(a, b) {
+  if (!a || !b) return !a && !!b;
+  if (a.left > 0 !== b.left > 0) return a.left > 0;
+  if (a.tier !== b.tier) return a.tier > b.tier === !!a.most;
+  return a.left > b.left === !!a.most;
 }
 
 export function showsCount(config, item) {
@@ -146,19 +185,22 @@ function nameGroup(s) {
   return 2;
 }
 
-export function sortItems(list, config, favorites) {
+export function sortItems(list, config, favorites, pieces = {}) {
   const order = config.order || {};
   const tier = (c) => (order[c] ?? 999);
   return [...list].sort((a, b) => {
-    const fa = favorites.has(keyOf(a)) ? 1 : 0;
-    const fb = favorites.has(keyOf(b)) ? 1 : 0;
+    const fa = favorites.has(favOf(a)) ? 1 : 0;
+    const fb = favorites.has(favOf(b)) ? 1 : 0;
     if (fa !== fb) return fb - fa;
     const ta = tier(a.category), tb = tier(b.category);
     if (ta !== tb) return ta - tb;
     const na = String(a.label || a.name), nb = String(b.label || b.name);
     const ga = nameGroup(na), gb = nameGroup(nb);
     if (ga !== gb) return ga - gb;
-    return na.localeCompare(nb, "en", { sensitivity: "base", numeric: true });
+    const by = na.localeCompare(nb, "en", { sensitivity: "base", numeric: true });
+    if (by || !a.base || a.base !== b.base) return by;
+    const pa = pieceOf(pieces, a.name), pb = pieceOf(pieces, b.name);
+    return pa && pb ? pb.tier - pa.tier || pb.left - pa.left : 0;
   });
 }
 
@@ -172,12 +214,12 @@ export function expiryOf(expiry, item) {
   const g = group(item);
   if (!g) return null;
   const name = g === "weapon" ? String(item.name).toUpperCase() : item.name;
-  const at = expiry[g]?.[name];
+  const at = expiry[g]?.[name] ?? expiry[g]?.[nameOf(item)];
   return typeof at === "number" ? at : null;
 }
 
 export function rarityOf(config, item) {
-  const level = config.rarity?.items?.[item.name];
+  const level = config.rarity?.items?.[nameOf(item)];
   return (level && config.rarity.levels?.[level]) || null;
 }
 
@@ -199,7 +241,7 @@ export function boundOf(bound, item) {
   const g = group(item);
   if (!g) return null;
   const name = g === "weapon" ? String(item.name).toUpperCase() : item.name;
-  return bound[g]?.[name] || null;
+  return bound[g]?.[name] || bound[g]?.[nameOf(item)] || null;
 }
 
 export function timeLeft(sec) {
@@ -208,6 +250,13 @@ export function timeLeft(sec) {
   if (d > 0) return `${d}d ${h}h`;
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
+}
+
+export const fillIn = (text, ...values) => values.reduce((out, value) => out.replace("%s", () => String(value)), String(text || ""));
+
+// What a piece of work costs, in one line
+export function priceText(price) {
+  return (price || []).map((p) => (p.kind === "accounts" ? (p.name === "money" ? formatAmount({ type: "accounts" }, p.count) : `${formatAmount({ type: "accounts" }, p.count)} ${p.label}`) : p.count > 1 ? `${p.count} ${p.label}` : p.label)).join(", ");
 }
 
 export function formatDate(unix) {

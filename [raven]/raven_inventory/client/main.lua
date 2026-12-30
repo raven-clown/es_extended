@@ -10,6 +10,8 @@ Inv = {
 local GAME <const> = Config.Locale.GAME
 local KINDS <const> = { items = true, accounts = true, weapon = true }
 local FAV_PREFIX <const> = "raven_inventory:fav:"
+--@ Of one kind of piece that does not stack, the last place holds the rest
+local MOST_PLACES <const> = 20
 
 local playerData = Config.FrameworkData
 
@@ -102,8 +104,56 @@ function Inv.Near(range)
     return out
 end
 
+--@ An item with a number of uses has a name for every number left. nil for an ordinary item
+local function pieceOf(name)
+    return Config.FrameworkPiece and Config.FrameworkPiece(name) or nil
+end
+
+--@ The name an item has in the configs, whatever is left in this one
+function Inv.BaseOf(name)
+    local piece = pieceOf(name)
+    return piece and piece.base or name
+end
+
+--@ What the hooks hear: the main name, and the piece when it is one
+local function forHooks(kind, name)
+    local base = kind == "items" and Inv.BaseOf(name) or name
+    return base, base ~= name and name or nil
+end
+
+Inv.ForHooks = forHooks
+
 function Inv.CategoryOf(name)
+    name = Inv.BaseOf(name)
     return Config.ItemCategory[name] or Config.PrefixCategory and Config.PrefixCategory[name:match("^(%w+)_")] or "items"
+end
+
+--@ The same order as nextPiece in web/src/lib/items.js
+local function comesFirst(a, b)
+    if (a.left > 0) ~= (b.left > 0) then
+        return a.left > 0
+    elseif a.tier ~= b.tier then
+        return (a.tier > b.tier) == (a.most == true)
+    end
+    return (a.left > b.left) == (a.most == true)
+end
+
+--@ The piece that is used and shown for the main name: one that is not empty, then the one the config wants first
+---@param base string
+---@return string name the main name itself without any piece
+function Inv.PieceFor(base, data)
+    local best, found = nil, base
+    for _, v in pairs((data or playerData()).inventory or {}) do
+        if (v.count or 0) > 0 then
+            local piece = v.name ~= base and pieceOf(v.name)
+            if v.name == base then
+                return base
+            elseif piece and piece.base == base and (not best or comesFirst(piece, best)) then
+                best, found = piece, v.name
+            end
+        end
+    end
+    return found
 end
 
 function Inv.BuildList(source)
@@ -118,16 +168,23 @@ function Inv.BuildList(source)
 
     for _, v in pairs(source.inventory or {}) do
         if (v.count or 0) > 0 then
-            n = n + 1
-            list[n] = {
-                name = v.name,
-                label = v.label or v.name,
-                count = v.count,
-                weight = tonumber(v.weight),
-                limit = tonumber(v.limit),
-                type = "items",
-                category = Inv.CategoryOf(v.name),
-            }
+            local piece = pieceOf(v.name)
+            local places = piece and piece.alone and math.min(v.count, MOST_PLACES) or 1
+            for slot = 1, places do
+                n = n + 1
+                list[n] = {
+                    name = v.name,
+                    base = piece and piece.base or nil,
+                    label = v.label or v.name,
+                    --@ Pieces that do not stack are shown one by one
+                    count = places == 1 and v.count or slot < places and 1 or v.count - places + 1,
+                    slot = slot > 1 and slot or nil,
+                    weight = tonumber(v.weight),
+                    limit = not piece and tonumber(v.limit) or nil,
+                    type = "items",
+                    category = Inv.CategoryOf(v.name),
+                }
+            end
         end
     end
 
@@ -195,6 +252,54 @@ function Inv.Find(name, kind, data)
     return 0, false
 end
 
+--@ How many the player has of an item, with every piece of it, or how much money
+---@param name string
+---@param kind "items"|"accounts"|"weapon"
+---@return integer
+function Inv.Held(name, kind)
+    if kind ~= "items" then
+        return (Inv.Find(name, kind))
+    end
+    local base, total = Inv.BaseOf(name), 0
+    for _, v in pairs(playerData().inventory or {}) do
+        if v.name == name or Inv.BaseOf(v.name) == base then
+            total = total + (v.count or 0)
+        end
+    end
+    return total
+end
+
+--@ Which switches of Config.ItemUses are on. A config from before they were there has them all
+local function usesOn(what)
+    local uses = Config.ItemUses
+    return uses == nil or uses ~= false and uses[what] ~= false
+end
+
+local WORKS <const> = { "refill", "repair", "upgrade" }
+local isWork = { refill = true, repair = true, upgrade = true }
+
+--@ What can be done with one piece right now, as the menu shows it
+---@param name string
+---@return { how: string, price: table[], left: integer, max: integer, ok: boolean }[]
+function Inv.WorksOf(name)
+    local works = Config.FrameworkItemWorks and Config.FrameworkItemWorks(name) or {}
+    local out = {}
+    for _, how in ipairs(WORKS) do
+        local work = usesOn(how) and works[how]
+        if work then
+            local entry = { how = how, price = {}, left = work.left, max = work.max, ok = true }
+            for i, part in ipairs(work.price or {}) do
+                local kind = part.kind == "account" and "accounts" or "items"
+                local have = Inv.Held(part.name, kind)
+                entry.price[i] = { kind = kind, name = part.name, label = Inv.LabelOf(kind, part.name), count = part.count, have = have }
+                entry.ok = entry.ok and have >= part.count
+            end
+            out[#out + 1] = entry
+        end
+    end
+    return out
+end
+
 local function favorites()
     local out, handle = {}, StartFindKvp(FAV_PREFIX)
 
@@ -237,6 +342,7 @@ local function uiConfig()
         descriptions = Config.ItemDescription,
         rarity = Config.Rarity,
         look = Config.Look,
+        uses = { bar = usesOn("bar"), number = usesOn("number") },
         --@ The page has its own for a config.general.lua from before they were there
         clicks = Config.MoveClicks,
         moveKeys = Config.MoveKeys,
@@ -534,6 +640,20 @@ local function init()
     Inv.LoadShortcuts()
 end
 
+if Config.FrameworkOnPieces then
+    Config.FrameworkOnPieces(function()
+        if not Config.FrameworkLoaded() then
+            return
+        end
+        --@ Names and counts can be what they were while the rest of an entry is new
+        local list = Inv.Mine()
+        local _, _, gone = StoreView.diff(sent.items, list)
+        stale = false
+        SendNUIMessage({ action = "patch", list = "items", set = fullList("items", list), del = gone })
+        Inv.LoadShortcuts()
+    end)
+end
+
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(character)
     dead = type(character) == "table" and character.dead == true
     SetTimeout(1000, init)
@@ -621,21 +741,25 @@ function Inv.UseEntry(item)
         return
     end
 
-    local _, owned = Inv.Find(item.name, "items")
-    if not owned or cooling("use") or not Inv.Allowed("WillUse", "items", item.name) then
+    --@ A shortcut says the main name of an item with a number of uses. Scripts always get the main name, and the piece after it
+    local base = Inv.BaseOf(item.name)
+    local name = item.name == base and Inv.PieceFor(base) or item.name
+    local piece = pieceOf(name) and name or nil
+    local _, owned = Inv.Find(name, "items")
+    if not owned or cooling("use") or not Inv.Allowed("WillUse", "items", base, piece) then
         return
     end
     Inv.Sound("use")
 
-    local handler = Inv.clientUse[item.name]
-    if (handler and handler(item.name) == true) or RavenHooks.ask("ClientUse", false, item.name) == true then
-        return RavenHooks.run("OnUse", "items", item.name)
+    local handler = Inv.clientUse[name] or Inv.clientUse[base]
+    if (handler and handler(base, piece) == true) or RavenHooks.ask("ClientUse", false, base, piece) == true then
+        return RavenHooks.run("OnUse", "items", base, piece)
     end
 
-    Config.FrameworkUseItem(item.name)
-    RavenHooks.run("OnUse", "items", item.name)
+    Config.FrameworkUseItem(name)
+    RavenHooks.run("OnUse", "items", base, piece)
 
-    if Config.CloseOnUse[item.name] and Inv.open then
+    if Config.CloseOnUse[base] and Inv.open then
         Inv.Close()
     end
 end
@@ -672,13 +796,19 @@ RegisterNUICallback("action", function(data, cb)
     end
 
     local amount = amountOf(item)
+    local base, piece = forHooks(kind, item.name)
 
-    if action == "drop" then
-        if (kind == "weapon" or amount) and not cooling("drop") and Inv.Allowed("WillDrop", kind, item.name, amount or 0) then
+    if isWork[action] then
+        local _, owned = Inv.Find(item.name, "items")
+        if piece and owned and usesOn(action) and not cooling(action) and Inv.Allowed("WillWork", base, action, piece) then
+            Config.FrameworkWorkItem(piece, action)
+        end
+    elseif action == "drop" then
+        if (kind == "weapon" or amount) and not cooling("drop") and Inv.Allowed("WillDrop", kind, base, amount or 0, piece) then
             Config.FrameworkDropItem(kind, item.name, amount or 0)
             Inv.Sound("drop")
             Inv.Animate("drop")
-            RavenHooks.run("OnDrop", kind, item.name, amount or 0)
+            RavenHooks.run("OnDrop", kind, base, amount or 0, piece)
         end
     elseif action == "give" then
         local target = tonumber(item.id)
@@ -687,21 +817,42 @@ RegisterNUICallback("action", function(data, cb)
             return Inv.NotifyKey("no_player_id")
         end
 
-        if (kind == "weapon" or amount) and not cooling("give") and Inv.Allowed("WillGive", target, kind, item.name, amount or 0) then
+        if (kind == "weapon" or amount) and not cooling("give") and Inv.Allowed("WillGive", target, kind, base, amount or 0, piece) then
             Config.FrameworkGiveItem(target, kind, item.name, amount or 0)
             Inv.Sound("give")
             Inv.Animate("give")
-            RavenHooks.run("OnGive", target, kind, item.name, amount or 0)
+            RavenHooks.run("OnGive", target, kind, base, amount or 0, piece)
         end
     elseif (action == "put" or action == "take" or action == "pass") and amount then
         if Inv.kind == "container" then
             Inv.MoveContainer(action, kind, item, amount)
-        elseif Inv.kind == "search" and action ~= "pass" and Inv.Allowed("WillMove", "search", action, kind, item.name, amount) then
+        elseif Inv.kind == "search" and action ~= "pass" and Inv.Allowed("WillMove", "search", action, kind, base, amount, piece) then
             Inv.Sound("move")
             TriggerServerEvent("raven_inventory:searchAction", action, kind, item.name, amount)
         end
     end
 end)
+
+RegisterNUICallback("itemWorks", function(data, cb)
+    cb(type(data.name) == "string" and pieceOf(data.name) and Inv.WorksOf(data.name) or {})
+end)
+
+if Config.FrameworkOnItemWorked then
+    Config.FrameworkOnItemWorked(function(how, ok, answer, piece)
+        if ok then
+            Inv.Sound("work")
+            local info, text = pieceOf(piece), GAME["work_" .. how]
+            if text then
+                Inv.Notify(text:format(Inv.LabelOf("items", piece), answer, info and info.max or answer), "success", "work_" .. how)
+            end
+            RavenHooks.run("OnWork", Inv.BaseOf(piece), how, answer, piece)
+        else
+            local key = "work_" .. tostring(answer)
+            --@ A script that refused may have given a text of its own
+            Inv.NotifyKey(GAME[key] and key or type(answer) == "string" and answer:find(" ") and answer or "work_refused")
+        end
+    end)
+end
 
 RegisterNUICallback("favorite", function(data, cb)
     local key = string.lower(tostring(data.key or ""))

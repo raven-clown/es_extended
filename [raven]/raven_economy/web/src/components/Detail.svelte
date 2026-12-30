@@ -36,7 +36,7 @@
         {#key offer.id}
           <div class="content" in:pageIn out:pageIn={{ from: -1 }}>
             <div class="head">
-              <span class="pic"><i class="r-floor"></i><Art e={main} /></span>
+              <span class="pic"><i class="r-floor"></i><Art e={main} price={offer.give.includes(main)} /></span>
               <div class="info">
                 <span class="name">{offer.label}</span>
                 {#if offer.description}<span class="desc">{offer.description}</span>{/if}
@@ -50,7 +50,7 @@
                   {@const need = e.count * deal.times}
                   {@const have = held(view, e)}
                   <div class="row" class:short={have < need}>
-                    <span class="well"><Art {e} /></span>
+                    <span class="well"><Art {e} price /></span>
                     <span class="text">
                       <span class="rl">{entryLabel(e, view, ui.accounts)}</span>
                       <span class="rh" title={fullOf(e, have)}><Fill tpl={t("have")} value={have} format={countOf(e)} /></span>

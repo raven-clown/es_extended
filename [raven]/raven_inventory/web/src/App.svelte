@@ -3,14 +3,15 @@
   import { onMount, tick } from "svelte";
   import { ui, defaultFilter, DEFAULT_LOCALE } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, carried, actionAllowed } from "./lib/items.js";
+  import { keyOf, favOf, nameOf, patchList, replaceList, sortItems, matchesFilter, imagesOf, sc, carried, actionAllowed } from "./lib/items.js";
+  import { pieceOf, watchPieces } from "./lib/uses.js";
   import { accepts, zoneKey } from "./lib/drag.js";
   import { actionOf, allOf, amountFor, boxOf, clickOf, destination, keyIs, moveRefusal, paneOf, sendToAfter } from "./lib/moves.js";
   import { pageOf } from "./lib/vaults.js";
   import { shuffle, tileIn, tileOut, fadeBlur, fly } from "./lib/motion.js";
   import { glyphOf, iconName } from "./lib/icons.js";
   import { cssMs } from "./lib/presence.svelte.js";
-  import { mockMessages } from "./lib/mock.js";
+  import { mockMessages, mockPieces } from "./lib/mock.js";
   import ItemGrid from "./components/ItemGrid.svelte";
   import Hotbar from "./components/Hotbar.svelte";
   import PaneHead from "./components/PaneHead.svelte";
@@ -51,6 +52,7 @@
       list.filter((it) => matchesFilter(it, filter) && (!q || String(it.label || it.name).toLowerCase().includes(q))),
       ui.config,
       favs,
+      ui.pieces,
     );
   }
 
@@ -181,10 +183,12 @@
 
   function makeBox(b) {
     uid += 1;
+    const items = [];
+    patchList(items, b.items);
     return {
       ...b,
       uid,
-      items: Array.isArray(b.items) ? b.items : [],
+      items,
       page: "items",
       people: null,
       history: { rows: [], names: [], person: null, act: null, more: false, loading: false, failed: false, asked: null, queued: null },
@@ -306,6 +310,11 @@
     return { name: item.name, type: item.type || "items", label: item.label || item.name, category: item.category || "items" };
   }
 
+  // A shortcut is for the item, whichever piece of it is next
+  function shortcutOf(item) {
+    return { ...pack(item), name: nameOf(item) };
+  }
+
   function pick(e, payload) {
     if (e.button !== 0 || ui.drag) return;
     ui.menu = null;
@@ -398,8 +407,8 @@
 
     if (zone === "slot") {
       const row = Number(target.dataset.row), slot = Number(target.dataset.slot);
-      ui.shortcuts[row - 1][slot - 1] = pack(drag.item);
-      action("shortcut", { row, slot, item: pack(drag.item) });
+      ui.shortcuts[row - 1][slot - 1] = shortcutOf(drag.item);
+      action("shortcut", { row, slot, item: shortcutOf(drag.item) });
       return settle(drag, target);
     }
     // The keys that move a part on a click do the same on a drop
@@ -520,13 +529,27 @@
     if (how.use && item.type !== "accounts" && actionAllowed(ui.config, "use", item)) action("use", item);
   }
 
-  function openMenu(e, item) {
+  let asked = 0;
+
+  // The menu waits for what can be done with a piece, so it opens with all its rows
+  async function openMenu(e, item) {
+    const at = { x: e.clientX, y: e.clientY };
+    asked += 1;
+    const ticket = asked;
     ui.keyMenu = null;
-    ui.menu = { x: e.clientX, y: e.clientY, item };
+    ui.menu = null;
+    let works = [];
+    if (pieceOf(ui.pieces, item.name)) {
+      const late = new Promise((done) => setTimeout(done, 200, []));
+      const answer = await Promise.race([fetchNui("itemWorks", { name: item.name }), late]);
+      if (ticket !== asked || !ui.shown || ui.closing || ui.drag) return;
+      works = Array.isArray(answer) ? answer : [];
+    }
+    ui.menu = { ...at, item, works };
   }
 
   async function toggleFavorite(item) {
-    const key = keyOf(item);
+    const key = favOf(item);
     const before = ui.favorites;
     ui.favorites = before.includes(key) ? before.filter((k) => k !== key) : [...before, key];
     const res = await fetchNui("favorite", { key });
@@ -538,6 +561,7 @@
     ui.menu = null;
     if (id === "favorite") return toggleFavorite(item);
     if (id === "use") return action("use", item);
+    if (["refill", "repair", "upgrade"].includes(id)) return action(id, pack(item));
     if (value === undefined || value === "custom") {
       ui.dialog = { mode: id, item };
       return;
@@ -570,7 +594,7 @@
   function confirmDialog(mode, item, amount, id, from, to) {
     ui.dialog = null;
     if (from) return sendMove(item, amount, from, to);
-    const wait = mode === "drop" ? Number(ui.config.dropCountdown?.[item.name]) : 0;
+    const wait = mode === "drop" ? Number(ui.config.dropCountdown?.[nameOf(item)]) : 0;
     if (wait > 0) return startCountdown(item, amount, wait);
     action(mode, { ...pack(item), amount, id });
   }
@@ -625,7 +649,11 @@
 
   onMount(() => {
     const off = onNuiMessage((d) => handlers[d.action]?.(d));
-    if (!inGame) mockMessages().forEach((m) => handlers[m.action]?.(m));
+    watchPieces((pieces) => (ui.pieces = pieces));
+    if (!inGame) {
+      ui.pieces = mockPieces();
+      mockMessages().forEach((m) => handlers[m.action]?.(m));
+    }
     const clock = setInterval(() => (ui.now = Math.floor(Date.now() / 1000)), 15000);
     return () => {
       off();
@@ -770,7 +798,7 @@
         <span class="ghost-key"><Icon name="key" /></span>
         <span class="ghost-plate">{item.name}</span>
       {:else}
-        <div class="ghost-art"><Picture src={imageOf(ui.config, ui.images, item)} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+        <div class="ghost-art"><Picture srcs={imagesOf(ui.config, ui.images, ui.pieces, item)} label={item.label || item.name} glyph={glyphOf(item)} /></div>
         <span class="ghost-label">{item.label || item.name}</span>
       {/if}
     </div>

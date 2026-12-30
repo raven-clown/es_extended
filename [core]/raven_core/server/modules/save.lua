@@ -105,13 +105,21 @@ local function buildParameters(xPlayer)
         end
     end
 
+    local inventory = xPlayer.getInventory(true)
+
+    if xPlayer.unknownItems then
+        for name, count in pairs(xPlayer.unknownItems) do
+            inventory[name] = (inventory[name] or 0) + count
+        end
+    end
+
     local parameters = {
         json.encode(xPlayer.getAccounts(true)),
         xPlayer.job.name,
         xPlayer.job.grade,
         xPlayer.group,
         position,
-        json.encode(xPlayer.getInventory(true)),
+        json.encode(inventory),
         json.encode(loadout),
         encodedMetadata,
         xPlayer.identifier,

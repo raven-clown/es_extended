@@ -17,6 +17,7 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 
 - Accounts, items and weapons in one grid, with filter tabs, search and favorites (stored per player on their own machine)
 - Right-click menu: use, give, drop, favorite. Which buttons each item gets is set in config
+- Items with a number of uses show a bar and the number that is left. Refill, repair and upgrade are in their menu, see [Items with a number of uses](../../[core]/raven_core/docs/item-uses.md)
 - Drop countdown per item, cancellable
 - Hotbar: two rows of 7 slots. Drag items onto it, press 1-7 to use, tap TAB to see the row, double tap TAB to switch rows
 - Weapons from the inventory or hotbar play a draw or holster animation, per weapon if needed
@@ -34,7 +35,7 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 
 ## Requirements
 
-- This core (`raven_core` 3.7.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
+- This core (`raven_core` 3.7.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default). 3.22.0 or newer for items with a number of uses
 - [raven_notify](../raven_notify/README.md) (optional) for the messages and the robbery bar. Without it messages go through the core and the bar needs `esx_progressbar`
 - [raven_police](../raven_police/README.md) (optional): handcuffs count for robbing and searching, and a robbery is a case on its board
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (rob rules and the store view)
@@ -123,7 +124,7 @@ Client:
 | `setContainerInfo(id, { info, label, slots })` | A new name, level, rights or slot limit |
 | `setContainerPage(id, page, data)` | The answer to a page that asked, `people` or `history` |
 | `buildList({ accounts, inventory, loadout })` | Turn ESX player data into the item list `openContainer` takes |
-| `registerClientUse(name, fn)` | Handle an item's use on the client. Return true from `fn` to stop the core's use |
+| `registerClientUse(name, fn)` | Handle an item's use on the client. `fn(name, piece)`, `piece` is the one that is used when the item has a number of uses. Return true from `fn` to stop the core's use |
 | `close()`, `isOpen()` | Close the UI, check if it is open |
 | `block(state)` | Stop the inventory and hotbar from opening (true) or allow them again (false). Every resource lifts only its own |
 | `rowKey(state)` | `false` turns off only the key that shows and changes the shortcut row, until the same resource says `true` or stops |

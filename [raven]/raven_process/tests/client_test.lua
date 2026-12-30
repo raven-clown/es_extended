@@ -433,6 +433,17 @@ test("the offer names what is missing, and follows the bag", function()
     eq({ page("offer").can, page("offer").lacks }, { 2 })
 end)
 
+test("an item with a number of uses counts with all its pieces, also next to ordinary ones", function()
+    boot({ place("steady", { recipes = { recipe("flour", { tools = { "bowl" } }) } }) })
+    world.bag = {
+        { name = "rice", count = 2 }, { name = "rice__0_3", count = 1, base = "rice" }, { name = "rice__0_1", count = 3, base = "rice" },
+        { name = "bowl__0_0", count = 1, base = "bowl" },
+    }
+    enter(world.points[1])
+    eq({ page("offer").can, page("offer").lacks, page("offer").held }, { 3, nil, { 6 } })
+    eq(Config.FrameworkHeld()["item:rice__0_1"], 3)
+end)
+
 test("another script that takes the keys takes the offer away as well", function()
     boot({ place("steady") })
     enter(world.points[1])

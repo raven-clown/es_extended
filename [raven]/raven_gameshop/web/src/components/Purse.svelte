@@ -4,7 +4,7 @@
 </script>
 
 {#each purse() as thing (thing.id)}
-  <span class="purse"><Art prize={thing} size={40} tone="var(--accent)" /><b>{thing.held}</b><span>{thing.label}</span></span>
+  <span class="purse"><Art prize={thing} size={40} tone="var(--accent)" price /><b>{thing.held}</b><span>{thing.label}</span></span>
 {/each}
 
 <style>

@@ -51,6 +51,28 @@ local function read(xPlayer)
         xPlayer.addInventoryItem(item, count, reason, force)
     end
 
+    --@ The pieces of an item whose uses the core counts, an empty list without any and for a core that does not count
+    ---@param item string the main name of the item
+    ---@return table[] pieces { { name, left, max, count }, ... }
+    function self.pieces(item)
+        local ok, pieces = pcall(function()
+            return exports.raven_core:getItemPieces(self.source, item)
+        end)
+        return ok and pieces or {}
+    end
+
+    --@ Another number of uses in one of them, in one step
+    ---@param piece string its name from the list above
+    ---@param left integer how many are left from now on
+    ---@param reason string what the log says
+    ---@return boolean changed
+    function self.level(piece, left, reason)
+        local ok, changed = pcall(function()
+            return exports.raven_core:setItemLeft(self.source, piece, left, { reason = reason })
+        end)
+        return ok and changed == true
+    end
+
     --@ Numbers that are saved in the same row as the bag, see shared/domain/marks.lua of raven_lib
     ---@return integer[]
     function self.marks()
@@ -116,9 +138,21 @@ end
 
 --@ Calls run(playerId) when the player uses the item in their bag
 ---@param item string the name of the item
----@param run fun(playerId: integer) called when a player uses it
+---@param run fun(playerId: integer, piece: string|nil) called when a player uses it, piece is which one when the core counts its uses
 function Config.FrameworkUsable(item, run)
-    ESX.RegisterUsableItem(item, run)
+    ESX.RegisterUsableItem(item, function(playerId, _, piece)
+        run(playerId, piece)
+    end)
+end
+
+--@ How often a piece can still be used
+---@param item string the name of a piece, or the main name for a new one
+---@return integer|nil uses nil for an item without uses and for a core that does not count them
+function Config.FrameworkUses(item)
+    local ok, piece = pcall(function()
+        return exports.raven_core:describeItem(item)
+    end)
+    return ok and piece and piece.left or nil
 end
 
 --@ Which items of the config the server does not have, once they are loaded

@@ -11,7 +11,7 @@
     <section>
       <h3>{title}</h3>
       {#each things as thing (thing.id)}
-        <Part {thing}>
+        <Part {thing} price={false}>
           {#snippet end()}
             <b>{thing.kind === "account" ? "" : "x"}{amount(thing, thing.count)}{#if thing.chance != null}<i>{percent(thing.chance)}%</i>{/if}</b>
           {/snippet}

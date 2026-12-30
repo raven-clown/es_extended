@@ -395,6 +395,47 @@ test("cans_do_not_mix", function()
     eq(W.work(1, "REFILL", 0), "can_full")
 end)
 
+test("a_can_the_core_counts", function()
+    start(nil, { farm_seed_cabbage = 4, tool_can__0_1 = 1, tool_wateringcan_3 = 1 })
+    W.uses = { tool_can = 5 }
+    for x = 0, 3 do
+        W.plant(1, x, 0)
+    end
+    eq({ W.work(1, "WATER", 1), W.count(1, "tool_can__0_1"), W.count(1, "tool_can__0_0") }, { "watered", 0, 1 })
+    eq({ W.work(1, "WATER", 2), W.count(1, "tool_wateringcan_2"), W.count(1, "tool_can__0_0") }, { "watered", 1, 1 }, "a can from before goes on working")
+    W.players[1].bag.card_vip = 1
+    eq({ W.work(1, "REFILL", 0), W.count(1, "tool_can__0_5"), W.count(1, "tool_wateringcan_2") }, { "refilled", 1, 1 }, "what fits, also for a VIP")
+    W.ESX.usable.tool_can(1, "tool_can", "tool_can__0_5")
+    eq(W.last(1, "use"), table.pack(2, 5))
+    W.ESX.usable.tool_can(1, "tool_can", "tool_can__0_0")
+    eq(W.last(1, "use"), table.pack(5, 0))
+    W.change = "stuck"
+    eq({ W.work(1, "WATER", 3, 5), W.count(1, "tool_can__0_5"), W.count(1, "tool_can__0_4") }, { "failed", 1, 0 }, "no water without the change")
+    W.change = nil
+    eq({ W.work(1, "WATER", 3, 5), W.count(1, "tool_can__0_4") }, { "watered", 1 })
+    quiet()
+end)
+
+test("a_core_that_does_not_count_changes_nothing", function()
+    start(nil, { farm_seed_cabbage = 1, tool_wateringcan_1 = 1 })
+    W.plant(1, 0, 0)
+    eq({ W.work(1, "WATER", 1), W.count(1, "tool_wateringcan") }, { "watered", 1 })
+    eq({ W.work(1, "REFILL", 0), W.count(1, "tool_wateringcan_5") }, { "refilled", 1 })
+    quiet()
+end)
+
+test("the_old_names_are_not_missed_with_a_can_the_core_counts", function()
+    start()
+    W.known = setmetatable({}, { __index = function(_, name) return not name:find("wateringcan") and {} or nil end })
+    W.uses = { tool_can = 5 }
+    W.restart()
+    eq(W.console, {})
+    W.uses = nil
+    W.restart()
+    W.known = nil
+    eq({ #W.console, W.console[1]:find("tool_wateringcan", 1, true) ~= nil }, { 1, true })
+end)
+
 test("places_with_water", function()
     start(function(c)
         c.Features.natural = false
@@ -656,4 +697,26 @@ test("a_database_that_is_late", function()
     W.away = nil
     W.run(10000)
     eq({ W.plant(1, 0, 0), W.exports.isReady() }, { "planted", true })
+end)
+
+test("the_files_an_owner_kept_from_before_go_on_with_the_old_cans", function()
+    local plain = load_module
+    load_module = function(name)
+        plain(name)
+        if name:find("config.framework.server.lua", 1, true) then
+            local player = Config.FrameworkPlayer
+            Config.FrameworkUses = nil
+            Config.FrameworkPlayer = function(...)
+                local self = player(...)
+                if self then self.pieces, self.level = nil, nil end
+                return self
+            end
+        end
+    end
+    start(nil, { farm_seed_cabbage = 1, tool_wateringcan_1 = 1 })
+    load_module = plain
+    W.plant(1, 0, 0)
+    eq({ W.work(1, "WATER", 1), W.count(1, "tool_wateringcan") }, { "watered", 1 })
+    eq({ W.work(1, "REFILL", 0), W.count(1, "tool_wateringcan_5") }, { "refilled", 1 })
+    quiet()
 end)

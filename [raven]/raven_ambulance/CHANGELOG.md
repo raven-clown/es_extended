@@ -2,6 +2,11 @@
 
 All notable changes to raven_ambulance. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.1] - 2026-12-30
+
+### Changed
+- An item with a number of uses is counted with all its pieces. Needs raven_core 3.22.0 or newer. In a config you already changed, copy the counting function from the new `config.framework.client.lua`
+
 ## [1.4.0] - 2026-12-30
 
 In a config you already changed:

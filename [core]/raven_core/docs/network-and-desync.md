@@ -1,6 +1,6 @@
 <p align="center"><a href="../../../README.md"><img src="../../../docs/media/mark.svg" width="64" alt="raven core"></a></p>
 <h1 align="center">Network and desync</h1>
-<p align="center"><a href="installation.md">Installation</a> | <a href="configuration.md">Configuration</a> | <a href="api.md">API</a> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <b>Network</b> | <a href="benchmarks.md">Benchmarks</a></p>
+<p align="center"><a href="installation.md">Installation</a> | <a href="configuration.md">Configuration</a> | <a href="api.md">API</a> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="item-uses.md">Item uses</a> | <b>Network</b> | <a href="benchmarks.md">Benchmarks</a></p>
 
 What the core sends, how to keep it small, and what actually helps when players see different things (one player lands a hit from behind, the other saw it from the front).
 
@@ -12,6 +12,7 @@ What the core sends, how to keep it small, and what actually helps when players 
 | Item catalog | `GlobalState["esx:items"]` holds only an 8 digit version. A client with an older or missing copy asks once and gets the catalog as a latent event, then keeps it in its resource KVP. After `/refreshitems`, clients that already have a copy ask after a random wait below `Config.CatalogRefreshSpread` ms (default 15000), so the downloads spread out instead of arriving together | 9 bytes per join when cached, about 24 KB for 600 items on a miss (was 47 KB to every joining player) |
 | Job state bag `job` | `{ name, grade }`, set only when either changes | 31 bytes (was 148) |
 | Item changes (`esx:inventorySync`) | Totals with a running number per player. The first change after a quiet moment goes at once, the ones right after it wait up to `Config.InventorySyncInterval` ms and leave together, at most `Config.InventorySyncPerTick` players per tick. See [Inventory sync](api.md#inventory-sync) | About 15 bytes for one item, 234 for 20 (as JSON) |
+| Items with uses | The rules of `config/itemuses.lua` come with the catalog, the client makes the names itself. See [what it costs](item-uses.md#what-it-costs) | 6.8 KB for 20 items with 680 names (38.6 KB with every name) |
 | Vault and trunk moves | Only the entries that changed, as `{ d = true, i?, a?, w? }`. Opening sends counts only, labels come from the client catalog | 0.04 KB per move in a 200 item vault (was 11.25 KB) |
 
 The login stays a normal event on purpose: inventory packets that follow it must not overtake it. Only the catalog, which nothing depends on in order, goes latent.

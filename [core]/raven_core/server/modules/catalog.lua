@@ -17,7 +17,7 @@ RegisterNetEvent("esx:itemCatalog", function(known)
         return
     end
 
-    TriggerLatentClientEvent("esx:itemCatalog", playerId, CATALOG_BPS, Core.ItemCatalogVersion, Core.ItemCatalog)
+    TriggerLatentClientEvent("esx:itemCatalog", playerId, CATALOG_BPS, Core.ItemCatalogVersion, Core.ItemCatalog, Core.ItemCatalogUses)
 end)
 
 AddEventHandler("playerDropped", function()

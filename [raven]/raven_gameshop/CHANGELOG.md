@@ -2,6 +2,12 @@
 
 All notable changes to raven_gameshop. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-30
+
+### Added
+- Items with a number of uses show the bar with what is left and the picture of the piece. Needs raven_core 3.22.0 or newer, with an older one and for every other item nothing changes
+- In a config you already changed, copy `Config.FrameworkHeld` from the new `config.framework.client.lua` before you give items uses
+
 ## [1.2.0] - 2026-12-29
 
 ### Changed

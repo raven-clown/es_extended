@@ -2,21 +2,28 @@
   import Icon from "./Icon.svelte";
   import Picture from "./Picture.svelte";
   import { ui } from "../lib/state.svelte.js";
+  import UsesBar from "./UsesBar.svelte";
+  import { held } from "../lib/pieces.svelte.js";
   import { glyphOf, picturesOf } from "../lib/rules.js";
+  import { barOf } from "../lib/uses.js";
 
-  let { prize, size = 60, tone = null, hidden = false } = $props();
+  let { prize, size = 60, tone = null, hidden = false, price = false } = $props();
+
+  const piece = $derived(prize?.kind === "item" ? barOf(held.pieces, prize.name, price) : null);
 </script>
 
 <span class="thing" class:small={size < 60} style="--s:{size};--ink:{tone ?? 'var(--muted)'}">
   {#if hidden}
     <Icon name="question" />
   {:else}
-    <Picture eager srcs={picturesOf(prize, ui.images, ui.vehicles)} label={prize.label} glyph={glyphOf(prize, ui.icons, ui.customs)} />
+    <Picture eager srcs={picturesOf(prize, ui.images, ui.vehicles, held.pieces)} label={prize.label} glyph={glyphOf(prize, ui.icons, ui.customs)} />
+    {#if piece}<UsesBar {piece} over />{/if}
   {/if}
 </span>
 
 <style>
   .thing {
+    position: relative;
     display: grid;
     place-items: center;
     flex-shrink: 0;

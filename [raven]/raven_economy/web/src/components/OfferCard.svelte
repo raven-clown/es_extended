@@ -58,18 +58,18 @@
     {#if main.t === "item" && main.count > 1}<span class="count">x{short(main.count)}</span>{/if}
   </div>
   <i class="ground r-floor"></i>
-  <div class="art"><Art e={main} /></div>
+  <div class="art"><Art e={main} price={offer.give.includes(main)} /></div>
   <div class="label">{offer.label}</div>
   {#if simple}
     <div class="sub" class:dim={sub?.dim}>{@render subText()}</div>
     <div class="price tone-{toneOf(price)}" title={price.t === "item" ? undefined : moneyFull(price.count)}>
-      {#if price.t === "item"}<span class="mini"><Art e={price} /></span>{/if}
+      {#if price.t === "item"}<span class="mini"><Art e={price} price={offer.trade !== "sell"} /></span>{/if}
       <span class="amt">{amount(price)}</span>
     </div>
   {:else}
     <div class="sub stack" title={sub ? (sub.tpl ? sub.tpl.replace(/%[sd]/, num(sub.value)) : sub.text) : undefined}>
       {#each offer.give.slice(0, 5) as e (e.t + e.name)}
-        <span class="mini" class:short={held(view, e) < e.count}><Art {e} /></span>
+        <span class="mini" class:short={held(view, e) < e.count}><Art {e} price /></span>
       {/each}
       {#if offer.give.length > 5}<span class="more">+{offer.give.length - 5}</span>{/if}
     </div>

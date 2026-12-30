@@ -3,7 +3,7 @@ if not IsDuplicityVersion() then
 end
 
 local CORE <const> = "raven_core"
-local FIELDS <const> = { "identifier", "group", "job", "accounts", "items", "dropping" }
+local FIELDS <const> = { "identifier", "group", "job", "accounts", "items", "itemTotals", "dropping" }
 local tonumber <const>, type <const>, pairs <const>, pcall <const> = tonumber, type, pairs, pcall
 local lower <const> = string.lower
 local on <const> = ESX and ESX.RawAddEventHandler or AddEventHandler
@@ -46,6 +46,7 @@ local function entry(playerId)
     end
 
     fields.items = fields.items or {}
+    fields.itemTotals = fields.itemTotals or {}
 
     if not fields.dropping then
         cache[id] = fields
@@ -76,7 +77,9 @@ local function itemCount(data, id, name)
         return 0
     end
 
-    local count = data.items[name]
+    --@ The main name of an item with uses counts all its pieces
+    local from = data.itemTotals[name] ~= nil and data.itemTotals or data.items
+    local count = from[name]
 
     if count == false then
         count = ask("getItemCount", id, name)
@@ -85,7 +88,7 @@ local function itemCount(data, id, name)
             return nil
         end
 
-        data.items[name] = count > 0 and count or nil
+        from[name] = count > 0 and count or nil
     end
 
     return count or 0
@@ -95,7 +98,7 @@ local function fromCore()
     return GetInvokingResource() == CORE
 end
 
-on("esx:playerDataChanged", function(playerId, key, name)
+on("esx:playerDataChanged", function(playerId, key, name, isTotal)
     local data = cache[playerId]
 
     if not data or not fromCore() then
@@ -105,7 +108,7 @@ on("esx:playerDataChanged", function(playerId, key, name)
     if key == "accounts" or key == "job" or key == "group" then
         data[key] = nil
     elseif key == "items" and type(name) == "string" then
-        data.items[name] = false
+        (isTotal and data.itemTotals or data.items)[name] = false
     else
         cache[playerId] = nil
     end
@@ -275,6 +278,12 @@ function RavenPlayer.getItemCounts(playerId, names)
 
     for name, count in pairs(data.items) do
         if count == false then
+            --@ The count of a main name is the one of all pieces, only the whole list has what lies there under that name
+            if data.itemTotals[name] ~= nil then
+                data.items = ask("getItemCounts", id) or data.items
+                break
+            end
+
             itemCount(data, id, name)
         end
     end

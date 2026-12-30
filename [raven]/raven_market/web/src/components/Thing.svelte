@@ -6,11 +6,15 @@
 <script>
   import { ART, drawingOf } from "../lib/art.js";
   import { drawnAs, toneAs } from "../lib/drawings.js";
+  import UsesBar from "./UsesBar.svelte";
+  import { held } from "../lib/pieces.svelte.js";
   import { picturesOf } from "../lib/ui.svelte.js";
+  import { pieceOf } from "../lib/uses.js";
 
   let { thing } = $props();
 
   const car = $derived(thing.kind === "vehicle");
+  const piece = $derived(thing.kind === "item" ? pieceOf(held.pieces, thing.name) : null);
   const parts = $derived(car ? ART[drawingOf(thing)] : drawnAs(thing));
   const pictures = $derived(picturesOf(thing));
   const key = $derived(pictures.join());
@@ -50,6 +54,7 @@
       <img src={pictures[at]} alt="" decoding="async" class:shown onload={there} onerror={next} />
     {/key}
   {/if}
+  {#if piece}<UsesBar {piece} over />{/if}
 </span>
 
 <style>

@@ -44,6 +44,18 @@ Copies:
 
 Pages without the copy have their own dark glass tokens in `web/src/styles`: a see-through outer ring (`--frame`, `--frame-ring`), panels at about 72% (`--glass-panel`) and lightly tinted cards (`--glass-card`), with menus and dialogs kept solid. All of them share the accent, the curve and the motion rules below.
 
+## Items with a number of uses
+
+The bar with what is left in an item is the same on every page. `uses.js` asks the core for the list, `UsesBar.svelte` draws the bar and `pieces.svelte.js` keeps the list for every part of a page. A page puts `UsesBar` with `over` into the component that draws the picture of an item, takes the picture from `picturesOf`, and its manifest loads `@raven_core/lib/itempieces.lua`. Copies are in `web/src/lib` and `web/src/components`, and a test compares them with these files:
+
+- `raven_admin`
+- `raven_crafting`
+- `raven_economy`
+- `raven_gameshop`
+- `raven_gangsystem`
+- `raven_inventory`, without `pieces.svelte.js`
+- `raven_market`
+
 ## Motion
 
 One curve, `--ease`, with no overshoot. Closing is faster than opening.

@@ -1,4 +1,6 @@
 local ESX = exports.raven_core:getSharedObject()
+--@ What FrameworkItemBase was told, until the items change
+local bases = {}
 
 local function read(xPlayer)
     return {
@@ -96,6 +98,23 @@ function Config.FrameworkItems()
     end
     return ESX.GetItems and ESX.GetItems() or ESX.Items or {}
 end
+
+--@ The main name of an item. Items with a number of uses lie in a vault under a name for each number that is left
+---@param name string the name an item is stored under
+---@return string the main name, or the name itself
+function Config.FrameworkItemBase(name)
+    local base = bases[name]
+    if not base then
+        local ok, piece = pcall(exports.raven_core.describeItem, exports.raven_core, name)
+        base = ok and piece and piece.base or name
+        bases[name] = ok and base or nil
+    end
+    return base
+end
+
+AddEventHandler("esx:itemsRefreshed", function()
+    bases = {}
+end)
 
 ---@param name string the name of the weapon
 ---@return boolean

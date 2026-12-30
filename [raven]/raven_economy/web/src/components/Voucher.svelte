@@ -103,7 +103,7 @@
                       {@const have = held(view, e)}
                       {#if i > 0}<span class="plus"><Icon name="plus" size={14} /></span>{/if}
                       <div class="good" class:lack={have < need}>
-                        <span class="pic"><Art {e} /></span>
+                        <span class="pic"><Art {e} price /></span>
                         <div class="facts">
                           {#if offer.give.length === 1}<span class="hand">{t("you_give")}</span>{/if}
                           <span class="need" title={fullOf(e, need)}><SubtleNumber value={need} format={countOf(e)} /></span>

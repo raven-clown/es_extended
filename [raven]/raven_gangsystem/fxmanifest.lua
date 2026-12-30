@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_gangsystem"
 description "Gangs, families and other groups next to the job: tiers, ranks with rights, invitations, a board, vehicles, vaults, a shop for tickets, a ranking with prizes, a council that looks after them, and a history of who came and left"
 author "raven-clown"
-version "1.11.1"
+version "1.12.0"
 
 dependencies {
     "raven_core",
@@ -48,6 +48,7 @@ shared_scripts {
 }
 
 client_scripts {
+    "@raven_core/lib/itempieces.lua",
     "@raven_lib/shared/domain/points.lua",
     "@raven_lib/adapters/points.lua",
     "@raven_lib/points.lua",

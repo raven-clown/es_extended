@@ -4,7 +4,10 @@ function ESX.CompactCatalog(items)
     local out = {}
 
     for name, item in pairs(items) do
-        out[name] = { item.label, item.weight, item.limit }
+        --@ The pieces of an item with uses are made again on the client, from the rules in itemuses.lua
+        if not item.base then
+            out[name] = { item.label, item.weight, item.limit }
+        end
     end
 
     return out
@@ -20,8 +23,9 @@ local function text(v)
 end
 
 ---@param catalog table<string, table> from ESX.CompactCatalog
+---@param uses table<string, table>? the items with uses
 ---@return string version 8 hex digits, the same for the same catalog on every machine and after a JSON round trip
-function ESX.CatalogVersion(catalog)
+function ESX.CatalogVersion(catalog, uses)
     local names = {}
 
     for name in pairs(catalog) do
@@ -43,7 +47,32 @@ function ESX.CatalogVersion(catalog)
         end
     end
 
+    if uses and next(uses) then
+        local line = ItemUses.text(uses)
+
+        for j = 1, #line do
+            hash = ((hash ~ byte(line, j)) * 16777619) & 0xffffffff
+        end
+    end
+
     return ("%08x"):format(hash)
+end
+
+--@ Something the list does not have yet, for example while the new one is on its way, still gets the name of its item
+---@param catalog table<string, table>?
+---@param name string
+---@return table? def { label, weight, limit, base }
+function ESX.ItemDef(catalog, name)
+    local def = catalog and catalog[name]
+
+    if def or not catalog or not ItemUses then
+        return def
+    end
+
+    local base = ItemUses.parse(name)
+    local main = base and catalog[base]
+
+    return main and { main[1], main[2], main[3], base }
 end
 
 ---@param counts table<string, number> name -> count, as the server sends it at login
@@ -55,7 +84,7 @@ function ESX.ExpandInventory(counts, catalog)
 
     for name, count in pairs(counts or {}) do
         if type(name) == "string" and type(count) == "number" and count > 0 then
-            local def = catalog[name]
+            local def = ESX.ItemDef(catalog, name)
             n = n + 1
             inventory[n] = {
                 name = name,
@@ -63,6 +92,7 @@ function ESX.ExpandInventory(counts, catalog)
                 label = def and def[1] or name,
                 weight = def and def[2] or 0,
                 limit = def and def[3] or nil,
+                base = def and def[4] or nil,
             }
         end
     end
@@ -80,8 +110,8 @@ function ESX.RelabelInventory(inventory, catalog)
         local entry = inventory[i]
         local def = catalog[entry.name]
 
-        if def and (entry.label ~= def[1] or entry.weight ~= def[2] or entry.limit ~= def[3]) then
-            entry.label, entry.weight, entry.limit = def[1], def[2], def[3]
+        if def and (entry.label ~= def[1] or entry.weight ~= def[2] or entry.limit ~= def[3] or entry.base ~= def[4]) then
+            entry.label, entry.weight, entry.limit, entry.base = def[1], def[2], def[3], def[4]
             changed = true
         end
     end
