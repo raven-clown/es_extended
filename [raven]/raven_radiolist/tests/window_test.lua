@@ -96,7 +96,8 @@ test("radio rooms window: answers, and none", function()
     boot()
     open()
     eq(ask({ action = "look", channel = ROOM }, false), {})
-    eq(ask({ action = "enter", frequency = "5" }, code("room_wait"), 12).why, "Too many wrong passwords, wait 12 seconds")
+    local wait = ask({ action = "enter", frequency = "5" }, code("room_wait"), 12)
+    eq({ wait.why, wait.code }, { "Too many wrong passwords, wait 12 seconds", "room_wait" })
     eq(ask({ action = "link", url = "https://imgur.com/a.png" }, false, "key").value, "key")
     eq(ask({ action = "picture", value = FACE }, false, FACE).value, "http://10.0.0.5:30120/raven_radiolist/p/" .. FACE .. ".webp")
     local answer
@@ -126,6 +127,13 @@ test("radio rooms window: stays open in a room, and says nothing twice", functio
     open()
     world.changed(ROOM)
     eq(world.exported.isOpen(), false)
+end)
+
+test("radio rooms window: why the server took no channel stands in it", function()
+    boot()
+    open()
+    fire("raven_radiolist:notice", RavenNotice.new(Config.Locale).pack("restricted", "error"))
+    eq({ got("error").text, #world.told }, { Config.Locale.restricted, 0 })
 end)
 
 test("radio rooms window: the list shows the frequency", function()

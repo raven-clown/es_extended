@@ -15,7 +15,7 @@ local opened = false
 --@ [number] = fun(why, ...) for the questions without an answer yet
 local waiting, number = {}, 0
 
----@param done fun(why: string|false, ...) why is a text to show, false when it was done
+---@param done fun(why: string|false, ...) why is a text to show and its key follows, false when it was done
 local function ask(done, action, ...)
     number = number + 1
     local mine = number
@@ -36,7 +36,8 @@ RegisterNetEvent("raven_radiolist:answer", function(mine, why, ...)
     end
     waiting[mine] = nil
     if why then
-        done((notice.read(why, ...)))
+        local text, _, key = notice.read(why, ...)
+        done(text, key)
     else
         done(false, ...)
     end
@@ -154,6 +155,7 @@ function RadioWindow.open(me, channel)
     RadioPage.send({
         action = "window", id = GetPlayerServerId(PlayerId()), job = jobOf(me), channel = channel, text = frequency.text(channel), label = RadioPage.book.label(channel),
         muted = RadioQuiet.muted(), deaf = RadioQuiet.deaf(),
+        room = frequency.isRoom(channel), clicks = GetResourceKvpInt("clicks") ~= 2,
         --@ Hidden until there is a phone that can answer
         phone = F.phonePicture and Config.PhonePictureUrl("") ~= nil,
     })
@@ -213,7 +215,7 @@ RegisterNUICallback("ask", function(data, cb)
     end
     ask(function(why, value)
         if why then
-            return cb({ why = why })
+            return cb({ why = why, code = value })
         end
         cb({ value = data.action == "picture" and face(value) or value })
     end, data.action, read(data))

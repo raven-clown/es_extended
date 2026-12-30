@@ -9,7 +9,7 @@ local tuned, again = Config.VoiceChannel(), 0
 local changes, waiting = 0, false
 
 local function say(text, kind, code)
-    if opened and not windowed and kind == "error" then
+    if opened and kind == "error" then
         RadioPage.send({ action = "error", text = text })
     else
         RavenHooks.run("Notify", text, kind, code)
@@ -92,7 +92,7 @@ end
 AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayerServerId(PlayerId())), function(_, _, value)
     local channel, before = tonumber(value) or 0, tuned
     tuned = channel
-    RadioPage.send({ action = "tuned", channel = channel, text = frequency.text(channel), label = book.label(channel) })
+    RadioPage.send({ action = "tuned", channel = channel, text = frequency.text(channel), room = frequency.isRoom(channel), label = book.label(channel) })
     if channel > 0 then
         if book.valid(channel) then
             RadioPage.remember("channel", channel)
