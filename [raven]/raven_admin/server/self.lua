@@ -79,6 +79,14 @@ function Self.watch(src, place)
     end
 end
 
+--@ Where somebody who watches right now stood before, nil for everybody else
+function Self.home(src)
+    local entry = watch[src]
+    if entry and not entry.over and GetGameTimer() < entry.ends then
+        return entry.place
+    end
+end
+
 --@ A character who leaves is saved after this, and still at the place from before
 function Self.unwatch(src, leaving)
     local entry = watch[src]
