@@ -145,6 +145,7 @@ Numbers are kept inside sensible limits, and a mistake in the config is named in
 | `config/config.features.lua` | Which games and looks there are |
 | `config/config.games.lua` | The defaults of every game |
 | `config/config.presets.lua` | Games under your own names |
+| `config/config.events.lua` | The event of the framework when a player leaves the character. A game that runs ends then |
 | `config/functions/config.functions.client.lua` | `WillStart`, `OnOver`, `PlaySound` |
 | `config/functions/config.functions.server.lua` | `WillStart`, `OnOver`, `OnRefused` |
 | `config/functions/config.framework.server.lua` | `FrameworkFlag`: a win that was not possible goes to the anti-cheat of raven_core as `minigames`, when it runs |

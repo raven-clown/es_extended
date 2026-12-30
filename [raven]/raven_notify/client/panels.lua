@@ -136,6 +136,14 @@ RegisterNUICallback("composeClose", function(_, cb)
     end
 end)
 
+RegisterNetEvent(Config.EventRoute and Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    if composing then
+        composing = false
+        page.send({ action = "composeEnd" })
+        SetNuiFocus(false, false)
+    end
+end)
+
 RegisterNetEvent("raven_notify:answer", function(code)
     local key = panels.answer(code)
     if not key then

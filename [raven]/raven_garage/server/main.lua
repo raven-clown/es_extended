@@ -1012,6 +1012,10 @@ RegisterNetEvent("raven_garage:impound", function(netId)
     log("Impound", ("%s [%d] impounded %s"):format(player.name(), playerId, plate or "?"), playerId, plate, row and not copy and row.owner or nil)
 end)
 
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
+    sessions[playerId] = nil
+end)
+
 AddEventHandler("playerDropped", function()
     local playerId = source
     sessions[playerId] = nil

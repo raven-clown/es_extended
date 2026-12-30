@@ -212,6 +212,10 @@ if Config.TestCommand then
     end, false)
 end
 
+RegisterNetEvent(Config.EventRoute and Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    stop()
+end)
+
 AddEventHandler("onClientResourceStop", function(resource)
     if current and resource == current.owner then
         stop()

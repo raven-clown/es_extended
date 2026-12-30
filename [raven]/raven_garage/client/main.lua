@@ -522,6 +522,19 @@ AddEventHandler(Config.EventRoute.playerDeath, function()
     end
 end)
 
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    job, groups = nil, {}
+    if offerOpen then
+        SendNUIMessage({ action = "offerClosed", id = offerOpen })
+        offerOpen = nil
+        if not uiOpen then
+            SetNuiFocus(false, false)
+        end
+    end
+    closeUi(true)
+    RavenPoints.clear()
+end)
+
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         SetLocalPlayerAsGhost(false)

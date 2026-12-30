@@ -6,8 +6,8 @@ place.__sub = function(a, b) return setmetatable({ x = a.x - b.x, y = a.y - b.y,
 place.__len = function(a) return (a.x * a.x + a.y * a.y + a.z * a.z) ^ 0.5 end
 function vector3(x, y, z) return setmetatable({ x = x, y = y, z = z }, place) end
 
-local function boot(side)
-    world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, ped = {}, commands = {}, ace = {}, threads = {} }
+local function boot(side, older)
+    world = { exported = {}, events = {}, net = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, ped = {}, commands = {}, ace = {}, threads = {} }
     GetConvar = function(_, fallback) return fallback end
     GetCurrentResourceName = function() return "raven_notify" end
     GetInvokingResource = function() return world.invoking end
@@ -15,7 +15,10 @@ local function boot(side)
         world.events[name] = world.events[name] or {}
         table.insert(world.events[name], fn)
     end
-    RegisterNetEvent = function(name, fn) if fn then AddEventHandler(name, fn) end end
+    RegisterNetEvent = function(name, fn)
+        world.net[name] = true
+        if fn then AddEventHandler(name, fn) end
+    end
     RegisterNUICallback = function(name, fn) world.nui[name] = fn end
     RegisterCommand = function(name, fn) world.commands[name] = fn end
     RegisterKeyMapping = function() end
@@ -57,11 +60,14 @@ local function boot(side)
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/row.lua",
         "raven_notify/config/config.general.lua", "raven_notify/config/config.templates.lua", "raven_notify/config/config.panels.lua",
-        "raven_notify/config/config.sounds.lua", "raven_notify/shared/domain/calls.lua",
+        "raven_notify/config/config.sounds.lua", "raven_notify/config/config.events.lua", "raven_notify/shared/domain/calls.lua",
         "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/look.lua", "raven_notify/shared/domain/panels.lua", "raven_notify/shared/domain/sound.lua",
         ("raven_notify/config/functions/config.functions.%s.lua"):format(side),
     }) do
         load_module(path)
+    end
+    if older then
+        Config.EventRoute = nil
     end
     if side == "client" then
         load_module("raven_lib/adapters/act.lua")
@@ -593,6 +599,44 @@ test("the_form_takes_the_mouse_and_gives_it_back", function()
     eq(world.focus, false)
     fire("raven_notify:answer", nil, 1)
     eq(world.pushed, { text = Config.Texts.sent, kind = "success" })
+end)
+
+local function logout()
+    eq(world.net["esx:onPlayerLogout"], true, "the game only delivers it to a resource that registered it")
+    fire("esx:onPlayerLogout")
+end
+
+test("leaving_the_character_works_without_the_file_of_the_events", function()
+    boot("client", true)
+    fire("raven_notify:compose", nil, { 2 })
+    local worked, held = "waiting", "waiting"
+    CreateThread(function() worked = world.exported.progress({ label = "Work", duration = 5000 }) end)
+    CreateThread(function() held = world.exported.hold({ text = "[E] Search", hold = 1000 }) end)
+    logout()
+    pass(100)
+    eq({ worked, held, world.focus }, { false, false, false })
+end)
+
+test("leaving_the_character_closes_the_form_and_what_is_running", function()
+    boot("client")
+    logout()
+    eq({ world.page, world.focus }, { {} }, "nothing to close")
+    fire("raven_notify:compose", nil, { 2, 3 })
+    local worked, held = "waiting", "waiting"
+    CreateThread(function() worked = world.exported.progress({ label = "Work", duration = 5000, freeze = true }) end)
+    CreateThread(function() held = world.exported.hold({ text = "[E] Search", hold = 1000 }) end)
+    world.exported.countdown({ id = "restart", seconds = 600 })
+    world.page = {}
+    logout()
+    pass(100)
+    eq({ worked, held, world.focus, world.ped.frozen, world.exported.isProgressActive() }, { false, false, false, false, false })
+    local ended = {}
+    for _, message in ipairs(world.page) do
+        ended[message.action] = true
+    end
+    eq({ ended.composeEnd, ended.progressEnd, ended.countdownStop }, { true, true }, "a countdown is for everyone and goes on")
+    fire("raven_notify:compose", nil, { 2 })
+    eq(world.focus, true, "the next one can open it")
 end)
 
 test("a_long_text_is_cut_without_delay", function()

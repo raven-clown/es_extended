@@ -490,6 +490,16 @@ Window.expired = function(why)
     tell(why == "time" and "time_closed" or "idle_closed", "info")
 end
 
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    job = nil
+    --@ First, or closing would tell the next one in words what came out
+    endMine()
+    Window.close(true)
+    leave()
+    RavenPoints.clear()
+    roaming, placed = {}, {}
+end)
+
 RegisterNetEvent("raven_gameshop:refused", function()
     Window.refused()
     if here and not Window.shown() then

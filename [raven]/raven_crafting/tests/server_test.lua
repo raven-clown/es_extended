@@ -898,12 +898,32 @@ test("a_player_who_left_while_the_table_opened_is_not_kept", function()
     end
     fire(1, "raven_crafting:open", 1, 1)
     for i = 1, 20 do
-        local name, value = debug.getupvalue(world.handlers.playerDropped, i)
+        local name, value = debug.getupvalue(world.handlers["esx:playerDropped"], i)
         if name == "seen" then
             return eq(value[1], nil)
         end
     end
     error("the test does not find what it looks at")
+end)
+
+test("leaving_the_character_ends_the_craft_before_the_save_and_without_a_word", function()
+    vaulted()
+    start(1, 1, 2, { vault = 1 })
+    local left = { stopped = 0 }
+    Config.Hooks.Stopped = function() left.stopped = left.stopped + 1 end
+    tick()
+    world.sent = {}
+    --@ The core still knows the player until the save is done
+    world.handlers["esx:playerDropped"](1, "esx_player_logout")
+    finish()
+    local me, home = world.players[1], world.vaults.home
+    eq({ me.items.iron, me.items.sword, me.money.money }, { 1, nil, 30 })
+    eq({ home.items.iron, home.items.wood, home.accounts.money }, { 10, 2, 500 })
+    eq({ told(), #sent("raven_crafting:ended"), left.stopped }, { {}, 0, 1 })
+    eq(world.held, { { 1, "home", "home:1" }, { "over", 1, "home:1" } })
+    source = 1
+    world.handlers.playerDropped()
+    eq(left.stopped, 1, "leaving the server afterwards tells it no second time")
 end)
 
 test("stopping_ends_it_and_keeps_what_was_made", function()
@@ -1624,6 +1644,15 @@ test("walking_away_or_leaving_the_server_gives_the_place_away", function()
     eq(world.api.getQueue("bench"), { users = {}, line = {} })
 end)
 
+test("leaving_the_character_gives_the_table_to_the_next", function()
+    queue(1)
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    world.handlers["esx:playerDropped"](1, "esx_player_logout")
+    tick()
+    eq(sent("raven_crafting:turn"), { { "raven_crafting:turn", 2, 1, 1 } })
+end)
+
 test("a_craft_keeps_the_place_after_its_window_closed", function()
     queue(1)
     fire(1, "raven_crafting:open", 1, 1)
@@ -1705,6 +1734,13 @@ test("players_close_by_hear_when_the_work_begins_and_ends", function()
     tick(10)
     fire(1, "raven_crafting:stop")
     eq(near()[4], { 5 })
+    start(1, 1)
+    tick(10)
+    world.handlers["esx:playerDropped"](1, "esx_player_logout")
+    eq(near()[6], { 5 }, "the work does not go on without the player")
+    source = 1
+    world.handlers.playerDropped()
+    eq(#near(), 6)
 end)
 
 test("players_close_by_hear_a_stop_without_any_work", function()

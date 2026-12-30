@@ -2,6 +2,14 @@
 
 All notable changes to raven_notify. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the announcement form and ends the progress bar and a key that is held. The script that waits gets `false`. Messages, announcements and countdowns go on
+
+### Added
+- `config.events.lua` with the event of the framework for it. Without the file the one of raven_core is used
+
 ## [1.6.0] - 2026-12-29
 
 Nothing in the config is new. A color for `panel` in `Config.Look.colors` is used as before.

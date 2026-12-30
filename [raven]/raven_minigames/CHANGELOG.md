@@ -2,6 +2,14 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.1] - 2026-12-30
+
+### Fixed
+- Leaving the character ends the game that runs. The script that waits gets a loss with the reason `stopped`
+
+### Added
+- `config.events.lua` with the event of the framework for it. Without the file the one of raven_core is used
+
 ## [1.6.0] - 2026-12-29
 
 ### Changed

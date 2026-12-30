@@ -41,6 +41,7 @@ local function side(name)
         table.insert(world.events[event], fn)
     end
     env.RegisterNetEvent = function(event, fn)
+        world.net[name .. " " .. event] = true
         if fn then env.AddEventHandler(event, fn) end
     end
     env.TriggerEvent = function(event, ...)
@@ -125,7 +126,7 @@ local function menus(change)
     env.DisableControlAction = function(_, control) world.off[control] = true end
     for _, path in ipairs({
         "raven_menu/config/config.general.lua", "raven_menu/config/config.features.lua", "raven_menu/config/config.keys.lua", "raven_menu/config/config.menus.lua",
-        "raven_menu/config/config.locale.lua", "raven_menu/shared/domain/settings.lua", "raven_lib/adapters/hooks.lua", "raven_menu/shared/domain/rows.lua",
+        "raven_menu/config/config.locale.lua", "raven_menu/config/config.events.lua", "raven_menu/shared/domain/settings.lua", "raven_lib/adapters/hooks.lua", "raven_menu/shared/domain/rows.lua",
         "raven_menu/shared/domain/answers.lua", "raven_menu/shared/domain/stack.lua", "raven_menu/config/functions/config.framework.client.lua",
         "raven_menu/config/functions/config.functions.client.lua",
     }) do
@@ -157,7 +158,7 @@ end
 
 local function boot(change, late)
     world = {
-        now = 1000, events = {}, sent = {}, threads = {}, timers = {}, exported = {}, told = {}, nui = {}, page = {}, commands = {}, maps = {}, bound = {}, sounds = {},
+        now = 1000, events = {}, net = {}, sent = {}, threads = {}, timers = {}, exported = {}, told = {}, nui = {}, page = {}, commands = {}, maps = {}, bound = {}, sounds = {},
         off = {}, characters = {}, focuses = 0,
     }
     world.core = core()
@@ -637,6 +638,24 @@ test("menu client: a menu the framework forgot goes away, one press counts once"
     world.core.ESX.UI.Menu.Opened = {}
     key("back")
     eq({ got("close") ~= nil, world.exported.isOpen() }, { true, false })
+end)
+
+test("menu client: leaving the character closes every menu and gives the mouse back", function()
+    for _, older in ipairs({ false, true }) do
+        boot(older and function(config) config.EventRoute = nil end or nil)
+        local closed = 0
+        open("default", "a", { elements = rows(2) }, { close = function() closed = closed + 1 end })
+        open("dialog", "b", { title = "How many" }, nil, "bank")
+        pass(100)
+        eq({ world.focus, world.exported.isOpen() }, { true, true })
+        eq(world.net["raven_menu esx:onPlayerLogout"], true, "the game only delivers it to a resource that registered it")
+        fire("esx:onPlayerLogout")
+        pass(1000)
+        eq({ world.focus, world.exported.isOpen(), closed, #world.core.ESX.UI.Menu.Opened }, { false, false, 1, 0 })
+        open("dialog", "c", { title = "Name" })
+        pass(100)
+        eq({ world.focus, world.exported.isOpen("dialog") }, { true, true }, "the next one can open a menu")
+    end
 end)
 
 test("menu client: sounds of raven_notify by their name", function()

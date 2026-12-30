@@ -887,7 +887,8 @@ test("tyres go flat by themselves only when that is on", function()
     pass(3600000)
     assert(next(car.flat) ~= nil, "an hour with one a minute")
     car = drive(function(config) config.Features.punctures = { minutes = 1 } end)
-    car.bulletproof = true
+    --@ One may have gone flat on the way here
+    car.bulletproof, car.flat = true, {}
     pass(3600000)
     eq(car.flat, {})
 end)

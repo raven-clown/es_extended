@@ -2,6 +2,14 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.21.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the bag with everything that is open in it, such as a trunk, a vault or a search
+- A search or a robbery ends at once when one of the two leaves the character, and the next character does not start with the hands up
+
+`playerLogout` and `serverPlayerLogout` in `config.events.lua` are the events of the framework for it. A file without them uses the ones of raven_core.
+
 ## [1.21.0] - 2026-12-30
 
 ### Added

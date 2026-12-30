@@ -2,6 +2,9 @@
 Config.EventRoute = {
     notify = "esx:showNotification",
     playerLoaded = "esx:playerLoaded",
+    --@ The player left the character and is choosing another one, on the client and on the server
+    playerLogout = "esx:onPlayerLogout",
+    serverPlayerLogout = "esx:playerLogout",
     playerDeath = "esx:onPlayerDeath",
     setJob = "esx:setJob",
     setGroup = "esx:setGroup",

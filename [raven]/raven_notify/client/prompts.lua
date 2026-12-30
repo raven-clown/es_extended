@@ -285,6 +285,12 @@ page.cleaners[#page.cleaners + 1] = function(resource)
     refresh()
 end
 
+RegisterNetEvent(Config.EventRoute and Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    if waiting then
+        endWait(waiting, false)
+    end
+end)
+
 --@ The one who waits belongs to another script, which goes on without this one
 AddEventHandler("onResourceStop", function(resource)
     if resource == OWN and waiting then

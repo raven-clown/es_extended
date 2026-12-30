@@ -41,7 +41,7 @@ local function person(id, job, onDuty)
     return { job = { name = job, grade = 0, onDuty = onDuty }, at = vector3(id * 1.0, 0.0, 0.0), state = {} }
 end
 
-local function start(job, onDuty)
+local function start(job, onDuty, older)
     world = { time = 100000, handlers = {}, sent = {}, api = {}, cases = {}, cuffed = {}, police = true,
         players = { person(1, job, onDuty), person(2, "unemployed") } }
     Config = { HiddenAccounts = {}, HandsUp = { enabled = true } }
@@ -51,6 +51,9 @@ local function start(job, onDuty)
     } }, { __call = function(_, name, fn) world.api[name] = fn end })
     for _, file in ipairs({ "search", "rob", "locale", "events" }) do
         load_module(("raven_inventory/config/config.%s.lua"):format(file))
+    end
+    if older then
+        Config.EventRoute.serverPlayerLogout = nil
     end
     Config.Search.adminCommand = nil
     Config.FrameworkLog = function() end
@@ -131,6 +134,45 @@ test("police_rob_nobody_on_duty_and_may_off_duty", function()
     world.time = world.time + 5000
     rob()
     eq(told(), { "robProgress", "rob_target", "searchOpen" })
+end)
+
+test("the_next_character_does_not_start_with_the_hands_up", function()
+    for _, older in ipairs({ false, true }) do
+        start("unemployed", nil, older)
+        fire(2, "handsUp", true)
+        eq({ world.players[2].state.handsUp, world.api.isHandsUp(2) }, { true, true })
+        world.handlers["esx:playerLogout"](2)
+        eq({ world.players[2].state.handsUp, world.api.isHandsUp(2) }, { false, false })
+        world.handlers["esx:playerLogout"](1)
+        eq(world.players[1].state.handsUp, nil, "nothing is sent about who never had them up")
+    end
+end)
+
+test("a_robbery_ends_at_once_when_one_of_the_two_leaves_the_character", function()
+    for who = 1, 2 do
+        start("unemployed")
+        fire(2, "handsUp", true)
+        rob()
+        eq(told(), { "robProgress", "rob_target", "searchOpen" })
+        world.handlers["esx:playerLogout"](who)
+        eq({ told(), world.api.isRobbing(1), world.players[2].state.searched, world.players[2].state.handsUp }, { { "searchClosed" }, false, false, false })
+    end
+    start("unemployed")
+    fire(2, "handsUp", true)
+    world.players[1].weapon = BAT
+    fire(1, "robStart", 2)
+    world.handlers["esx:playerLogout"](2)
+    eq({ told(), world.api.isRobbing(1) }, { { "robProgress", "rob_target", "robStopped" }, false })
+end)
+
+test("a_ban_on_robbing_belongs_to_the_script_that_made_it_and_stays", function()
+    start("unemployed")
+    GetInvokingResource = function() return "event" end
+    world.api.forbidRob(2, true)
+    world.handlers["esx:playerLogout"](2)
+    world.cuffed[2] = true
+    rob()
+    eq(told(), { "rob_refused" })
 end)
 
 test("somebody_in_handcuffs_can_be_robbed_and_it_is_a_case_on_the_board", function()

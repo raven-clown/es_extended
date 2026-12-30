@@ -4,7 +4,7 @@ local world
 
 local function nothing() end
 
-local function start()
+local function start(older)
     world = { handlers = {}, net = {}, late = {}, page = {}, nui = {}, commands = {}, bread = 1 }
     GetCurrentResourceName = function() return "raven_inventory" end
     GetConvar = function(_, value) return value end
@@ -41,6 +41,9 @@ local function start()
     for path in __read("raven_inventory/fxmanifest.lua"):match("shared_scripts%s*(%b{})"):gmatch('"([^"]+)"') do
         load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_inventory/" .. path)
     end
+    if older then
+        Config.EventRoute.playerLogout = nil
+    end
     for _, path in ipairs({ "raven_inventory/config/functions/config.framework.client.lua", "raven_inventory/config/functions/config.functions.client.lua", "raven_lib/shared/domain/storeview.lua", "raven_inventory/client/main.lua" }) do
         load_module(path)
     end
@@ -57,6 +60,37 @@ end
 local function game(name, ...)
     for _, fn in ipairs(world.handlers[name] or {}) do fn(...) end
 end
+
+test("inventory client: leaving the character closes the bag, and a closed one is left alone", function()
+    for _, older in ipairs({ false, true }) do
+        start(older)
+        server("esx:onPlayerLogout")
+        eq(world.page, {})
+        world.commands[Config.Open.command]()
+        world.page = {}
+        server("esx:onPlayerLogout")
+        eq({ #world.page, world.page[1].action }, { 1, "close" })
+        world.nui.close({}, nothing)
+        eq(Inv.open, false)
+    end
+end)
+
+test("inventory client: leaving the character stops a robbery and lets the player go", function()
+    start()
+    local sent, frozen = {}, nil
+    PlayerPedId = function() return 1 end
+    FreezeEntityPosition = function(_, on) frozen = on end
+    TaskStartScenarioInPlace, ClearPedTasks, GetHashKey = nothing, nothing, function(name) return name end
+    LocalPlayer = { state = {} }
+    TriggerServerEvent = function(name) sent[#sent + 1] = name end
+    Config.Hooks.Progress = nil
+    load_module("raven_lib/shared/domain/robrules.lua")
+    load_module("raven_inventory/client/rob.lua")
+    server("raven_inventory:robProgress", 2, 7000)
+    eq({ Inv.robbing, frozen }, { true, true })
+    server("esx:onPlayerLogout")
+    eq({ Inv.robbing, frozen, sent }, { false, false, { "raven_inventory:robCancel" } })
+end)
 
 test("inventory client: an open bag changes with the items, told by the game or by the server", function()
     for _, tell in ipairs({ game, server }) do

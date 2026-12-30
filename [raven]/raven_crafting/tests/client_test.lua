@@ -23,7 +23,10 @@ function AddEventHandler(name, fn)
         fn(...)
     end or fn
 end
-function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
+function RegisterNetEvent(name, fn)
+    world.fromServer[name] = true
+    world.handlers[name] = fn or world.handlers[name]
+end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
 function RegisterCommand(name, fn) world.commands[name] = fn end
 function RegisterKeyMapping(_, _, _, key) world.key = key end
@@ -106,9 +109,9 @@ exports = setmetatable({
 
 local BENCH = vector3(10.0, 10.0, 30.0)
 
-local function load(extra, window)
+local function load(extra, window, change)
     world = {
-        state = {}, page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, silenced = {}, moved = {}, pos = vector3(0.0, 0.0, 0.0),
+        state = {}, page = {}, nui = {}, items = {}, handlers = {}, fromServer = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, silenced = {}, moved = {}, pos = vector3(0.0, 0.0, 0.0),
         job = { name = "unemployed", grade = 0 },
     }
     Config, CraftBook, CraftRules, RavenPoints, RavenPointsRules, RavenPointsAdapter = nil, nil, nil, nil, nil, nil
@@ -134,6 +137,9 @@ local function load(extra, window)
                     end
                 end
             end
+        end
+        if change and block == "shared_scripts" then
+            change()
         end
     end
     world.handlers.onClientResourceStart("raven_crafting")
@@ -416,6 +422,63 @@ local function openBench(extra, window)
     world.commands.raven_crafting()
     net("opened", 1, 1, {}, {})
 end
+
+local function logout()
+    eq(world.fromServer["esx:onPlayerLogout"], true, "the game only delivers it to a resource that registered it")
+    world.handlers["esx:onPlayerLogout"]()
+end
+
+test("leaving_the_character_closes_the_table", function()
+    openBench({ people = 1 })
+    eq(world.focus, true)
+    logout()
+    eq({ world.focus, select(2, shown("close")), world.sent[#world.sent], world.api.getOpen() }, { false, 1, { "raven_crafting:close" } })
+    eq({ world.text, RavenPoints.active() }, {})
+    world.handlers["esx:playerLoaded"]({ job = world.job })
+    stand(BENCH)
+    world.commands.raven_crafting()
+    eq(world.sent[#world.sent], { "raven_crafting:open", 1, 1 })
+end)
+
+test("leaving_the_character_ends_the_craft_without_a_bar_for_the_next_one", function()
+    openBench()
+    Config.Progress = true
+    local over = {}
+    Config.Hooks.Stopped = function(craft, made, failed) over = { craft.recipe, made, failed } end
+    net("started", 1, 1, 1, 4)
+    net("round", 1)
+    net("made", 1)
+    net("round", 2)
+    net("made", 3)
+    net("round", 3)
+    local threads = #world.threads
+    logout()
+    step(threads + 1)
+    eq({ world.frozen, world.scenario, world.bar, world.api.getCraft(), over }, { false, nil, nil, nil, { "sword", 1, 1 } })
+    net("ended", 1, 1)
+    eq({ over, world.notes }, { { "sword", 1, 1 }, {} }, "the late answer of the server says nothing")
+end)
+
+test("a_table_that_was_still_asked_for_does_not_open_after_leaving_the_character", function()
+    load({ people = 1 }, {})
+    stand(BENCH)
+    world.commands.raven_crafting()
+    logout()
+    net("opened", 1, 1, {}, {})
+    eq({ world.focus, #world.page, world.sent[#world.sent] }, { nil, 0, { "raven_crafting:close" } })
+    world.handlers["esx:playerLoaded"]({ job = world.job })
+    stand(BENCH)
+    net("opened", 1, 1, {}, {})
+    eq(world.focus, true)
+end)
+
+test("an_older_config_without_the_event_still_closes_the_table", function()
+    load(nil, {}, function() Config.EventRoute.playerLogout = nil end)
+    stand(BENCH)
+    net("opened", 1, 1, {}, {})
+    logout()
+    eq(world.focus, false)
+end)
 
 test("the_window_gets_labels_and_what_the_player_carries", function()
     load({ vaults = { { source = "raven_vault", vault = "home", label = "Home" } } }, {})

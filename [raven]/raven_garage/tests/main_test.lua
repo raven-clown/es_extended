@@ -153,6 +153,23 @@ test("closing_the_window_while_the_hook_waits_costs_nothing", function()
     end
 end)
 
+test("a_garage_does_not_open_for_who_left_the_character_while_the_vehicles_were_read", function()
+    load()
+    local list = Vehicles.list
+    Vehicles.list = function(...)
+        world.handlers[Config.EventRoute.playerDropped](1)
+        return list(...)
+    end
+    fire("open", "garage", 1, 1)
+    Vehicles.list = list
+    fire("action", "spawn", "AAA 111")
+    local opened = 0
+    for _, row in ipairs(world.sent) do
+        opened = opened + (row[1] == "raven_garage:opened" and 1 or 0)
+    end
+    eq({ opened, world.spawned, world.money }, { 0, {}, 10000 })
+end)
+
 test("the_spot_is_looked_up_again_after_the_hook", function()
     load()
     fire("open", "garage", 1, 1)

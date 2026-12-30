@@ -2,6 +2,13 @@
 
 All notable changes to raven_gameshop. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the store and the machines and ends a draw that is still playing. They stayed on the screen of the next character
+
+`playerLogout` in `config.events.lua` is the event of the framework for it. A file without it uses the one of raven_core.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

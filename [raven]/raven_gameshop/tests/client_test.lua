@@ -23,7 +23,10 @@ function AddEventHandler(name, fn)
         fn(...)
     end or fn
 end
-function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
+function RegisterNetEvent(name, fn)
+    world.fromServer[name] = true
+    world.handlers[name] = fn or world.handlers[name]
+end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
 function RegisterCommand(name, fn) world.commands[name] = fn end
 function RegisterKeyMapping(_, _, _, key) world.key = key end
@@ -110,9 +113,12 @@ local BOX <const> = { name = "box", label = "Box", kind = "random", prizes = { {
 local BALL <const> = { name = "ball", label = "Ball", kind = "random", style = "reel", item = false, cost = 10, prizes = { { item = "gem", count = { 1, 5 } }, { weapon = "WEAPON_BAT" }, { item = "ring", stock = 3 } } }
 local NONE <const> = { left = {}, limits = {} }
 
+--@ An events file from before the logout was in it
+local older = false
+
 local function load(window, extra)
     world = {
-        state = {}, page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, silenced = {}, moved = {}, pos = vector3(0.0, 0.0, 0.0),
+        state = {}, page = {}, nui = {}, items = {}, handlers = {}, fromServer = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, silenced = {}, moved = {}, pos = vector3(0.0, 0.0, 0.0),
         job = { name = "unemployed", grade = 0 },
     }
     Config, GameshopBook, GameshopRules, RavenPoints, RavenPointsRules, RavenPointsAdapter = nil, nil, nil, nil, nil, nil
@@ -129,6 +135,9 @@ local function load(window, extra)
                 AddMachine(machine)
             elseif path ~= "config/config.lists.lua" and path ~= "config/config.machines.lua" then
                 load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_gameshop/" .. path)
+                if path == "config/config.events.lua" and older then
+                    Config.EventRoute.playerLogout = nil
+                end
                 if path == "config/config.topup.lua" then
                     Config.Packages, Config.Promotions = {}, {}
                     Config.Store.featured, Config.Store.sections = {}, { { name = "boxes", label = "Boxes", sets = "ball" } }
@@ -413,6 +422,36 @@ test("a_box_opened_from_the_shop_closes_back_into_it", function()
     eq({ #page("leave"), world.nui.visit({ index = 2 }) }, { 0, { ok = true } })
     world.api.close()
     eq(#page("leave"), 1)
+end)
+
+local function logout()
+    eq(world.fromServer["esx:onPlayerLogout"], true, "the game only delivers it to a resource that registered it")
+    world.handlers["esx:onPlayerLogout"]()
+end
+
+test("leaving_the_character_closes_the_shop_and_the_box_in_it", function()
+    for _, old in ipairs({ true, false }) do
+        older = old
+        shop()
+        world.handlers["raven_gameshop:store"]({ customs = {}, promos = {}, sets = {}, packages = {}, channels = {} })
+        net("show", 2, 0, 0, { left = {}, limits = {}, store = true })
+        eq(world.focus, true)
+        logout()
+        eq({ world.focus, #page("close"), #page("leave"), world.api.getOpen(), GameshopWindow.fronted() }, { false, 1, 1, nil, false })
+    end
+end)
+
+test("leaving_the_character_ends_a_draw_without_words_for_the_next_one", function()
+    load()
+    stand(BENCH)
+    net("show", 1, 1, 1, { left = { 3 }, limits = {} })
+    net("drawn", 1, { 1, 1, 1, 0 }, { left = { 3 }, limits = {} })
+    logout()
+    eq({ world.focus, world.notes, world.scenario, RavenPoints.active() }, { false, {} })
+    world.handlers["esx:playerLoaded"]({ job = world.job })
+    stand(BENCH)
+    world.commands.raven_gameshop()
+    eq(world.sent[#world.sent], { "raven_gameshop:look", 1, 1, 1 })
 end)
 
 test("a_box_that_comes_while_the_shop_closes", function()

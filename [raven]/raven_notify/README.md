@@ -256,6 +256,7 @@ Nothing makes a sound by itself. Give a kind, the items, a sender or the panels 
 | `config.panels.lua` | Announcements, senders, the automatic list, countdowns, prompts, progress bars and every text of theirs |
 | `config.sounds.lua` | Sounds by name, volume and distance |
 | `config.templates.lua` | Texts the server sends as a number |
+| `config.events.lua` | The event of the framework when a player leaves the character. The form, the progress bar and a key that is held end then |
 | `functions/config.functions.client.lua` | `WillShow`, `OnShown`, `OnRemoved`, `PlaySound`, `ItemImage`, `Hidden`, `InVehicle`, `WillShowAnnounce`, `OnCountdownMark`, `OnCountdownEnd`, `CanStartProgress`, `OnProgressEnd` |
 | `functions/config.functions.server.lua` | `WillSend`, `OnSent`, `JobPlayers`, `CanAnnounce`, `WillAnnounce`, `OnAnnounced` |
 

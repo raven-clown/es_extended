@@ -318,17 +318,27 @@ A.spectate = { perm = "spectate", run = function(ctx, p)
     return { ok = true, id = src, coords = { x = c.x, y = c.y, z = c.z } }
 end }
 
-A.spectateEnd = { perm = "spectate", run = function(ctx)
-    local home = watchHome[ctx.src]
+local function endWatch(src)
+    local home = watchHome[src]
     if home ~= nil then
-        watchHome[ctx.src] = nil
-        if Core.bucketOf(ctx.src) ~= home then
-            Core.setBucket(ctx.src, home)
+        watchHome[src] = nil
+        if Core.bucketOf(src) ~= home then
+            Core.setBucket(src, home)
         end
     end
-    AdminSelf.watch(ctx.src, false)
+    AdminSelf.watch(src, false)
+end
+
+A.spectateEnd = { perm = "spectate", run = function(ctx)
+    endWatch(ctx.src)
     return { ok = true }
 end }
+
+--@ The selection of the characters may have a dimension of its own, so this can not wait for the client
+AddEventHandler(Config.EventRoute.playerDropped or "esx:playerDropped", function(playerId)
+    back[playerId] = nil
+    endWatch(playerId)
+end)
 
 local function mimeOf(name)
     local ext = name:match("%.(%a+)$")

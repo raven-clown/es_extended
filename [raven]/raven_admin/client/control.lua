@@ -78,6 +78,7 @@ RegisterNetEvent("raven_admin:kill", function()
 end)
 
 local watching
+--@ Where the player stood before, until they are back there
 local home
 
 function Control.spectating()
@@ -85,12 +86,13 @@ function Control.spectating()
 end
 
 local function restore()
+    if not home then
+        return
+    end
     local ped = PlayerPedId()
     NetworkSetInSpectatorMode(false, ped)
-    if home then
-        SetEntityCoordsNoOffset(ped, home.x, home.y, home.z, false, false, false)
-        SetEntityHeading(ped, home.w)
-    end
+    SetEntityCoordsNoOffset(ped, home.x, home.y, home.z, false, false, false)
+    SetEntityHeading(ped, home.w)
     FreezeEntityPosition(ped, false)
     SetEntityCollision(ped, true, true)
     SetEntityVisible(ped, true, false)
@@ -104,6 +106,12 @@ function Control.stop()
     watching = nil
 end
 
+--@ At once. The selection of the characters moves and hides the same ped a moment later
+function Control.leave()
+    watching = nil
+    restore()
+end
+
 function Control.spectate(id, coords)
     if watching then
         return
@@ -113,12 +121,12 @@ function Control.spectate(id, coords)
     home = vector4(c.x, c.y, c.z, GetEntityHeading(ped))
     watching = id
     SendNUIMessage({ action = "spectate", id = id })
+    SetEntityVisible(ped, false, false)
+    SetEntityCollision(ped, false, false)
+    SetEntityInvincible(ped, true)
+    FreezeEntityPosition(ped, true)
+    SetEntityCoordsNoOffset(ped, coords.x, coords.y, coords.z - 15.0, false, false, false)
     CreateThread(function()
-        SetEntityVisible(ped, false, false)
-        SetEntityCollision(ped, false, false)
-        SetEntityInvincible(ped, true)
-        FreezeEntityPosition(ped, true)
-        SetEntityCoordsNoOffset(ped, coords.x, coords.y, coords.z - 15.0, false, false, false)
         local lost = 0
         local ticks = 0
         local spectating = false

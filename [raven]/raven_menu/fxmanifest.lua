@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_menu"
 description "The menus scripts open with ESX.UI.Menu.Open: rows to choose from, a field to type in and a table with buttons"
 author "raven-clown"
-version "1.1.0"
+version "1.1.1"
 
 dependencies {
     "raven_core",
@@ -22,6 +22,7 @@ shared_scripts {
     "config/config.keys.lua",
     "config/config.menus.lua",
     "config/config.locale.lua",
+    "config/config.events.lua",
     "shared/domain/settings.lua",
 }
 

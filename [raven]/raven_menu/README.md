@@ -90,6 +90,7 @@ end)
 | `config/config.keys.lua` | The keys players start with |
 | `config/config.menus.lua` | Another place, width, title or number of rows for the menus of one script or a single menu |
 | `config/config.locale.lua` | Texts |
+| `config/config.events.lua` | The event of the framework when a player leaves the character. Every open menu closes then |
 
 A typing mistake in them is named in the console at the start. With `numbers` on, a number typed into a dialog is rounded and 0 or less is refused, as before. Turn it off when your scripts check that themselves.
 

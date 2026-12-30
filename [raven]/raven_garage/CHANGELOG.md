@@ -2,6 +2,15 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.6.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the garage, the impound lot and an offer to rent, and takes the places on the map away. They stayed on the screen of the next character
+- A garage that was still being read does not open any more once the player left the character
+- An offer to rent is over when one of the two leaves the character. It kept the vehicle and the player waiting until its time was over
+
+`playerLogout` in `config.events.lua` is the event of the framework for it. A file without it uses the one of raven_core.
+
 ## [3.6.0] - 2026-12-29
 
 Works with the config, the pictures and the colors you have. Copy `second`, `search`, `no_match` and `time_left` from `config.locale.lua` when you want to change them. An older file keeps the English words.

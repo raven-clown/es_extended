@@ -115,6 +115,10 @@ RegisterNetEvent("raven_inventory:robStopped", function(reason, kind)
     Inv.NotifyReason(reason, kind)
 end)
 
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    stopRobbing(true)
+end)
+
 local function keepHandsUp()
     local ped = PlayerPedId()
     RequestAnimDict(HANDS_DICT)
