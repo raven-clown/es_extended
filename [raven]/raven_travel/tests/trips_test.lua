@@ -373,19 +373,37 @@ test("who comes back is asked for each of them, a passenger somebody else has no
         return { people[1].at.x, people[2].at.x, people[3].at.x }, { people[1].exempt, people[2].exempt, people[3].exempt }
     end
     local places, exempt = ride(function(people)
-        W.states.jailed, people[2].at.x = { [2] = true }, 700.0
+        W.states.jailed, W.states.cuffed, people[2].at.x = { [2] = true }, { [2] = true }, 700.0
         people[3].at.x = 3100.0
     end)
     eq({ places, exempt }, { { 0.0, 700.0, 0.0 }, { true, false, true } })
     places, exempt = ride(function(people)
         people[2].at.x = -5000.0
     end)
-    eq({ places, exempt }, { { 0.0, -5000.0, 0.0 }, { true, false, true } })
+    eq({ places, exempt, #W.flags }, { { 0.0, 0.0, 0.0 }, { true, true, true }, 1 })
     places = ride(function(people)
         W.states.jailed, people[1].at.x = { [1] = true }, 700.0
         people[2].at.x = 3100.0
     end)
-    eq(places, { 700.0, 0.0, 0.0 })
+    eq({ places, #W.flags }, { { 700.0, 0.0, 0.0 }, 0 })
+    places = ride(function(people)
+        W.states.cuffed, W.states.dead = { [2] = true }, { [3] = true }
+        people[2].at.x, people[3].at.x = 3100.0, 3100.0
+    end)
+    eq({ places, #W.flags }, { { 0.0, 0.0, 0.0 }, 0 })
+end)
+
+test("a passenger who stays there although the price went back is written down", function()
+    local anna = start()
+    anna.items.ticket = 1
+    local ben = W.enter(2, "ben")
+    W.car({ 1, 2 })
+    W.stuck = true
+    W.click(1, "go", 3)
+    W.run(6000)
+    ben.at.x = 3100.0
+    W.run(16000)
+    eq({ anna.at.x, anna.money.money, #W.flags, W.flags[1] and W.flags[1][1] }, { 0.0, 1000, 1, 2 })
 end)
 
 test("the anti-cheat looks away until somebody has landed, and no longer", function()
