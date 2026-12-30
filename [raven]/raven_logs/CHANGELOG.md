@@ -7,6 +7,12 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 ### Added
 - A category `travel` for raven_travel, kept 30 days in SQL. `discord = true` also sends it to `raven_logs_travel`. To get it in a config you already changed, copy the line into `Config.Categories`
 
+## [1.27.0] - 2026-12-30
+
+### Added
+- A category `process` for raven_process, kept 60 days in SQL. `discord = true` also sends it to `raven_logs_process`. To get it in a config you already changed, copy the line into `Config.Categories`. Without it these logs use the `default` category
+- `Config.History.Watch.Events` marks players with `process:suspicious` or `process:high_output`
+
 ## [1.26.0] - 2026-12-30
 
 In a config you already changed:

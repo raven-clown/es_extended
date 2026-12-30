@@ -157,6 +157,7 @@ set raven_logs_billing ""                                                # raven
 set raven_logs_market ""                                                 # raven_market, SQL only unless discord = true in raven_logs
 set raven_logs_rewards ""                                                # raven_rewards, SQL only unless discord = true in raven_logs
 set raven_logs_travel ""                                                 # raven_travel, SQL only unless discord = true in raven_logs
+set raven_logs_process ""                                                # raven_process, SQL only unless discord = true in raven_logs
 set raven_logs_agency ""                                                 # raven_agency, SQL only unless discord = true in raven_logs
 set raven_logs_council ""                                                # raven_council, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
@@ -339,6 +340,10 @@ ensure raven_billing
 ## Crafting tables with chances, boosters and guarantees. Optional. Needs oxmysql and raven_lib, takes ingredients from raven_vault
 ## and games from raven_minigames. The tables in its config are examples.
 ensure raven_crafting
+
+## Raw goods into products: by hand, round after round, all at once, in furnaces and from station to station. Optional. Needs oxmysql and
+## raven_lib. Its table is made when it starts, the items of its sample places are in [raven]/raven_process/sql/items.sql.
+ensure raven_process
 
 ## The shop of the server: packages, top up, and boxes and prize machines. Optional. Needs oxmysql and raven_lib, vehicles need raven_garage.
 ## Its sets and machines are examples, look at them before players do.
