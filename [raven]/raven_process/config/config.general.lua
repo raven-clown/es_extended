@@ -32,7 +32,8 @@ Config.Radius = 2.0
 Config.Defaults = {
     duration = 4000,
     most = 50,
-    --@ Chance out of 100 for one more, when a game was won, a level gives it or a chain was done with all stars. 0 turns it off
+    --@ Chance out of 100 for one more, when a game was won, a level gives it or a chain was done with all stars. 0 turns it off,
+    --@ and all of it together ends at 50
     extra = 10,
     --@ When a bonus does not fit into the bag: "skip" leaves it out and goes on, "stop" ends the work before anything is taken. What a
     --@ recipe gives otherwise always has to fit

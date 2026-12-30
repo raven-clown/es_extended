@@ -8,6 +8,7 @@ end
 
 load_module("raven_lib/shared/domain/things.lua")
 load_module("raven_process/shared/domain/book.lua")
+load_module("raven_process/shared/domain/rules.lua")
 
 local function config(places, over)
     local out = { Places = places, Radius = 2.0, Defaults = { duration = 4000, most = 50, extra = 10 }, Effects = { grinding = { sound = "mill" } }, Acts = { bench = {} } }
@@ -223,7 +224,6 @@ test("a mistake is named, and what is left still works", function()
     eq(complains("needs takes", nil, { takes = {} }), nil)
     eq(complains("needs gives", nil, { gives = { { item = "a" }, { count = 1 } } }), nil)
     eq(complains("is a weapon", nil, { gives = { { weapon = "WEAPON_PISTOL" } } }), nil)
-    complains("breaks has to be", nil, { tools = { { item = "hammer", breaks = 200 } } })
     complains("faster has to be", nil, { boosts = { { item = "card" } } })
     complains("there is no grinder", nil, { effects = { work = "grinder" } })
     eq(complains("furnaces has to be", { way = "furnace", furnaces = 9 }).furnaces, 1)
@@ -231,6 +231,28 @@ test("a mistake is named, and what is left still works", function()
     complains("there is no icon", { way = "chain", stations = { { points = vector3(1, 2, 3), icon = "x" }, { points = vector3(1, 2, 3) } } })
     local book = ProcessBook.new(config({ place(), place(), { way = "hand" }, place({ name = "other", recipes = { recipe(), recipe(), recipe({ name = "bran" }) } }) }))
     eq({ #book.places, #book.place("other").recipes, #book.problems }, { 2, 2, 3 })
+end)
+
+test("a rule nobody can read leaves the place or the recipe out, it never opens it", function()
+    for text, over in pairs({
+        ["open 1"] = { open = { { from = "25:00" } } }, ["police has to be"] = { police = "two" }, ["gang has to be"] = { gang = 5 },
+        ["people has to be"] = { people = 0 }, ["bucket has to be"] = { bucket = "vip" },
+    }) do
+        eq(complains(text, over), nil, text)
+    end
+    for text, own in pairs({
+        ["breaks has to be"] = { tools = { { item = "hammer", breaks = 200 } } }, ["skill has to look"] = { skill = { level = 5 } },
+        ["skill: level has to be"] = { skill = { name = "farmer", level = "ten" } }, ["fuel has to look"] = { fuel = { count = 1 } },
+    }) do
+        eq(complains(text, { way = "furnace" }, own), nil, text)
+    end
+    eq(#complains("there is no option lable", nil, { tools = { { item = "hammer", lable = "Hammer" } } }).recipes, 1, "a name that is not known changes no rule")
+    eq(#complains("faster has to be", nil, { boosts = { { item = "card" } } }).recipes, 1, "less speed opens nothing")
+    eq(read({ open = { { from = "25:00" } }, police = "two" }, nil, { Features = { hours = false, police = false } }) ~= nil, true, "what is off is not looked at")
+end)
+
+test("more extra than there can be is said", function()
+    eq(complains("extra ends at 50", nil, { extra = 80 }).recipes[1].extra, 50)
 end)
 
 test("the order does not follow the order of the files", function()

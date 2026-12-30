@@ -164,18 +164,20 @@ Exports, events and logs name them with a slash: `iron/25` is the rate that take
 | `boosts` | Make it faster while they are in the bag: `{ { item = "card_booster", faster = 25 } }`. The best one in the bag counts, looked up again in every round |
 | `bonusFull` | `"skip"` or `"stop"`, when a bonus does not fit into the bag |
 | `skill` | A level of raven_alljob: `{ name = "farmer", level = 5, xp = 2, faster = 1, extra = 0.5 }`. `faster` and `extra` are percent for every level |
-| `extra` | Chance for one more, for a game that was won or a chain with all stars |
+| `extra` | Chance for one more, for a game that was won or a chain with all stars. Together with what levels add it ends at 50 |
 | `game` | `"ring"` or `{ name = "ring", difficulty = "easy" }`. By hand and in a chain |
 | `fuel` | Only for furnaces: `{ item = "mat_wood", count = 1, every = 5 }` burns one for every five rounds |
 | `act`, `effects` | Names of `config.effects.lua` |
 
-A mistake in a place is written to the console with its file and its recipe, and only the recipe or the place it is in is left out.
+A mistake in a place is written to the console with its file and its recipe, and only the recipe or the place it is in is left out. That also goes for a rule about who can use it, when, or with which tools: a place with a typing mistake in its hours is closed, never open to everybody.
 
 ### Furnaces
 
 Everybody has their own at every place, and all points of a place open the same ones. What is done can be taken out at any time, also when the bag only has room for a part of it. Stopping a furnace gives back what was not burnt yet, burnt fuel is gone.
 
-The chances are decided when a furnace is filled, so looking again changes nothing. When a recipe is taken out of the config, the raw goods that are still in a furnace go back to the owner.
+The chances are decided when a furnace is filled, so looking again changes nothing. When a recipe is taken out of the config or takes something else than before, the raw goods that are still in a furnace go back to the owner. Other changes to a recipe, such as what it gives, also count for furnaces that burn already.
+
+Who may not make anything at a place any more can still take out what is theirs, as long as the place itself is open to them. Furnaces at a place that left the config wait in the database until it is back, and the console names them at the start.
 
 ### Chains
 
@@ -212,6 +214,8 @@ Config.Hooks.Faster = function(playerId, work, faster)
     return faster + exports.my_skills:level(playerId, "miner")
 end
 ```
+
+A hook may wait for a database. After 30 seconds without an answer the work goes on without `Faster`, and a `WillWork` or `WillMake` counts as a no.
 
 ### Output
 
@@ -272,7 +276,7 @@ The player has to stand there, and everything is checked as if they had pressed 
 
 ### Events
 
-On the server, with `work = { place, recipe, way, rounds, done }`:
+On the server, with `work = { place, recipe, way, rounds, done }`. `done` counts the rounds that are paid, the ones of this event among them:
 
 | Event | Values |
 | --- | --- |
@@ -291,6 +295,6 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `process`, or to `
 | `Processed` | Somebody is done: how many rounds, what went in and what came out |
 | `Furnace filled`, `Furnace emptied` | What went in or came out |
 | `High output` | More than `Config.OutputMost` things in an hour |
-| `Suspicious` | A request the game never sends, or from far away |
+| `Suspicious` | A request the game never sends, or from far away. One line in ten seconds for each player, with the number of the others |
 
 Those requests also go to the [anti-cheat of the core](../../[core]/raven_core/docs/anticheat.md): a log until its `Actions` say otherwise. The console shows mistakes in the config and furnaces the database could not write.

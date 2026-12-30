@@ -9,9 +9,9 @@ local Furnace, Rules, Marks = ProcessFurnace, ProcessRules, RavenMarks
 --@ BURNS  filled, what is ready follows from the time
 Furnace.BEGUN, Furnace.OWED, Furnace.BURNS = Marks.BEGUN, Marks.OWED, 5
 
---@ The last round that is ready, counted from the first one
+--@ The last round that is ready, counted from the first one. What was taken out stays done, also when the clock of the machine was set back
 function Furnace.ready(row, now)
-    return math.min(row.rounds, math.max(0, (now - row.since) * 1000) // row.duration)
+    return math.min(row.rounds, math.max(row.taken, math.max(0, (now - row.since) * 1000) // row.duration))
 end
 
 --@ What a round gives. It was settled the moment the furnace was filled
@@ -71,6 +71,27 @@ function Furnace.uses(recipe)
     return out
 end
 
+--@ Whether a round of this recipe takes what went into the furnace. With another recipe under the old name nobody can say what comes out
+function Furnace.same(recipe, uses)
+    if not uses then
+        return true
+    end
+    local now, before = Rules.merge(recipe.takes), uses.takes or {}
+    if #now ~= #before then
+        return false
+    end
+    local at = {}
+    for i = 1, #before do
+        at[before[i][1] .. ":" .. before[i][2]] = before[i][3]
+    end
+    for i = 1, #now do
+        if at[now[i].kind .. ":" .. now[i].name] ~= now[i].count then
+            return false
+        end
+    end
+    return true
+end
+
 --@ What goes back when the furnace is stopped after so many rounds. Fuel that burns already is gone
 function Furnace.rest(uses, rounds, ready)
     local left = rounds - ready
@@ -89,7 +110,7 @@ function Furnace.rest(uses, rounds, ready)
     return Rules.merge(out)
 end
 
---@ Everything that went in, for a furnace whose recipe is not in the config any more
+--@ Everything that went in, for a furnace whose recipe is not in the config any more or takes something else now
 function Furnace.whole(uses, rounds)
     local fuel = uses.fuel and Rules.fuel({ kind = "item", name = uses.fuel[1], count = uses.fuel[2], every = uses.fuel[3] }, rounds) or {}
     local takes = {}

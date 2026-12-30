@@ -223,6 +223,118 @@ test("a recipe that left the config gives the raw goods back", function()
     eq(W.rows, {})
 end)
 
+--@ The server comes back with another config, and a day later somebody looks
+local function later(own, over)
+    W.quit(1)
+    W.places = { place(over, own) }
+    W.again()
+    W.run(200000)
+    live = W.enter(1, "anna")
+end
+
+--@ What the console says while fn runs
+local function heard(kind, fn)
+    local out, before = {}, Console
+    Console = setmetatable({ [kind] = function(_, text, ...)
+        out[#out + 1] = text:format(...)
+    end }, { __index = before })
+    fn()
+    Console = before
+    return table.concat(out, " | ")
+end
+
+test("a recipe that takes something else now gives the raw goods back", function()
+    start()
+    fill(10)
+    later({ takes = { { item = "rice", count = 25 } }, gives = { { item = "flour", count = 10 } } })
+    act("take", 1)
+    eq(live.items, { rice = 20, wood = 5 })
+    eq(W.said(1), "gone_recipe")
+    eq(W.rows, {})
+
+    start()
+    fill(10)
+    W.run(35000)
+    act("take", 1)
+    later({ rates = { { takes = { { item = "rice", count = 25 } }, gives = { { item = "flour", count = 10 } } }, { takes = { { item = "rice", count = 2 } } } } })
+    act("take", 1)
+    eq({ live.items.rice, live.items.flour }, { 14, 3 }, "what was taken out before is not given again")
+end)
+
+test("a recipe that takes the same goes on after the config changed", function()
+    start()
+    fill(4)
+    later({ duration = 99000, fuel = false, takes = { { item = "rice", count = 1 }, { item = "rice", count = 1 } } })
+    act("take", 1)
+    eq(live.items, { rice = 12, wood = 3, flour = 4 })
+end)
+
+test("raw goods the server does not have any more do not close a furnace for good", function()
+    start(nil, { takes = { { item = "rice", count = 2 }, { item = "iron", count = 1 } } }, { rice = 8, iron = 4, wood = 2 })
+    fill(4)
+    local iron = W.ITEMS.iron
+    W.ITEMS.iron = nil
+    local ok, why = pcall(function()
+        later({ name = "bran" })
+        local said = heard("warning", function()
+            act("take", 1)
+        end)
+        eq(live.items, { rice = 8, wood = 2 })
+        eq(W.rows, {})
+        eq(said:find("anna", 1, true) and said:find("iron x4", 1, true) and true, true, said)
+    end)
+    W.ITEMS.iron = iron
+    assert(ok, why)
+end)
+
+test("a clock that was set back doubles nothing", function()
+    start()
+    fill(10)
+    W.run(65000)
+    act("take", 1)
+    eq({ live.items.flour, W.rows[1].taken }, { 6, 6 })
+    W.epoch = W.epoch - 3600
+    act("take", 1)
+    eq(W.said(1), "not_ready")
+    act("empty", 1)
+    W.epoch = W.epoch + 3600
+    eq({ live.items.rice, live.items.flour, W.rows }, { 8, 6, {} })
+end)
+
+test("the console names furnaces nobody can reach any more", function()
+    for _, change in ipairs({ { over = { name = "other" } }, { over = { way = "steady" } }, { off = true } }) do
+        start()
+        fill(2)
+        W.quit(1)
+        W.places = { place(change.over) }
+        local said = heard("warning", function()
+            W.again(function(config)
+                config.Features.furnace = not change.off
+            end)
+            W.run(100)
+        end)
+        eq(said:find("1 filled furnaces are at oven", 1, true) ~= nil, true, said)
+    end
+end)
+
+test("a hook that never answers does not close the furnaces", function()
+    start()
+    for _, name in ipairs({ "WillWork", "Faster" }) do
+        local hook = Config.Hooks[name]
+        Config.Hooks[name] = function()
+            Citizen.Await(promise.new())
+        end
+        fill(2)
+        eq(#W.rows, 0)
+        W.run(31000)
+        Config.Hooks[name] = hook
+        eq(#W.rows, name == "Faster" and 1 or 0, name)
+        act("open")
+        eq(W.said(1) ~= "busy" and W.got("furnaces", 1) ~= nil, true)
+    end
+    eq(W.errors, {})
+end)
+
 test("a rate and a choice of a furnace are kept in the row", function()
     local own = {
         rates = { { takes = { { item = "rice", count = 3 } } }, { takes = { { item = "rice", count = 5 } }, duration = 20000 } },

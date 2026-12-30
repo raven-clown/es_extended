@@ -566,6 +566,90 @@ test("a hook that waits holds nobody else up and can not be used to do it twice"
     clean()
 end)
 
+test("a hook for the speed that never answers does not keep anybody from working", function()
+    start("steady")
+    Config.Hooks.Faster = function()
+        Citizen.Await(promise.new())
+    end
+    go(1)
+    W.run(31000)
+    Config.Hooks.Faster = nil
+    W.run(5000)
+    eq(live.items, { rice = 18, flour = 1 })
+    clean()
+end)
+
+test("done counts the rounds that were just made, whatever the way", function()
+    for way, wanted in pairs({ hand = { 1 }, steady = { 1, 2, 3 }, batch = { 3 }, chain = { 3 } }) do
+        start(way, way == "chain" and { stations = { { points = { W.at() } }, { points = { W.at(1) } } } } or nil)
+        local hook, event = {}, {}
+        Config.Hooks.Made = function(_, work)
+            hook[#hook + 1] = work.done
+        end
+        AddEventHandler("raven_process:made", function(_, work)
+            event[#event + 1] = work.done
+        end)
+        go(3)
+        W.run(1500)
+        if way == "chain" then
+            W.send(1, "next")
+        end
+        W.run(5000)
+        eq({ hook, event }, { wanted, wanted }, way)
+        clean(way)
+    end
+end)
+
+test("stopping from inside of Made ends after the round and counts it", function()
+    start("steady")
+    Config.Hooks.Made = function(playerId)
+        W.out.stop(playerId)
+    end
+    local over = {}
+    Config.Hooks.Stopped = function(_, work)
+        over[#over + 1] = work.done
+    end
+    go(5)
+    W.run(4000)
+    eq(live.items, { rice = 18, flour = 1 })
+    eq(over, { 1 })
+    local order = {}
+    for _, row in ipairs(W.sent) do
+        order[#order + 1] = (row.name == "round" or row.name == "ended") and row.name or nil
+    end
+    eq({ order, W.got("round", 1)[1], W.got("ended", 1)[1] }, { { "round", "ended" }, 1, 1 })
+    clean()
+end)
+
+test("a full station leaves the work where it was", function()
+    start("chain", { people = 1, effects = { stop = { sound = "bell" } }, stations = { { points = { W.at() } }, { points = { W.at(40), W.at(20) } } } })
+    W.character("ben", { rice = 20 })
+    local ben = W.enter(2, "ben")
+    go(2)
+    W.run(1500)
+    W.send(2, "start", 1, 1, 1, 2)
+    W.run(1500)
+    live.coords, ben.coords = W.at(20), W.at(20)
+    W.send(1, "next")
+    W.send(2, "next")
+    eq({ W.said(2), W.out.getWork(2).station }, { "full_place", 1 })
+    W.sent = {}
+    W.send(2, "stop")
+    eq({ W.got("nearby", 1)[3], W.got("nearby", 1)[5] }, { 1, 1 }, "it ends at the first station, where it was")
+end)
+
+test("the same odd request again and again is one line in the logs with their number", function()
+    start("steady")
+    for _ = 1, 40 do
+        W.send(1, "start", 9, 9, 9, 9)
+    end
+    eq({ #W.logs, #W.reports }, { 1, 40 }, "the core hears of all of them")
+    W.run(11000)
+    W.send(1, "start", 9, 9, 9, 9)
+    eq(#W.logs, 2)
+    eq(W.logs[2].message:find("39 more", 1, true) ~= nil, true, W.logs[2].message)
+end)
+
 test("who made too much in an hour is only told to the staff, once", function()
     start("steady", nil, { gives = { { item = "flour", count = 10 } }, takes = { { item = "rice", count = 1 } } }, nil, function(config)
         config.OutputMost = 25

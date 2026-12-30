@@ -109,7 +109,8 @@ test("a furnace follows from when it was filled", () => {
 
 test("an empty furnace says how much fits or what is missing", () => {
   const recipe = { duration: 3000, takes: [{ label: "Iron", count: 2 }, { label: "Sand", count: 1 }], gives: [{ label: "Steel", count: 1 }], fuel: { label: "Coal", count: 1 } };
-  assert.equal(emptyNote(recipe, { can: 9, takes: [20, 9], gives: [0], fuel: 4 }, texts), "9, 3 s");
+  assert.equal(emptyNote(recipe, { can: 9, takes: [20, 9], gives: [0], fuel: 4, time: 3000 }, texts), "9, 3 s");
+  assert.equal(emptyNote(recipe, { can: 9, takes: [20, 9], gives: [0], fuel: 4, time: 2000 }, texts), "9, 2 s");
   assert.equal(emptyNote(recipe, { can: 0, takes: [1, 5], gives: [0], fuel: 0 }, texts), "need 2 Iron, 1 Coal");
   assert.equal(bagLine(recipe, { can: 0, takes: [1, 5], gives: [3], fuel: 0 }, texts), "bag 1 Iron, 5 Sand, 0 Coal, 3 Steel");
 });

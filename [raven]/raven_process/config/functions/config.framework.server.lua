@@ -246,16 +246,22 @@ local printed = {}
 ---@param playerId integer the server id of the player
 ---@param detail string what happened, for the log
 function Config.FrameworkFlag(playerId, detail)
-    Config.FrameworkLog("Suspicious", detail, playerId)
     local ok, taken = pcall(function()
         return core:report(playerId, "process", detail)
     end)
-    local now = GetGameTimer()
-    if ok and taken == true or printed[playerId] and now - printed[playerId] < 10000 then
+    local now, last = GetGameTimer(), printed[playerId]
+    if last and now - last.at < 10000 then
+        last.more = last.more + 1
         return
     end
-    printed[playerId] = now
-    Console.cheat("process", "%s (id %s) %s", GetPlayerName(playerId), playerId, detail)
+    printed[playerId] = { at = now, more = 0 }
+    if last and last.more > 0 then
+        detail = ("%s (%d more since the last line)"):format(detail, last.more)
+    end
+    Config.FrameworkLog("Suspicious", detail, playerId)
+    if not ok or taken ~= true then
+        Console.cheat("process", "%s (id %s) %s", GetPlayerName(playerId), playerId, detail)
+    end
 end
 
 AddEventHandler("playerDropped", function()

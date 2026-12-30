@@ -128,8 +128,12 @@ local function settle(job, rounds, broken, extra, worked)
         job.told = true
         Config.FrameworkNotify(job.playerId, "bonus_lost", "info", lost)
     end
+    job.done = worked and fit or job.done + fit
+    --@ Who stops it in there still gets this round told first
+    job.held = GetGameTimer()
     TriggerEvent("raven_process:made", job.playerId, describe(job), gives)
     RavenHooks.run("Made", job.playerId, describe(job), gives)
+    job.held = nil
     return fit, gives, why, name, nil, lucky
 end
 
@@ -209,7 +213,7 @@ local function timeOf(job, player)
         faster = faster + recipe.boosts[job.boost].faster
     end
     faster = faster + (Rules.skill(recipe.skill, job.level))
-    faster = tonumber(RavenHooks.ask("Faster", faster, job.playerId, describe(job), faster)) or 0
+    faster = tonumber(Gate.hook("Faster", { faster }, RavenHooks.ask, "Faster", faster, job.playerId, describe(job), faster)) or 0
     return Rules.duration(station and station.duration or recipe.duration, faster, FASTER)
 end
 
@@ -288,7 +292,6 @@ local function round(job)
     if fit < 1 then
         return finish(job, because(why, name, count))
     end
-    job.done = job.done + 1
     show(job, lucky and "lucky" or "round")
     local player = job.done < job.rounds and not job.stopped and Config.FrameworkPlayer(job.playerId) or nil
     if not player then
@@ -352,12 +355,11 @@ local function station(job, player)
     local _, skill = Rules.skill(recipe.skill, job.level)
     local extra = Rules.extra(Rules.starred(job.stars, recipe.extra), skill)
     TriggerClientEvent("raven_process:station", job.playerId, job.station, job.stars[job.station])
-    local fit, _, why, what, count = settle(job, job.rounds, brokenOf(job), extra)
-    job.done = fit
+    local _, _, why, what, count = settle(job, job.rounds, brokenOf(job), extra)
     if why then
         return finish(job, because(why, what, count))
     end
-    finish(job)
+    finish(job, job.why)
 end
 
 Clock.due = function(job)
@@ -378,6 +380,7 @@ Clock.due = function(job)
     local fine, problem = pcall(act, job, player)
     if not fine then
         Console.error("work", "%s of %s stopped: %s", job.recipe.name, job.identifier, tostring(problem))
+        job.held = nil
         finish(job, "refused")
     end
 end
@@ -547,12 +550,13 @@ function Work.next(playerId)
         finish(job, because(code, name, need))
         return false
     end
+    local before = job.stationPoint
     job.station, job.stationPoint, job.waiting = index, near, nil
     job.late = GetGameTimer() - job.doneAt
     enter(job)
     if job.place.people and crowds[job.spot] > job.place.people then
         leave(job)
-        job.station, job.waiting = index - 1, true
+        job.station, job.stationPoint, job.waiting = index - 1, before, true
         return false, "full_place"
     end
     local why = begin(job, player)

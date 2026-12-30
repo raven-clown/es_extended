@@ -122,7 +122,7 @@ local function lacks(recipe)
 end
 
 --@ A round for this bag. What helpers and levels add is only known once the work begins
-local function timeOf(place, recipe)
+function View.timeOf(place, recipe)
     local boost = Rules.boost(recipe, View.count)
     local faster, sum = boost and recipe.boosts[boost].faster or 0, 0
     for _, station in ipairs(place.stations or { {} }) do
@@ -147,7 +147,7 @@ function View.offer(place, recipe, rates, others)
         stations[i] = { label = station.label, icon = station.icon }
     end
     send("offer", {
-        way = place.way, label = not others and place.text or View.recipeLabel(recipe), takes = View.things(recipe.takes), gives = View.things(recipe.outs), stations = stations, duration = timeOf(place, recipe),
+        way = place.way, label = not others and place.text or View.recipeLabel(recipe), takes = View.things(recipe.takes), gives = View.things(recipe.outs), stations = stations, duration = View.timeOf(place, recipe),
         held = View.counts(recipe.takes), can = View.afford(recipe), lacks = lacks(recipe), rates = #labels > 1 and labels or nil, rate = at, others = others or nil,
         keys = { use = View.key("use"), stop = View.key("stop"), before = View.key("before"), after = View.key("after"), less = View.key("less"), more = View.key("more") },
     })

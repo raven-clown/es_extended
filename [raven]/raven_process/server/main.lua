@@ -215,23 +215,32 @@ local function hasFurnaces()
     return false
 end
 
-if hasFurnaces() then
-    Config.DatabaseReady(function()
-        local ok, problem = pcall(function()
+--@ Goods in a furnace nobody can open any more stay in the table until the place is back
+local function forgotten()
+    for _, row in ipairs(Config.DatabasePlaces()) do
+        local place = book.place(row.place)
+        if not place or place.way ~= "furnace" then
+            Console.warning("furnaces", "%s filled furnaces are at %s, which is no furnace in the config any more. They wait until it is one again", tostring(row.count), row.place)
+        end
+    end
+end
+
+Config.DatabaseReady(function()
+    local used = hasFurnaces()
+    local ok, problem = pcall(function()
+        if used then
             Config.DatabaseCreate()
             local from = Config.DatabaseLast()
-            for _, row in ipairs(Config.DatabasePlaces()) do
-                if not book.place(row.place) then
-                    Console.warning("furnaces", "%s filled furnaces are at %s, which is not in the config any more", tostring(row.count), row.place)
-                end
-            end
+            forgotten()
             Oven.start(from)
-        end)
-        if not ok then
-            Console.error("furnaces", "the furnaces stay closed, the table can not be read: %s", tostring(problem))
+        elseif Config.DatabaseThere() then
+            forgotten()
         end
     end)
-end
+    if not ok and used then
+        Console.error("furnaces", "the furnaces stay closed, the table can not be read: %s", tostring(problem))
+    end
+end)
 
 --@ For other scripts. The player still has to stand there, and everything is checked as if they had pressed the key
 

@@ -22,7 +22,9 @@
   });
 
   const place = $derived(oven.own.indexOf(oven.chosen));
-  const recipe = $derived(oven.recipes[oven.chosen - 1]);
+  // Without a recipe of their own a player only sees what is in their furnaces
+  const mine = $derived(oven.own.length > 0);
+  const recipe = $derived(oven.recipes[oven.chosen - 1] ?? oven.recipes[0]);
   const groups = $derived(products(oven.own, oven.recipes));
   const rates = $derived(groups.find((group) => group.product === recipe.product)?.list ?? [recipe]);
   const rated = $derived(groups.some((group) => group.list.length > 1));
@@ -81,7 +83,9 @@
           <Gauge r={44} from={entry.part ?? 0} to={entry.part ?? 0} color={entry.over ? "rgb(var(--ok-rgb))" : "#fff"}>
             <i class="r-disc fire" class:off={entry.free} style="--c:{entry.over ? 'var(--ok-rgb)' : 'var(--fire-rgb)'}"><Icon name={entry.over ? "done" : "flame"} /></i>
           </Gauge>
-          {#if entry.free}
+          {#if entry.free && !mine}
+            <div class="time wide">{texts.furnace_free}</div>
+          {:else if entry.free}
             <Cluster things={round(recipe.takes)} id={recipe.index} dim />
             <Lane w={50} />
             <Cluster things={round(recipe.gives)} id={recipe.index} dim />
@@ -128,7 +132,7 @@
           </div>
         </div>
       {/if}
-      <span class="bag">{bagLine(recipe, bag, texts)}</span>
+      <span class="bag">{mine ? bagLine(recipe, bag, texts) : ""}</span>
     </footer>
   </div>
 </div>

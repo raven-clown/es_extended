@@ -64,6 +64,12 @@ function Config.DatabaseCreate()
     ]]):format(FURNACES))
 end
 
+--@ Asked when no place has furnaces, the table is only made for those that do
+---@return boolean
+function Config.DatabaseThere()
+    return (tonumber(ask("scalar", "SELECT COUNT(*) FROM `information_schema`.`tables` WHERE `table_schema` = DATABASE() AND `table_name` = ?", { FURNACES })) or 0) > 0
+end
+
 --@ The highest number there is, so new ones never meet an old one
 ---@return integer
 function Config.DatabaseLast()

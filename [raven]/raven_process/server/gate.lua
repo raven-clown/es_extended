@@ -7,7 +7,42 @@ local SLACK <const> = tonumber(Config.DistanceSlack) or 1.5
 local FAR <const> = tonumber(Config.CheatDistance) or 15.0
 local POLICE_MS <const> = 5000
 
+--@ ms a hook may think. After that everything goes on as if it had said late
+local HOOK_MOST <const> = 30000
+
 Gate.SLACK, Gate.FAR = SLACK, FAR
+
+--@ Asks a hook that somebody is kept waiting for
+---@param late table what counts when it does not answer in time
+---@param ask function of RavenHooks, the rest is what it gets
+---@return any ... what the hook said
+function Gate.hook(name, late, ask, ...)
+    if not Config.Hooks[name] then
+        return ask(...)
+    end
+    local args, waiting, said = table.pack(...), nil, nil
+    Citizen.CreateThreadNow(function()
+        local answer = table.pack(ask(table.unpack(args, 1, args.n)))
+        if not said then
+            said = answer
+            if waiting then
+                waiting:resolve(true)
+            end
+        end
+    end)
+    if not said then
+        waiting = promise.new()
+        SetTimeout(HOOK_MOST, function()
+            if not said then
+                said = table.pack(table.unpack(late))
+                Console.error("hooks", "Config.Hooks.%s did not answer within %d seconds, it goes on without it", name, HOOK_MOST // 1000)
+                waiting:resolve(true)
+            end
+        end)
+        Citizen.Await(waiting)
+    end
+    return table.unpack(said, 1, said.n)
+end
 
 ---@return number|nil metres nil without a ped
 function Gate.gap(playerId, point)

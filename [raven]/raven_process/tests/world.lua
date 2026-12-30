@@ -517,8 +517,19 @@ local function database()
     Config.DatabaseReady = CreateThread
     Config.DatabaseCreate = function()
     end
+    Config.DatabaseThere = function()
+        return #W.rows > 0
+    end
     Config.DatabasePlaces = function()
-        return {}
+        local out, at = {}, {}
+        for _, row in ipairs(W.rows) do
+            if not at[row.place] then
+                at[row.place] = { place = row.place, count = 0 }
+                out[#out + 1] = at[row.place]
+            end
+            at[row.place].count = at[row.place].count + 1
+        end
+        return out
     end
     Config.DatabaseLast = function()
         local most = 0

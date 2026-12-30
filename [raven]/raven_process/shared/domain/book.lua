@@ -215,21 +215,23 @@ local function outsOf(gives, bonus)
 end
 
 --@ "tool_hammer", { item = "tool_hammer", breaks = 2 } or a list of them
-local function readTools(raw, names, say, what)
+---@param wrong function|nil hears of an entry nobody can read, say without it
+local function readTools(raw, names, say, what, wrong)
     local out = {}
+    wrong = wrong or say
     for i, entry in ipairs(Things.listOf(raw)) do
         entry = type(entry) == "string" and { item = entry } or entry
         if type(entry) ~= "table" or type(entry.item) ~= "string" then
-            say("%s %d has to look like { item = \"tool_hammer\" }", what, i)
+            wrong("%s %d has to look like { item = \"tool_hammer\" }", what, i)
         else
             know(entry, names, function(text, ...)
                 say(("%s %d: "):format(what, i) .. text, ...)
             end)
             local faster = names.faster and Things.percent(entry.faster)
             if names.faster and not faster then
-                say("%s %d: faster has to be from 1 to 100", what, i)
+                wrong("%s %d: faster has to be from 1 to 100", what, i)
             elseif entry.breaks and not Things.percent(entry.breaks) then
-                say("%s %d: breaks has to be from 1 to 100", what, i)
+                wrong("%s %d: breaks has to be from 1 to 100", what, i)
             else
                 out[#out + 1] = { name = entry.item, label = entry.label, breaks = Things.percent(entry.breaks), faster = faster }
             end
@@ -243,22 +245,26 @@ local function positive(value)
     return value and value > 0 and value or nil
 end
 
-local function readSkill(raw, say)
+local function readSkill(raw, say, wrong)
     if not raw then
         return nil
     end
     raw = type(raw) == "string" and { name = raw } or raw
     if type(raw) ~= "table" or type(raw.name) ~= "string" then
-        return say("skill has to look like { name = \"mining\", xp = 2 }")
+        return wrong("skill has to look like { name = \"mining\", xp = 2 }")
+    end
+    local level = Things.whole(raw.level or 0, 0)
+    if not level then
+        return wrong("skill: level has to be a whole number from 0")
     end
     know(raw, SKILL, function(text, ...)
         say("skill: " .. text, ...)
     end)
-    return { name = raw.name, level = Things.whole(raw.level or 0, 0) or 0, xp = positive(raw.xp), faster = positive(raw.faster), extra = positive(raw.extra) }
+    return { name = raw.name, level = level, xp = positive(raw.xp), faster = positive(raw.faster), extra = positive(raw.extra) }
 end
 
 --@ One of it lasts for every rounds
-local function readFuel(raw, say)
+local function readFuel(raw, say, wrong)
     if not raw then
         return nil
     end
@@ -266,7 +272,7 @@ local function readFuel(raw, say)
     local count = type(raw) == "table" and Things.whole(raw.count or 1, 1)
     local every = type(raw) == "table" and Things.whole(raw.every or 1, 1)
     if not count or not every or type(raw.item) ~= "string" then
-        return say("fuel has to look like { item = \"mat_wood\", count = 1, every = 5 }")
+        return wrong("fuel has to look like { item = \"mat_wood\", count = 1, every = 5 }")
     end
     know(raw, FUEL, function(text, ...)
         say("fuel: " .. text, ...)
@@ -320,6 +326,16 @@ local function readJobs(raw, say)
     return out
 end
 
+--@ A say that remembers that something was wrong. For what somebody has to have or be: left out, it would open to everybody
+local function strictly(say)
+    local rules = { fine = true }
+    function rules.say(...)
+        rules.fine = false
+        return say(...)
+    end
+    return rules
+end
+
 --@ One rate of a recipe, once for everything the player can choose to get. The server and the client number them the same way
 ---@param rate table raw itself when it has only one
 ---@param on table The switches as ProcessBook.features made them
@@ -346,19 +362,27 @@ local function readRate(raw, rate, place, config, on, say)
     local gives, fine = readGives(near("gives"), "gives", say)
     local bonus, bonusFine = readGives(on.bonus and near("bonus") or nil, "bonus", say)
     local choices = Things.listOf(near("choices"))
+    local rules, extra = strictly(say), on.extras and Things.percent(own("extra")) or 0
+    if extra > ProcessRules.EXTRA_MOST then
+        say("extra ends at %d", ProcessRules.EXTRA_MOST)
+        extra = ProcessRules.EXTRA_MOST
+    end
     local out = {
         jobs = readJobs(raw.jobs, say), require = raw.require or nil, takes = readTakes(near("takes"), say), bonus = bonus, bonusFull = full == "stop" and "stop" or "skip",
         duration = readDuration(own("duration") or 4000, say),
         most = Things.whole(own("most") or 50, 1, ROUNDS_MOST),
-        tools = on.tools and readTools(own("tools"), TOOL, say, "tool") or {},
+        tools = on.tools and readTools(own("tools"), TOOL, say, "tool", rules.say) or {},
         boosts = on.boosts and readTools(own("boosts"), BOOST, say, "boost") or {},
-        skill = on.levels and readSkill(own("skill"), say) or nil,
+        skill = on.levels and readSkill(own("skill"), say, rules.say) or nil,
         game = on.games and Things.readGame(own("game"), say) or nil,
-        extra = on.extras and Things.percent(own("extra")) or 0,
+        extra = extra,
         act = Things.named(own("act"), config.Acts, say, "act"),
         effects = on.effects and readEffects(own("effects"), config, say) or {},
-        fuel = place.way == "furnace" and on.fuel and readFuel(own("fuel"), say) or nil,
+        fuel = place.way == "furnace" and on.fuel and readFuel(own("fuel"), say, rules.say) or nil,
     }
+    if not rules.fine then
+        return nil
+    end
     if out.skill and not on.extras then
         out.skill.extra = nil
     end
@@ -549,14 +573,18 @@ local function readPlace(raw, config, on, say)
         return nil
     end
     local radius = tonumber(raw.radius) or tonumber(config.Radius) or 2.0
+    local rules = strictly(say)
     local out = {
         name = raw.name, file = raw.file, label = raw.label or raw.name, way = way, raw = raw, radius = radius,
-        jobs = readJobs(raw.jobs, say), require = raw.require or nil, bucket = Things.whole(raw.bucket, 0),
-        gang = readGang(raw.gang, say), open = on.hours and Things.readOpen(raw.open, say) or nil,
-        police = on.police and readPolice(raw.police, config, say) or nil,
-        people = raw.people and (Things.whole(raw.people, 1) or say("people has to be a whole number from 1")) or nil,
+        jobs = readJobs(raw.jobs, say), require = raw.require or nil, bucket = raw.bucket and (Things.whole(raw.bucket, 0) or rules.say("bucket has to be a whole number from 0")) or nil,
+        gang = readGang(raw.gang, rules.say), open = on.hours and Things.readOpen(raw.open, rules.say) or nil,
+        police = on.police and readPolice(raw.police, config, rules.say) or nil,
+        people = raw.people and (Things.whole(raw.people, 1) or rules.say("people has to be a whole number from 1")) or nil,
         blip = on.blips and raw.blip or nil, marker = raw.marker, object = raw.object, ped = raw.ped, text = raw.text, log = raw.log ~= false,
     }
+    if not rules.fine then
+        return nil
+    end
     if on.helpers and way ~= "furnace" then
         local helpers = raw.helpers
         if helpers == nil then

@@ -136,11 +136,17 @@ local function again(playerId, identifier, place, point)
     return player, why
 end
 
+--@ nil when it left the config or takes something else now. What went in goes back then
+local function recipeOf(place, row)
+    local recipe = place.byName[row.recipe]
+    return recipe and Furnace.same(recipe, row.uses) and recipe or nil
+end
+
 local function view(rows, place)
     local out, now = {}, os.time()
     for _, row in ipairs(rows) do
         if row.place == place.name then
-            local recipe = place.byName[row.recipe]
+            local recipe = recipeOf(place, row)
             out[#out + 1] = { row.slot, recipe and recipe.index or 0, row.rounds, row.taken, row.duration, math.max(0, now - row.since) }
         end
     end
@@ -204,7 +210,7 @@ local function fill(player, playerId, place, point, slot, recipe, rounds)
     if why then
         return false, why, value
     end
-    local allowed, refusal = RavenHooks.allow("WillWork", playerId, describe(place, recipe.name, rounds, 0))
+    local allowed, refusal = Gate.hook("WillWork", { false, "unavailable" }, RavenHooks.allow, "WillWork", playerId, describe(place, recipe.name, rounds, 0))
     if not allowed then
         return false, refusal or "no_access"
     end
@@ -228,7 +234,7 @@ local function fill(player, playerId, place, point, slot, recipe, rounds)
     local boost = #recipe.boosts > 0 and Rules.boost(recipe, who.count) or nil
     local faster, extra = Rules.skill(recipe.skill, level)
     faster = faster + (boost and recipe.boosts[boost].faster or 0)
-    faster = tonumber(RavenHooks.ask("Faster", faster, playerId, describe(place, recipe.name, rounds, 0), faster)) or 0
+    faster = tonumber(Gate.hook("Faster", { faster }, RavenHooks.ask, "Faster", faster, playerId, describe(place, recipe.name, rounds, 0), faster)) or 0
     local id = stamp()
     local row = {
         id = id, state = Furnace.BEGUN, identifier = player.identifier, place = place.name, slot = slot, recipe = recipe.name, rounds = rounds, taken = 0,
@@ -297,16 +303,16 @@ function Oven.fill(playerId, place, point, slot, recipe, rounds)
 end
 
 --@ What comes out: finished rounds as many as fit, and with stop also what was not burnt yet. That has to fit as a whole
----@return integer|nil upto, table|string gives or why, string|nil name, boolean|nil ends, integer|nil made without what only goes back, string|nil lost
+---@return integer|nil upto, table|string gives or why, string|nil name, boolean|nil ends, integer|nil made without what only goes back, string|nil lost, table[]|nil gone
 local function contents(player, place, row, stop)
-    local recipe, room = place.byName[row.recipe], Trade.room(player)
+    local recipe, room = recipeOf(place, row), Trade.room(player)
     if not recipe then
-        local back = row.uses and Furnace.whole(row.uses, row.rounds - row.taken) or {}
+        local back, gone = Trade.known(row.uses and Furnace.whole(row.uses, row.rounds - row.taken) or {})
         local why, name = Rules.fits({}, back, player.count, room)
         if why then
             return nil, why, name
         end
-        return row.rounds, back, nil, true, 0
+        return row.rounds, back, nil, true, 0, nil, gone
     end
     local ready = Furnace.ready(row, os.time())
     local rest = stop and ready < row.rounds and Furnace.rest(row.uses or {}, row.rounds, ready) or nil
@@ -338,7 +344,7 @@ local function empty(player, playerId, place, point, slot, stop)
     if not who then
         return false, why
     end
-    local upto, gives, name, ends, made, lost = contents(who, place, row, stop)
+    local upto, gives, name, ends, made, lost, gone = contents(who, place, row, stop)
     if not upto then
         return false, gives, name
     end
@@ -347,7 +353,7 @@ local function empty(player, playerId, place, point, slot, stop)
         return false, "later"
     end
 
-    local recipe = place.byName[row.recipe]
+    local recipe = recipeOf(place, row)
     who, why = again(playerId, player.identifier, place, point)
     local code
     if who then
@@ -368,6 +374,9 @@ local function empty(player, playerId, place, point, slot, stop)
         end
     else
         Config.FrameworkNotify(playerId, "gone_recipe", "info")
+        if gone and #gone > 0 then
+            Console.warning("furnaces", "%s got nothing for %s out of furnace %d at %s, the server has no such item any more", player.identifier, Trade.text(gone), slot, place.name)
+        end
     end
     local work = describe(place, row.recipe, row.rounds, upto)
     if place.log then

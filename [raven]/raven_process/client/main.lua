@@ -91,12 +91,12 @@ local function textOf(place, station)
     if mine and mine.place == place or stay and stay.place == place and book.on.hud or offers(place) then
         return nil
     end
+    if place.way == "furnace" then
+        return L.press_furnace:format(View.key("use"), place.text or place.label)
+    end
     local recipe, rates, others = chosenOf(place)
     if not recipe then
         return nil
-    end
-    if place.way == "furnace" then
-        return L.press_furnace:format(View.key("use"), place.text or place.label)
     end
     local text = place.text or View.recipeLabel(recipe)
     if #rates > 1 then
@@ -186,8 +186,9 @@ local function add(place, station, entry, point)
         key = place.name, index = point.index, coords = point.coords, radius = point.radius, marker = look(marker), blip = blip,
         object = standing(entry.object, point), ped = standing(entry.ped, point), vehicle = false, place = place, station = station, hidden = station > 1,
         text = textOf(place, station),
+        --@ Somebody who may not make anything here any more can still have goods in a furnace
         canSee = function()
-            return fits(place) and chosenOf(place) ~= nil
+            return fits(place) and (place.way == "furnace" or chosenOf(place) ~= nil)
         end,
         onEnter = propose,
         onExit = function()
@@ -258,12 +259,13 @@ local function free()
     return not next(blocked) and not Hearth.place() and GetGameTimer() >= asking
 end
 
+---@param recipe table|nil only furnaces open without one
 ---@return boolean sent The server answers with the work or a message
 local function start(place, point, recipe, rounds)
     if mine or not free() then
         return false
     end
-    local allowed, why = RavenHooks.allow("CanWork", { place = place.name, recipe = recipe.name, way = place.way })
+    local allowed, why = RavenHooks.allow("CanWork", { place = place.name, recipe = recipe and recipe.name, way = place.way })
     if not allowed then
         tell(why, "error")
         return false
@@ -301,7 +303,7 @@ local function use(point)
         return proceed()
     end
     local recipe = point.station < 2 and chosenOf(point.place) or nil
-    return recipe ~= nil and start(point.place, point, recipe)
+    return (recipe ~= nil or point.place.way == "furnace") and start(point.place, point, recipe)
 end
 
 local function stop()
@@ -539,7 +541,12 @@ end)
 RegisterNetEvent("raven_process:furnaces", function(placeIndex, pointIndex, rows)
     local place, point = book.places[placeIndex], RavenPoints.active()
     asking = 0
-    if place then
+    if place and #rows == 0 and not chosenOf(place) then
+        if Hearth.place() ~= place then
+            return tell("no_access", "error")
+        end
+        Hearth.close()
+    elseif place then
         --@ The player may have walked on before the server answered
         Hearth.show(place, pointIndex, rows, not next(blocked) and not mine and point ~= nil and point.place == place)
     end

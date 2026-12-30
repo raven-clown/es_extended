@@ -10,6 +10,17 @@ function Trade.items(list)
     items = list
 end
 
+--@ Splits what the server still has from what it does not know any more. Without a list of items nothing counts as gone
+---@return table[] there, table[] gone
+function Trade.known(things)
+    local there, gone = {}, {}
+    for i = 1, #things do
+        local out = things[i].kind == "item" and next(items) and not items[things[i].name] and gone or there
+        out[#out + 1] = things[i]
+    end
+    return there, gone
+end
+
 function Trade.room(player)
     local weight, most = player.weight()
     return { weight = weight, max = most, item = function(name)

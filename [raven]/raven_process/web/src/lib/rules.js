@@ -130,7 +130,7 @@ export function furnace(row, now, recipes) {
 export const round = (things) => things.map((thing) => ({ ...thing, text: thing.maybe ? odds(thing) : count(thing) }));
 
 export function emptyNote(recipe, bag, texts) {
-  if (bag.can > 0) return fill(texts.furnace_free_note, bag.can, time(recipe.duration, texts));
+  if (bag.can > 0) return fill(texts.furnace_free_note, bag.can, time(bag.time, texts));
   const lacks = recipe.takes.filter((thing, i) => (bag.takes[i] ?? 0) < thing.count);
   if (recipe.fuel && (bag.fuel ?? 0) < recipe.fuel.count) lacks.push(recipe.fuel);
   return fill(texts.furnace_needs, list(lacks.length ? lacks : recipe.takes));

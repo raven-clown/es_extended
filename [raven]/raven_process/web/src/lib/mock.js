@@ -76,16 +76,17 @@ const scenes = {
     if (!ask.has("wait")) setTimeout(() => send("next", { index: 2, duration: 5000 }), 100);
   },
   oven: () => {
-    const recipe = (index, product, label, rate, a, b) => ({ index, product, label, rate, takes: a, gives: b, duration: 3000, most: 100, fuel: { name: "coal", label: "Coal", count: 1 } });
+    const recipe = (index, product, label, rate, a, b) => ({ index, product, label, rate, takes: a, gives: b, most: 100, fuel: { name: "coal", label: "Coal", count: 1 } });
     const recipes = [recipe(1, 1, "Steel", "3 to 1", [item("iron", "Raw iron", 3)], [item("steel", "Steel", 1)]), recipe(2, 1, "Steel", "25 to 9-11", [item("iron", "Raw iron", 25)], [item("steel", "Steel", 9, { most: 11 })])];
     if (ask.has("one")) recipes.pop();
     if (ask.has("many")) recipes.push(recipe(3, 2, "Bronze", "1 to 1", takes, gives));
     const many = ask.has("many");
     const rows = [[1, 1, 50, 0, 3000, 93], [2, 1, 100, 0, 3000, 4620]];
     if (many) rows.push([4, 3, 30, 4, 3000, 60], [5, 0, 30, 0, 3000, 60]);
-    const bag = recipes.map((r) => ({ takes: r.takes.map(() => (ask.has("poor") ? 0 : 184)), gives: r.gives.map(() => 26), can: ask.has("poor") ? 0 : 100, fuel: 12 }));
+    const bag = recipes.map((r) => ({ takes: r.takes.map(() => (ask.has("poor") ? 0 : 184)), gives: r.gives.map(() => 26), can: ask.has("poor") ? 0 : 100, fuel: 12, time: 3000 }));
+    const guest = ask.has("guest");
     let now = ask.has("none") ? [] : rows;
-    send("oven", { label: long ? "The steel mill at the end of the old harbour road by the river" : "Steel mill", slots: many ? 6 : 3, recipes, own: recipes.map((r) => r.index), chosen: 1, rows: now, bag });
+    send("oven", { label: long ? "The steel mill at the end of the old harbour road by the river" : "Steel mill", slots: many ? 6 : 3, recipes, own: guest ? [] : recipes.map((r) => r.index), chosen: guest ? 0 : 1, rows: now, bag: guest ? [] : bag });
     window.addEventListener("posted", ({ detail: { name, body } }) => {
       if (name === "close") return send("ovenClose");
       if (name === "choose") return;
