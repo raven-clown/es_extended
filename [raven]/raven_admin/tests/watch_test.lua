@@ -88,43 +88,129 @@ test("admin watching: stopping still gives the ped back a moment later", functio
     client()
     AdminControl.spectate(9, { x = 90.0, y = 90.0, z = 40.0 })
     AdminControl.stop()
+    --@ Still under the first one, which is no place to come back to
+    AdminControl.spectate(8, { x = 70.0, y = 70.0, z = 40.0 })
+    eq(AdminControl.spectating(), true)
     step()
-    eq({ world.ped, world.asked }, { BACK, { "spectateEnd" } })
+    eq({ world.ped, world.asked, AdminControl.spectating() }, { BACK, { "spectateEnd" }, false })
     AdminControl.spectate(9, { x = 90.0, y = 90.0, z = 40.0 })
     eq(AdminControl.spectating(), true)
 end)
 
+local HOME <const>, KEEP <const> = { x = 5.0, y = 6.0, z = 30.0, w = 180.0 }, 20000
+
 local function server(route)
-    world = { handlers = {}, bucket = { [1] = 0, [9] = 4 }, watch = {} }
-    AddEventHandler = function(name, fn) world.handlers[name] = fn end
+    world = { handlers = {}, bucket = { [1] = 0, [9] = 4 }, kept = {}, role = "admin" }
+    AddEventHandler = function(name, fn)
+        world.handlers[name] = world.handlers[name] or {}
+        table.insert(world.handlers[name], fn)
+    end
+    GetCurrentResourceName = function() return "raven_admin" end
+    GetPlayerName = function() return "Staff" end
+    GetGameTimer = function() return 1000 end
     GetPlayerPed = function(id) return tonumber(id) end
-    GetEntityCoords = function() return { x = 1.0, y = 2.0, z = 3.0 } end
-    GetEntityHeading = function() return 0.0 end
+    GetEntityCoords = function(ped) return ped == 1 and { x = 5.0, y = 6.0, z = 30.0 } or { x = 90.0, y = 90.0, z = 40.0 } end
+    GetEntityHeading = function() return 180.0 end
     vector4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end
-    Config = { Limits = {}, EventRoute = route }
+    Config = { Limits = {}, EventRoute = route or {} }
+    Config.FrameworkKeepPlace = function(src, place, ms) world.kept[#world.kept + 1] = { src, place or false, ms } end
     AdminActions, AdminInput, AdminGroup, AdminCart = {}, {}, {}, {}
-    AdminStaff = {}
-    AdminSelf = { watch = function(src, on) world.watch[src] = on end }
+    AdminStaff = { roleOf = function() return world.role end, can = function(role) return role == "admin" end }
     AdminCore = {
+        exempt = nothing,
         fail = function(why) return { ok = false, error = why } end,
         reach = function() return "license:aa", 9 end,
         bucketOf = function(src) return world.bucket[src] end,
         setBucket = function(src, bucket) world.bucket[src] = bucket end,
         log = nothing,
     }
+    load_module("raven_admin/server/lib/tools.lua")
+    load_module("raven_admin/server/self.lua")
     load_module("raven_admin/server/actions/control.lua")
+end
+
+local function game(name, ...)
+    for _, fn in ipairs(world.handlers[name]) do
+        fn(...)
+    end
+end
+
+local function watch()
+    eq(AdminActions.spectate.run({ src = 1 }, { id = 9 }).ok, true)
+end
+
+local function watched()
+    return AdminActions.spectatePing.run({ src = 1 }).ok
 end
 
 test("admin watching: the server puts the player back before the character is saved", function()
     for _, route in ipairs({ { playerDropped = "esx:playerDropped" }, {} }) do
         server(route)
-        eq(AdminActions.spectate.run({ src = 1 }, { id = 9 }).ok, true)
-        eq({ world.bucket[1], world.watch[1] }, { 4, true })
-        world.handlers["esx:playerDropped"](1, "esx_player_logout")
-        eq({ world.bucket[1], world.watch[1] }, { 0, false })
+        watch()
+        eq({ world.bucket[1], watched() }, { 4, true })
+        world.kept = {}
+        game("esx:playerDropped", 1, "esx_player_logout")
+        eq({ world.bucket[1], watched(), world.kept }, { 0, false, {} }, "the place of before is still needed for the save")
         --@ The selection has a dimension of its own, the late word of the client changes nothing
         world.bucket[1] = 77
         AdminActions.spectateEnd.run({ src = 1 })
         eq(world.bucket[1], 77)
     end
+end)
+
+test("admin watching: the place of before is the one that is saved until it ends", function()
+    server()
+    watch()
+    eq(world.kept, { { 1, HOME, KEEP } })
+    --@ Under the one who is watched by now
+    GetEntityCoords = function() return { x = 90.0, y = 90.0, z = 25.0 } end
+    eq(watched(), true)
+    eq(world.kept[2], { 1, HOME, KEEP })
+    AdminActions.spectateEnd.run({ src = 1 })
+    eq({ world.kept[3], watched(), #world.kept }, { { 1, false }, false, 3 })
+    AdminActions.spectateEnd.run({ src = 1 })
+    eq(#world.kept, 3, "nothing was kept any more")
+end)
+
+test("admin watching: asking again while watching does not move the place of before", function()
+    server()
+    local now = 1000
+    GetGameTimer = function() return now end
+    watch()
+    GetEntityCoords = function() return { x = 90.0, y = 90.0, z = 25.0 } end
+    now = now + KEEP - 1
+    watch()
+    eq(world.kept[2], { 1, HOME, KEEP })
+    --@ Nothing was heard for so long that the end got lost
+    now = now + KEEP
+    watch()
+    eq(world.kept[3], { 1, { x = 90.0, y = 90.0, z = 25.0, w = 180.0 }, KEEP })
+end)
+
+test("admin watching: a stop of the resource gives the dimension back", function()
+    server()
+    watch()
+    game("onResourceStop", "raven_hud")
+    eq(world.bucket[1], 4)
+    game("onResourceStop", "raven_admin")
+    eq({ world.bucket[1], world.kept[#world.kept] }, { 0, { 1, false } })
+end)
+
+test("admin watching: works with functions of the framework from before this version", function()
+    server()
+    Config.FrameworkKeepPlace = nil
+    watch()
+    eq(watched(), true)
+    AdminActions.spectateEnd.run({ src = 1 })
+    eq(watched(), false)
+end)
+
+test("admin watching: who may not watch any more is put back", function()
+    server()
+    watch()
+    game("raven_admin:roleChanged", 1)
+    eq({ watched(), world.bucket[1] }, { true, 4 }, "still allowed")
+    world.role = nil
+    game("raven_admin:roleChanged", 1)
+    eq({ watched(), world.bucket[1], world.kept[#world.kept] }, { false, 0, { 1, false } })
 end)

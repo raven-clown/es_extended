@@ -191,6 +191,66 @@ test("when_everybody_is_saved_those_who_belong_together_go_in_the_same_batch", f
     eq(apart <= 1, true)
 end)
 
+--@ A player who stands under the map, and what is written down as their place
+local function under()
+    load()
+    local now, p = 1000, player(1)
+    local place
+    p.spawned = true
+    p.getCoords = function() return { x = 90.0, y = 90.0, z = 25.0, heading = 0.0 } end
+    GetGameTimer = function() return now end
+    GetPlayerPed = function() return 7 end
+    DoesEntityExist = function() return true end
+    GetEntityHealth, GetPedArmour = function() return 180 end, function() return 5 end
+    json.encode = function(value)
+        return type(value) == "table" and value.x and ("%.0f %.0f %.0f %.0f"):format(value.x, value.y, value.z, value.heading) or ""
+    end
+    MySQL.prepare.await = function(_, parameters) place = parameters[5] return 1 end
+    CreateThread = function(fn) fn() end
+    ESX.Players[1] = p
+    return p, function(at)
+        now = at or now
+        place = nil
+        Core.SavePlayer(p, nil, true)
+        return place
+    end
+end
+
+test("a_kept_position_is_saved_instead_of_where_the_player_is", function()
+    local p, save = under()
+    eq(save(), "90 90 25 0")
+    eq(Core.KeepPosition(1, { x = 5.0, y = 6.0, z = 30.0, w = 180.0 }, 20000), true)
+    eq(save(), "5 6 30 180")
+    eq({ p.metadata.health, p.metadata.armor, p.lastPosition }, { 180, 5, "5 6 30 180" }, "only the place is kept")
+    eq(Core.KeepPosition(1), true)
+    eq(save(), "90 90 25 0")
+    eq(Core.KeepPosition(1, { x = 5.0, y = 6.0, z = 30.0, heading = 90.0 }, 20000), true)
+    eq(save(20999), "5 6 30 90")
+    eq(save(21000), "90 90 25 0", "nobody renewed it")
+end)
+
+test("a_kept_position_stays_for_the_last_save_of_a_player_who_leaves", function()
+    local p, save = under()
+    Core.KeepPosition(1, { x = 5.0, y = 6.0, z = 30.0, heading = 90.0 }, 20000)
+    p.dropping = true
+    eq(Core.KeepPosition(1), false)
+    eq(save(), "5 6 30 90")
+    GetPlayerPed = function() return 0 end
+    eq(save(), "5 6 30 90", "also without a ped")
+end)
+
+test("a_kept_position_has_to_be_a_place_and_a_time", function()
+    local _, save = under()
+    for _, bad in ipairs({ 5, "x", {}, { x = 1.0, y = 2.0 }, { x = 0 / 0, y = 1.0, z = 1.0 }, { x = 1.0, y = math.huge, z = 1.0 } }) do
+        eq(Core.KeepPosition(1, bad, 20000), false)
+    end
+    for _, ms in ipairs({ -1, 0, 0 / 0, "x" }) do
+        eq(Core.KeepPosition(1, { x = 1.0, y = 2.0, z = 3.0 }, ms), false)
+    end
+    eq({ Core.KeepPosition(9, { x = 1.0, y = 2.0, z = 3.0 }, 20000), Core.KeepPosition(nil) }, { false, false })
+    eq(save(), "90 90 25 0")
+end)
+
 test("an_item_the_server_did_not_know_is_added_to_those_in_the_bag", function()
     load()
     local p, saved = player(1), nil

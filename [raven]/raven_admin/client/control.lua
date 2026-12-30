@@ -82,7 +82,7 @@ local watching
 local home
 
 function Control.spectating()
-    return watching ~= nil
+    return home ~= nil
 end
 
 local function restore()
@@ -113,7 +113,7 @@ function Control.leave()
 end
 
 function Control.spectate(id, coords)
-    if watching then
+    if home then
         return
     end
     local ped = PlayerPedId()

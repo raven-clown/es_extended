@@ -44,22 +44,38 @@ function Self.set(src, name, on)
     active[src] = next(after) and after or nil
 end
 
+--@ Where everybody who watches a player stood before
 local watch = {}
 local WATCH_MS <const> = 20000
 
 local function renew(src)
+    local entry = watch[src]
+    entry.ends = GetGameTimer() + WATCH_MS
     for _, check in ipairs(Tools.extra(active[src], "spectate")) do
         Core.exempt(src, WATCH_MS, check)
     end
+    if Config.FrameworkKeepPlace then
+        Config.FrameworkKeepPlace(src, entry.place, WATCH_MS)
+    end
 end
 
-function Self.watch(src, on)
-    if on and GetPlayerName(src) then
-        watch[src] = true
+--@ Whoever asks again while watching is under a player already, so the first place counts
+function Self.watch(src, place)
+    if GetPlayerName(src) then
+        local entry = watch[src]
+        if not entry or GetGameTimer() >= entry.ends then
+            watch[src] = { place = place }
+        end
         renew(src)
-    else
-        watch[src] = nil
     end
+end
+
+--@ A character who leaves is saved after this, and still at the place from before
+function Self.unwatch(src, leaving)
+    if watch[src] and not leaving and Config.FrameworkKeepPlace then
+        Config.FrameworkKeepPlace(src, nil)
+    end
+    watch[src] = nil
 end
 
 A.spectatePing = { perm = "spectate", run = function(ctx)
@@ -91,9 +107,6 @@ AddEventHandler("raven_admin:roleChanged", function(src)
     local role = Staff.roleOf(src)
     if not Staff.can(role, "self.tools") then
         Self.clear(src, true)
-    end
-    if not Staff.can(role, "spectate") then
-        watch[src] = nil
     end
 end)
 

@@ -239,6 +239,7 @@ RegisterNetEvent("raven_admin:role", function()
     if open then
         close()
     end
+    AdminControl.stop()
 end)
 
 RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
@@ -254,7 +255,11 @@ RegisterNetEvent("raven_admin:tools", function(list)
 end)
 
 AddEventHandler("onResourceStop", function(resource)
-    if resource == GetCurrentResourceName() and open then
+    if resource ~= GetCurrentResourceName() then
+        return
+    end
+    if open then
         SetNuiFocus(false, false)
     end
+    AdminControl.leave()
 end)

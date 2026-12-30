@@ -302,8 +302,8 @@ A.spectate = { perm = "spectate", run = function(ctx, p)
     if not src then
         return fail(err)
     end
-    local c = coordsOf(src)
-    if not c then
+    local c, place = coordsOf(src), coordsOf(ctx.src)
+    if not c or not place then
         return fail("offline")
     end
     local bucket = Core.bucketOf(src)
@@ -313,12 +313,12 @@ A.spectate = { perm = "spectate", run = function(ctx, p)
         end
         Core.setBucket(ctx.src, bucket)
     end
-    AdminSelf.watch(ctx.src, true)
+    AdminSelf.watch(ctx.src, place)
     Core.log(ctx, "spectate", "Spectate", nil, src)
     return { ok = true, id = src, coords = { x = c.x, y = c.y, z = c.z } }
 end }
 
-local function endWatch(src)
+local function endWatch(src, leaving)
     local home = watchHome[src]
     if home ~= nil then
         watchHome[src] = nil
@@ -326,7 +326,7 @@ local function endWatch(src)
             Core.setBucket(src, home)
         end
     end
-    AdminSelf.watch(src, false)
+    AdminSelf.unwatch(src, leaving)
 end
 
 A.spectateEnd = { perm = "spectate", run = function(ctx)
@@ -337,7 +337,22 @@ end }
 --@ The selection of the characters may have a dimension of its own, so this can not wait for the client
 AddEventHandler(Config.EventRoute.playerDropped or "esx:playerDropped", function(playerId)
     back[playerId] = nil
-    endWatch(playerId)
+    endWatch(playerId, true)
+end)
+
+--@ Without the right the client can not end it here any more
+AddEventHandler("raven_admin:roleChanged", function(src)
+    if not Staff.can(Staff.roleOf(src), "spectate") then
+        endWatch(src)
+    end
+end)
+
+AddEventHandler("onResourceStop", function(resource)
+    if resource == GetCurrentResourceName() then
+        for src in pairs(watchHome) do
+            endWatch(src)
+        end
+    end
 end)
 
 local function mimeOf(name)

@@ -69,6 +69,17 @@ test("admin client: a closed panel has nothing to close", function()
     eq({ world.page, world.focus, world.hooks }, { {}, nil, {} })
 end)
 
+test("admin client: a new role or a stop of the resource ends watching somebody", function()
+    boot()
+    AdminControl.stop = function() world.ended = true end
+    world.events["raven_admin:role"]()
+    eq({ world.ended, world.stopped }, { true, 0 })
+    world.events.onResourceStop("raven_hud")
+    eq(world.stopped, 0)
+    world.events.onResourceStop("raven_admin")
+    eq(world.stopped, 1)
+end)
+
 test("admin client: the answer for the character from before does not open the panel", function()
     boot()
     world.press()
