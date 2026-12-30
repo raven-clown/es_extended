@@ -1,0 +1,1 @@
+Pictures of the banners, the announcements and the events, see Config.Images in config/config.general.lua
