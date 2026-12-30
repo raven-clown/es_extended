@@ -7,7 +7,7 @@
   import RoomForm from "./RoomForm.svelte";
   import Swap from "./Swap.svelte";
   import Words from "./Words.svelte";
-  import { create, handle, toggle } from "./state.js";
+  import { closes, create, handle, toggle } from "./state.js";
   import { fromLink } from "./picture.js";
   import { fill } from "../dom.js";
 
@@ -26,6 +26,8 @@
   let forms = $state({});
   let frame = $state(null);
   let timer = 0;
+  // Counts how often the window opened. An answer to a question from before says nothing any more
+  let visit = 0;
 
   const PAGES = ["home", "create", "join", "settings", "mine"];
   const heads = $derived({
@@ -66,7 +68,9 @@
     if (busy) return { why: null, busy: true };
     busy = true;
     complain(null);
+    const mine = visit;
     const got = await ask(action, data);
+    if (mine !== visit) return { why: null, busy: true };
     busy = false;
     if (got.why) complain(got.why);
     return got;
@@ -97,19 +101,25 @@
       return send("join", { channel: one.channel });
     }
     const got = await act("enter", { frequency: one.text, password: false });
-    if (got.code === "room_password") go("join", one.text);
+    if (got.code === "room_password" && page === "home") go("join", one.text);
   }
 
   async function enter(data) {
     const got = await act("enter", data);
     if (got.busy) return;
-    if (!got.why) go("home");
+    if (!got.why) back("join");
     else if (["room_password", "room_wrong"].includes(got.code)) forms.join?.wrong();
   }
 
   async function save(action, data) {
+    const from = page;
     const got = await act(action, data);
-    if (!got.busy && !got.why) go("home");
+    if (!got.busy && !got.why) back(from);
+  }
+
+  // Whoever went to another page meanwhile stays there
+  function back(from) {
+    if (page === from) go("home");
   }
 
   function edit(one) {
@@ -127,7 +137,12 @@
     if (busy) return false;
     busy = loading = true;
     complain(null);
+    const mine = visit;
     const got = await fromLink(url, setup.window, ask);
+    if (mine !== visit) {
+      if (!got.why) known.me.picture = got.url;
+      return false;
+    }
     busy = loading = false;
     if (got.why) complain(texts[got.why] ?? got.why);
     else known.me.picture = got.url;
@@ -143,6 +158,7 @@
     if (message?.action === "error" || message?.action === "failed") complain(message.text);
     if (message?.action === "window") {
       page = "home";
+      visit += 1;
       busy = loading = false;
       complain(null);
       home?.reset();
@@ -154,7 +170,7 @@
 
   function key(event) {
     if (!known.open) return;
-    const own = setup.key && event.key.toUpperCase() === String(setup.key).toUpperCase();
+    const own = closes(event, setup.key);
     if (event.key !== "Escape" && !own) return;
     event.preventDefault();
     if (event.repeat) return;

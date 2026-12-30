@@ -34,7 +34,7 @@ Config.Features = {
     --@ A picture next to the name, one of the given ones
     avatars = true,
 
-    --@ The profile picture of raven_phone as the picture, while that resource runs
+    --@ The profile picture of the phone as the picture. The choice only shows with a raven_phone that has the export getPicture
     phonePicture = true,
 
     --@ A picture from a link. The server loads it, see config.pictures.lua

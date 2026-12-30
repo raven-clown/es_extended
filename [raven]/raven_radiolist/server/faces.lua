@@ -19,6 +19,8 @@ local chosen = {}
 --@ Loaded links that wait for the player: { [key] = { data, kind, playerId, ends } }, and { [key] = { playerId, bytes, ends } }
 local held, heldBytes = {}, 0
 local tickets = {}
+--@ [playerId] = until when they may send the small copy of a link they fetched
+local fetched = {}
 local loading, busy = 0, {}
 --@ When a person loaded links within the last hour, by license
 local recent = {}
@@ -265,6 +267,11 @@ function Faces.ticket(playerId, bytes)
     if math.type(bytes) ~= "integer" or bytes < 32 or bytes > P.size * 1024 then
         return nil, "link_big"
     end
+    local ends = fetched[playerId]
+    fetched[playerId] = nil
+    if not ends or GetGameTimer() > ends then
+        return nil, "link_gone"
+    end
     local allowed, reason = RavenHooks.allow("WillSetPicture", playerId, "own")
     if not allowed then
         return nil, type(reason) == "string" and reason or "picture_off"
@@ -334,6 +341,7 @@ local function give(res, path)
         return reply(res, 404)
     end
     drop(name)
+    fetched[entry.playerId] = GetGameTimer() + HOLD_MS
     reply(res, 200, entry.data, TYPES[entry.kind])
 end
 
@@ -377,7 +385,7 @@ end
 
 --@ The character or the player is gone. What they chose stays saved
 function Faces.forget(playerId)
-    chosen[playerId], busy[playerId] = nil, nil
+    chosen[playerId], busy[playerId], fetched[playerId] = nil, nil, nil
     for name, entry in pairs(held) do
         if entry.playerId == playerId then
             drop(name)

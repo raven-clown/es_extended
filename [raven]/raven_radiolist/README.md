@@ -43,10 +43,10 @@ With `Config.Features.window = false` the radio is the plain one: a field for th
 - A room nobody is in goes away after a minute
 - A password never leaves the server, not even to the owner. After three wrong ones a player waits, longer each time
 - Who is in a room can be seen by those who could walk in without a password, see `Config.Rooms.inside`
-- Muted means that nobody on the radio hears the player, deafened that they hear nobody. Voices near by are not touched
-- Rooms and the people in them are still there after a restart of raven_radiolist. A restart of the server ends them
+- Muted means that nobody on the radio hears the player, deafened that they hear nobody. Voices near by are not touched. With pma-voice itself, somebody who talks on the radio is not heard near by either while deafened
+- Rooms and the people in them are still there after a restart of raven_radiolist. A restart of the server ends them. A script makes its own rooms again, and whoever knew the password does not type it twice. Between the stop and the start the server keeps the rooms with their passwords in a convar that is not sent to players
 
-The picture next to a name is one of twelve given ones, or one from a link. The server loads the link, only over https and only from the sites in `Config.Pictures.hosts`, and keeps a small copy in `pictures`. No player's computer ever asks that site. `Config.Pictures.url` is for servers behind a proxy, `config.storage.server.lua` for another place to keep the files. When a phone answers `getPicture`, its profile picture is a third choice.
+The picture next to a name is one of twelve given ones, or one from a link. The server loads the link, only over https and only from the sites in `Config.Pictures.hosts`, and keeps a small copy in `pictures`. No player's computer ever asks that site. The page of the player makes the small copy, so the server knows its size and type but not that it shows the same thing. `Config.Pictures.url` is for servers behind a proxy, `config.storage.server.lua` for another place to keep the files. When a phone answers `getPicture`, its profile picture is a third choice.
 
 ## Channels
 

@@ -139,6 +139,11 @@
   inset: 0;
   animation: words-out var(--quick) var(--ease) both;
 }
+@media (prefers-reduced-motion: reduce) {
+  .words-old {
+    display: none;
+  }
+}
 .words-now.fresh {
   animation: words-in var(--dur) var(--ease) both;
 }

@@ -154,6 +154,16 @@ test("radio rooms window: the command goes to a room without the window", functi
     eq(kit.asked(), 0)
 end)
 
+test("radio rooms window: a message of the command that is turned off stays away", function()
+    boot(function(config) config.Notify.restricted = false end)
+    world.commands.radio(0, { "1" })
+    fire("raven_radiolist:answer", sent("ask")[1][1], code("restricted"))
+    eq(world.told, {})
+    world.commands.radio(0, { "1" })
+    fire("raven_radiolist:answer", sent("ask")[1][1], code("room_wrong"))
+    eq(world.told, { "Wrong password" })
+end)
+
 test("radio rooms window: another job while it is open", function()
     boot()
     open()

@@ -358,6 +358,174 @@ test("radio rooms server: the rooms of a script", function()
     eq({ world.exported.getRoom("71"), world.voice[3] }, {})
 end)
 
+test("radio rooms server: a script makes its room again after a restart while people are in it", function()
+    boot()
+    world.invoking = "event"
+    world.exported.createRoom({ frequency = "70.50", password = "abc" })
+    world.exported.createRoom({ frequency = "71" })
+    world.invoking = nil
+    request(1, "enter", "70.50", "abc")
+    request(3, "enter", "71")
+    tick()
+    fire("onResourceStop", nil, "raven_radiolist")
+    local before = world
+    boot(nil, { "1", "2", "3" }, before)
+    world.voice, world.state = before.voice, before.state
+    eq({ world.exported.getRoom("70.50"), world.exported.getRoom("71") }, {})
+    world.invoking = "event"
+    eq({ world.exported.createRoom({ frequency = "70.50", password = "abc" }) }, { 1007050 })
+    eq({ world.exported.createRoom({ frequency = "71" }) }, { 1007100 })
+    world.invoking = nil
+    pass(8000)
+    fire("esx:setJob", nil, 1)
+    fire("esx:setJob", nil, 3)
+    tick()
+    eq({ world.voice[1], world.voice[3], told() }, { 1007050, 1007100, "" })
+    eq((request(2, "enter", "70.50")), "room_password")
+end)
+
+test("radio rooms server: a script with another password after a restart starts from nothing", function()
+    boot()
+    world.invoking = "event"
+    world.exported.createRoom({ frequency = "70.50", password = "abc" })
+    world.invoking = nil
+    request(1, "enter", "70.50", "abc")
+    request(1, "enter", "60")
+    tick()
+    fire("onResourceStop", nil, "raven_radiolist")
+    boot(nil, { "1", "2", "3" }, world)
+    world.invoking = "event"
+    world.exported.createRoom({ frequency = "70.50", password = "new" })
+    eq((request(1, "enter", "70.50")), "room_password")
+end)
+
+test("radio rooms server: a script makes a room while the voice resource is away", function()
+    boot()
+    local members = Config.VoiceMembers
+    world.runs, Config.VoiceMembers = false, function() error("No such export getPlayersInRadioChannel") end
+    eq({ world.exported.createRoom({ frequency = "70.50" }) }, { 1007050 })
+    world.runs, Config.VoiceMembers = true, members
+    fire("onServerResourceStart", nil, "pma-voice")
+    eq(type(world.guards[1007050]), "function")
+end)
+
+test("radio rooms server: a number somebody talks on is still no room, for a script neither", function()
+    boot()
+    ask(1, 50)
+    tick()
+    eq({ world.exported.createRoom({ frequency = "50" }) }, { nil, "room_taken" })
+end)
+
+test("radio rooms server: a new password keeps who came in this moment", function()
+    boot()
+    request(2, "create", "50", "abc")
+    tick()
+    eq(request(1, "enter", "50", "abc"), true)
+    eq(request(2, "change", at(50), { password = "new" }), true)
+    tick()
+    eq({ world.voice[1], told() }, { at(50), "" })
+end)
+
+test("radio rooms server: an owner who does not come back after a restart of the voice resource", function()
+    boot()
+    request(2, "create", "50")
+    request(1, "enter", "50")
+    tick()
+    world.runs, world.voice, world.state = false, {}, {}
+    fire("onResourceStop", nil, "pma-voice")
+    tick()
+    world.runs, world.guards = true, {}
+    fire("onServerResourceStart", nil, "pma-voice")
+    ask(1, 50)
+    ask(2, 60)
+    tick()
+    eq(world.exported.getRoom(at(50)).owner, 2)
+    pass(90000)
+    tick()
+    eq({ world.exported.getRoom(at(50)).owner, told() }, { 1, "room_owner" })
+    eq(request(2, "create", "61"), true)
+end)
+
+test("radio rooms server: who lost the job of their room makes another one", function()
+    boot(function(config) config.Rooms.empty = false end)
+    request(1, "create", "50", false, true)
+    tick()
+    world.players[1].job = "baker"
+    fire("esx:setJob", nil, 1)
+    tick()
+    eq((request(1, "delete", at(50))), "room_not_yours")
+    eq(request(1, "create", "51"), true)
+    tick()
+    eq({ world.exported.getRoom(at(50)), world.exported.getRoom("51").owner }, { nil, 1 })
+end)
+
+test("radio rooms server: a window that closed while a hook gave the name hears nothing", function()
+    local waits = true
+    boot(function(config) config.Hooks.Name = function(id) if id == 2 and waits then coroutine.yield() end end end)
+    local waiting = coroutine.create(function() fire("raven_radiolist:ask", 2, 7001, "open") end)
+    assert(coroutine.resume(waiting))
+    fire("raven_radiolist:closed", 2)
+    assert(coroutine.resume(waiting))
+    waits = false
+    request(1, "create", "50")
+    tick()
+    eq({ got(2, "rooms"), got(2, "some") }, {})
+end)
+
+test("radio rooms server: a room that goes away while a hook thinks takes nobody", function()
+    boot(function(config) config.Hooks.CanJoin = function(id) if id == 2 then coroutine.yield() end return true end end)
+    request(1, "create", "50")
+    tick()
+    local waiting = coroutine.create(function() fire("raven_radiolist:ask", 2, 7001, "enter", "50") end)
+    assert(coroutine.resume(waiting))
+    request(1, "delete", at(50))
+    assert(coroutine.resume(waiting))
+    eq({ (kit.answer(2, 7001)), world.voice[2] }, { "room_none" })
+end)
+
+--@ Players 1, 2 and 3 are on 50, and the voice resource takes its time with the first one while the room moves to 51
+local function moving()
+    boot()
+    request(2, "create", "50")
+    request(1, "enter", "50")
+    request(3, "enter", "50")
+    tick()
+    world.hold = function(id, channel) return id == 1 and channel == at(51) end
+    local waiting = coroutine.create(function() fire("raven_radiolist:ask", 2, 7001, "change", at(50), { frequency = "51" }) end)
+    assert(coroutine.resume(waiting))
+    return waiting
+end
+
+test("radio rooms server: who leaves while a room gets another frequency stays away", function()
+    local waiting = moving()
+    kit.join(3, 0)
+    tick()
+    assert(coroutine.resume(waiting))
+    tick()
+    eq({ world.voice[1], world.voice[2], world.voice[3] }, { at(51), at(51) })
+end)
+
+test("radio rooms server: who is looked at while a room gets another frequency goes along", function()
+    local waiting = moving()
+    fire("esx:setJob", nil, 3)
+    tick()
+    eq((request(1, "create", "50")), "room_taken")
+    assert(coroutine.resume(waiting))
+    tick()
+    eq({ world.voice[1], world.voice[2], world.voice[3], told() }, { at(51), at(51), at(51), "" })
+    kit.sneak(3, at(50))
+    tick()
+    eq(world.voice[3], nil)
+end)
+
+test("radio rooms server: a room that is deleted while it gets another frequency leaves nobody behind", function()
+    local waiting = moving()
+    world.exported.deleteRoom(at(51))
+    assert(coroutine.resume(waiting))
+    tick()
+    eq({ next(world.voice), world.exported.getRooms() }, { nil, {} })
+end)
+
 test("radio rooms server: a character that logs out leaves the room to the others", function()
     boot(function(config) config.Rooms.owner = "delete" end)
     request(2, "create", "50")
@@ -379,6 +547,28 @@ local function http(method, path, body, headers)
         { writeHead = function(status, head) answer.status, answer.head = status, head end, send = function(text) answer.body = text end })
     return answer
 end
+
+--@ What the page of a player does before it may send a small copy: it lets the server load a link and fetches it
+local function fetched(id)
+    local png = "\x89PNG\r\n\x1a\n\0\0\0\13IHDR" .. string.pack(">I4I4", 640, 480) .. ("\0"):rep(20)
+    local key
+    local thread = coroutine.create(function() key = select(2, request(id, "link", "https://i.imgur.com/a.png")) end)
+    assert(coroutine.resume(thread))
+    world.requests[#world.requests].run(200, png)
+    eq(http("GET", "/in/" .. key).status, 200)
+end
+
+test("radio pictures: no upload without a link the server loaded, and one for each", function()
+    boot()
+    local small = webp(192)
+    eq((request(2, "ticket", #small)), "link_gone")
+    fetched(2)
+    eq((request(1, "ticket", #small)), "link_gone")
+    eq({ (request(2, "ticket", #small)), (request(2, "ticket", #small)) }, { true, "link_gone" })
+    fetched(2)
+    pass(61000)
+    eq((request(2, "ticket", #small)), "link_gone")
+end)
 
 test("radio pictures: given ones, and what is no picture", function()
     boot()
@@ -440,13 +630,17 @@ test("radio pictures: an upload that is not what it said", function()
     boot()
     local small = webp(192)
     for body, status in pairs({ [webp(500)] = 400, ["<html>" .. ("x"):rep(100)] = 400 }) do
+        fetched(2)
         local _, ticket = request(2, "ticket", #body)
         eq(http("POST", "/up/" .. ticket, body).status, status)
     end
+    fetched(2)
     local _, ticket = request(2, "ticket", #small)
     eq(http("POST", "/up/" .. ticket, small, { ["Content-Length"] = "9999" }).status, 413)
+    fetched(2)
     _, ticket = request(2, "ticket", #small)
     eq(http("POST", "/up/" .. ticket, small, { ["Transfer-Encoding"] = "chunked" }).status, 411)
+    fetched(2)
     _, ticket = request(2, "ticket", #small)
     pass(31000)
     eq(http("POST", "/up/" .. ticket, small).status, 404)

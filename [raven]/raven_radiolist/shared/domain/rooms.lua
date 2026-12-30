@@ -11,6 +11,9 @@ function RadioRooms.new(options, clock)
     local many = 0
     --@ [channel] = true for every room that is new, looks different or is gone since the last call of news
     local news = {}
+    --@ [channel] = { password, keys } of the rooms scripts had before a restart. Whoever knew the password knows it still when the script
+    --@ makes the room again
+    local known = {}
 
     local self = {}
 
@@ -41,12 +44,17 @@ function RadioRooms.new(options, clock)
     end
 
     ---@param owner integer|nil nil for a room of a script
+    ---@param script string|nil the resource that makes it
     ---@return table|nil room
-    function self.add(channel, owner, password, job)
+    function self.add(channel, owner, password, job, script)
         if rooms[channel] then
             return nil
         end
-        local room = { channel = channel, password = password, job = job, owner = owner, members = {}, count = 0, places = 0, keys = {}, emptyAt = clock() }
+        local room = { channel = channel, password = password, job = job, owner = owner, script = script, members = {}, count = 0, places = 0, keys = {}, emptyAt = clock() }
+        if script and known[channel] and known[channel].password == password then
+            room.keys = known[channel].keys
+        end
+        known[channel] = nil
         if owner then
             room.keys[owner] = true
         end
@@ -79,10 +87,14 @@ function RadioRooms.new(options, clock)
     end
 
     --@ Who is inside stays, everybody else has to know the new one. nil takes it away
-    function self.setPassword(channel, password)
+    ---@param people integer[]|nil who is on the channel and was not looked at yet
+    function self.setPassword(channel, password, people)
         local room = rooms[channel]
         room.password, room.keys = password, {}
         for playerId in pairs(room.members) do
+            room.keys[playerId] = true
+        end
+        for _, playerId in ipairs(people or {}) do
             room.keys[playerId] = true
         end
         if room.owner then
@@ -151,6 +163,9 @@ function RadioRooms.new(options, clock)
             place = room.places
         end
         room.members[playerId], room.count, room.emptyAt = place, room.count + 1, nil
+        if room.owner == playerId then
+            room.away = nil
+        end
         --@ Whose owner left the server while nobody was inside
         if not room.owner and not room.script then
             room.owner = playerId
@@ -183,9 +198,20 @@ function RadioRooms.new(options, clock)
         if room.count == 0 then
             room.emptyAt = clock()
         end
-        if still or room.script or room.owner ~= playerId or options.owner == "keep" then
+        if room.script or room.owner ~= playerId or options.owner == "keep" then
             return nil
         end
+        if still then
+            room.away = true
+            return nil
+        end
+        return self.leave(room)
+    end
+
+    --@ The owner went somewhere else
+    ---@return string|nil after
+    function self.leave(room)
+        room.away = nil
         if options.owner == "delete" then
             return "delete"
         end
@@ -196,26 +222,58 @@ function RadioRooms.new(options, clock)
         end
     end
 
-    --@ The player or their character is gone for good. Call left first
-    ---@return integer[] deleted Channels whose room ends with its owner
-    ---@return integer[] handed Channels somebody else owns now
-    function self.forget(playerId)
+    --@ The voice resource is back for long enough: owners who did not come back into their room left it after all
+    ---@return table<integer, string> after for each channel, as left gives it
+    function self.settle()
+        local out = {}
+        for channel, room in pairs(rooms) do
+            if room.away then
+                out[channel] = self.leave(room)
+            end
+        end
+        return out
+    end
+
+    local function giveUp(playerId, lost)
         local deleted, handed = {}, {}
         for channel, room in pairs(rooms) do
-            room.keys[playerId] = nil
-            if room.owner == playerId and room.script then
-                room.owner = nil
-            elseif room.owner == playerId then
-                room.owner = longest(room)
-                --@ Without options.empty nothing else would ever end a room nobody owns
-                if options.owner == "delete" or not room.owner and not options.empty then
-                    deleted[#deleted + 1] = channel
-                elseif room.owner then
-                    handed[#handed + 1] = channel
+            if room.owner == playerId and lost(room) then
+                room.away = nil
+                if room.script then
+                    room.owner = nil
+                else
+                    room.owner = longest(room)
+                    --@ Without options.empty nothing else would ever end a room nobody owns
+                    if options.owner == "delete" or not room.owner and not options.empty then
+                        deleted[#deleted + 1] = channel
+                    elseif room.owner then
+                        handed[#handed + 1] = channel
+                    end
                 end
             end
         end
         return deleted, handed
+    end
+
+    --@ The rooms of a job the player does not have any more, they have no say in them
+    ---@param person table { job }
+    ---@return integer[] deleted, integer[] handed as forget gives them
+    function self.release(playerId, person)
+        return giveUp(playerId, function(room)
+            return room.job ~= nil and room.job ~= person.job
+        end)
+    end
+
+    --@ The player or their character is gone for good. Call left first
+    ---@return integer[] deleted Channels whose room ends with its owner
+    ---@return integer[] handed Channels somebody else owns now
+    function self.forget(playerId)
+        for _, room in pairs(rooms) do
+            room.keys[playerId] = nil
+        end
+        return giveUp(playerId, function()
+            return true
+        end)
     end
 
     --@ Rooms nobody was in for long enough
@@ -247,16 +305,18 @@ function RadioRooms.new(options, clock)
         return there, gone
     end
 
-    --@ Everything that has to be there again after a restart of the resource, plain values only. A room of a script is not in it,
-    --@ the script makes it again
+    --@ Everything that has to be there again after a restart of the resource, plain values only. Of a room of a script only who knew
+    --@ the password, the script makes it again
     function self.pack()
         local out = {}
         for channel, room in pairs(rooms) do
-            if not room.script then
-                local keys, inside = {}, {}
-                for playerId in pairs(room.keys) do
-                    keys[#keys + 1] = playerId
-                end
+            local keys, inside = {}, {}
+            for playerId in pairs(room.keys) do
+                keys[#keys + 1] = playerId
+            end
+            if room.script and room.password then
+                out[#out + 1] = { channel = channel, password = room.password, keys = keys, script = true }
+            elseif not room.script then
                 for playerId in pairs(room.members) do
                     inside[#inside + 1] = playerId
                 end
@@ -287,7 +347,13 @@ function RadioRooms.new(options, clock)
     function self.unpack(rows, here, fits)
         for _, row in ipairs(type(rows) == "table" and rows or {}) do
             local channel = type(row) == "table" and math.tointeger(tonumber(row.channel))
-            if channel and fits(channel) and many < options.most then
+            if channel and row.script and type(row.password) == "string" then
+                local keys = {}
+                for _, playerId in ipairs(people(row.keys, here)) do
+                    keys[playerId] = true
+                end
+                known[channel] = { password = row.password, keys = keys }
+            elseif channel and not row.script and fits(channel) and many < options.most then
                 local owner = people({ row.owner }, here)[1]
                 local room = self.add(channel, owner, type(row.password) == "string" and row.password or nil, type(row.job) == "string" and row.job or nil)
                 if room then

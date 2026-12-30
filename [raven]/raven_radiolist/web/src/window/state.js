@@ -116,6 +116,12 @@ export function handle(state, message) {
 }
 
 /** Folds a room open, or folds it again. Returns the channel the server has to be asked for */
+/** Whether this key is the one that opened the window. A letter still belongs to the field somebody types in */
+export function closes(event, own) {
+  const same = Boolean(own) && event.key.toUpperCase() === String(own).toUpperCase();
+  return same && !(event.key.length === 1 && event.target?.tagName === "INPUT");
+}
+
 export function toggle(state, channel) {
   const next = state.at === channel ? 0 : channel;
   fold(state);

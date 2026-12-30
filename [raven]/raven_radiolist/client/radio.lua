@@ -190,9 +190,9 @@ RadioPage.bind(Config.Keys and Config.Keys.open, Config.Locale.key_open, functio
         return open()
     end
     if windowed and wanted ~= "0" then
-        return RadioWindow.enter(wanted, args[2], function(why)
+        return RadioWindow.enter(wanted, args[2], function(why, code)
             if why then
-                say(why, "error")
+                say(why, "error", code)
             end
         end)
     end

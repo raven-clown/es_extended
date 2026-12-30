@@ -135,6 +135,7 @@ function kit.boot(change, present, keep)
         __index = function(_, name)
             if name == "pma-voice" then
                 return { setPlayerRadio = function(_, id, channel)
+                    if world.hold and world.hold(id, channel) then coroutine.yield() end
                     world.joins[#world.joins + 1] = { id, channel, #world.released }
                     world.put(id, channel)
                 end, addChannelCheck = function(_, channel, may) world.guards[channel] = may end,

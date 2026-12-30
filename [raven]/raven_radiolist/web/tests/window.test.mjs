@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { clean, read, shiftBy } from "../src/window/frequency.js";
 import { fromLink, square } from "../src/window/picture.js";
-import { create, handle, initial, people, rows, sorted, toggle } from "../src/window/state.js";
+import { closes, create, handle, initial, people, rows, sorted, toggle } from "../src/window/state.js";
 
 const room = (channel, text, more) => ({ channel, text, count: 1, password: false, job: false, ...more });
 const opened = () => {
@@ -20,6 +20,17 @@ test("a frequency keeps its digits and one point", () => {
   assert.equal(clean(".5"), "0.5");
   assert.equal(clean("12.5", 0), "12");
   assert.equal(clean(undefined), "");
+});
+
+test("the key of the radio closes the window, but not in the middle of a word", () => {
+  const field = { tagName: "INPUT" };
+  const button = { tagName: "BUTTON" };
+  assert.equal(closes({ key: "F3", target: field }, "F3"), true);
+  assert.equal(closes({ key: "k", target: button }, "K"), true);
+  assert.equal(closes({ key: "k", target: field }, "K"), false);
+  assert.equal(closes({ key: "k", target: null }, "K"), true);
+  assert.equal(closes({ key: "x", target: button }, "K"), false);
+  assert.equal(closes({ key: "x", target: button }, null), false);
 });
 
 test("only a frequency within the range counts", () => {

@@ -27,6 +27,10 @@ local inside = {}
 local flags = {}
 --@ [playerId] = the channels of the config their window shows, as text, and the rooms they own as they were sent
 local shown, owned = {}, {}
+--@ [playerId] = true while their window is open, also before the server knows their name
+local watching = {}
+--@ [channel] = { [playerId] = true } of who still has to go along while a room moves to another frequency
+local leaving = {}
 
 Hall.frequency, Hall.settings, Hall.desk = frequency, settings, desk
 
@@ -37,7 +41,7 @@ end
 
 ---@return boolean
 function Hall.has(channel)
-    return rooms.at(channel) ~= nil
+    return rooms.at(channel) ~= nil or leaving[channel] ~= nil
 end
 
 --@ The room that is written like this channel, so typing 67 leads to the room 67.00
@@ -49,6 +53,9 @@ end
 
 ---@return string|nil why
 function Hall.refuses(channel, playerId, person)
+    if leaving[channel] then
+        return not leaving[channel][playerId] and "room_none" or nil
+    end
     return rooms.at(channel) and rooms.refuses(channel, playerId, person) or nil
 end
 
@@ -129,6 +136,12 @@ local function everybodyOn(channel)
     return out
 end
 
+---@return boolean
+local function isOn(playerId, channel)
+    local ok, people = pcall(Config.VoiceMembers, channel)
+    return ok and type(people) == "table" and people[playerId] ~= nil
+end
+
 --@ Takes a room away. Whoever is still on its channel comes off it, or they would go on talking where no rule counts any more
 local function close(channel, key, by)
     local room = rooms.remove(channel)
@@ -160,6 +173,16 @@ local function after(channel, what)
         close(channel, "room_gone")
     elseif what == "owner" then
         newOwner(rooms.at(channel))
+    end
+end
+
+--@ What rooms.forget and rooms.release gave
+local function passOn(deleted, handed)
+    for i = 1, #deleted do
+        close(deleted[i], "room_gone")
+    end
+    for i = 1, #handed do
+        newOwner(rooms.at(handed[i]))
     end
 end
 
@@ -268,8 +291,10 @@ function Hall.open(playerId, person)
     if not F.window then
         return "room_off"
     end
+    watching[playerId] = true
     local name = main.nameOf(playerId, person)
-    if not GetPlayerName(playerId) then
+    --@ The hook may have waited
+    if not GetPlayerName(playerId) or not watching[playerId] then
         return "refused"
     end
     local fixed = fixedOf(person)
@@ -281,7 +306,7 @@ end
 
 function Hall.close(playerId)
     desk.close(playerId)
-    shown[playerId], owned[playerId] = nil, nil
+    shown[playerId], owned[playerId], watching[playerId] = nil, nil, nil
 end
 
 --@ Folds a room open and tells who is in it from now on, 0 folds it again
@@ -302,14 +327,18 @@ local function used(channel)
     if main.known(channel) then
         return true
     end
+    if not Config.VoiceRuns() then
+        return false
+    end
     local ok, people = pcall(Config.VoiceMembers, channel)
     return not ok or type(people) == "table" and next(people) ~= nil
 end
 
 --@ A room can not be written like a channel that is in use, nobody could tell the two apart
-local function taken(number)
+---@param byScript boolean|nil true: people on the channel of the room itself are the ones from before a restart
+local function taken(number, byScript)
     local open = frequency.open(number)
-    return used(frequency.channel(number)) or open ~= nil and used(open)
+    return not byScript and used(frequency.channel(number)) or open ~= nil and used(open)
 end
 
 ---@return string|nil why, any ...
@@ -321,13 +350,13 @@ local function badFrequency(why)
 end
 
 ---@return string|nil why, any ...
-local function badChannel(number, own)
+local function badChannel(number, own, byScript)
     local fits, why = frequency.fits(number)
     if not fits then
         return badFrequency(why)
     end
     local channel = frequency.channel(number)
-    if channel ~= own and (rooms.at(channel) or taken(number)) then
+    if channel ~= own and (rooms.at(channel) or leaving[channel] or taken(number, byScript)) then
         return "room_taken"
     end
 end
@@ -378,6 +407,7 @@ function Hall.create(playerId, person, given)
         if given.lock and not (F.jobRooms and RadioSettings.locks(R, person.job)) then
             return "room_no_lock"
         end
+        passOn(rooms.release(playerId, person))
         return rooms.full(playerId)
     end
     local why, from, to = ask()
@@ -460,6 +490,9 @@ function Hall.enter(playerId, person, text, password)
         return why
     end
     --@ The hook may have waited. The guard of the voice resource asks the rules again
+    if frequency.isRoom(channel) and not rooms.at(channel) then
+        return "room_none"
+    end
     if not GetPlayerName(playerId) or not main.join(playerId, channel) then
         return "refused"
     end
@@ -483,17 +516,28 @@ end
 --@ Everybody goes along to the new channel. The rules of the new one count before the first comes, those of the old one until the last
 --@ is gone
 local function move(room, to)
-    local from = room.channel
+    local from, people = room.channel, everybodyOn(room.channel)
+    leaving[from] = {}
+    for _, playerId in ipairs(people) do
+        leaving[from][playerId] = true
+    end
     rooms.move(from, to)
     main.guard(to, true)
-    for _, playerId in ipairs(everybodyOn(from)) do
-        main.carry(playerId, from, to)
-        if main.join(playerId, to) then
-            main.ask(playerId, to)
-        else
-            main.join(playerId, 0)
+    --@ The voice resource may wait for each of them. Meanwhile somebody leaves, or the room goes away or moves on
+    for _, playerId in ipairs(people) do
+        if isOn(playerId, from) then
+            local goal = rooms.at(room.channel) == room and room.channel or 0
+            if goal ~= 0 then
+                main.carry(playerId, from, goal)
+            end
+            if goal ~= 0 and main.join(playerId, goal) then
+                main.ask(playerId, goal)
+            else
+                main.join(playerId, 0)
+            end
         end
     end
+    leaving[from] = nil
     main.guard(from, false)
     for _, playerId in ipairs(desk.lookers(from)) do
         desk.look(playerId, to)
@@ -505,7 +549,7 @@ end
 ---@param changes table { channel, setPassword, password, setJob, job, label }
 local function apply(room, changes)
     if changes.setPassword then
-        rooms.setPassword(room.channel, changes.password)
+        rooms.setPassword(room.channel, changes.password, everybodyOn(room.channel))
     end
     if changes.setJob then
         room.label = changes.label
@@ -621,13 +665,7 @@ function Hall.gone(playerId)
     if on then
         after(on, rooms.left(on, playerId))
     end
-    local deleted, handed = rooms.forget(playerId)
-    for i = 1, #deleted do
-        close(deleted[i], "room_gone")
-    end
-    for i = 1, #handed do
-        newOwner(rooms.at(handed[i]))
-    end
+    passOn(rooms.forget(playerId))
     flags[playerId] = nil
     desk.put(playerId, nil)
     Hall.close(playerId)
@@ -674,6 +712,9 @@ end
 
 --@ Rooms nobody was in for long enough, while somebody could have been
 function Hall.sweep()
+    for channel, what in pairs(rooms.settle()) do
+        after(channel, what)
+    end
     for _, channel in ipairs(rooms.old()) do
         if #everybodyOn(channel) == 0 then
             close(channel, "room_gone")
@@ -703,6 +744,7 @@ end
 
 RadioFaces.onChange(Hall.redraw)
 
+--@ The passwords lie in a convar of the server until this resource starts again. It is not sent to players
 function Hall.save()
     local rows = rooms.pack()
     SetConvar(SAVED, #rows > 0 and json.encode(rows) or "")
@@ -769,7 +811,7 @@ exports("createRoom", function(options)
         return nil, "room_off"
     end
     local number = frequency.read(options.frequency)
-    local why = badChannel(number)
+    local why = badChannel(number, nil, true)
     if why then
         return nil, why
     end
@@ -787,8 +829,7 @@ exports("createRoom", function(options)
         return nil, "room_bad_password"
     end
     local channel, job = frequency.channel(number), type(options.job) == "string" and options.job or nil
-    local room = rooms.add(channel, owner, password, job)
-    room.script = script
+    local room = rooms.add(channel, owner, password, job, script)
     room.label = type(options.label) == "string" and options.label or job
     main.guard(channel, true)
     return channel
