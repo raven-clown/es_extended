@@ -4,4 +4,5 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('food_flour', 'Rice flour', 1),
     ('farm_bran', 'Rice bran', 1),
     ('food_fillet', 'Fish fillet', 1),
-    ('food_soymilk', 'Soy milk', 1);
+    ('food_soymilk', 'Soy milk', 1),
+    ('food_tofu', 'Tofu', 1);

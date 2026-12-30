@@ -3,6 +3,11 @@ Config.Places = {}
 
 --@ The files in config/places call this. Every .lua file in that folder is loaded, so a place can have a file of its own
 function AddPlace(def)
+    local from = type(def) == "table" and debug and debug.getinfo and debug.getinfo(2, "S")
+    if from then
+        --@ So a mistake is reported with the file it is in
+        def.file = from.short_src:match("([^/\\]+%.lua)") or def.file
+    end
     Config.Places[#Config.Places + 1] = def
 end
 
@@ -12,8 +17,11 @@ Config.Keys = {
     use = { command = "raven_process", key = "E" },
     stop = { command = "raven_process_stop", key = "X" },
     --@ Another recipe where a point has several
-    before = { command = "raven_process_before", key = "LEFT" },
-    after = { command = "raven_process_after", key = "RIGHT" },
+    before = { command = "raven_process_before", key = "UP" },
+    after = { command = "raven_process_after", key = "DOWN" },
+    --@ Another rate where a recipe has several
+    less = { command = "raven_process_less", key = "LEFT" },
+    more = { command = "raven_process_more", key = "RIGHT" },
 }
 
 --@ Metres around a point, when neither the place nor the point says something else
@@ -26,6 +34,9 @@ Config.Defaults = {
     most = 50,
     --@ Chance out of 100 for one more, when a game was won, a level gives it or a chain was done with all stars. 0 turns it off
     extra = 10,
+    --@ When a bonus does not fit into the bag: "skip" leaves it out and goes on, "stop" ends the work before anything is taken. What a
+    --@ recipe gives otherwise always has to fit
+    bonusFull = "skip",
 }
 
 --@ People who work at the same point help each other. faster is percent for every other one, most is where it ends. Everybody works with

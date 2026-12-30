@@ -4,11 +4,12 @@ ProcessLedger = {}
 
 local Ledger, Rules, Trade = ProcessLedger, ProcessRules, ProcessTrade
 local MOST <const> = tonumber(Config.OutputMost)
-local OLD <const> = 600
+--@ Seconds: a line covers no more than OLD, and is written once nothing was made for QUIET
+local OLD <const>, QUIET <const> = 600, 60
 
 local output = ProcessOutput.new()
---@ { [player] = { place, recipe, rounds, takes, gives, since, identifier } }
-local tallies = {}
+--@ { [player] = { place, recipe, rounds, takes, gives, since, last, identifier } }
+local tallies, sweeping = {}, false
 Ledger.on = true
 
 function Ledger.flush(playerId)
@@ -26,13 +27,29 @@ function Ledger.flushAll()
     end
 end
 
+--@ One look for everybody, and none while nobody made anything. Who works by hand gets one line after a quiet minute
+local function sweep()
+    sweeping = false
+    local now = os.time()
+    for playerId, tally in pairs(tallies) do
+        if now - tally.last >= QUIET or now - tally.since > OLD then
+            Ledger.flush(playerId)
+        end
+    end
+    if next(tallies) then
+        sweeping = true
+        SetTimeout(QUIET * 1000, sweep)
+    end
+end
+
 --@ Counts for the hour
-function Ledger.count(playerId, identifier, place, gives)
+---@param things integer how many were made
+function Ledger.count(playerId, identifier, place, things)
     if not Ledger.on or not MOST then
         return
     end
     local now = os.time()
-    local total = output.add(identifier, Rules.total(gives), now)
+    local total = output.add(identifier, things, now)
     if total > MOST and output.tell(identifier, now) then
         Config.FrameworkLog("High output", ("%s made %d things in the last hour, the last ones at %s"):format(Config.FrameworkName(playerId), total, place.name), playerId,
             { place = place.name, total = total })
@@ -48,10 +65,15 @@ function Ledger.add(playerId, identifier, place, recipe, rounds, takes, gives)
     if not tally then
         tally = { playerId = playerId, identifier = identifier, name = Config.FrameworkName(playerId), place = place, recipe = recipe, rounds = 0, takes = {}, gives = {}, since = now }
         tallies[playerId] = tally
+        if not sweeping then
+            sweeping = true
+            SetTimeout(QUIET * 1000, sweep)
+        end
     end
+    tally.last = now
     tally.rounds = tally.rounds + rounds
     tally.takes, tally.gives = Rules.merge(tally.takes, takes), Rules.merge(tally.gives, gives)
-    Ledger.count(playerId, identifier, place, gives)
+    Ledger.count(playerId, identifier, place, Rules.total(gives))
 end
 
 function Ledger.made(identifier)

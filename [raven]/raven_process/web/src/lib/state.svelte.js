@@ -30,6 +30,13 @@ const on = {
     ui.work = { ...data, stations: listOf(data.stations), made: listOf(data.made), held: listOf(data.held), station: 1, stars: [], running: true, over: false, beat: 0, lucky: 0 };
     ui.shown = true;
   },
+  offer(data) {
+    ui.work = {
+      ...data, offer: true, stations: listOf(data.stations), held: listOf(data.held), rates: listOf(data.rates), lacks: listOf(data.lacks),
+      made: [], rounds: data.can, done: 0, station: 0, stars: [], running: false, over: false, beat: 0, lucky: 0,
+    };
+    ui.shown = true;
+  },
   round({ done, duration, made, lucky }) {
     if (!ui.work) return;
     Object.assign(ui.work, { done, made: listOf(made), running: duration > 0, beat: ui.work.beat + 1 });

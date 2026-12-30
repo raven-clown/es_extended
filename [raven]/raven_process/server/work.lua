@@ -12,6 +12,8 @@ local WAIT <const> = math.max(5, tonumber(CHAIN.wait) or 60) * 1000
 local QUICK <const> = math.max(1, tonumber(CHAIN.quick) or 8) * 1000
 --@ ms a small game may go on after the round could be over
 local GAME_MOST <const> = 120000
+--@ ms a hook may take. After that the player can start something new
+local HELD_MOST <const> = 30000
 --@ What the round before gets no reward for: they can not hold anything
 local EMPTY <const> = { dead = true, guarded = true, refused = true, no_access = true }
 
@@ -69,29 +71,33 @@ local function stopGame(job)
     end
 end
 
---@ Pays for so many rounds and hands out what they gave. Never waits
----@param yields table[] what each round gave
+local function dice()
+    return math.random() * 100
+end
+
+--@ Pays for so many rounds and hands out what they give. The dice are thrown in here, once everything is known to be there and to fit,
+--@ so nobody ever sees a result they did not pay for. Never waits
 ---@param broken table[] tools that broke
----@return integer rounds, table gives, string|nil why, string|nil name, integer|nil count
-local function settle(job, yields, broken)
+---@param extra number chance for one more
+---@param worked boolean|nil a batch: its tools were looked at round by round
+---@return integer rounds, table gives, string|nil why there are not more, string|nil name, integer|nil count, boolean|nil lucky
+local function settle(job, rounds, broken, extra, worked)
     local player = Config.FrameworkPlayer(job.playerId)
     if not player or player.identifier ~= job.identifier then
         return 0, {}, "refused"
     end
-    local recipe = job.recipe
-    local rounds = Rules.afford(recipe, player.count, #yields)
+    local recipe, room = job.recipe, Trade.room(player)
+    rounds = Rules.afford(recipe, player.count, rounds, worked)
     if rounds < 1 then
-        return 0, {}, Rules.missing(recipe, 1, player.count)
+        return 0, {}, Rules.missing(recipe, 1, player.count, worked)
     end
-    local list = {}
-    for i = 1, rounds do
-        list[i] = yields[i]
-    end
-    local fit, gives, why, name = Rules.largest(recipe.takes, list, player.count, Trade.room(player))
+    local fit, why, name = Rules.room(recipe, rounds, player.count, room)
     if fit < 1 then
         return 0, {}, why, name
     end
     local takes = Rules.takes(recipe, fit)
+    local main, bonus, lucky = Rules.yields(recipe, fit, dice, extra)
+    local gives, lost = Rules.top(takes, main, bonus, player.count, room)
     local own = Rules.merge(takes)
     for i = #broken, 1, -1 do
         --@ Something for more speed may have left the bag since the round began
@@ -118,9 +124,13 @@ local function settle(job, yields, broken)
     for i = 1, #broken do
         Config.FrameworkNotify(job.playerId, "broke", "info", broken[i].name)
     end
+    if lost and not job.told then
+        job.told = true
+        Config.FrameworkNotify(job.playerId, "bonus_lost", "info", lost)
+    end
     TriggerEvent("raven_process:made", job.playerId, describe(job), gives)
     RavenHooks.run("Made", job.playerId, describe(job), gives)
-    return fit, gives, why, name
+    return fit, gives, why, name, nil, lucky
 end
 
 --@ The values in the order the texts of config.locale.lua use them
@@ -131,10 +141,17 @@ local function because(code, name, count)
     return code, name
 end
 
+--@ The chance for one more of this round
+local function extraOf(job)
+    local recipe = job.recipe
+    local _, skill = Rules.skill(recipe.skill, job.level)
+    return Rules.extra(job.won == true and recipe.extra or 0, skill)
+end
+
 --@ Hands out what a batch has gathered
 ---@return integer rounds, string|nil why, any, any
 local function pay(job)
-    local ok, rounds, _, why, name, count = pcall(settle, job, job.yields, {})
+    local ok, rounds, _, why, name, count = pcall(settle, job, job.done, {}, extraOf(job), true)
     if not ok then
         Console.error("work", "%s of %s could not be handed out: %s", job.recipe.name, job.identifier, tostring(rounds))
         return 0, "refused"
@@ -163,7 +180,7 @@ local function finish(job, why, ...)
     end
     if job.place.way == "batch" then
         local problem, name, count
-        if #job.yields > 0 and not EMPTY[why or ""] and not Gate.body(job.playerId, job.place, job.bucket) then
+        if job.done > 0 and not EMPTY[why or ""] and not Gate.body(job.playerId, job.place, job.bucket) then
             job.done, problem, name, count = pay(job)
         else
             job.done = 0
@@ -234,7 +251,7 @@ end
 local function ready(job)
     local allowed, refusal = RavenHooks.allow("WillMake", job.playerId, describe(job))
     if not allowed then
-        return nil, refusal or "refused"
+        return nil, refusal or "unavailable"
     end
     local why = Gate.body(job.playerId, job.place, job.bucket) or Gate.at(job.playerId, spotOf(job))
     if why then
@@ -255,17 +272,6 @@ local function ready(job)
     return player
 end
 
-local function dice()
-    return math.random() * 100
-end
-
---@ The chance for one more of this round
-local function extraOf(job)
-    local recipe = job.recipe
-    local _, skill = Rules.skill(recipe.skill, job.level)
-    return Rules.extra(job.won == true and recipe.extra or 0, skill)
-end
-
 local function brokenOf(job)
     local recipe = job.recipe
     local tools = {}
@@ -278,8 +284,7 @@ end
 
 --@ By hand and one round after the other
 local function round(job)
-    local gives, lucky = Rules.yield(job.recipe, dice, extraOf(job))
-    local fit, _, why, name, count = settle(job, { gives }, brokenOf(job))
+    local fit, gives, why, name, count, lucky = settle(job, 1, brokenOf(job), extraOf(job))
     if fit < 1 then
         return finish(job, because(why, name, count))
     end
@@ -298,31 +303,29 @@ local function round(job)
     end
 end
 
---@ All at once: this round is only written down, what it gives comes at the end
+--@ All at once: this round is only counted. What it gives is thrown and paid for at the end
 local function gather(job, player)
     local recipe = job.recipe
-    local count = #job.yields + 1
+    local count = job.done + 1
     local code, name, need = Rules.missing(recipe, count, player.count)
     if code then
         return finish(job, because(code, name, need))
     end
-    local gives, lucky = Rules.yield(recipe, dice, extraOf(job))
-    local sum = Rules.merge(job.sum, gives)
-    code, name = Rules.fits(Rules.times(recipe.takes, count), sum, player.count, Trade.room(player))
+    code, name = Rules.safe(recipe, count, player.count, Trade.room(player))
     if code then
         return finish(job, code, name)
     end
-    job.yields[count], job.sum, job.done = gives, sum, count
+    job.done = count
     local broken = brokenOf(job)
     if #broken > 0 and Trade.run(player, broken, {}, "Broken while processing " .. recipe.name) then
         for i = 1, #broken do
             Config.FrameworkNotify(job.playerId, "broke", "info", broken[i].name)
         end
     end
-    show(job, lucky and "lucky" or "round")
+    show(job, "round")
     local over = job.done >= job.rounds or job.stopped
     local problem = not over and begin(job, player) or nil
-    TriggerClientEvent("raven_process:round", job.playerId, job.done, (over or problem) and 0 or job.duration, Trade.counts(recipe, gives), lucky or nil)
+    TriggerClientEvent("raven_process:round", job.playerId, job.done, (over or problem) and 0 or job.duration, {})
     if over or problem then
         return finish(job, problem or job.why)
     end
@@ -348,21 +351,17 @@ local function station(job, player)
     end
     local _, skill = Rules.skill(recipe.skill, job.level)
     local extra = Rules.extra(Rules.starred(job.stars, recipe.extra), skill)
-    local yields = {}
-    for i = 1, job.rounds do
-        yields[i] = Rules.yield(recipe, dice, extra)
-    end
     TriggerClientEvent("raven_process:station", job.playerId, job.station, job.stars[job.station])
-    local fit, _, why, what, count = settle(job, yields, brokenOf(job))
+    local fit, _, why, what, count = settle(job, job.rounds, brokenOf(job), extra)
     job.done = fit
-    if fit < 1 then
+    if why then
         return finish(job, because(why, what, count))
     end
     finish(job)
 end
 
 Clock.due = function(job)
-    job.held = true
+    job.held = GetGameTimer()
     local ok, player, why, value = pcall(ready, job)
     job.held = nil
     if jobs[job.playerId] ~= job then
@@ -380,6 +379,13 @@ Clock.due = function(job)
     if not fine then
         Console.error("work", "%s of %s stopped: %s", job.recipe.name, job.identifier, tostring(problem))
         finish(job, "refused")
+    end
+end
+
+Clock.late = function(job, now)
+    if now - job.held > HELD_MOST then
+        Console.error("work", "Config.Hooks.WillMake did not answer for %s of %s, the work is over", job.recipe.name, job.identifier)
+        Work.drop(job.playerId, "unavailable")
     end
 end
 
@@ -447,12 +453,13 @@ local function prepare(job)
         return nil, because(Rules.missing(recipe, 1, player.count))
     end
     job.rounds = rounds
-    local least = Rules.yield(recipe, function()
-        return 0
-    end, 0)
-    local code, name = Rules.fits(recipe.takes, least, player.count, Trade.room(player))
+    local code, name = Rules.safe(recipe, 1, player.count, Trade.room(player))
     if code then
         return nil, code, name
+    end
+    if place.way == "chain" then
+        --@ The pieces go through all stations together, so there are never more than the bag can hold in the end
+        job.rounds = Rules.room(recipe, rounds, player.count, Trade.room(player))
     end
     return player
 end
@@ -460,15 +467,17 @@ end
 --@ Everything was checked for its type and range by server/main.lua already
 ---@return boolean started, string|nil why, any, any
 function Work.start(playerId, place, point, recipe, rounds)
-    if jobs[playerId] then
+    local before = jobs[playerId]
+    if before and before.held and GetGameTimer() - before.held > HELD_MOST then
+        Work.drop(playerId)
+    elseif before then
         return false, "busy"
     end
     local job = {
-        playerId = playerId, place = place, point = point, recipe = recipe, rounds = place.way == "hand" and 1 or rounds, done = 0, made = {}, yields = {}, sum = {},
-        stars = {}, late = 0, station = place.way == "chain" and 1 or nil, stationPoint = point, name = "raven_process:" .. place.name, held = true,
+        playerId = playerId, place = place, point = point, recipe = recipe, rounds = place.way == "hand" and 1 or rounds, done = 0, made = {},
+        stars = {}, late = 0, station = place.way == "chain" and 1 or nil, stationPoint = point, name = "raven_process:" .. place.name, held = GetGameTimer(),
     }
     jobs[playerId] = job
-    Gate.faraway(playerId, place, point)
     local ok, player, why, a, b = pcall(prepare, job)
     job.held = nil
     if not ok then
@@ -509,7 +518,7 @@ function Work.start(playerId, place, point, recipe, rounds)
 end
 
 --@ The player stands at a station and says that they are there. Which one is next is only known here
----@return boolean started, string|nil why
+---@return boolean started, string|nil why, table|nil place, table|nil points where they should have been
 function Work.next(playerId)
     local job = jobs[playerId]
     if not job or not job.waiting or job.held then
@@ -524,8 +533,7 @@ function Work.next(playerId)
         end
     end
     if not near then
-        Gate.faraway(playerId, job.place, table.unpack(target.points))
-        return false, "wrong_station"
+        return false, "wrong_station", job.place, target.points
     end
     if Gate.body(playerId, job.place, job.bucket) then
         return false, "refused"
@@ -566,6 +574,15 @@ function Work.stop(playerId, why)
     end
     finish(job, why)
     return true
+end
+
+--@ The player is gone, or a hook did not answer for too long. Whatever still waits in there finds its job gone and does nothing
+function Work.drop(playerId, why)
+    local job = jobs[playerId]
+    if job then
+        job.held = nil
+        finish(job, why or "refused")
+    end
 end
 
 ---@return table|nil { place, recipe, way, rounds, done, station }

@@ -176,7 +176,6 @@ end
 
 ---@return boolean ok, string|nil why, any, any
 function Oven.open(playerId, place, point)
-    Gate.faraway(playerId, place, point)
     return alone(playerId, function()
         local player, why, value = visitor(playerId, place, point)
         if not player then
@@ -292,14 +291,13 @@ end
 
 ---@return boolean ok, string|nil why, any, any
 function Oven.fill(playerId, place, point, slot, recipe, rounds)
-    Gate.faraway(playerId, place, point)
     return alone(playerId, function(player)
         return fill(player, playerId, place, point, slot, recipe, rounds)
     end)
 end
 
 --@ What comes out: finished rounds as many as fit, and with stop also what was not burnt yet. That has to fit as a whole
----@return integer|nil upto, table|string gives or why, string|nil name, boolean|nil ends
+---@return integer|nil upto, table|string gives or why, string|nil name, boolean|nil ends, integer|nil made without what only goes back, string|nil lost
 local function contents(player, place, row, stop)
     local recipe, room = place.byName[row.recipe], Trade.room(player)
     if not recipe then
@@ -308,29 +306,18 @@ local function contents(player, place, row, stop)
         if why then
             return nil, why, name
         end
-        return row.rounds, back, nil, true
+        return row.rounds, back, nil, true, 0
     end
     local ready = Furnace.ready(row, os.time())
-    local yields = {}
-    for round = row.taken + 1, ready do
-        yields[#yields + 1] = Furnace.yield(recipe, row, round)
-    end
-    if stop and ready < row.rounds then
-        local gives = Rules.merge(Furnace.rest(row.uses or {}, row.rounds, ready), table.unpack(yields))
-        local why, name = Rules.fits({}, gives, player.count, room)
-        if why then
-            return nil, why, name
-        end
-        return ready, gives, nil, true
-    end
-    if #yields == 0 then
+    local rest = stop and ready < row.rounds and Furnace.rest(row.uses or {}, row.rounds, ready) or nil
+    if not rest and ready <= row.taken then
         return nil, "not_ready"
     end
-    local fit, gives, why, name = Rules.largest({}, yields, player.count, room)
-    if fit < 1 then
+    local fit, gives, why, name = Furnace.out(recipe, row, ready, rest, player.count, room)
+    if not fit then
         return nil, why, name
     end
-    return row.taken + fit, gives, nil, row.taken + fit >= row.rounds
+    return row.taken + fit, gives, nil, rest ~= nil or row.taken + fit >= row.rounds, Rules.total(gives) - Rules.total(rest or {}), why
 end
 
 local function empty(player, playerId, place, point, slot, stop)
@@ -351,7 +338,7 @@ local function empty(player, playerId, place, point, slot, stop)
     if not who then
         return false, why
     end
-    local upto, gives, name, ends = contents(who, place, row, stop)
+    local upto, gives, name, ends, made, lost = contents(who, place, row, stop)
     if not upto then
         return false, gives, name
     end
@@ -372,7 +359,10 @@ local function empty(player, playerId, place, point, slot, stop)
     end
     local done = upto - row.taken
     if recipe then
-        Ledger.count(playerId, player.identifier, place, gives)
+        Ledger.count(playerId, player.identifier, place, made)
+        if lost then
+            Config.FrameworkNotify(playerId, "bonus_lost", "info", lost)
+        end
         if recipe.skill and recipe.skill.xp and done > 0 then
             Config.FrameworkXp(playerId, recipe.skill.name, recipe.skill.xp * done)
         end
@@ -406,7 +396,6 @@ end
 --@ stop = true also takes out what is not done yet
 ---@return boolean ok, string|nil why, any, any
 function Oven.empty(playerId, place, point, slot, stop)
-    Gate.faraway(playerId, place, point)
     return alone(playerId, function(player)
         return empty(player, playerId, place, point, slot, stop)
     end)

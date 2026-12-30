@@ -31,7 +31,7 @@ end
 local function bag()
     local out = {}
     for i, recipe in ipairs(open.recipes) do
-        out[i] = { takes = View.counts(recipe.takes), gives = View.counts(recipe.gives), can = View.afford(recipe) }
+        out[i] = { takes = View.counts(recipe.takes), gives = View.counts(recipe.outs), can = View.afford(recipe) }
         out[i].fuel = recipe.fuel and View.count("item", recipe.fuel.name) or nil
     end
     return out
@@ -45,7 +45,8 @@ end
 
 local function describe(recipe)
     return {
-        index = recipe.index, label = View.recipeLabel(recipe), takes = View.things(recipe.takes), gives = View.things(recipe.gives), duration = recipe.duration, most = recipe.most,
+        index = recipe.index, product = recipe.product, rate = View.rateLabel(recipe), label = View.recipeLabel(recipe), takes = View.things(recipe.takes),
+        gives = View.things(recipe.outs), duration = recipe.duration, most = recipe.most,
         fuel = recipe.fuel and { name = recipe.fuel.name, count = recipe.fuel.count, label = View.label(recipe.fuel) } or nil,
     }
 end

@@ -1,25 +1,28 @@
 <script>
+  import { swap } from "../lib/motion.js";
+  import { odds } from "../lib/rules.js";
   import { ui } from "../lib/state.svelte.js";
 
   let { thing, on = false, size = 86, dim = false } = $props();
 
-  let broken = $state(false);
-  let loaded = $state(false);
+  let broken = $state(null);
+  let loaded = $state(null);
   const src = $derived(thing.name ? `${ui.images}/${thing.name}.png` : null);
-  $effect.pre(() => {
-    src;
-    broken = loaded = false;
-  });
   const letter = $derived(thing.more ? thing.label : (Array.from(String(thing.label || "?").trim())[0] || "?").toUpperCase());
 </script>
 
-<div class="r-card card" class:on class:dim style="--w:{size}" title={thing.label}>
+<div class="r-card card" class:on class:dim={dim || thing.dim} style="--w:{size}" title={thing.label}>
   <i class="r-floor"></i>
-  {#if src && !broken}
-    <img {src} alt="" draggable="false" class:loaded onload={() => (loaded = true)} onerror={() => (broken = true)} />
-  {:else}
-    <span>{letter}</span>
-  {/if}
+  {#key src ?? thing.label}
+    <div class="face" out:swap>
+      {#if src && broken !== src}
+        <img {src} alt="" draggable="false" class:loaded={loaded === src} onload={() => (loaded = src)} onerror={() => (broken = src)} />
+      {:else}
+        <span>{letter}</span>
+      {/if}
+    </div>
+  {/key}
+  {#if thing.maybe && size > 60}<em>{odds(thing)}</em>{/if}
   <b>{thing.text}</b>
 </div>
 
@@ -34,6 +37,10 @@
   }
   .dim {
     opacity: 0.55;
+  }
+  .face {
+    position: absolute;
+    inset: 0;
   }
   .r-floor {
     bottom: 8%;
@@ -64,6 +71,19 @@
     font-size: calc(var(--w) * 0.34 * var(--k));
     color: var(--text-2);
     text-shadow: 0 1px 3px #000;
+  }
+  em {
+    position: absolute;
+    left: 7%;
+    top: 5%;
+    font-style: normal;
+    font-weight: 600;
+    font-size: calc(13 * var(--k));
+    line-height: 1.15;
+    color: #ffffff;
+    text-shadow:
+      0 1px 3px #000,
+      0 0 3px #000;
   }
   b {
     position: absolute;

@@ -598,6 +598,277 @@ test("the logs get one line for many rounds", function()
     eq(W.logs[1].message, "anna made flour x4 out of rice x8 at mill, 4 rounds")
 end)
 
+test("the line of the logs comes a minute after the last round, without anybody leaving", function()
+    start("steady")
+    go(2)
+    W.run(3000)
+    eq(#W.logs, 0)
+    W.run(130000)
+    eq(#W.logs, 1)
+    eq(W.logs[1].message, "anna made flour x2 out of rice x4 at mill, 2 rounds")
+end)
+
+local function rates(over)
+    local out = { takes = false, gives = false, rates = {
+        { takes = { { item = "rice", count = 3 } }, gives = { { item = "flour", count = 1 } } },
+        { takes = { { item = "rice", count = 5 } }, gives = { { item = "flour", count = 3 } }, duration = 3000, most = 2 },
+    } }
+    for key, value in pairs(over or {}) do
+        out[key] = value
+    end
+    return out
+end
+
+test("3 to 1 and 5 to 3, and what does not fill a round stays", function()
+    for _, way in ipairs({ "steady", "batch", "chain" }) do
+        start(way, nil, rates(), { rice = 14 })
+        go(10)
+        eq(W.out.getWork(1).recipe, "flour/3")
+        eq(W.got("started", 1)[4], 4, way)
+        if way ~= "chain" then
+            W.run(6000)
+            eq(live.items, { rice = 2, flour = 4 }, way)
+        end
+    end
+    start("steady", nil, rates(), { rice = 14 })
+    W.send(1, "start", 1, 1, 2, 2)
+    eq({ W.got("started", 1)[4], W.got("started", 1)[5], W.out.getWork(1).recipe }, { 2, 3000, "flour/5" })
+    W.run(8000)
+    eq(live.items, { rice = 4, flour = 6 })
+    eq(W.out.start(1, "mill", "flour/3", 1), true, "scripts name the rate")
+end)
+
+test("a rate the config does not have is reported, and so are more rounds than this rate allows", function()
+    start("steady", nil, rates(), { rice = 50 })
+    for i, args in ipairs({ { 1, 1, 3, 1 }, { 1, 1, 0, 1 }, { 1, 1, -1, 1 }, { 1, 1, 1.5, 1 }, { 1, 1, 2, 3 } }) do
+        W.send(1, "start", table.unpack(args))
+        eq({ #W.reports, W.out.getWork(1) }, { i })
+    end
+    start("steady", nil, rates(), { rice = 50 }, function(config)
+        config.Features.rates = false
+    end)
+    W.send(1, "start", 1, 1, 2, 1)
+    eq({ #W.reports, W.out.getWork(1) }, { 1 }, "switched off there is only the first")
+end)
+
+test("the player says what comes out", function()
+    start("steady", nil, { gives = false, choices = { { gives = { { item = "flour" } } }, { gives = { { item = "bran" } } } } })
+    W.send(1, "start", 1, 1, 2, 1)
+    W.run(1500)
+    eq(live.items, { rice = 18, bran = 1 })
+end)
+
+--@ Dice of the server that fall as written, and then always at 99
+local function fixed(list, run)
+    local real, i = math.random, 0
+    math.random = function(a, b)
+        if a then
+            return real(a, b)
+        end
+        i = i + 1
+        return (list[i] or 99) / 100
+    end
+    local ok, problem = pcall(run)
+    math.random = real
+    assert(ok, problem)
+end
+
+test("one of several comes out by its weight, and the page gets counts and no names", function()
+    local own = { gives = { { oneOf = { { item = "iron", weight = 60 }, { item = "gold", weight = 30 }, { nothing = true, weight = 10 } } } } }
+    for mark, want in pairs({ [10] = "iron", [70] = "gold" }) do
+        start("steady", nil, own)
+        fixed({ 0, mark, 0 }, function()
+            go(1)
+            W.run(1500)
+        end)
+        eq(live.items, { rice = 18, [want] = 1 })
+        eq(W.got("round", 1)[3], want == "iron" and { 1, 0 } or { 0, 1 })
+    end
+    start("steady", nil, own)
+    fixed({ 0, 95, 0 }, function()
+        go(1)
+        W.run(1500)
+    end)
+    eq(live.items, { rice = 18 }, "nothing is a result as well")
+end)
+
+test("a bonus that does not fit is left out or stops the work, by the config", function()
+    for _, way in ipairs({ "steady", "batch" }) do
+        local own = { takes = { { item = "card", count = 1 } }, bonus = { { item = "bran", count = 3 } } }
+        start(way, nil, own, { card = 9 })
+        live.max = 6
+        go(4)
+        W.run(9000)
+        eq(live.items, way == "steady" and { card = 7, flour = 2, bran = 4 } or { card = 5, flour = 4, bran = 2 }, way)
+        eq(W.errors, {})
+        own.bonusFull = "stop"
+        start(way, nil, own, { card = 9 })
+        live.max = 6
+        go(4)
+        W.run(9000)
+        eq(live.items, { card = 8, flour = 1, bran = 3 }, way .. " stop")
+        eq(W.said(1), "full")
+    end
+end)
+
+test("the player hears of a lost bonus once", function()
+    start("steady", nil, { takes = { { item = "card", count = 1 } }, bonus = { { item = "gold", count = 4 } } }, { card = 9 })
+    go(4)
+    W.run(9000)
+    eq(live.items, { card = 5, flour = 4, gold = 5 })
+    eq({ W.said(1), W.countOf("notify") }, { "bonus_lost", 1 })
+end)
+
+test("a full bag can not wait for better dice", function()
+    local own = { takes = { { item = "card", count = 1 } }, gives = { { oneOf = { { item = "bran", weight = 99 }, { item = "gold", count = 6, weight = 1 } } } } }
+    for _, way in ipairs({ "hand", "steady", "batch" }) do
+        start(way, nil, own, { card = 9 })
+        go(1)
+        eq({ W.said(1), W.out.getWork(1) }, { "full" }, way)
+        eq(live.items, { card = 9 })
+    end
+end)
+
+test("who stops a batch is not told what it would have been", function()
+    start("batch")
+    go(5)
+    W.run(3500)
+    for _, row in ipairs(W.sent) do
+        if row.name == "round" then
+            eq({ row.args[3], row.args[4] }, { {} })
+        end
+    end
+end)
+
+test("something that goes in and comes out again", function()
+    start("steady", nil, { takes = { { item = "rice", count = 3 } }, gives = { { item = "rice", count = 1 }, { item = "flour", count = 1 } } }, { rice = 9 })
+    go(10)
+    W.run(9000)
+    eq(live.items, { rice = 3, flour = 3 }, "as many rounds as there were goods for at the start")
+    clean()
+end)
+
+test("the best step for more speed is looked up again every round", function()
+    start("steady", nil, { boosts = { { item = "card", faster = 10 }, { item = "gold", faster = 50 } } }, { rice = 20, card = 1, gold = 1 })
+    go(4)
+    eq(W.got("started", 1)[5], 500)
+    live.items.gold = nil
+    W.run(700)
+    eq(W.got("round", 1)[2], 900)
+    live.items.card = nil
+    W.run(1000)
+    eq(W.got("round", 1)[2], 1000)
+end)
+
+test("the only tool of a batch can break and everything that was done is still paid", function()
+    for _, at in ipairs({ 1, 3, 5 }) do
+        start("batch", nil, { tools = { { item = "hammer", breaks = 50 } } }, { rice = 20, hammer = 1 })
+        local dice = {}
+        for i = 1, at do
+            dice[i] = i == at and 0 or 99
+        end
+        fixed(dice, function()
+            go(5)
+            W.run(8000)
+        end)
+        eq(live.items, { rice = 20 - 2 * at, flour = at }, "breaks in round " .. at)
+    end
+end)
+
+test("without the arrows a recipe for another job is stepped over, and nobody is reported", function()
+    local function off(config)
+        config.Features.arrows = false
+    end
+    local list = { recipe({ name = "gold", jobs = "miner" }), recipe(), recipe({ name = "bran" }) }
+    start("steady", { recipes = list }, nil, nil, off)
+    W.send(1, "start", 1, 1, 3, 1)
+    eq({ W.said(1), W.out.getWork(1) }, { "no_access" })
+    W.send(1, "start", 1, 1, 2, 1)
+    eq(W.out.getWork(1).recipe, "flour")
+    eq(W.reports, {})
+end)
+
+test("no extra from a level when extras are off", function()
+    start("steady", nil, { skill = { name = "miller", extra = 100 } }, nil, function(config)
+        config.Features.extras = false
+    end)
+    W.state.raven_alljob, W.levels = "started", { miller = 10 }
+    go(10)
+    W.run(15000)
+    eq(live.items, { flour = 10 })
+end)
+
+test("a level that can not be read closes what needs one, and only that", function()
+    start("steady", nil, { skill = { name = "miller", level = 5 } })
+    W.state.raven_alljob = "started"
+    go(1)
+    eq({ W.said(1), W.out.getWork(1) }, { "later" })
+    start("steady", nil, { skill = { name = "miller" } })
+    W.state.raven_alljob = "started"
+    go(1)
+    eq(W.out.getWork(1) ~= nil, true)
+end)
+
+test("what other scripts ask for is never the fault of the player", function()
+    start("steady")
+    live.coords = W.at(300)
+    eq({ W.out.start(1, "mill", "flour", 2) }, { false, "too_far" })
+    start("chain")
+    go(1)
+    W.run(1200)
+    live.coords = W.at(300)
+    eq({ W.out.next(1) }, { false, "wrong_station" })
+    eq(W.reports, {})
+end)
+
+test("a hook that never answers does not hold a place or a player forever", function()
+    start("steady", { people = 1 })
+    Config.Hooks.WillMake = function()
+        Citizen.Await(promise.new())
+    end
+    go(2)
+    W.run(3000)
+    W.quit(1)
+    eq({ W.out.getWork(1), ProcessClock.size() }, { nil, 0 })
+    W.enter(1, "anna")
+    go(1)
+    eq(W.out.getWork(1) ~= nil, true, "the place is free again")
+    W.run(40000)
+    eq({ W.out.getWork(1), W.said(1) }, { nil, "unavailable" }, "who stays gets free after a while")
+    Config.Hooks.WillWork = Config.Hooks.WillMake
+    W.call(function()
+        CreateThread(function()
+            W.out.start(1, "mill")
+        end)
+        Wait(35000)
+        Config.Hooks.WillWork = nil
+        Config.Hooks.WillMake = nil
+    end)
+    W.run(36000)
+    go(1)
+    eq(W.out.getWork(1) ~= nil, true)
+end)
+
+test("a hook that ends a batch lets the player keep what is done, with a reason or without", function()
+    for _, text in ipairs({ false, "closed_over" }) do
+        start("batch")
+        go(5)
+        W.run(2500)
+        Config.Hooks.WillMake = function()
+            return false, text or nil
+        end
+        W.run(3000)
+        eq({ live.items, W.said(1) }, { { rice = 16, flour = 2 }, text or "unavailable" })
+    end
+end)
+
+test("a chain takes no more pieces than the bag can hold in the end", function()
+    start("chain", nil, { takes = { { item = "card", count = 1 } }, gives = { { item = "flour", count = 2 } } }, { card = 9 })
+    live.max = 7
+    go(9)
+    eq(W.got("started", 1)[4], 3)
+end)
+
 test("an item the server does not have turns only its recipe off", function()
     start("steady", { recipes = { recipe({ name = "ghost", gives = { { item = "ghost" } } }), recipe() } })
     W.send(1, "start", 1, 1, 1, 1)

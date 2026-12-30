@@ -1,4 +1,4 @@
-// Plays the game for the dev server: ?s=work, hand, batch, chain, oven, with &long=1, &many=1, &poor=1 and &pics=<path of item pictures>
+// Plays the game for the dev server: ?s=offer, offerchain, work, hand, batch, chain, oven, with &long=1, &many=1, &poor=1 and &pics=<path of item pictures>
 import raw from "@locale?raw";
 
 const ask = new URLSearchParams(location.search);
@@ -8,16 +8,51 @@ const texts = Object.fromEntries([...raw.matchAll(/^\s*(\w+) = "(.*)",/gm)].map(
 const long = ask.has("long");
 const item = (name, label, count, more) => ({ name, label: long ? `${label} of the very first quality` : label, count, ...more });
 
-const keys = { use: "E", stop: "X" };
+const keys = { use: "E", stop: "X", before: "UP", after: "DOWN", less: "LEFT", more: "RIGHT" };
 const takes = [item("stone", "Stone", 1)];
-const gives = [item("copper", "Copper", 1), item("gold", "Gold bar", 1, { open: true }), item("work_diamond", "Diamond", 1, { open: true })];
+const gives = [item("copper", "Copper", 1), item("gold", "Gold bar", 1, { open: true, maybe: true, chance: 10 }), item("work_diamond", "Diamond", 1, { open: true, maybe: true, chance: 2.5 })];
 if (ask.has("many")) {
   takes.push(item("iron", "Raw iron", 4), item("coal", "Coal", 2), item("a", "Sand", 2), item("b", "Clay", 2));
   gives.push(item("steel", "Steel", 1), item("c", "Slag", 3));
 }
 const held = takes.map((_, i) => (ask.has("poor") ? 0 : 38 * (i * 400 + 1)));
 
+const poor = ask.has("poor");
+// What can be made at one place: every product with its rates
+const made = [
+  { label: "Iron bar", takes: ["iron", "Raw iron"], gives: [["steel", "Iron bar"]], rates: [["3 to 1", 3, 1, null, 3000], ["25 to 9-11", 25, 9, 11, 15000]] },
+  { label: "Glass", takes: ["sand", "Sand"], gives: [["glass", "Glass"]], rates: [["5 to 1", 5, 1, null, 4000]] },
+  { label: "Scrap", takes: ["stone", "Scrap"], gives: [["copper", "Copper", 60], ["iron", "Raw iron", 30], ["gold", "Gold bar", 10]], rates: [["5 to 1", 5, 1, null, 2000]] },
+];
+const pick = { product: 0, rate: 0 };
+function offer(way = "steady", stations) {
+  const { label, takes: [name, title], gives: outs, rates } = made[pick.product];
+  const [, count, least, most, duration] = rates[pick.rate];
+  const bag = poor ? 2 : 80;
+  const can = Math.floor(bag / count);
+  const need = [item(name, title, count)];
+  const labels = rates.map((rate) => rate[0]);
+  if (ask.has("many")) while (labels.length < 7) labels.push(`${labels.length * 50} to ${labels.length * 20}`);
+  send("offer", {
+    way, stations, label: long ? `${label} of the very first quality` : label, takes: need, held: [bag], can, duration: stations ? 15000 : duration, keys, lacks: can ? undefined : need,
+    gives: outs.map(([id, text, chance]) => item(id, text, least, { most: most ?? undefined, maybe: chance ? true : undefined, chance })), rates: labels.length > 1 ? labels : undefined, rate: pick.rate + 1, others: true,
+  });
+}
+
 const scenes = {
+  offer: () => {
+    pick.product = Number(ask.get("p")) || 0;
+    offer();
+    window.addEventListener("keydown", ({ key }) => {
+      const way = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[key];
+      if (key === "e") return send("work", { way: "steady", takes: [item("iron", "Raw iron", 3)], gives: [item("steel", "Iron bar", 1)], rounds: 26, done: 0, duration: 3000, made: [], held: [80], can: 26, keys });
+      if (!way) return offer();
+      if (key === "ArrowUp" || key === "ArrowDown") Object.assign(pick, { product: (pick.product + way + 3) % 3, rate: 0 });
+      else pick.rate = (pick.rate + way + made[pick.product].rates.length) % made[pick.product].rates.length;
+      offer();
+    });
+  },
+  offerchain: () => offer("chain", [["Wash", "water"], ["Smelt", "flame"], ["Cast", "mould"]].map(([label, icon]) => ({ label, icon }))),
   work: () => {
     send("work", { way: "steady", takes, gives, rounds: 50, done: 12, duration: 4000, made: [12, 3, 1, 9, 27], held, can: 38, keys });
     let done = 12;
@@ -41,12 +76,13 @@ const scenes = {
     if (!ask.has("wait")) setTimeout(() => send("next", { index: 2, duration: 5000 }), 100);
   },
   oven: () => {
-    const recipe = (index, label, a, b) => ({ index, label, takes: a, gives: b, duration: 3000, most: 100, fuel: { name: "coal", label: "Coal", count: 1 } });
-    const recipes = [recipe(1, "Steel", [item("iron", "Raw iron", 1)], [item("steel", "Steel", 1)])];
-    if (ask.has("many")) recipes.push(recipe(2, "Bronze", takes, gives));
+    const recipe = (index, product, label, rate, a, b) => ({ index, product, label, rate, takes: a, gives: b, duration: 3000, most: 100, fuel: { name: "coal", label: "Coal", count: 1 } });
+    const recipes = [recipe(1, 1, "Steel", "3 to 1", [item("iron", "Raw iron", 3)], [item("steel", "Steel", 1)]), recipe(2, 1, "Steel", "25 to 9-11", [item("iron", "Raw iron", 25)], [item("steel", "Steel", 9, { most: 11 })])];
+    if (ask.has("one")) recipes.pop();
+    if (ask.has("many")) recipes.push(recipe(3, 2, "Bronze", "1 to 1", takes, gives));
     const many = ask.has("many");
     const rows = [[1, 1, 50, 0, 3000, 93], [2, 1, 100, 0, 3000, 4620]];
-    if (many) rows.push([4, 2, 30, 4, 3000, 60], [5, 0, 30, 0, 3000, 60]);
+    if (many) rows.push([4, 3, 30, 4, 3000, 60], [5, 0, 30, 0, 3000, 60]);
     const bag = recipes.map((r) => ({ takes: r.takes.map(() => (ask.has("poor") ? 0 : 184)), gives: r.gives.map(() => 26), can: ask.has("poor") ? 0 : 100, fuel: 12 }));
     let now = ask.has("none") ? [] : rows;
     send("oven", { label: long ? "The steel mill at the end of the old harbour road by the river" : "Steel mill", slots: many ? 6 : 3, recipes, own: recipes.map((r) => r.index), chosen: 1, rows: now, bag });

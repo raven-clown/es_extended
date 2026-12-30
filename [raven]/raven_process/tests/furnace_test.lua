@@ -223,6 +223,59 @@ test("a recipe that left the config gives the raw goods back", function()
     eq(W.rows, {})
 end)
 
+test("a rate and a choice of a furnace are kept in the row", function()
+    local own = {
+        rates = { { takes = { { item = "rice", count = 3 } } }, { takes = { { item = "rice", count = 5 } }, duration = 20000 } },
+        choices = { { gives = { { item = "bran" } } }, { gives = { { item = "stone" } } } },
+    }
+    start(nil, own)
+    act("fill", 1, 4, 2)
+    eq({ W.rows[1].recipe, W.rows[1].duration, W.rows[1].rounds, live.items.rice }, { "flour/5/stone", 20000, 2, 10 })
+    act("fill", 2, 5, 1)
+    eq(#W.reports, 1, "there is no fifth")
+    W.run(60000)
+    act("take", 1)
+    eq({ live.items.stone, live.items.flour }, { 2, 2 })
+end)
+
+test("without the arrows a furnace takes the first recipe somebody may make", function()
+    local list = { recipe({ name = "gold", jobs = "miner" }), recipe(), recipe({ name = "bran" }) }
+    start({ recipes = list }, nil, nil, function(config)
+        config.Features.arrows = false
+    end)
+    act("fill", 1, 3, 2)
+    eq({ #W.rows, W.said(1), #W.reports }, { 0, "no_access", 0 })
+    act("fill", 1, 2, 2)
+    eq({ #W.rows, W.rows[1].recipe }, { 1, "flour" })
+end)
+
+test("a bonus without room is left out of a furnace, or everything waits in it", function()
+    local own = { bonus = { { item = "gold", count = 4 } } }
+    start(nil, own)
+    fill(3)
+    W.run(60000)
+    act("take", 1)
+    eq({ live.items.flour, live.items.gold, #W.rows }, { 1, 4, 1 }, "a whole round first")
+    act("take", 1)
+    eq({ live.items.flour, live.items.gold, #W.rows, W.said(1) }, { 3, 5, 0, "bonus_lost" })
+    own.bonusFull = "stop"
+    start(nil, own)
+    fill(3)
+    W.run(60000)
+    act("take", 1)
+    act("take", 1)
+    eq({ live.items.flour, live.items.gold, W.rows[1].taken, W.said(1) }, { 1, 4, 1, "full" })
+end)
+
+test("raw goods that come back are not counted as made", function()
+    start()
+    fill(10)
+    W.run(24000)
+    act("empty", 1)
+    eq(live.items.rice, 16)
+    eq(W.out.getOutput(1), 2)
+end)
+
 test("the dice of a furnace are thrown when it is filled", function()
     start(nil, { gives = { { item = "flour", count = { 1, 3 } }, { item = "bran", count = 1, chance = 40 } } })
     fill(10)

@@ -59,23 +59,28 @@ local function fits(entry)
 end
 
 local function recipesOf(place)
-    local out = {}
-    for _, recipe in ipairs(place.recipes) do
-        if fits(recipe) then
-            out[#out + 1] = recipe
-        end
-    end
-    return book.on.arrows and out or { out[1] }
+    return ProcessBook.choices(book.on, place, job and job.name, job and job.grade)
 end
 
+---@return table|nil recipe, table[] rates everything that is the same with another rate, boolean others whether something else is made here
 local function chosenOf(place)
     local list = recipesOf(place)
+    local now = list[1]
     for _, recipe in ipairs(list) do
-        if recipe == chosen[place.name] then
-            return recipe, #list
+        now = recipe == chosen[place.name] and recipe or now
+    end
+    local rates = {}
+    for _, recipe in ipairs(list) do
+        if recipe.product == now.product then
+            rates[#rates + 1] = recipe
         end
     end
-    return list[1], #list
+    return now, rates, #rates < #list
+end
+
+--@ The panel takes the place of the text at the point
+local function offers(place)
+    return book.on.hud and book.on.offer and place.way ~= "furnace"
 end
 
 local function textOf(place, station)
@@ -83,10 +88,10 @@ local function textOf(place, station)
         local work = mine and mine.place == place and mine.waiting and mine.station + 1 == station and mine or nil
         return work and not book.on.hud and L.press_station:format(View.key("use"), place.stations[station].text or place.stations[station].label) or nil
     end
-    if mine and mine.place == place or stay and stay.place == place and book.on.hud then
+    if mine and mine.place == place or stay and stay.place == place and book.on.hud or offers(place) then
         return nil
     end
-    local recipe, count = chosenOf(place)
+    local recipe, rates, others = chosenOf(place)
     if not recipe then
         return nil
     end
@@ -94,10 +99,31 @@ local function textOf(place, station)
         return L.press_furnace:format(View.key("use"), place.text or place.label)
     end
     local text = place.text or View.recipeLabel(recipe)
-    if count > 1 then
+    if #rates > 1 then
+        text = L.press_rate:format(text, View.rateLabel(recipe), View.key("less"), View.key("more"))
+    end
+    if others then
         return L.press_choose:format(View.key("use"), text, View.key("before"), View.key("after"))
     end
     return L.press_work:format(View.key("use"), text)
+end
+
+--@ Shows the panel to who could begin to work now, and takes it away from everybody else
+local function propose()
+    if mine or stay then
+        return
+    end
+    local point = RavenPoints.active()
+    local place = point and point.station < 2 and not next(blocked) and offers(point.place) and point.place
+    local recipe, rates, others
+    if place then
+        recipe, rates, others = chosenOf(place)
+    end
+    if recipe then
+        View.offer(place, recipe, rates, others)
+    else
+        View.hide()
+    end
 end
 
 --@ The stations after the first one are only there for who has to go to them
@@ -117,8 +143,8 @@ local function leaveStay()
     if stay then
         local place = stay.place
         stay = nil
-        View.hide()
         refresh(place)
+        propose()
     end
 end
 
@@ -163,10 +189,12 @@ local function add(place, station, entry, point)
         canSee = function()
             return fits(place) and chosenOf(place) ~= nil
         end,
+        onEnter = propose,
         onExit = function()
             if stay and stay.place == place and not mine then
                 leaveStay()
             end
+            propose()
             if Hearth.place() == place then
                 Hearth.close()
             end
@@ -198,6 +226,7 @@ end
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
     job = Config.FrameworkJob(data and data.job)
+    View.reset()
     build()
 end)
 
@@ -207,6 +236,7 @@ RegisterNetEvent(Config.EventRoute.setJob, function(new)
         refresh(place)
     end
     RavenPoints.refreshBlips()
+    propose()
 end)
 
 AddEventHandler("onClientResourceStart", function(name)
@@ -257,7 +287,8 @@ local function start(place, point, recipe, rounds)
 end
 
 local function proceed()
-    if not mine or not mine.waiting or not free() then
+    local point = RavenPoints.active()
+    if not mine or not mine.waiting or not free() or not point or point.place ~= mine.place or point.station ~= mine.station + 1 then
         return false
     end
     asking = GetGameTimer() + PATIENCE
@@ -267,7 +298,7 @@ end
 
 local function use(point)
     if mine then
-        return point.place == mine.place and point.station == (mine.station or 0) + 1 and proceed()
+        return proceed()
     end
     local recipe = point.station < 2 and chosenOf(point.place) or nil
     return recipe ~= nil and start(point.place, point, recipe)
@@ -281,21 +312,58 @@ local function stop()
     return true
 end
 
-local function turn(point, way)
-    if mine or not book.on.arrows or not free() or point.place.way == "furnace" then
-        return
-    end
-    local list, now = recipesOf(point.place), chosenOf(point.place)
-    if #list < 2 then
-        return
-    end
-    for i, recipe in ipairs(list) do
-        if recipe == now then
-            chosen[point.place.name] = list[(i - 1 + way) % #list + 1]
+local function step(list, now, way)
+    for i, entry in ipairs(list) do
+        if entry == now then
+            return list[(i - 1 + way) % #list + 1]
         end
     end
-    leaveStay()
-    refresh(point.place)
+end
+
+local function mayTurn(point)
+    return not mine and free() and point.station < 2 and point.place.way ~= "furnace"
+end
+
+local function choose(place, recipe)
+    if not recipe or recipe == chosenOf(place) then
+        return
+    end
+    chosen[place.name] = recipe
+    if stay then
+        return leaveStay()
+    end
+    refresh(place)
+    propose()
+end
+
+--@ Another thing to make, with the same rate when it has it
+local function turn(point, way)
+    if not mayTurn(point) then
+        return
+    end
+    local now = chosenOf(point.place)
+    local products, by = {}, {}
+    for _, recipe in ipairs(recipesOf(point.place)) do
+        local list = by[recipe.product]
+        if not list then
+            list = {}
+            by[recipe.product], products[#products + 1] = list, list
+        end
+        list[#list + 1] = recipe
+    end
+    local list = now and step(products, by[now.product], way)
+    local best = list and list[1]
+    for _, recipe in ipairs(list or {}) do
+        best = recipe.rate == now.rate and recipe or best
+    end
+    choose(point.place, best)
+end
+
+local function rate(point, way)
+    if mayTurn(point) then
+        local now, rates = chosenOf(point.place)
+        choose(point.place, now and step(rates, now, way))
+    end
 end
 
 RavenPoints.input(Config.Keys.use.command, L.key_use, Config.Keys.use.key, use)
@@ -309,6 +377,14 @@ if book.on.arrows then
     end)
     RavenPoints.input(Config.Keys.after.command, L.key_after, Config.Keys.after.key, function(point)
         turn(point, 1)
+    end)
+end
+if book.on.rates then
+    RavenPoints.input(Config.Keys.less.command, L.key_less, Config.Keys.less.key, function(point)
+        rate(point, -1)
+    end)
+    RavenPoints.input(Config.Keys.more.command, L.key_more, Config.Keys.more.key, function(point)
+        rate(point, 1)
     end)
 end
 
@@ -365,7 +441,7 @@ RegisterNetEvent("raven_process:started", function(placeIndex, pointIndex, recip
     end
     local same = stay and stay.place == place and stay.recipe == recipe and stay or nil
     local made = same and same.made or {}
-    for i = 1, #recipe.gives do
+    for i = 1, #recipe.outs do
         made[i] = made[i] or 0
     end
     stay = nil
@@ -387,7 +463,7 @@ RegisterNetEvent("raven_process:round", function(done, duration, counts, lucky)
     end
     work.done = done
     local things = {}
-    for i, give in ipairs(work.recipe.gives) do
+    for i, give in ipairs(work.recipe.outs) do
         local count = counts[i] or 0
         work.made[i] = work.made[i] + count
         if count > 0 then
@@ -480,6 +556,21 @@ local function endTheirs(playerId)
     end
 end
 
+--@ The next character starts with nothing of this one
+RegisterNetEvent(Config.EventRoute.playerLogout, function()
+    if mine then
+        rest(mine)
+    end
+    mine, stay, job, asking = nil, nil, nil, 0
+    chosen, placed = {}, {}
+    for playerId in pairs(theirs) do
+        endTheirs(playerId)
+    end
+    Hearth.close()
+    RavenPoints.clear()
+    View.reset()
+end)
+
 --@ Only runs while somebody close by works. The end of their work does not reach who walked away in the meantime
 local function watch()
     if watching then
@@ -554,11 +645,15 @@ exports("block", function(value)
     if next(blocked) then
         Hearth.close()
     end
+    propose()
 end)
 
 AddEventHandler("onResourceStop", function(name)
-    blocked[name] = nil
     if name ~= GetCurrentResourceName() then
+        if blocked[name] then
+            blocked[name] = nil
+            propose()
+        end
         return
     end
     if mine then

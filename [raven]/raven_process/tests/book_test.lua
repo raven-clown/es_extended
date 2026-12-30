@@ -129,6 +129,91 @@ test("gives can be a range and a chance", function()
     complains("chance has to be", nil, { gives = { { item = "flour", chance = 0 } } })
 end)
 
+local RATES <const> = {
+    { takes = { { item = "rice", count = 3 } }, gives = { { item = "flour", count = 1 } } },
+    { takes = { { item = "rice", count = 25 } }, gives = { { item = "flour", count = 10 } }, duration = 20000, most = 5, label = "Sack" },
+}
+
+local function names(mine)
+    local out = {}
+    for i, one in ipairs(mine.recipes) do
+        out[i] = one.name
+        assert(one.index == i)
+    end
+    return out
+end
+
+test("every rate is one more thing to choose, and the short name is the first", function()
+    local mine, problems = read({ recipes = { { name = "rice", rates = RATES, tools = "hammer" }, recipe() } }, nil)
+    eq(problems, {})
+    eq(names(mine), { "rice/3", "rice/25", "flour" })
+    eq({ #mine.products, #mine.products[1], mine.recipes[2].product, mine.recipes[3].product }, { 2, 2, 1, 2 })
+    local sack = mine.byName["rice/25"]
+    eq({ sack.duration, sack.most, sack.rateLabel, sack.tools[1].name, sack.takes[1].count, sack.gives[1].least }, { 20000, 5, "Sack", "hammer", 25, 10 })
+    eq(mine.byName.rice, mine.recipes[1])
+    eq(names(read(nil, { rates = RATES }, { Features = { rates = false } })), { "flour/3" })
+end)
+
+test("a choice says what comes out, with every rate and with what comes anyway", function()
+    local own = {
+        rates = { { takes = { { item = "rice", count = 3 } } }, { name = "big", takes = { { item = "rice", count = 9 } } } },
+        choices = { { name = "milk", label = "Milk", gives = { { item = "milk" } } }, { gives = { { item = "tofu" } } } },
+    }
+    local mine, problems = read(nil, own)
+    eq(problems, {})
+    eq(names(mine), { "flour/3/milk", "flour/3/tofu", "flour/big/milk", "flour/big/tofu" })
+    eq({ mine.recipes[1].product, mine.recipes[2].product, mine.recipes[3].product, mine.recipes[4].product }, { 1, 2, 1, 2 })
+    eq({ mine.recipes[1].label, mine.recipes[1].gives[1].name, mine.recipes[1].gives[2].name }, { "Milk", "milk", "flour" })
+    eq(names(read(nil, own, { Features = { choices = false } })), { "flour/3/milk", "flour/big/milk" })
+end)
+
+test("what a round can give is listed once, with how likely it is", function()
+    local mine = read(nil, {
+        gives = { { item = "a", count = { 1, 2 } }, { oneOf = { { item = "b", weight = 60 }, { item = "a", weight = 30 }, { nothing = true, weight = 10 } }, chance = 50 } },
+        bonus = { { item = "c", chance = 10 }, { item = "b", chance = 100 } },
+    })
+    local out = {}
+    for i, thing in ipairs(mine.recipes[1].outs) do
+        out[i] = ("%s %d-%d %g %s"):format(thing.name, thing.least, thing.most, thing.chance, tostring(thing.bonus))
+    end
+    eq(out, { "a 1-3 100 nil", "b 1-2 100 nil", "c 1-1 10 true" })
+    eq(#read(nil, { bonus = { { item = "c" } } }, { Features = { bonus = false } }).recipes[1].outs, 1)
+end)
+
+test("wrong weights, rates and choices are named with the file, and the others still work", function()
+    local mine = complains("mill.lua: place mill: recipe flour: gives 1 part 2: weight has to be", { file = "mill.lua" }, { gives = { { oneOf = { { item = "a", weight = 1 }, { item = "b", weight = 0 } } } } })
+    eq(mine, nil)
+    for _, weight in ipairs({ -1, 1 / 0, "much" }) do
+        complains("weight has to be", nil, { gives = { { oneOf = { { item = "a", weight = 1 }, { item = "b", weight = weight } } } } })
+    end
+    complains("oneOf needs two parts", nil, { gives = { { oneOf = { { item = "a", weight = 1 } } } } })
+    complains("chance has to be", nil, { gives = { { oneOf = { { item = "a", weight = 1 }, { item = "b", weight = 1 } }, chance = 120 } } })
+    complains("there is no option wieght", nil, { gives = { { oneOf = { { item = "a", weight = 1, wieght = 2 }, { item = "b", weight = 1 } } } } })
+    complains("there is no option chnace", nil, { gives = { { item = "a", chnace = 2 } } })
+    complains("bonusFull has to be", nil, { bonusFull = "wait" })
+    eq(names(complains("rate 2: needs takes", nil, { rates = { RATES[1], { takes = {} }, RATES[2] } })), { "flour/3", "flour/25" })
+    eq(names(complains("there are two called flour/3", nil, { rates = { RATES[1], RATES[1] } })), { "flour/3" })
+    eq(names(complains("choice 1: needs gives", nil, { choices = { { name = "a", gives = {} }, { name = "b", gives = { { item = "b" } } } } })), { "flour/b" })
+end)
+
+test("without the arrows it is the first thing somebody may make, with all its rates", function()
+    local mine = read({ recipes = { recipe({ name = "gold", jobs = "miner" }), { name = "rice", rates = RATES }, recipe() } })
+    local function may(on, job)
+        local out = {}
+        for i, one in ipairs(ProcessBook.choices({ arrows = on }, mine, job, 0)) do
+            out[i] = one.name
+        end
+        return out
+    end
+    eq(may(false, "none"), { "rice/3", "rice/25" })
+    eq(may(false, "miner"), { "gold" })
+    eq(may(true, "none"), { "rice/3", "rice/25", "flour" })
+end)
+
+test("a level gives nothing extra when extras are off", function()
+    eq(read(nil, { skill = { name = "farmer", extra = 5, faster = 1 } }, { Features = { extras = false } }).recipes[1].skill.extra, nil)
+end)
+
 test("a mistake is named, and what is left still works", function()
     complains("there is no option pionts", { pionts = 1 })
     complains("there is no option takse", nil, { takse = 1 })

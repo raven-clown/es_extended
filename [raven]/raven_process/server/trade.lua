@@ -75,15 +75,14 @@ function Trade.run(player, own, gives, reason, mark)
     return false
 end
 
---@ How many of each thing of a recipe there are, in the order of the config. This is what travels
+--@ How many of each thing of a recipe there are, in the order of recipe.outs. This is what travels
 function Trade.counts(recipe, things)
     local by, out = {}, {}
     for i = 1, #things do
         by[things[i].kind .. ":" .. things[i].name] = things[i].count
     end
-    for i, give in ipairs(recipe.gives) do
-        local key = give.kind .. ":" .. give.name
-        out[i], by[key] = by[key] or 0, nil
+    for i, thing in ipairs(recipe.outs) do
+        out[i] = by[thing.kind .. ":" .. thing.name] or 0
     end
     return out
 end

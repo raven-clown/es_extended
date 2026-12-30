@@ -29,11 +29,25 @@
 --@ name        unique in the place
 --@ label       what players read. Left out takes the name of the first thing it gives
 --@ takes       what one round needs: { { item = "farm_rice", count = 2 }, { account = "black_money", count = 100 } }
---@ gives       what one round gives: { { item = "food_rice", count = { 1, 2 }, chance = 80 } }. chance is out of 100
---@ jobs        like in a place, only for this recipe
+--@ gives       what one round gives, as many as you like:
+--@             { item = "food_rice", count = 1 }                       always
+--@             { item = "food_rice", count = { 1, 3 } }                1 to 3
+--@             { item = "farm_bran", count = 1, chance = 40 }          40 out of 100 rounds
+--@             { oneOf = { { item = "mat_iron", weight = 60 }, { item = "mat_gold", weight = 5 }, { nothing = true, weight = 35 } } }
+--@             one of several, the bigger the weight the more often. It can have a chance as well
+--@             Before the dice are thrown there has to be room for the most that can come out
+--@ bonus       written like gives, comes on top. See bonusFull for a full bag
+--@ rates       several rates, the player picks one: { { takes, gives, duration, most }, { ... } }. A rate can say everything a recipe
+--@             can but name jobs and require, and what it does not say is taken from the recipe. label is what players read, left out
+--@             it is "3 to 1"
+--@ choices     the player picks what comes out: { { name = "milk", label = "...", gives = { ... } }, ... }. gives of the recipe comes
+--@             with every one of them
+--@             Other scripts and the logs call them rice/3, soy/milk or iron/25/gold: the recipe, the name of the rate or what it
+--@             takes, and the name of the choice or its first item
+--@ jobs       like in a place, only for this recipe
 --@ require     like in a place, only for this recipe
 --@
---@ A PLACE, A RECIPE AND Config.Defaults CAN SAY THESE. The recipe comes first
+--@ A RATE, A RECIPE, A PLACE AND Config.Defaults CAN SAY THESE. The first of them that does counts
 --@ duration    ms of one round, from 500
 --@ most        rounds in a row, up to 1000
 --@ tools       have to be in the bag: { { item = "tool_hammer", breaks = 2 } }. breaks is the chance out of 100 in every round
@@ -41,6 +55,7 @@
 --@ skill       a level of raven_alljob: { name = "farmer", level = 0, xp = 2, faster = 1, extra = 0.5 }. level is the lowest that may
 --@             work, xp comes with every round, faster and extra are percent for every level
 --@ extra       chance out of 100 for one more, for who won the game or did a chain with all stars
+--@ bonusFull   when a bonus does not fit into the bag: "skip" leaves it out, "stop" ends the work before anything is taken
 --@ game        by hand and in a chain: "ring" or { name = "ring", difficulty = "easy" }, a game of raven_minigames
 --@ act         what they do, a name of config.effects.lua
 --@ effects     { start, work, round, lucky, stop }, names of config.effects.lua
@@ -60,17 +75,15 @@ AddPlace({
     recipes = {
         {
             name = "rice",
-            takes = { { item = "farm_rice", count = 2 } },
-            gives = {
-                { item = "food_rice", count = 1 },
-                { item = "farm_bran", count = 1, chance = 25 },
+            rates = {
+                { takes = { { item = "farm_rice", count = 3 } }, gives = { { item = "food_rice", count = 1 } }, duration = 4000, most = 50 },
+                { takes = { { item = "farm_rice", count = 25 } }, gives = { { item = "food_rice", count = 10 } }, duration = 25000, most = 10 },
             },
-            duration = 4000,
-            most = 50,
+            bonus = { { item = "farm_bran", count = 1, chance = 25 } },
         },
         {
             name = "flour",
-            takes = { { item = "farm_rice", count = 3 } },
+            takes = { { item = "farm_rice", count = 4 } },
             gives = { { item = "food_flour", count = { 1, 2 } } },
             duration = 5000,
             most = 50,

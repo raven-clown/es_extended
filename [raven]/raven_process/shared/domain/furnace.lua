@@ -15,8 +15,48 @@ function Furnace.ready(row, now)
 end
 
 --@ What a round gives. It was settled the moment the furnace was filled
+---@return table main, table bonus
 function Furnace.yield(recipe, row, round)
-    return (Rules.yield(recipe, Rules.dice(row.seed, round), row.extra))
+    local main, bonus = Rules.yield(recipe, Rules.dice(row.seed, round), row.extra)
+    return main, bonus
+end
+
+--@ What comes out after some rounds: as many as fit as a whole. When not even one does and a bonus may be skipped, it is the main
+--@ things, with as much of the bonus as still fits
+---@param upto integer the last round that is ready
+---@param rest table[] raw goods that go back as well. They only come out together with everything that is ready
+---@return integer|nil rounds, table gives, string|nil lost what of a bonus had no room, or why without rounds, string|nil name
+function Furnace.out(recipe, row, upto, rest, held, room)
+    local mains, wholes, bonus = {}, {}, {}
+    for round = row.taken + 1, upto do
+        local main, more = Furnace.yield(recipe, row, round)
+        local i = #mains + 1
+        mains[i], bonus[i], wholes[i] = main, more, Rules.merge(main, more)
+    end
+    local skip = recipe.bonusFull ~= "stop"
+    if rest then
+        local all = Rules.merge(rest, table.unpack(wholes))
+        local why, name = Rules.fits({}, all, held, room)
+        if not why then
+            return #mains, all
+        end
+        all = Rules.merge(rest, table.unpack(mains))
+        if not skip or Rules.fits({}, all, held, room) then
+            return nil, {}, why, name
+        end
+        return #mains, Rules.top({}, all, Rules.merge(table.unpack(bonus)), held, room)
+    end
+    local fit, gives, why, name = Rules.largest(wholes, held, room)
+    if fit > 0 then
+        return fit, gives
+    end
+    if skip then
+        fit, gives, why, name = Rules.largest(mains, held, room)
+    end
+    if fit < 1 then
+        return nil, {}, why, name
+    end
+    return fit, Rules.top({}, gives, Rules.merge(table.unpack(bonus, 1, fit)), held, room)
 end
 
 --@ What went in, as it is kept in the row: { { kind, name, count of one round }, ... } and { name, count, every }

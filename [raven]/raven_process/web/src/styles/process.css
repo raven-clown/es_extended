@@ -94,6 +94,10 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --in: 0ms;
+    --out: 0ms;
+  }
   .glide,
   .glide.open {
     transition: none;

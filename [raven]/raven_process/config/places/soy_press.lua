@@ -11,12 +11,17 @@ AddPlace({
     effects = { work = "splash", stop = "done" },
     recipes = {
         {
-            name = "soymilk",
+            name = "soy",
             takes = { { item = "farm_soy", count = 2 }, { item = "food_water", count = 1 } },
-            gives = { { item = "food_soymilk", count = 1 } },
+            --@ The same goods, and the player says what becomes of them
+            choices = {
+                { name = "milk", gives = { { item = "food_soymilk", count = 1 } } },
+                { name = "tofu", gives = { { item = "food_tofu", count = 1 } } },
+            },
             duration = 3000,
             most = 20,
-            boosts = { { item = "card_booster", faster = 25 } },
+            --@ Three steps, only the best one in the bag counts
+            boosts = { { item = "card_booster", faster = 15 }, { item = "card_premium", faster = 25 }, { item = "card_vip", faster = 35 } },
         },
     },
 })

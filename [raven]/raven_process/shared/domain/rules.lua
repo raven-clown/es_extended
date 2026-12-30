@@ -62,8 +62,9 @@ function Rules.takes(recipe, rounds)
 end
 
 ---@param held fun(kind: string, name: string): integer
+---@param worked boolean|nil the rounds are done already, so a tool that broke in the last one is not asked for again
 ---@return string|nil code "missing_tool" or "missing", string|nil name, integer|nil count what is still needed
-function Rules.missing(recipe, rounds, held)
+function Rules.missing(recipe, rounds, held, worked)
     local takes = Rules.takes(recipe, rounds)
     local need = {}
     for i = 1, #takes do
@@ -77,7 +78,7 @@ function Rules.missing(recipe, rounds, held)
             return "missing", takes[i].name, takes[i].count - have
         end
     end
-    for i = 1, #recipe.tools do
+    for i = 1, worked and 0 or #recipe.tools do
         local name = recipe.tools[i].name
         if held("item", name) < (need[name] or 0) + 1 then
             return "missing_tool", name, 1
@@ -97,11 +98,11 @@ function Rules.lacking(list, held)
 end
 
 --@ How many rounds the player can pay for
-function Rules.afford(recipe, held, most)
+function Rules.afford(recipe, held, most, worked)
     local low, high = 0, most
     while low < high do
         local middle = (low + high + 1) // 2
-        if Rules.missing(recipe, middle, held) then
+        if Rules.missing(recipe, middle, held, worked) then
             high = middle - 1
         else
             low = middle
@@ -148,27 +149,130 @@ function Rules.extra(...)
     return math.max(0, math.min(Rules.EXTRA_MOST, sum))
 end
 
---@ What one round gives
----@param dice fun(): number 0 up to but not 100, a new one each time
----@param extra number chance for one more of the first thing that came out
----@return table things, boolean lucky
-function Rules.yield(recipe, dice, extra)
-    local out = {}
-    for i = 1, #recipe.gives do
-        local give = recipe.gives[i]
-        local hit, size = dice() < give.chance, dice()
-        if hit then
-            local count = give.least + math.floor(size / 100 * (give.most - give.least + 1))
-            if count > 0 then
-                out[#out + 1] = { kind = give.kind, name = give.name, count = count }
+--@ One entry of gives or bonus. It throws as often whether it hits or not, so the next entry always gets the same dice
+local function throw(entry, dice)
+    local hit, part = dice() < entry.chance, entry
+    if entry.oneOf then
+        local mark = dice() / 100 * entry.total
+        part = entry.oneOf[#entry.oneOf]
+        for i = 1, #entry.oneOf do
+            mark = mark - entry.oneOf[i].weight
+            if mark < 0 then
+                part = entry.oneOf[i]
+                break
             end
         end
     end
-    local lucky = dice() < extra
-    if lucky and out[1] then
-        out[1].count = out[1].count + 1
+    local size = dice()
+    if not hit or part.nothing then
+        return nil
     end
-    return Rules.merge(out), lucky and out[1] ~= nil
+    local count = part.least + math.floor(size / 100 * (part.most - part.least + 1))
+    return count > 0 and { kind = part.kind, name = part.name, count = count } or nil
+end
+
+--@ What one round gives
+---@param dice fun(): number 0 up to but not 100, a new one each time
+---@param extra number chance for one more of the first thing that came out
+---@return table main, table bonus what came on top, boolean lucky
+function Rules.yield(recipe, dice, extra)
+    local main, bonus = {}, {}
+    for i = 1, #recipe.gives do
+        main[#main + 1] = throw(recipe.gives[i], dice)
+    end
+    for i = 1, recipe.bonus and #recipe.bonus or 0 do
+        bonus[#bonus + 1] = throw(recipe.bonus[i], dice)
+    end
+    local lucky = dice() < extra and main[1] ~= nil
+    if lucky then
+        bonus[#bonus + 1] = { kind = main[1].kind, name = main[1].name, count = 1 }
+    end
+    return Rules.merge(main), Rules.merge(bonus), lucky
+end
+
+--@ Several rounds together
+function Rules.yields(recipe, rounds, dice, extra)
+    local main, bonus, lucky = {}, {}, false
+    for _ = 1, rounds do
+        local a, b, luck = Rules.yield(recipe, dice, extra)
+        main, bonus, lucky = Rules.merge(main, a), Rules.merge(bonus, b), lucky or luck
+    end
+    return main, bonus, lucky
+end
+
+--@ Whether so many rounds fit whatever the dice say. It is asked before they are thrown, a full bag never picks the result
+---@return string|nil code, string|nil name
+function Rules.safe(recipe, rounds, held, room)
+    local most, heavy = {}, {}
+    for _, list in ipairs({ recipe.gives, recipe.bonusFull == "stop" and recipe.bonus or {} }) do
+        for i = 1, #list do
+            local highest, heaviest, weight = {}, nil, -1
+            for _, part in ipairs(list[i].oneOf or { list[i] }) do
+                if part.name then
+                    local key = part.kind .. ":" .. part.name
+                    if not highest[key] then
+                        highest[key] = { kind = part.kind, name = part.name, count = 0 }
+                        most[#most + 1] = highest[key]
+                    end
+                    highest[key].count = math.max(highest[key].count, part.most)
+                    local item = part.kind == "item" and room.item(part.name)
+                    local own = (item and item.weight or 0) * part.most
+                    if own > weight then
+                        heaviest, weight = { kind = part.kind, name = part.name, count = part.most }, own
+                    end
+                end
+            end
+            heavy[#heavy + 1] = heaviest
+        end
+    end
+    local own = Rules.takes(recipe, rounds)
+    local code, name = Things.fits(own, Rules.times(most, rounds), held, { weight = 0, max = math.huge, item = room.item })
+    if code then
+        return code, name
+    end
+    return Things.fits(own, Rules.times(heavy, rounds), held, room)
+end
+
+--@ The most of these rounds that are safe
+---@return integer rounds, string|nil why there are not more, string|nil name
+function Rules.room(recipe, most, held, room)
+    local why, name = Rules.safe(recipe, most, held, room)
+    if not why then
+        return most
+    end
+    local low, high = 0, most - 1
+    while low < high do
+        local middle = (low + high + 1) // 2
+        if Rules.safe(recipe, middle, held, room) then
+            high = middle - 1
+        else
+            low = middle
+        end
+    end
+    return low, why, name
+end
+
+--@ Puts a bonus on top as far as there is room for it
+---@return table gives, string|nil lost the first thing that did not fit as a whole
+function Rules.top(own, gives, bonus, held, room)
+    local lost
+    for i = 1, #bonus do
+        local entry = bonus[i]
+        local low, high = 0, entry.count
+        while low < high do
+            local middle = (low + high + 1) // 2
+            if Things.fits(own, Rules.merge(gives, { { kind = entry.kind, name = entry.name, count = middle } }), held, room) then
+                high = middle - 1
+            else
+                low = middle
+            end
+        end
+        if low > 0 then
+            gives = Rules.merge(gives, { { kind = entry.kind, name = entry.name, count = low } })
+        end
+        lost = lost or low < entry.count and entry.name or nil
+    end
+    return gives, lost
 end
 
 --@ Which of these tools break in this round
@@ -195,11 +299,10 @@ function Rules.dice(seed, round)
     end
 end
 
---@ The most of these rounds that fit in the bag together
----@param takes table[] what each round takes out of the bag, empty when it is gone already
+--@ The most of these rounds that fit in the bag together, for goods that left the bag long ago
 ---@param yields table[] what each round gives
 ---@return integer rounds, table gives, string|nil why, string|nil name
-function Rules.largest(takes, yields, held, room)
+function Rules.largest(yields, held, room)
     local best, gives, why, name = 0, {}, nil, nil
     local sum, at = {}, {}
     for i = 1, #yields do
@@ -212,7 +315,7 @@ function Rules.largest(takes, yields, held, room)
                 sum[#sum + 1] = at[key]
             end
         end
-        local code, what = Things.fits(#takes > 0 and Rules.times(takes, i) or {}, sum, held, room)
+        local code, what = Things.fits({}, sum, held, room)
         if not code then
             best, gives = i, Rules.merge(sum)
         elseif not why then

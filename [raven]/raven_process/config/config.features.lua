@@ -12,6 +12,9 @@
 --@ tools       things that have to be in the bag, and may break
 --@ boosts      things in the bag that make it faster
 --@ fuel        what a furnace burns
+--@ rates       several rates of one recipe to choose from, like 3 for 1 or 25 for 10. Off leaves the first one
+--@ choices     recipes where the player picks what comes out. Off leaves the first one
+--@ bonus       things that come on top now and then
 --@ extras      the chance for one more
 --@ games       small games of raven_minigames, by hand and in a chain. A won game only raises the chance for one more
 --@ levels      levels and experience of raven_alljob
@@ -20,11 +23,14 @@
 --@ hours       opening hours
 --@
 --@ HOW IT FEELS
---@ arrows      the arrow keys choose between several recipes at a point. Off always takes the first
+--@ arrows      the arrow keys choose between several recipes at a point. Off always takes the first, its rates can still be chosen
 --@ stop        a key to stop, and the button to stop a furnace
 --@ effects     smoke, sparks, light and sounds of config.effects.lua
 --@ blips       places on the map
 --@ hud         the panel while somebody works. The furnaces always have their window
+--@ offer       the same panel before the work begins: how many rounds the bag is enough for, what is left over and the rates. Off shows
+--@             the line of text at the point instead
+--@ chances     how likely something is, on the cards. Off only shows that it may come
 --@ output      counting what somebody makes in an hour
 
 Config.Features = {
@@ -38,6 +44,9 @@ Config.Features = {
     tools = true,
     boosts = true,
     fuel = true,
+    rates = true,
+    choices = true,
+    bonus = true,
     extras = true,
     games = true,
     levels = true,
@@ -50,5 +59,7 @@ Config.Features = {
     effects = true,
     blips = true,
     hud = true,
+    offer = true,
+    chances = true,
     output = true,
 }

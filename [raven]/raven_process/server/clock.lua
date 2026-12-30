@@ -8,8 +8,10 @@ local CHECK <const> = math.max(250, tonumber(Config.CheckEvery) or 1000)
 
 local jobs, ticking = {}, false
 
---@ server/work.lua fills these in. due runs once the time of a job is over, check now and then in between
+--@ server/work.lua fills these in. due runs once the time of a job is over, check now and then in between, late while a hook thinks
 Clock.due = function(job)
+end
+Clock.late = function(job, now)
 end
 Clock.check = function(job, now)
 end
@@ -18,7 +20,14 @@ local function tick()
     local now = GetGameTimer()
     for i = #jobs, 1, -1 do
         local job = jobs[i]
-        if not job or job.held then
+        if not job then
+            goto next
+        end
+        if job.held then
+            if now >= job.checkAt then
+                job.checkAt = now + CHECK
+                Clock.late(job, now)
+            end
             goto next
         end
         if job.dueAt and now >= job.dueAt and not job.playing then

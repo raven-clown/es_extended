@@ -1,4 +1,4 @@
-local Rules, Work, Oven, Trade, Ledger = ProcessRules, ProcessWork, ProcessOven, ProcessTrade, ProcessLedger
+local Rules, Gate, Work, Oven, Trade, Ledger = ProcessRules, ProcessGate, ProcessWork, ProcessOven, ProcessTrade, ProcessLedger
 local book = ProcessBook.new(Config)
 local RESOURCE <const> = GetCurrentResourceName()
 local INDEX_MOST <const> = 100000
@@ -21,7 +21,7 @@ local function verify()
     for _, place in ipairs(book.places) do
         for _, recipe in ipairs(place.recipes) do
             local names = {}
-            for _, list in ipairs({ recipe.takes, recipe.gives }) do
+            for _, list in ipairs({ recipe.takes, recipe.outs }) do
                 for _, thing in ipairs(list) do
                     names[#names + 1] = thing
                 end
@@ -38,7 +38,7 @@ local function verify()
                     local key = place.name .. thing.name
                     if not told[key] then
                         told[key] = true
-                        warn(("place %s: there is no %s %s, %s is off"):format(place.name, thing.kind, thing.name, recipe.name))
+                        warn(("%s: there is no %s %s, %s is off"):format(ProcessBook.title(place), thing.kind, thing.name, recipe.name))
                     end
                 end
             end
@@ -55,6 +55,20 @@ end
 --@ The game of a player can only send numbers that are in the config. Everything else was made by hand
 local function odd(playerId, name)
     Config.FrameworkFlag(playerId, ("sent %s with values the game never sends"):format(name))
+end
+
+--@ A job can change on the way here, so a recipe that is not theirs to choose is refused and nothing more
+local function mayChoose(playerId, place, recipe)
+    if book.on.arrows then
+        return true
+    end
+    local player = Config.FrameworkPlayer(playerId)
+    for _, other in ipairs(player and ProcessBook.choices(book.on, place, player.job, player.grade) or {}) do
+        if other == recipe then
+            return true
+        end
+    end
+    return false
 end
 
 local function answer(playerId, ok, why, ...)
@@ -82,10 +96,14 @@ Config.FrameworkEvent("raven_process:start", function(playerId, placeIndex, poin
     local place, point = placeOf(placeIndex, pointIndex)
     local recipe = place and place.recipes[Rules.number(recipeIndex, 1, INDEX_MOST)]
     rounds = recipe and Rules.number(rounds, 1, recipe.most)
-    if not rounds or place.way == "furnace" or not book.on.arrows and recipe.index ~= 1 then
+    if not rounds or place.way == "furnace" then
         return odd(playerId, "start")
     end
-    local ok, why, a, b = start(playerId, place, point, recipe, rounds)
+    Gate.faraway(playerId, place, point)
+    local ok, why, a, b = false, "no_access", nil, nil
+    if mayChoose(playerId, place, recipe) then
+        ok, why, a, b = start(playerId, place, point, recipe, rounds)
+    end
     if not ok then
         TriggerClientEvent("raven_process:refused", playerId)
     end
@@ -99,7 +117,11 @@ Config.FrameworkEvent("raven_process:stop", function(playerId)
 end)
 
 Config.FrameworkEvent("raven_process:next", function(playerId)
-    answer(playerId, Work.next(playerId))
+    local ok, why, place, points = Work.next(playerId)
+    if points then
+        Gate.faraway(playerId, place, table.unpack(points))
+    end
+    answer(playerId, ok, why)
 end)
 
 Config.FrameworkEvent("raven_process:open", function(playerId, placeIndex, pointIndex)
@@ -107,6 +129,7 @@ Config.FrameworkEvent("raven_process:open", function(playerId, placeIndex, point
     if not place or place.way ~= "furnace" then
         return odd(playerId, "open")
     end
+    Gate.faraway(playerId, place, point)
     answer(playerId, Oven.open(playerId, place, point))
 end)
 
@@ -124,6 +147,10 @@ Config.FrameworkEvent("raven_process:fill", function(playerId, placeIndex, point
     if not slot or not rounds then
         return odd(playerId, "fill")
     end
+    Gate.faraway(playerId, place, point)
+    if not mayChoose(playerId, place, recipe) then
+        return done(playerId, slot, false, "no_access")
+    end
     done(playerId, slot, fill(playerId, place, point, slot, recipe, rounds))
 end)
 
@@ -135,6 +162,7 @@ local function take(name, stop)
         if not slot or stop and not book.on.stop then
             return odd(playerId, name)
         end
+        Gate.faraway(playerId, place, point)
         done(playerId, slot, Oven.empty(playerId, place, point, slot, stop))
     end)
 end
@@ -143,7 +171,7 @@ take("take", false)
 take("empty", true)
 
 local function gone(playerId)
-    Work.stop(playerId, "refused")
+    Work.drop(playerId)
     Ledger.flush(playerId)
 end
 

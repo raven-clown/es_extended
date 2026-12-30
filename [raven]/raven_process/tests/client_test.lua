@@ -244,6 +244,21 @@ local function ask(name, data)
     world.nui[name](data, function() end)
 end
 
+local function prompts(config)
+    config.Features.offer = false
+end
+
+local function enter(point)
+    world.at = point
+    point.onEnter(point)
+end
+
+local function leave()
+    local point = world.at
+    world.at = nil
+    point.onExit(point)
+end
+
 test("a press asks for as many rounds as the bag pays for and nothing else", function()
     boot({ place("steady") })
     press()
@@ -263,12 +278,12 @@ test("who has nothing hears it without asking the server", function()
 end)
 
 test("the arrow keys go through the recipes and stop at who may not make them", function()
-    boot({ place("steady", { recipes = { recipe("flour"), recipe("bran"), recipe("gold", { jobs = "miner" }) } }) })
-    eq(world.at.text, "[E] the flour  [LEFT] [RIGHT] Other")
+    boot({ place("steady", { recipes = { recipe("flour"), recipe("bran"), recipe("gold", { jobs = "miner" }) } }) }, prompts)
+    eq(world.at.text, "[E] the flour  [UP] [DOWN] Other")
     press("after")
-    eq(world.at.text, "[E] the bran  [LEFT] [RIGHT] Other")
+    eq(world.at.text, "[E] the bran  [UP] [DOWN] Other")
     press("after")
-    eq(world.at.text, "[E] the flour  [LEFT] [RIGHT] Other")
+    eq(world.at.text, "[E] the flour  [UP] [DOWN] Other")
     press("before")
     press()
     eq(world.sent[1][4], 2)
@@ -276,13 +291,13 @@ end)
 
 test("without the arrows there is one recipe", function()
     boot({ place("steady") }, function(config)
-        config.Features.arrows = false
+        config.Features.arrows, config.Features.offer = false, false
     end)
     eq({ world.at.text, world.commands.raven_process_after }, { "[E] the flour" })
 end)
 
 test("the key on the prompt is the one the player uses", function()
-    boot({ place("steady") })
+    boot({ place("steady") }, prompts)
     world.bound = "G"
     press("after")
     eq(world.at.text:sub(1, 3), "[G]")
@@ -312,8 +327,143 @@ test("the panel follows the work, and everything ends with it", function()
         eq(run.on, run ~= world.runs[2] and run.on, "the work effect is over")
     end
     eq(page("hide"), nil)
+    world.page = {}
     wait(1500)
-    eq({ page("hide") ~= nil, world.at.text ~= nil }, { true, true })
+    eq({ page("offer").label, page("hide"), world.at.text }, { "the flour" }, "what can be made next takes its place")
+end)
+
+test("without the offer the panel goes and the text comes back", function()
+    boot({ place("steady") }, prompts)
+    press()
+    fire("started", 1, 1, 1, 3, 900)
+    fire("ended", 1, { 2 })
+    eq({ world.at.text, page("hide") }, {})
+    wait(1500)
+    eq({ page("hide") ~= nil, world.at.text, page("offer") }, { true, "[E] the flour  [UP] [DOWN] Other" })
+end)
+
+local function rated(over)
+    return place("steady", { recipes = {
+        recipe("flour", { takes = { { item = "rice", count = 3 } }, rates = {
+            { name = "small", takes = { { item = "rice", count = 3 } }, gives = { { item = "flour" } }, duration = 1000 },
+            { name = "big", takes = { { item = "rice", count = 25 } }, gives = { { item = "flour", count = { 9, 11 } } }, duration = 6000 },
+        } }),
+        recipe("bran", over),
+    } })
+end
+
+test("before the work the panel says how often, what is left over and which rates there are", function()
+    boot({ rated() })
+    world.bag[1].count = 80
+    enter(world.points[1])
+    local offer = page("offer")
+    eq({ offer.can, offer.held, offer.takes[1].count, offer.rates, offer.rate, offer.others, offer.duration, offer.lacks, world.at.text }, { 10, { 80 }, 3, { "3 to 1", "25 to 9-11" }, 1, true, 1000 })
+    press("more")
+    offer = page("offer")
+    eq({ offer.can, offer.rate, offer.duration, offer.gives[1].count, offer.gives[1].most, offer.gives[1].open }, { 3, 2, 6000, 9, 11, true })
+    press()
+    eq(world.sent[1], { "start", 1, 1, 2, 3 }, "the index of the rate, never a name or an amount")
+    leave()
+    eq(page("hide") ~= nil, true)
+end)
+
+test("the rates turn round and round, and another product keeps its place", function()
+    boot({ rated({ rates = { { name = "small" }, { name = "big", takes = { { item = "rice", count = 20 } } } } }) })
+    enter(world.points[1])
+    press("less")
+    eq({ page("offer").rate, page("offer").label }, { 2, "the flour" })
+    press("after")
+    eq({ page("offer").rate, page("offer").label }, { 2, "the bran" })
+    press("less")
+    press("less")
+    eq(page("offer").rate, 2)
+    press("before")
+    eq({ page("offer").rate, page("offer").label }, { 2, "the flour" })
+end)
+
+test("without the arrows the rates of the first thing can still be chosen", function()
+    boot({ rated() }, function(config)
+        config.Features.arrows = false
+    end)
+    enter(world.points[1])
+    press("more")
+    eq({ page("offer").rate, #page("offer").rates, page("offer").others }, { 2, 2 })
+end)
+
+test("without rates only the first one is there", function()
+    boot({ rated() }, function(config)
+        config.Features.rates = false
+    end)
+    enter(world.points[1])
+    eq({ page("offer").rates, page("offer").takes[1].count, world.commands.raven_process_more }, { nil, 3 })
+end)
+
+test("without the panel the text names the rate", function()
+    boot({ rated() }, prompts)
+    eq(world.at.text, "[E] the flour, 3 to 1  [LEFT] [RIGHT] Rate  [UP] [DOWN] Other")
+    press("more")
+    eq(world.at.text, "[E] the flour, 25 to 9-11  [LEFT] [RIGHT] Rate  [UP] [DOWN] Other")
+end)
+
+test("chances are on the cards, or only that it may come", function()
+    local gives = { { item = "flour" }, { item = "gold", chance = 2.5 } }
+    boot({ place("steady", { recipes = { recipe("flour", { gives = gives }) } }) })
+    enter(world.points[1])
+    local gold = page("offer").gives[2]
+    eq({ gold.chance, gold.maybe, page("offer").gives[1].maybe }, { 2.5, true })
+    boot({ place("steady", { recipes = { recipe("flour", { gives = gives }) } }) }, function(config)
+        config.Features.chances = false
+    end)
+    enter(world.points[1])
+    gold = page("offer").gives[2]
+    eq({ gold.maybe, gold.chance }, { true })
+end)
+
+test("the offer names what is missing, and follows the bag", function()
+    boot({ place("steady", { recipes = { recipe("flour", { tools = { "bowl" }, boosts = { { item = "card", faster = 50 } } }) } }) })
+    enter(world.points[1])
+    eq({ page("offer").can, page("offer").lacks }, { 0, { { label = "the bowl", count = 1 } } })
+    world.bag = { { name = "rice", count = 1 }, { name = "bowl", count = 1 }, { name = "card", count = 1 } }
+    world.events["esx:addInventoryItem"]()
+    wait(200)
+    eq({ page("offer").can, page("offer").lacks, page("offer").duration }, { 0, { { label = "the rice", count = 2 } }, 500 })
+    world.bag[1].count = 5
+    world.events["esx:addInventoryItem"]()
+    wait(200)
+    eq({ page("offer").can, page("offer").lacks }, { 2 })
+end)
+
+test("another script that takes the keys takes the offer away as well", function()
+    boot({ place("steady") })
+    enter(world.points[1])
+    world.invoking, world.page = "my_scene", {}
+    world.out.block(true)
+    eq({ page("hide") ~= nil, page("offer") }, { true })
+    world.events.onResourceStop("my_scene")
+    eq(page("offer") ~= nil, true)
+end)
+
+test("logging out leaves nothing of this character behind", function()
+    boot({ place("steady") })
+    enter(world.points[1])
+    press("after")
+    press()
+    fire("started", 1, 1, 2, 3, 900)
+    world.events["esx:onPlayerLogout"]()
+    eq({ world.act.on, world.out.getWork(), page("hide") ~= nil, #world.points }, { false, nil, true, 0 })
+    world.bag = { { name = "rice", count = 4 } }
+    world.events["esx:playerLoaded"]({ job = world.job })
+    enter(world.points[1])
+    eq({ page("offer").label, page("offer").held }, { "the flour", { 4 } })
+end)
+
+test("logging out closes the furnaces and gives the cursor back", function()
+    boot({ place("furnace") })
+    press()
+    fire("furnaces", 1, 1, {})
+    eq(world.focus, true)
+    world.events["esx:onPlayerLogout"]()
+    eq({ world.focus, world.out.getOpen(), page("ovenClose") ~= nil }, { false, nil, true })
 end)
 
 test("by hand the count goes on while the player stays", function()
@@ -327,9 +477,10 @@ test("by hand the count goes on while the player stays", function()
         fire("ended", 1, { 2 })
     end
     eq(page("ended").made, { 4 })
-    world.at.onExit()
+    leave()
     eq(page("hide") ~= nil, true)
     wait(20000)
+    enter(world.points[1])
     press()
     fire("started", 1, 1, 1, 1, 900)
     eq(page("work").done, 0)
@@ -357,6 +508,7 @@ test("a chain shows the way to one station at a time", function()
     eq({ world.points[2].hidden, world.points[3].hidden, world.act.on, page("station").stars }, { false, true, false, 3 })
     press()
     eq(world.sent[#world.sent][1], "start", "the first station is not the next one")
+    eq({ world.out.next(), world.sent[#world.sent][1] }, { false, "start" }, "also when another script asks")
     world.at = world.points[2]
     press()
     eq(world.sent[#world.sent], { "next" })

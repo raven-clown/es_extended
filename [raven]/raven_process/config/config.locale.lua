@@ -4,10 +4,14 @@ Config.Locale = {
     key_stop = "Stop processing",
     key_before = "Recipe before",
     key_after = "Next recipe",
+    key_less = "Rate before",
+    key_more = "Next rate",
 
     --@ At a point. The first %s is the key
     press_work = "[%s] %s",
     press_choose = "[%s] %s  [%s] [%s] Other",
+    --@ What is made, the rate and the keys for another rate
+    press_rate = "%s, %s  [%s] [%s] Rate",
     press_furnace = "[%s] %s",
     press_station = "[%s] %s",
 
@@ -32,6 +36,7 @@ Config.Locale = {
     too_late = "You took too long to the next station",
     broke = "Broken: %s",
     wrong_station = "This is not the next station",
+    bonus_lost = "No room for all of the bonus: %s",
 
     --@ Furnaces
     furnace_used = "This furnace is in use",
@@ -39,6 +44,17 @@ Config.Locale = {
     not_ready = "It is not ready yet",
     later = "Saving, try again in a moment",
     gone_recipe = "This is not made here any more. You got everything back",
+
+    --@ The panel before the work. A rate without a label of its own shows its counts
+    rate = "%s to %s",
+    offer_unit = "rounds",
+    offer_unit_one = "round",
+    --@ The time of one round. In a chain it is the time of all stations
+    offer_time = "%s each",
+    offer_chain = "%s in all",
+    --@ What does not fill a round
+    offer_rest = "%s stay with you",
+    offer_needs = "You need %s",
 
     --@ The panel while somebody works
     hud_of = "of %s",

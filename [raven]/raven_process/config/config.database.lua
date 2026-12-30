@@ -47,7 +47,7 @@ function Config.DatabaseCreate()
             `identifier` VARCHAR(64) NOT NULL,
             `place` VARCHAR(40) NOT NULL,
             `slot` TINYINT UNSIGNED NOT NULL,
-            `recipe` VARCHAR(40) NOT NULL,
+            `recipe` VARCHAR(130) NOT NULL,
             `rounds` INT UNSIGNED NOT NULL,
             `taken` INT UNSIGNED NOT NULL DEFAULT 0,
             `uses` TEXT NOT NULL,

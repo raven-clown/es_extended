@@ -3,8 +3,10 @@
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
   import Lane from "./Lane.svelte";
-  import { bagLine, emptyNote, furnace } from "../lib/rules.js";
+  import Rates from "./Rates.svelte";
+  import { another, bagLine, emptyNote, furnace, products, round } from "../lib/rules.js";
   import { clock, fill, span } from "../lib/format.js";
+  import { swap } from "../lib/motion.js";
   import { post } from "../lib/nui.js";
   import { ui, wait } from "../lib/state.svelte.js";
 
@@ -21,6 +23,9 @@
 
   const place = $derived(oven.own.indexOf(oven.chosen));
   const recipe = $derived(oven.recipes[oven.chosen - 1]);
+  const groups = $derived(products(oven.own, oven.recipes));
+  const rates = $derived(groups.find((group) => group.product === recipe.product)?.list ?? [recipe]);
+  const rated = $derived(groups.some((group) => group.list.length > 1));
   const bag = $derived(oven.bag[place] ?? { takes: [], gives: [], can: 0 });
   const slots = $derived.by(() => {
     const most = Math.max(oven.slots, ...oven.rows.map((row) => row[0]));
@@ -36,18 +41,21 @@
     post(name, { slot, ...more });
   }
 
-  function turn(way) {
-    const count = oven.own.length;
-    if (count < 2) return;
-    oven.chosen = oven.own[(place + way + count) % count];
+  function choose(next) {
+    if (next.index === oven.chosen) return;
+    oven.chosen = next.index;
     post("choose", { recipe: oven.chosen });
   }
+  const turn = (way) => choose(another(groups, recipe, way));
+  const rate = (way) => choose(rates[(rates.indexOf(recipe) + way + rates.length) % rates.length]);
 
   function key(event) {
     if (!ui.open) return;
     if (event.key === "Escape") post("close");
-    else if (event.key === "ArrowLeft") turn(-1);
-    else if (event.key === "ArrowRight") turn(1);
+    else if (event.key === "ArrowUp") turn(-1);
+    else if (event.key === "ArrowDown") turn(1);
+    else if (event.key === "ArrowLeft") rate(-1);
+    else if (event.key === "ArrowRight") rate(1);
   }
 </script>
 
@@ -55,7 +63,7 @@
 
 <div class="sheet" class:open={ui.open}></div>
 <div class="middle">
-  <div class="r-win win glide" class:open={ui.open}>
+  <div class="r-win r-lit win glide" class:open={ui.open}>
     <header>
       <div class="r-head">
         <i class="r-disc sign"><Icon name="flame" /></i>
@@ -74,9 +82,9 @@
             <i class="r-disc fire" class:off={entry.free} style="--c:{entry.over ? 'var(--ok-rgb)' : 'var(--fire-rgb)'}"><Icon name={entry.over ? "done" : "flame"} /></i>
           </Gauge>
           {#if entry.free}
-            <Cluster things={recipe.takes.map((thing) => ({ ...thing, text: thing.count }))} dim />
+            <Cluster things={round(recipe.takes)} id={recipe.index} dim />
             <Lane w={50} />
-            <Cluster things={recipe.gives.map((thing) => ({ ...thing, text: `${thing.count}${thing.open ? "+" : ""}` }))} dim />
+            <Cluster things={round(recipe.gives)} id={recipe.index} dim />
             <div class="time">{texts.furnace_free}<small>{emptyNote(recipe, bag, texts)}</small></div>
             <div class="press">
               <button class="r-go" disabled={ui.busy[entry.slot] || bag.can < 1} onclick={() => ask("fill", entry.slot, { recipe: oven.chosen })}>{texts.furnace_fill}</button>
@@ -106,10 +114,19 @@
     </div>
 
     <footer>
-      {#if oven.own.length > 1}
-        <button class="r-knob" aria-label={texts.furnace_before} onclick={() => turn(-1)}><Icon name="before" /></button>
-        <span class="chosen">{recipe.label}</span>
-        <button class="r-knob" aria-label={texts.furnace_after} onclick={() => turn(1)}><Icon name="after" /></button>
+      {#if groups.length > 1 || rated}
+        <div class="pick">
+          {#if groups.length > 1}<button class="r-knob" aria-label={texts.furnace_before} onclick={() => turn(-1)}><Icon name="before" /></button>{/if}
+          <span class="chosen" class:alone={groups.length < 2}>{recipe.label}</span>
+          {#if groups.length > 1}<button class="r-knob" aria-label={texts.furnace_after} onclick={() => turn(1)}><Icon name="after" /></button>{/if}
+          <div class="rates">
+            {#key recipe.product}
+              <div class="set" in:swap out:swap>
+                {#if rates.length > 1}<Rates labels={rates.map((entry) => entry.rate)} at={rates.indexOf(recipe) + 1} onpick={(i) => choose(rates[i])} />{/if}
+              </div>
+            {/key}
+          </div>
+        </div>
       {/if}
       <span class="bag">{bagLine(recipe, bag, texts)}</span>
     </footer>
@@ -142,10 +159,10 @@
     width: calc(720 * var(--k));
     max-height: 92vh;
     padding: calc(18 * var(--k));
-    border-radius: calc(18 * var(--k));
-    background: linear-gradient(180deg, rgba(15, 17, 22, 0.95), rgba(6, 7, 10, 0.97));
+    transform: scale(0.96);
   }
   .win.open {
+    transform: none;
     pointer-events: auto;
   }
   header {
@@ -231,13 +248,31 @@
     font-weight: 600;
   }
   footer {
-    display: flex;
-    align-items: center;
-    gap: calc(10 * var(--k));
-    min-height: calc(30 * var(--k));
+    display: grid;
+    gap: calc(12 * var(--k));
     margin: calc(16 * var(--k)) calc(10 * var(--k)) 0;
     font-size: calc(15 * var(--k));
     color: var(--muted);
+  }
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--k));
+    height: calc(38 * var(--k));
+  }
+  .rates {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    justify-items: end;
+  }
+  .set {
+    grid-area: 1 / 1;
+    max-width: 100%;
+  }
+  .chosen.alone {
+    width: auto;
+    text-align: left;
   }
   .chosen {
     overflow: hidden;
@@ -252,11 +287,9 @@
   .bag {
     overflow: hidden;
     min-width: 0;
+    line-height: calc(24 * var(--k));
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .r-knob + .bag {
-    margin-left: calc(12 * var(--k));
   }
   @media (prefers-reduced-motion: reduce) {
     .sheet,

@@ -103,7 +103,10 @@ function Gate.level(playerId, recipe)
         return nil
     end
     local level = Config.FrameworkLevel(playerId, skill.name)
-    --@ Without raven_alljob nobody has a level, and a server without it must not close its places
+    --@ Without raven_alljob nobody has a level, and a server without it must not close its places. With it the level has to be known
+    if not level and skill.level > 0 and Config.Uses("raven_alljob") then
+        return nil, "later"
+    end
     if level and level < skill.level then
         return level, "low_level", skill.level
     end

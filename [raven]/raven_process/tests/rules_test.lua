@@ -77,9 +77,86 @@ end)
 
 test("a round gives what the dice say", function()
     local mine = recipe({ gives = { { kind = "item", name = "flour", least = 1, most = 3, chance = 100 }, { kind = "item", name = "bran", least = 1, most = 1, chance = 25 } } })
-    eq({ Rules.yield(mine, dice(0, 0, 25, 0, 99), 10) }, { { item("flour", 1) }, false })
-    eq({ Rules.yield(mine, dice(0, 99.9, 24.9, 0, 9.9), 10) }, { { item("flour", 4), item("bran", 1) }, true })
-    eq({ Rules.yield(recipe({ gives = { { kind = "item", name = "x", least = 1, most = 1, chance = 1 } } }), dice(50, 0, 0), 50) }, { {}, false })
+    eq({ Rules.yield(mine, dice(0, 0, 25, 0, 99), 10) }, { { item("flour", 1) }, {}, false })
+    eq({ Rules.yield(mine, dice(0, 99.9, 24.9, 0, 9.9), 10) }, { { item("flour", 3), item("bran", 1) }, { item("flour", 1) }, true }, "one more is a bonus")
+    eq({ Rules.yield(recipe({ gives = { { kind = "item", name = "x", least = 1, most = 1, chance = 1 } } }), dice(50, 0, 0), 50) }, { {}, {}, false })
+end)
+
+local function part(name, weight, least, most)
+    return { kind = "item", name = name, least = least or 1, most = most or least or 1, weight = weight, chance = 100 }
+end
+
+test("one of several falls by its weight", function()
+    local mine = recipe({ gives = { { oneOf = { part("iron", 60), part("gold", 30, 1, 2), { nothing = true, weight = 10 } }, total = 100, chance = 100 } } })
+    local out = {}
+    for _, mark in ipairs({ 0, 59.9, 60, 89.9, 90, 99.99 }) do
+        local got = Rules.yield(mine, dice(0, mark, 99, 99), 0)
+        out[#out + 1] = got[1] and got[1].name .. got[1].count or "nothing"
+    end
+    eq(out, { "iron1", "iron1", "gold2", "gold2", "nothing", "nothing" })
+    mine.gives[1].chance = 20
+    eq({ Rules.yield(mine, dice(20, 0, 0, 99), 0) }, { {}, {}, false }, "the whole group can have a chance")
+end)
+
+test("every kind together: always, a range, a chance, by weight and on top", function()
+    local mine = recipe({
+        gives = { part("a"), part("b", nil, 2, 4), { kind = "item", name = "c", least = 1, most = 1, chance = 40 }, { oneOf = { part("d", 1), part("e", 3) }, total = 4, chance = 100 } },
+        bonus = { { kind = "item", name = "f", least = 1, most = 1, chance = 10 }, { kind = "item", name = "a", least = 1, most = 1, chance = 10 } },
+    })
+    eq({ Rules.yield(mine, dice(0, 0, 0, 50, 39, 0, 0, 25, 0, 9, 0, 10, 0, 99), 0) }, { { item("a", 1), item("b", 3), item("c", 1), item("e", 1) }, { item("f", 1) }, false })
+end)
+
+test("the weights come out as they were written", function()
+    math.randomseed(11)
+    local mine = recipe({ gives = { { oneOf = { part("iron", 60), part("gold", 30), { nothing = true, weight = 10 } }, total = 100, chance = 100 } } })
+    local sum = {}
+    for _ = 1, 20000 do
+        local got = Rules.yield(mine, function()
+            return math.random() * 100
+        end, 0)
+        local name = got[1] and got[1].name or "nothing"
+        sum[name] = (sum[name] or 0) + 1
+    end
+    assert(math.abs(sum.iron - 12000) < 400 and math.abs(sum.gold - 6000) < 400 and math.abs(sum.nothing - 2000) < 300, sum.iron .. " " .. sum.gold)
+end)
+
+local function room(max, limits)
+    return { weight = 0, max = max, item = function(name)
+        return { weight = 1, limit = limits and limits[name] or -1 }
+    end }
+end
+
+test("the room is asked for the worst that can come out", function()
+    local mine = recipe({ takes = {}, gives = { part("flour", nil, 1, 3) }, bonus = { part("bran", nil, 2) } })
+    local none = bag({})
+    eq({ Rules.safe(mine, 1, none, room(0)) }, { "full", "flour" })
+    eq(Rules.safe(mine, 1, none, room(3)), nil, "a bonus that may be left out does not count")
+    mine.bonusFull = "stop"
+    eq((Rules.safe(mine, 1, none, room(4))), "full")
+    eq(Rules.safe(mine, 1, none, room(5)), nil)
+    local group = recipe({ gives = { { oneOf = { part("iron", 99), part("gold", 1, 5) }, total = 100, chance = 1 } } })
+    eq({ Rules.safe(group, 1, none, room(100, { gold = 4 })) }, { "full", "gold" }, "a rare one with a limit counts as well")
+    eq({ Rules.room(recipe({ gives = { part("flour", nil, 1, 2) }, takes = {} }), 10, none, room(7)) }, { 3, "full", "flour" })
+    eq({ Rules.room(mine, 0, none, room(0)) }, { 0 })
+end)
+
+test("a thing that goes in can come out as well", function()
+    local mine = recipe({ takes = { item("rice", 3) }, gives = { part("rice", nil, 1, 2) } })
+    local held = room(10)
+    held.weight = 10
+    eq(Rules.safe(mine, 2, bag({ rice = 10 }), held), nil, "what goes in makes room")
+    mine.gives[1].most = 4
+    eq((Rules.safe(mine, 2, bag({ rice = 10 }), held)), "full")
+end)
+
+test("a bonus comes as far as it fits", function()
+    eq({ Rules.top({}, { item("flour", 2) }, { item("bran", 5), item("gold", 1) }, bag({}), room(5)) }, { { item("flour", 2), item("bran", 3) }, "bran" })
+    eq({ Rules.top({}, { item("flour", 2) }, { item("bran", 5) }, bag({}), room(50)) }, { { item("flour", 2), item("bran", 5) } })
+end)
+
+test("a batch that was worked does not ask for its tools again", function()
+    local mine = recipe({ tools = { { name = "hammer" } } })
+    eq({ Rules.afford(mine, bag({ rice = 9 }), 10), Rules.afford(mine, bag({ rice = 9 }), 10, true) }, { 0, 4 })
 end)
 
 test("the dice of a furnace always fall the same way and are fair", function()
@@ -104,12 +181,5 @@ end)
 
 test("as many rounds as fit in the bag are found together", function()
     local yields = { { item("flour", 1) }, { item("flour", 2) }, { item("flour", 1) } }
-    local room = { weight = 0, most = 3, weights = { flour = 1 }, limits = {} }
-    local seen = RavenThings.fits
-    RavenThings.fits = function(_, sum)
-        return sum[1].count > room.most and "full" or nil, "flour"
-    end
-    Rules.fits = RavenThings.fits
-    eq({ Rules.largest({}, yields, bag({}), room) }, { 2, { item("flour", 3) }, "full", "flour" })
-    RavenThings.fits, Rules.fits = seen, seen
+    eq({ Rules.largest(yields, bag({}), room(3)) }, { 2, { item("flour", 3) }, "full", "flour" })
 end)
