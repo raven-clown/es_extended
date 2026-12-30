@@ -9,7 +9,7 @@ local M <const> = Config.Messages
 local on <const> = Config.Features.requests == true
 local HOUR <const>, CALLED_MS <const>, FRESH <const> = 3600000, 30000, 300
 local LIST <const> = 100
-local STAFF_MS <const> = 5000
+local STAFF_MS <const>, CARD_MS <const> = 5000, 1000
 local NEVER <const> = 1 << 53
 --@ What a push to the people on duty is about, the page has the same numbers
 local ROW <const>, NEW <const>, MESSAGE <const>, TAKEN <const>, CLOSED <const> = 1, 2, 3, 4, 5
@@ -29,6 +29,8 @@ end
 --@ r = { id, chat, uid, service, state, taker, takerName, crew = { [uid] = name }, hidden, x, y, z, at, number, name, picture, last, unread, case }
 --@ { [id] = r }, { [pair] = r } and { [service][number of a case] = { [r] = true } }
 local open, mine, cases = {}, {}, {}
+--@ { [id] = r } the database did not take the last change of, also closed ones
+local unsaved = {}
 --@ { [id] = r } closed a moment ago, r.till is the GetGameTimer until when whoever had it can call the caller back
 local over = {}
 local pace = PhoneQuota.new(R.pace.times, R.pace.within * 1000)
@@ -44,9 +46,22 @@ local function exists(service)
         known, knownAt = {}, now
     end
     if known[service.name] == nil then
-        known[service.name] = Config.FrameworkHasJobs(service.jobs)
+        --@ A config from before has neither this function nor FrameworkWorks
+        known[service.name] = not Config.FrameworkHasJobs or Config.FrameworkHasJobs(service.jobs)
     end
     return known[service.name]
+end
+
+local function works(playerId, jobs, duty)
+    if Config.FrameworkWorks then
+        return Config.FrameworkWorks(playerId, jobs, duty)
+    end
+    for _, id in ipairs(Config.FrameworkWorkers(jobs, duty)) do
+        if id == playerId then
+            return true
+        end
+    end
+    return false
 end
 
 --@ The places in Config.Services a phone shows
@@ -96,12 +111,12 @@ local function writable(service)
 end
 
 local function serves(person, service)
-    return Config.FrameworkWorks(person.source, service.jobs, service.duty)
+    return works(person.source, service.jobs, service.duty)
 end
 
 function Notices.may(person)
     for _, service in ipairs(services) do
-        if Config.FrameworkWorks(person.source, service.jobs, false) then
+        if works(person.source, service.jobs, false) then
             return true
         end
     end
@@ -192,11 +207,11 @@ local function save(r)
     r.saving = true
     CreateThread(function()
         while r.unsaved do
-            r.unsaved = nil
+            r.unsaved, unsaved[r.id] = nil, nil
             local ok, err = pcall(Config.DatabaseSaveRequest, r)
             if not ok then
                 Console.error("requests", "request %d could not be saved: %s", r.id, tostring(err))
-                r.unsaved = true
+                unsaved[r.id] = r
                 break
             end
         end
@@ -245,7 +260,8 @@ local function settle(r, person)
     save(r)
     event(r, "taken", r.takerName)
     tell(r, function(other)
-        if other == person then
+        --@ The others of the case stay on it
+        if holds(r, other.uid) then
             return ROW, row(r, other), SILENT
         end
         return TAKEN, r.id, r.taker, r.takerName
@@ -283,7 +299,7 @@ local function link(r)
     r.linking = true
     local caller = People.ofUid(r.uid)
     --@ Only a place the caller gave, never the one they stand at. A job script makes no case without one
-    local ok, case, crew, ends = pcall(way.open, {
+    local ok, case, crew, ends, seen = pcall(way.open, {
         ref = r.id, playerId = caller and caller.source or nil, name = not r.hidden and r.name or nil, phone = not r.hidden and r.number or nil, coords = r.x and vector3(r.x, r.y, r.z) or nil,
         bucket = caller and GetPlayerRoutingBucket(caller.source) or 0,
     })
@@ -296,7 +312,7 @@ local function link(r)
     if not case or open[r.id] ~= r then
         return false
     end
-    r.case, r.ends = case, type(ends) == "table" and #ends > 0 and ends or nil
+    r.case, r.ends, r.seen = case, type(ends) == "table" and #ends > 0 and ends or nil, type(seen) == "table" and seen or nil
     local list = cases[r.service.name] or {}
     cases[r.service.name] = list
     list[case] = list[case] or {}
@@ -399,6 +415,19 @@ local function finish(r, person, gone)
     RavenHooks.run("RequestClosed", person and person.source or 0, public)
 end
 
+--@ Takes back one that was only just written down: whoever makes it was gone before their first message
+local function withdraw(r)
+    if open[r.id] ~= r then
+        return
+    end
+    open[r.id], mine[Request.pair(r.service.name, r.uid)] = nil, nil
+    r.state, r.closed = Request.CLOSED, os.time()
+    save(r)
+    tell(r, function()
+        return CLOSED, r.id
+    end)
+end
+
 --@ The request of a player, a new one when none is open. text is nil for a call
 ---@return table|nil r, string|nil why, boolean|nil fresh
 local function obtain(person, service, hidden, kind, text)
@@ -460,24 +489,40 @@ local function announce(r, person, rung)
     for _, other in ipairs(list) do
         anybody = anybody or other ~= person
     end
-    for _, other in ipairs(list) do
-        if People.known(other.source) == other then
-            local bits = other.uid ~= r.uid and Notices.bits(other, "new") or SILENT
-            --@ The phone that rings says it already
-            if rung and rung[other.source] and Notices.bits(other, "call") & PhoneWork.OFF == 0 then
-                bits = SILENT
-            end
-            TriggerClientEvent("raven_phone:push", other.source, "desk", NEW, row(r, other), bits)
-        end
-    end
     if not anybody then
         event(r, "nobody")
     end
     local public = Requests.public(r)
     TriggerEvent("raven_phone:requestOpened", public)
     RavenHooks.run("Requested", person.source, public)
+    local asked = false
     CreateThread(function()
         link(r)
+        asked = true
+    end)
+    CreateThread(function()
+        --@ Whoever sees the card of the case hears of it there. A job script that hangs keeps nobody waiting
+        local till = GetGameTimer() + CARD_MS
+        while not asked and GetGameTimer() < till do
+            Wait(10)
+        end
+        if open[r.id] ~= r then
+            return
+        end
+        local cards, key = {}, r.seen and r.seen.key
+        for _, playerId in ipairs(r.seen and type(r.seen.players) == "table" and r.seen.players or {}) do
+            cards[playerId] = true
+        end
+        for _, other in ipairs(list) do
+            if People.known(other.source) == other and serves(other, r.service) then
+                local bits = other.uid ~= r.uid and r.state == Request.WAITING and Notices.bits(other, "new") or SILENT
+                --@ The phone that rings says it already
+                if rung and rung[other.source] and Notices.bits(other, "call") & PhoneWork.OFF == 0 or cards[other.source] and Notices.bits(other, key) & (PhoneWork.OFF | PhoneWork.HIDDEN) == 0 then
+                    bits = SILENT
+                end
+                TriggerClientEvent("raven_phone:push", other.source, "desk", NEW, row(r, other), bits)
+            end
+        end
     end)
 end
 
@@ -529,6 +574,9 @@ function Chats.toDesk(person, name, kind, body, count)
     end
     local room = Chats.load(r.chat)
     if not room or open[r.id] ~= r or People.known(person.source) ~= person then
+        if fresh then
+            withdraw(r)
+        end
         return false, "failed"
     end
     count()
@@ -571,6 +619,10 @@ function Requests.called(person, service, hidden, targets)
     local r, _, fresh = obtain(person, service, hidden)
     if not r or open[r.id] ~= r then
         return nil
+    end
+    --@ It has their name already, one word about the call here would tell whose it is
+    if hidden and not r.hidden then
+        return r.id
     end
     local now = GetGameTimer()
     if not r.calledAt or now - r.calledAt > CALLED_MS then
@@ -617,9 +669,12 @@ local function look(person, id)
 end
 
 local function rows(person)
-    local list, out = {}, {}
+    local list, out, there = {}, {}, {}
     for _, r in pairs(open) do
-        if serves(person, r.service) then
+        if there[r.service] == nil then
+            there[r.service] = serves(person, r.service)
+        end
+        if there[r.service] then
             list[#list + 1] = r
         end
     end
@@ -924,10 +979,14 @@ function Requests.tidy()
     for _, r in pairs(open) do
         list[#list + 1] = r
     end
+    local again = {}
+    for _, r in pairs(unsaved) do
+        again[#again + 1] = r
+    end
+    for _, r in ipairs(again) do
+        save(r)
+    end
     for _, r in ipairs(list) do
-        if r.unsaved then
-            save(r)
-        end
         local uid = r.taker
         local person = uid and People.ofUid(uid)
         --@ A job script looks after its cases itself

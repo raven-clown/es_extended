@@ -53,9 +53,10 @@ Config.Cases = {
         ---@return integer|nil case its number
         ---@return integer[]|nil crew the player ids of who goes there already
         ---@return string[]|nil ends how it can end, the player chooses one. The texts are in config.locale.lua as desk_end_<name>, nil asks nothing
+        ---@return table|nil seen { key, players }: who sees this new case on the screen already, unless they turned off that row of the work notifications. The phone stays quiet for them
         open = function(request)
-            local answered, case, crew, ends = call("raven_police", "openService", "police", request)
-            return answered and case or nil, answered and crew or nil, ends
+            local answered, case, crew, ends, seen = call("raven_police", "openService", "police", request)
+            return answered and case or nil, answered and crew or nil, ends, seen
         end,
         ---@param case integer the number of the case
         ---@param playerId integer the server id of who takes it

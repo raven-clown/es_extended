@@ -286,7 +286,9 @@ end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, plan = true, bank = true, share = true, shop = Config.Features.shops, bill = true, envelope = Config.Features.envelopes, billing = Config.Features.billing, feed = true, story = Config.Features.stories, desk = Config.Features.requests or Config.Features.workNotices, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+--@ Both are new: a config from before does not have them, and then they are off
+local ASKS <const>, NOTES <const> = Config.Features.requests == true, Config.Features.workNotices == true
+local EVENTS <const> = { self = true, plan = true, bank = true, share = true, shop = Config.Features.shops, bill = true, envelope = Config.Features.envelopes, billing = Config.Features.billing, feed = true, story = Config.Features.stories, desk = ASKS or NOTES, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
 
 --@ cb gets { value, why, extra }
 local function askServer(name, what, args, count, cb)
@@ -352,7 +354,7 @@ local function myServices()
 end
 
 local function callsBack()
-    return Config.Features.requests == true and Config.Calls.enable == true and Config.Requests.back.enable == true
+    return ASKS and Config.Calls.enable == true and Config.Requests.back.enable == true
 end
 
 --@ The server tells whoever goes on duty. After a new start of this script, or of the page, somebody has to ask
@@ -360,7 +362,7 @@ local function refreshDesk()
     if #myServices() == 0 then
         return
     end
-    if Config.Features.requests then
+    if ASKS then
         askServer("desk", "list", {}, 0, function(got)
             if got.value then
                 send("desks", { places = got.value[1], rows = got.value[2], done = got.value[3] })
@@ -381,7 +383,7 @@ end
 RegisterNUICallback("workRows", function(_, cb)
     CreateThread(function()
         local out = {}
-        for _, service in ipairs(Config.Features.workNotices and myServices() or {}) do
+        for _, service in ipairs(NOTES and myServices() or {}) do
             local make = (Config.WorkRows or {})[service.name]
             local ok, rows = pcall(make or function() end)
             local list = {}
@@ -559,13 +561,18 @@ end
 
 RegisterNUICallback("ready", function(_, cb)
     page = true
+    local features = {}
+    for name, value in pairs(Config.Features) do
+        features[name] = value
+    end
+    features.requests, features.workNotices = ASKS, NOTES
     local P, M, S, T, C = Config.Pictures, Config.Messages, Config.Stories, Config.Music, Config.Camera
     local shown_, poses = {}, {}
     for i, pose in ipairs(C.poses) do
         poses[i] = pose.name
     end
     for i, service in ipairs(services) do
-        shown_[i] = { name = service.name, number = service.number, jobs = service.jobs, call = service.call and Config.Calls.enable, write = service.write and Config.Features.requests == true }
+        shown_[i] = { name = service.name, number = service.number, jobs = service.jobs, call = service.call and Config.Calls.enable, write = service.write and ASKS }
     end
     cb({
         locale = L,
@@ -575,7 +582,7 @@ RegisterNUICallback("ready", function(_, cb)
             finishes = Config.Finishes, tones = Config.Tones, weather = Config.Weather, limits = Config.Limits, notices = Config.Notices,
             number = Config.Number.pattern, nameHours = Config.ProfileNameHours, lockAfter = Config.LockAfter, model = Config.Models[1].label, key = key(),
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
-            features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
+            features = features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable }, services = shown_,
             requests = { locate = Config.Requests.locate == true, back = callsBack(), hidden = Config.Requests.back.hidden == true }, status = Config.ServiceStatus ~= false, work = { off = Config.Work.off, locked = Config.Work.locked, quiet = Config.Work.quiet },
             share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, shops = { name = Config.Shops.name }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },

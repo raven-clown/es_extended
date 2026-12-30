@@ -1094,6 +1094,29 @@ test("somebody who is down and called has one case, whichever they did first", f
     fine()
 end)
 
+test("a call nobody helped with does not say that somebody did", function()
+    start()
+    local function ends(id)
+        for _, one in ipairs({ W.event("closed") }) do
+            if one.id == id then
+                return one.how
+            end
+        end
+    end
+    local first, second = ask(5, 1), ask(6, 2)
+    W.kill(1)
+    call(1)
+    W.kill(2)
+    call(2)
+    W.call(W.out.revive, 1)
+    W.run(300)
+    eq(ends(first), "nobody")
+    W.quit(2)
+    W.run(300)
+    eq(ends(second), "nobody")
+    fine()
+end)
+
 test("a caller who was helped is over in the window and on the phone, and counts once for a medic who was there", function()
     start()
     local id = ask(5, 1)

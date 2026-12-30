@@ -5,7 +5,8 @@ Config.Requests = {
     calls = true,
     --@ The place is known from the first message or call, the one the server knows. false: only once somebody sends their location
     locate = true,
-    --@ Metres. Who did not take a request only gets the place rounded to this, which is enough for the name of the area. 0 = exact
+    --@ Metres. Who did not take a request only gets the place rounded to this, which is enough for the name of the area. 0 = exact.
+    --@ Only for the phone: a board of cases shows the place its own config allows, such as blur of a kind in raven_police
     blur = 150,
     --@ The caller sees the name of who took it and who writes, not only the one of the service
     names = false,

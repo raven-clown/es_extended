@@ -152,7 +152,7 @@ On the server:
 | `closeCase(id, result)` | `result` is `"caught"`, `"fined"`, `"nobody"`, `"false"` or `"script"` |
 | `takeCase(playerId, id)`, `leaveCase(playerId, id)` | An officer goes to a case or does not go there any more, as if they had done it on the board. `true`, or `false` and why. Without `id` they leave whichever they have |
 | `finishCase(playerId, id, result)` | The officer who took it first says how it ended. `result` is one of `Config.Board.results` |
-| `openService(service, request)` | A case for a request on a phone: `service` is the one in `Config.Kinds`, `request` is `{ ref, playerId, name, phone, coords, bucket }`. The same `ref` again is the same case. Its id, the player ids of who goes there already and the results it can have, or `false` and why |
+| `openService(service, request)` | A case for a request on a phone: `service` is the one in `Config.Kinds`, `request` is `{ ref, playerId, name, phone, coords, bucket }`. The same `ref` again is the same case. Its id, the player ids of who goes there already, the results it can have and, for a new case, `{ key, players }` with who got its card, or `false` and why |
 | `getCases()` | The open cases |
 | `getHistory(filter)` | Waits for the database. Old cases, the newest first. `filter`: `kind`, `officer`, `by`, `result`, `from`, `to`, `limit` |
 | `jail(player, minutes, options)` | Puts somebody into jail or gives them more time there. `options`: `charges` with codes of `Config.Charges`, `place` with a name of `Config.Prisons`, `by` the player id of an officer, `note`. The minutes that were added, or `false` and why |

@@ -69,6 +69,7 @@ test("a request of the phone is one case, however often it asks, and the call fo
     W.run(50)
     eq({ #W.out.getCases(), crew, ends }, { 1, {}, { "caught", "fined", "nobody", "false" } })
     eq({ W.out.takeCase(3, id) }, { true })
+    --@ The card came with the first one only
     eq({ select(2, W.out.openService("police", ask)) }, { { 3 }, ends })
     eq({ W.out.takeCase(3, id) }, { false, "on_it" })
     --@ Another request a moment later is a report of its own, the phone has its own limits
@@ -76,6 +77,24 @@ test("a request of the phone is one case, however often it asks, and the call fo
     eq(W.out.openService("police", ask) ~= id, true)
     eq({ W.out.openService("mechanic", { ref = 1, coords = at(1) }) }, { false, "no kind in Config.Kinds is for this service" })
     eq({ W.out.openService("police", {}) }, { false, "there is no ref" })
+    clean()
+end)
+
+test("the phone hears who sees the card of a new case, so it does not say it again", function()
+    scene()
+    local ask = { ref = 77, playerId = 2, coords = at(500), bucket = 0 }
+    local seen = select(4, W.out.openService("police", ask))
+    table.sort(seen.players)
+    local cards = {}
+    for id = 1, 9 do
+        if W.last("alert", id) then
+            cards[#cards + 1] = id
+        end
+    end
+    eq({ seen.key, seen.players }, { "case:call", cards })
+    eq(#cards > 0, true)
+    ask.ref = 78
+    eq(select(4, W.out.openService("police", ask)), nil)
     clean()
 end)
 

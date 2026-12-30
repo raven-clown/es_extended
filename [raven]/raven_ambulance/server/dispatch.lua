@@ -810,9 +810,9 @@ end)
 Down.on("up", function(playerId, down, medic)
     lines[playerId] = nil
     done(down.id, medic)
-    --@ What they called for before they went down is over with it
+    --@ What they called for before they went down is over with it. Without a medic the request on the phone waits on
     if callers[down.identifier] then
-        Dispatch.close(callers[down.identifier], nil, "helped", medic)
+        Dispatch.close(callers[down.identifier], nil, medic and "helped" or "nobody", medic)
     end
 end)
 

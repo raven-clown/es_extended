@@ -1671,7 +1671,7 @@ local function fakeCases()
                     return nil
                 end
                 C.refs[r.ref] = C.refs[r.ref] or C.same or #C.asked + 70
-                return C.refs[r.ref], C.crew, { "caught", "nobody" }
+                return C.refs[r.ref], C.crew, { "caught", "nobody" }, C.seen
             end,
             take = function(case, id)
                 local C = there("take", case, id)
@@ -1706,6 +1706,8 @@ local function run(manifest, block)
         end
         if path == "config/config.database.requests.lua" then
             database()
+        elseif path == "config/functions/config.framework.server.lua" and world.oldFramework then
+            Config.FrameworkHasJobs, Config.FrameworkWorks = nil, nil
         elseif path == "config/functions/config.cases.server.lua" then
             fakeCases()
         elseif path == "config/functions/config.voice.server.lua" then
@@ -5762,6 +5764,117 @@ test("a_case_that_ran_out_or_says_no_does_not_lose_the_request", function()
     eq({ ask(3, "desk", "take", r[1]) }, { false, "desk_refused" })
     world.cases.no = "gone"
     eq(ask(3, "desk", "take", r[1])[16], true)
+end)
+
+test("the_others_of_a_case_keep_it_when_the_first_one_leaves", function()
+    station(function()
+        world.cases = { asked = {}, refs = {} }
+        world.players[5].job.onDuty = true
+    end)
+    local r = wrote(1)
+    local case = world.cases.refs[r[1]]
+    for id = 3, 5 do
+        world.watch("police", "taken", case, id)
+        pass(100)
+    end
+    world.sent = {}
+    world.watch("police", "left", case, 3)
+    pass(100)
+    local five = heard(5)
+    eq({ #five, five[1][1], five[1][2][4], five[1][2][16] }, { 1, 1, 4, true })
+    eq(heard(3)[1], { 4, r[1], 4, "Player 4" })
+end)
+
+test("a_hidden_call_says_nothing_about_an_open_request_with_a_name", function()
+    station(function() world.cases = { asked = {}, refs = {} } end)
+    local r = wrote(1)
+    pass(60000)
+    world.sent = {}
+    eq(tap(1, "dial", "191", true) ~= false, true)
+    eq({ #heard(3), #heard(4), ask(3, "desk", "list")[2][1][13] }, { 0, 0, "Help me" })
+    eq(r[6], "Player 1")
+end)
+
+test("who_sees_the_card_of_the_case_does_not_hear_of_it_from_the_phone_too", function()
+    station(function() world.cases = { asked = {}, refs = {}, seen = { key = "case:call", players = { 3 } } } end)
+    ask(1, "chat", "send", "191", 1, "Help me", false)
+    eq({ heard(3)[1][1], heard(3)[1][3], heard(4)[1][3] }, { 2, 15, 0 })
+    ask(3, "desk", "set", "case:call", 8)
+    ask(2, "chat", "send", "191", 1, "Me too", false)
+    eq(heard(3)[1][3], 0)
+end)
+
+test("a_job_script_that_does_not_answer_holds_no_request_back", function()
+    station(function() world.cases = { asked = {}, refs = {}, seen = { key = "case:call", players = { 3 } } } end)
+    local open = Config.Cases.police.open
+    Config.Cases.police.open = function(...)
+        Wait(8000)
+        return open(...)
+    end
+    world.sent = {}
+    world.net.chat[2](1, 1, "send", "191", 1, "Help me", false)
+    pass(1500)
+    eq({ heard(3)[1][1], heard(3)[1][3] }, { 2, 0 })
+end)
+
+test("a_closed_request_stays_closed_when_the_database_was_away", function()
+    station()
+    local r = wrote(1)
+    ask(3, "desk", "take", r[1])
+    local real, away = Config.DatabaseSaveRequest, true
+    Config.DatabaseSaveRequest = function(...)
+        if away then
+            error("away")
+        end
+        return real(...)
+    end
+    eq(ask(3, "desk", "close", r[1]), true)
+    away = false
+    pass(130000)
+    eq(world.db.desk[r[1]].state, 3)
+end)
+
+test("who_leaves_while_the_first_message_is_written_down_leaves_no_request", function()
+    station()
+    local real = Config.DatabaseAddRequest
+    Config.DatabaseAddRequest = function(...)
+        Wait(500)
+        return real(...)
+    end
+    world.net.chat[2](1, 1, "send", "191", 1, "Help me", false)
+    pass(100)
+    leave(1)
+    pass(2000)
+    eq(ask(3, "desk", "list")[2], {})
+    for _, r in pairs(world.db.desk) do
+        eq(r.state, 3)
+    end
+end)
+
+test("a_framework_file_from_before_still_opens_the_phone", function()
+    station(function() world.oldFramework = true end)
+    local r = wrote(1)
+    eq({ ask(3, "desk", "take", r[1])[16], ask(2, "desk", "list")[1] }, { true, {} })
+end)
+
+test("the_list_asks_once_for_each_service_whether_somebody_works_there", function()
+    station()
+    ask(1, "chat", "send", "191", 1, "a", false)
+    ask(2, "chat", "send", "191", 1, "b", false)
+    local real, count = Config.FrameworkWorks, 0
+    Config.FrameworkWorks = function(...)
+        count = count + 1
+        return real(...)
+    end
+    local function list()
+        ask(3, "desk", "list")
+        count = 0
+        return #ask(3, "desk", "list")[2], count
+    end
+    local two, first = list()
+    ask(4, "chat", "send", "191", 1, "c", false)
+    local three, second = list()
+    eq({ two, three, second }, { 2, 3, first })
 end)
 
 test("two_callers_of_one_case_are_closed_one_by_one_on_the_phone", function()

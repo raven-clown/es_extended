@@ -231,12 +231,27 @@ function Cases.add(kindId, coords, options)
     return case.id
 end
 
+--@ Who got the card of a new case, nil when it was added to one that was open already
+local function carded(case)
+    if not case or case.count > 1 or not features.board.cards then
+        return nil
+    end
+    local players = {}
+    for playerId, who in pairs(Officers.all()) do
+        if who.rights.board and who.rights.take then
+            players[#players + 1] = playerId
+        end
+    end
+    return { key = "case:" .. settings.kinds[case.kind].id, players = players }
+end
+
 --@ Somebody asks a service for help. The same ref again is the same case as long as it is open, without the pause between two reports
 ---@param service string the one of Config.Kinds
 ---@param request table { ref, playerId, name, phone, coords, bucket }, name nil for somebody who hides theirs
 ---@return integer|false id
 ---@return string|integer[]|nil why or the player ids of who goes there
 ---@return string[]|nil ends how it can be closed
+---@return table|nil seen { key, players }, who got a card for it, only when the case is new
 function Cases.serve(service, request)
     local ref = type(request) == "table" and request.ref or nil
     if type(ref) ~= "number" and type(ref) ~= "string" then
@@ -249,6 +264,7 @@ function Cases.serve(service, request)
         end
     end
     local why
+    local fresh = not found
     if not found then
         for _, kind in ipairs(settings.kinds) do
             if kind.service and kind.service == service then
@@ -269,7 +285,7 @@ function Cases.serve(service, request)
             ends[#ends + 1] = Wire.ENDS[code]
         end
     end
-    return found, crew, ends
+    return found, crew, ends, fresh and carded(pile.of(found)) or nil
 end
 
 ---@return boolean ok, string|nil why

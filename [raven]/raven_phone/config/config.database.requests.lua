@@ -108,7 +108,13 @@ end
 ---@return integer deleted
 function Config.DatabaseCleanRequests(what, before, most)
     if what == "messages" then
-        return MySQL.update.await(("DELETE FROM `%s` WHERE `id` < ? AND `chat` IN (SELECT `id` FROM `%s` WHERE `kind` = %d) LIMIT ?"):format(MESSAGES, ROOMS, DESK), { before, most })
+        --@ Every room here has at least one to delete, so fewer than most means that nothing is left
+        local rooms = MySQL.query.await(("SELECT c.`id` FROM `%s` c WHERE c.`kind` = %d AND EXISTS (SELECT 1 FROM `%s` m WHERE m.`chat` = c.`id` AND m.`id` < ?) LIMIT ?"):format(ROOMS, DESK, MESSAGES), { before, most }) or {}
+        local ids = {}
+        for i, room in ipairs(rooms) do
+            ids[i] = math.tointeger(room.id)
+        end
+        return #ids > 0 and MySQL.update.await(("DELETE FROM `%s` WHERE `chat` IN (%s) AND `id` < ? LIMIT ?"):format(MESSAGES, table.concat(ids, ",")), { before, most }) or 0
     end
     return MySQL.update.await(("DELETE FROM `%s` WHERE `id` < ? LIMIT ?"):format(what == "requests" and REQUESTS or WRITERS), { before, most })
 end

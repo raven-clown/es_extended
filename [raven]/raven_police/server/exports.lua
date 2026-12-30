@@ -227,6 +227,7 @@ end)
 ---@return integer|false id
 ---@return table|string who goes there already as player ids, or why not
 ---@return string[]|nil ends what finishCase takes here
+---@return table|nil seen { key = "case:call", players = { player ids } } who got the card of a new case
 exports("openService", function(service, request)
     return Cases.serve(service, request)
 end)

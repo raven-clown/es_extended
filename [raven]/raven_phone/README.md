@@ -185,11 +185,12 @@ A service is a number of a job. One line in `config.calls.lua` is all a job need
 ```
 
 - Calling rings at everybody on duty, writing makes a request. A player has one open request at a service: what they write or call later belongs to it
-- People on duty find the requests in Messages. Before one of them takes a request they read it and see the area, the exact place comes with taking it
+- People on duty find the requests in Messages. Before one of them takes a request they read it and see the area, the exact place comes with taking it. A case of raven_police or raven_ambulance shows the place on their own board, as far as the config there allows
+- A new request that puts a card of raven_police on the screen of an officer makes no second notice on their phone. It is in Messages all the same
 - When two take it at the same moment the server gives it to one, and the other reads who has it
 - The caller reads answers in the name of the service. `names` in `config.requests.lua` shows them who writes
 - With nobody on duty the caller is told so, and the request waits for whoever comes
-- Who goes off duty, loses the job, is in handcuffs or has no phone sees no requests and gets none. What they had goes back to the others
+- Who goes off duty, loses the job or has no phone sees no requests and gets none. What they had goes back to the others. In handcuffs the phone does not open, and what they had goes back within a minute. With a case the job script decides when that is
 - A place is always the one the server knows of the player. With `locate = false` in `config.requests.lua` it is only there once the caller sends it, and a case of raven_police or raven_ambulance starts at that moment
 - The services stand on top of the contacts and in the phone app, with a button to send the own location, to write and to call. `Config.ServiceStatus` lets them say whether anybody is on duty
 - Whoever took a request calls the caller back from its chat or from the case, and for `after` minutes when it is finished. The caller sees the service, also when they missed the call. Hidden callers can be called back while their number stays hidden. `back` in `config.requests.lua` changes or turns off all of this
