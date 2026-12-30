@@ -13,4 +13,11 @@ Config.EventRoute = {
     dimensionChanged = "esx:dimensionChanged",
     skinChanged = "esx:skin:changed",
     skinRolled = "esx:onRollWeaponSkin",
+    --@ raven_voice and pma-voice both raise it: who, by whom, on or off, seconds
+    playerMuted = "pma-voice:playerMuted",
+    --@ Requests to the police, the medics and every other service, from raven_phone 1.11.0
+    requestOpened = "raven_phone:requestOpened",
+    requestTaken = "raven_phone:requestTaken",
+    requestBack = "raven_phone:requestBack",
+    requestClosed = "raven_phone:requestClosed",
 }

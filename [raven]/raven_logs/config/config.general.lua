@@ -89,6 +89,9 @@ Config.About = {
     gameshop = { target = { "identifier" }, refs = { set = "itemset" } },
     phone = { refs = { shop = "phone_shop", post = "post", story = "story", chat = "chat", account = "account" } },
     clothes = { target = { "target" }, refs = { lock = "clothes_lock" } },
+    process = { refs = { place = "process_place", recipe = "process_recipe" } },
+    garden = { refs = { plant = "plant" } },
+    travel = { refs = { to = "travel_place" } },
 }
 
 Config.Colors = {
@@ -194,6 +197,8 @@ Config.Record = {
     WeaponSkins = true, --@ weapon skins that were rolled. Default | true @boolean
     Skin = false, --@ saved looks and outfits. Default | false @boolean
     Dimension = false, --@ moves between dimensions, many on a server that uses them for houses. Default | false @boolean
+    Mutes = true, --@ staff turned the voice of a player off or on, with raven_voice or pma-voice. Default | true @boolean
+    Requests = true, --@ calls for the police, the medics or another service on the phone: who called, who went, how it ended. Default | true @boolean
 }
 
 --@ The Players view of the log page: everything one player did in one list, and everything around a vault, a plate or a job
@@ -350,4 +355,12 @@ Config.Labels = {
     dimensionChange = "%s to %s",
     rolled = "Weapon skin rolled",
     rolledSkin = "%s: %s for %s",
+    muted = "Voice turned off",
+    unmuted = "Voice turned on",
+    mutedFor = "%d seconds",
+    requestOpened = "Called a service",
+    requestTaken = "Took a request",
+    requestBack = "Request waits again",
+    requestClosed = "Request closed",
+    request = "%s, request %s",
 }
