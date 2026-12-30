@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.26.0] - 2026-12-30
+
+In a config you already changed:
+- Copy the line `garden` of `Config.Categories` from `config/config.general.lua` when you use raven_garden
+
+### Added
+- Category `garden` for raven_garden
+
 ## [1.25.0] - 2026-12-29
 
 ### Added
