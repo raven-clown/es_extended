@@ -176,6 +176,8 @@ Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.
 
 ## Services
 
+<p align="center"><img src="../../docs/media/ui/phone-services.webp" width="860" alt="Services on top of the contacts, the requests to the police, one of them, and calling back"></p>
+
 A service is a number of a job. One line in `config.calls.lua` is all a job needs, with its name as `service_<name>` in `config.locale.lua`:
 
 ```lua
