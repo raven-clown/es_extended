@@ -2,6 +2,11 @@
 
 All notable changes to raven_menu. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.2] - 2026-12-30
+
+### Fixed
+- The console no longer says at the start that `Config.EventRoute` is unknown. Nothing else was wrong with it
+
 ## [1.1.1] - 2026-12-30
 
 ### Fixed

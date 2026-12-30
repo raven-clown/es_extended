@@ -22,7 +22,7 @@ end
 
 test("menu settings: the config that comes with it is right", function()
     Config = nil
-    for _, name in ipairs({ "general", "features", "keys", "menus", "locale" }) do
+    for _, name in ipairs({ "general", "features", "keys", "menus", "locale", "events" }) do
         load_module("raven_menu/config/config." .. name .. ".lua")
     end
     local settings, said = read(Config)

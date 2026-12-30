@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.1] - 2026-12-30
+
+### Changed
+- The example rewards give `food_bread` and `food_water`, the names all other example configs use. A config of your own stays as it is
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

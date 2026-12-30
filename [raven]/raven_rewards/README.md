@@ -77,13 +77,13 @@ What is wrong in the config is left out and named in the console at the start. `
 
 ```lua
 Config.Today = {
-    { minutes = 30, give = { item = "bread", count = 5 } },
+    { minutes = 30, give = { item = "food_bread", count = 5 } },
     { hours = 2, give = { account = "money", count = 1000 } },
 }
 
 Config.Calendar = {
     normal = {
-        { days = 1, give = { item = "bread", count = 5 } },
+        { days = 1, give = { item = "food_bread", count = 5 } },
         { hours = 10, give = { { account = "bank", count = 2500 }, { custom = "points", count = 50 } } },
     },
     premium = {
