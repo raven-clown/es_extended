@@ -4,6 +4,7 @@
 --@   tag        a word above the title, can be left out
 --@   text       what players read, "\n" begins a new line
 --@   image      a picture above the text, about 1000 x 360, see Config.Images. Can be left out
+--@   jobs       only shown to these jobs: { police = 0 }
 --@   button     words of a button below it, with what it does, the same as in config.buttons.lua
 Config.News = {
     {

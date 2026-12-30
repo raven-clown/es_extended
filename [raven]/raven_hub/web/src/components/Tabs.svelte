@@ -1,4 +1,5 @@
 <script>
+  import { glide } from "../lib/motion.js";
   import { sideways } from "../lib/scroll.js";
 
   let { items, value, onchange, label = "" } = $props();
@@ -27,7 +28,7 @@
   function pick(name, node) {
     if (name === value) return;
     onchange(name);
-    node.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    node.scrollIntoView({ behavior: glide(), inline: "nearest", block: "nearest" });
   }
 </script>
 

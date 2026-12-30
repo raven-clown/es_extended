@@ -2,6 +2,7 @@
   import Icon from "./Icon.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import Thing from "./Thing.svelte";
+  import { glide } from "../lib/motion.js";
   import { sideways } from "../lib/scroll.js";
   import { discsOf, hms } from "../lib/rules.js";
   import { passed, press, say, t, ui } from "../lib/ui.svelte.js";
@@ -31,10 +32,10 @@
   const leave = () => (hint.on = false);
 
   // More of them than fit: the first one that is still open comes into view
-  const first = $derived(discs.findIndex((disc) => disc.state !== "taken"));
+  const first = $derived(discs.findIndex((disc) => disc.state !== "taken" && disc.state !== "locked"));
   $effect(() => {
     const node = row?.children[Math.max(0, first)];
-    if (node && row.scrollWidth > row.clientWidth) row.scrollTo({ left: node.offsetLeft - row.offsetLeft - 8, behavior: "smooth" });
+    if (node && row.scrollWidth > row.clientWidth) row.scrollTo({ left: node.offsetLeft - row.offsetLeft - 8, behavior: glide() });
   });
 </script>
 
@@ -77,19 +78,19 @@
     {/if}
 
     {#if ui.has.rewards}
-      <button type="button" class="time r-on" disabled={!page.rewards} onclick={() => press("rewards")} aria-label={t("rewards")}>
+      <button type="button" class="time r-on" disabled={!page.rewards} onclick={() => press("own:rewards")} aria-label={t("rewards")}>
         <span class="cut">{page.rewards ? (page.rewards.still ? t("standing") : t("today")) : t("session")}</span>
         <strong class="r-shine" class:still={page.rewards?.still}>{hms(seconds)}</strong>
       </button>
       {#if discs.length}
         <div class="row" class:full={discs.length > 4} bind:this={row} use:sideways>
           {#each discs as disc, i (disc.minutes)}
-            <button type="button" class={disc.state} onclick={() => press("rewards")} aria-label={`${label(disc.minutes)} ${disc.label ?? ""}`} onpointerenter={(e) => tip(e, disc.label && `${disc.label}${disc.count > 1 ? ` x${disc.count.toLocaleString("en-US")}` : ""}`)} onpointerleave={leave}>
+            <button type="button" class={disc.state} onclick={() => press("own:rewards")} aria-label={`${label(disc.minutes)} ${disc.label ?? ""}`} onpointerenter={(e) => tip(e, disc.label && `${disc.label}${disc.count > 1 ? ` x${disc.count.toLocaleString("en-US")}` : ""}`)} onpointerleave={leave}>
               {#if i > 0}<i class="line"></i>{/if}
               <i class="disc">
                 <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" /><circle class="part" cx="24" cy="24" r="22" pathLength="100" style="stroke-dashoffset:{100 - disc.part * 100}" /></svg>
                 <span><Thing thing={disc} /></span>
-                {#if disc.state === "taken"}<em><Icon name="check" size={11} /></em>{/if}
+                {#if disc.state === "taken"}<em><Icon name="check" size={11} /></em>{:else if disc.state === "locked"}<em class="shut"><Icon name="lock" size={11} /></em>{/if}
               </i>
               <small>{label(disc.minutes)}</small>
             </button>
@@ -408,7 +409,8 @@
   .ready small {
     color: #ffffff;
   }
-  .taken .disc > span {
+  .taken .disc > span,
+  .locked .disc > span {
     opacity: 0.4;
   }
   em {
@@ -423,5 +425,8 @@
     background: var(--accent);
     box-shadow: 0 0 0 calc(2 * var(--u)) #080b12;
     color: #ffffff;
+  }
+  .shut {
+    background: #3a4152;
   }
 </style>

@@ -8,7 +8,7 @@ local book <const> = Buttons.book
 local features <const> = book.features
 local ANSWER_MS <const> = 15000
 
-local open, face, stale = false, nil, false
+local open, face, coming, stale, shots = false, nil, nil, false, 0
 --@ Requests the server has not answered yet: { [number] = cb }
 local waiting, last = {}, 0
 --@ When the next message to the staff can go
@@ -89,23 +89,44 @@ local function shoot()
     CreateThread(function()
         local handle = RegisterPedheadshotTransparent(PlayerPedId())
         local limit = GetGameTimer() + 3000
-        while open and not IsPedheadshotReady(handle) and GetGameTimer() < limit do
+        coming = handle
+        while coming == handle and not IsPedheadshotReady(handle) and GetGameTimer() < limit do
             Wait(50)
         end
-        if not open or face or not IsPedheadshotReady(handle) or not IsPedheadshotValid(handle) then
+        --@ Closed in the meantime, it is given back already
+        if coming ~= handle then
+            return
+        end
+        coming = nil
+        if not IsPedheadshotReady(handle) or not IsPedheadshotValid(handle) then
             return UnregisterPedheadshot(handle)
         end
-        face = handle
+        face, shots = handle, shots + 1
         local name = GetPedheadshotTxdString(handle)
-        send("face", { url = ("https://nui-img/%s/%s"):format(name, name) })
+        --@ The game uses the same names again, so the number keeps the browser from showing an old picture
+        send("face", { url = ("https://nui-img/%s/%s?v=%d"):format(name, name, shots) })
     end)
 end
 
 local function dropFace()
-    if face then
-        UnregisterPedheadshot(face)
-        face = nil
+    if face or coming then
+        UnregisterPedheadshot(face or coming)
     end
+    face, coming = nil, nil
+end
+
+--@ What is written on the key the player really uses
+---@return string "" when it is no letter and no number
+local function keyOf()
+    local way = type(Config.Open) == "table" and Config.Open or {}
+    if type(way.command) ~= "string" or way.command == "" then
+        return ""
+    end
+    local text = GetControlInstructionalButton(0, joaat(way.command) | 0x80000000, true)
+    if type(text) ~= "string" or text == "" then
+        return type(way.key) == "string" and way.key or ""
+    end
+    return text:match("^t_(.+)$") or ""
 end
 
 local function thing(entry)
@@ -120,16 +141,18 @@ local function numbers(page)
     return page
 end
 
---@ What never changes while the resource runs
+local report <const> = type(Config.Report) == "table" and Config.Report or {}
+
+--@ What does not change while the window is open
 local function words()
-    local look, report, refresh = type(Config.Look) == "table" and Config.Look or {}, type(Config.Report) == "table" and Config.Report or {}, type(Config.Refresh) == "table" and Config.Refresh or {}
+    local look, refresh = type(Config.Look) == "table" and Config.Look or {}, type(Config.Refresh) == "table" and Config.Refresh or {}
     local services = {}
     for i, service in ipairs(book.services) do
         services[i] = { name = service.name, label = service.label, icon = service.icon }
     end
     return {
         locale = L.ui, city = Config.City, look = { side = look.side, scale = tonumber(look.scale) or 1 }, images = Config.Images, items = Config.ItemImages, services = services,
-        key = type(Config.Open) == "table" and Config.Open.key or nil, id = GetPlayerServerId(PlayerId()), profile = features.profile, seconds = features.banners and features.banners.seconds or 0,
+        key = keyOf(), id = GetPlayerServerId(PlayerId()), profile = features.profile, seconds = features.banners and features.banners.seconds or 0,
         every = math.max(10, tonumber(refresh.every) or 30), has = { categories = features.categories ~= false, events = features.events ~= false, rewards = features.rewards ~= false },
         report = { least = tonumber(report.least) or 5, most = tonumber(report.most) or 300 },
     }
@@ -151,8 +174,10 @@ function Window.show(page, at)
     if open then
         return
     end
+    --@ Built before anything is open, so a mistake in a function of the owner leaves it closed
+    local message = { words = words(), parts = parts(), page = numbers(page), at = at }
     open = true
-    send("open", { words = words(), parts = parts(), page = numbers(page), at = at })
+    send("open", message)
     SetNuiFocus(true, true)
     shoot()
     RavenHooks.run("Opened")
@@ -239,15 +264,15 @@ end)
 local function lineOf(text)
     text = type(text) == "string" and text:gsub("[%c;]+", " "):gsub("%s+", " "):match("^%s*(.-)%s*$") or ""
     local letters = utf8.len(text)
-    return letters and letters >= (tonumber(Config.Report.least) or 5) and letters <= (tonumber(Config.Report.most) or 300) and text or nil
+    return letters and letters >= (tonumber(report.least) or 5) and letters <= (tonumber(report.most) or 300) and text or nil
 end
 
 RegisterNUICallback("report", function(data, cb)
     local text = type(data) == "table" and lineOf(data.text)
-    if not open or not features.report or not text or not Config.ServiceReports() or reported and GetGameTimer() < reported then
+    if not open or not features.report or not text or not Buttons.reports() or reported and GetGameTimer() < reported then
         return cb({ ok = false, text = L.refused })
     end
-    reported = GetGameTimer() + math.max(0, tonumber(Config.Report.wait) or 60) * 1000
+    reported = GetGameTimer() + math.max(0, tonumber(report.wait) or 60) * 1000
     cb({ ok = true })
     Window.close()
     Config.ServiceReport(text)
@@ -259,9 +284,11 @@ RegisterNUICallback("close", function(_, cb)
 end)
 
 AddEventHandler("onResourceStop", function(name)
-    if name == GetCurrentResourceName() and open then
-        SetNuiFocus(false, false)
+    if name == GetCurrentResourceName() then
         dropFace()
+        if open then
+            SetNuiFocus(false, false)
+        end
     end
 end)
 

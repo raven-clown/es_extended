@@ -10,6 +10,7 @@
   let place = $state({});
   let still = $state(-1);
   let held = $state(false);
+  let focused = $state(false);
   let frame = $state();
 
   // The next one waits beside the frame first, then both glide
@@ -38,13 +39,13 @@
   });
 
   $effect(() => {
-    if (!on || held || !ui.visible || ui.seconds <= 0 || list.length < 2) return;
+    if (!on || held || focused || !ui.visible || ui.seconds <= 0 || list.length < 2) return;
     const id = setTimeout(() => go((at + 1) % list.length, 1), ui.seconds * 1000);
     return () => clearTimeout(id);
   });
 </script>
 
-<div class="frame" role="group" onpointerenter={() => (held = true)} onpointerleave={() => (held = false)}>
+<div class="frame" role="group" onpointerenter={() => (held = true)} onpointerleave={() => (held = false)} onfocusin={(e) => (focused = e.target.matches(":focus-visible"))} onfocusout={() => (focused = false)}>
   <div class="track" bind:this={frame}>
     {#each list as banner, i (banner.id)}
       <button

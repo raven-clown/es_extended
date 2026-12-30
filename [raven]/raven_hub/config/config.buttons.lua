@@ -7,7 +7,7 @@
 --@   buttons    in the order they are shown
 --@
 --@ A button:
---@   name       of the button, once in the whole list
+--@   name       of the button, once in the whole list and without a ":"
 --@   label      what players read
 --@   text       a second line, can be left out
 --@   icon       home, bell, send, alert, gear, shield, cross, scales, briefcase, phone, id, globe, gift, bag, cart, coin, bill, car,
@@ -19,7 +19,8 @@
 --@   event, args               a client event. With resource it only shows while that one runs
 --@   command                   a command as if the player had typed it, with resource the same way
 --@   waypoint                  sets the mark on the map: vector3(0.0, 0.0, 0.0)
---@   page                      "home", "news", "report", "settings" or the name of a page of this list
+--@   page                      "home", "news", "report", "settings" or the name of a page of this list. Not shown while the
+--@                             player does not have that page
 Config.Categories = {
     {
         name = "gangs", label = "Gangs", buttons = {
@@ -59,6 +60,7 @@ Config.Rail = { "home", "news", "travel", "report", "settings" }
 --@   choices    get and set are exports of the resource on the client: get returns the value that is chosen now, set gets the new one
 --@              and answers false when it can not be changed
 --@   without choices it is a button like the ones above, icon and action included
+--@   jobs       as for a button, with choices as well
 Config.Settings = {
     {
         name = "hud", label = "Speedometer", text = "Where the numbers of your vehicle stand", icon = "car", resource = "raven_hud", get = "getMode", set = "setMode",

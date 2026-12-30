@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardsOf, clockOf, discsOf, hms, letters, litOf, orderOf, ordered, pagesOf, pictureOf, rest, roundsOf, timeOf } from "../src/lib/rules.js";
+import { cardsOf, chooser, clockOf, dateOf, discsOf, hms, letters, litOf, orderOf, ordered, pagesOf, pictureOf, rest, roundsOf, timeOf, waitOf } from "../src/lib/rules.js";
 
 const DAY = 86400;
 const at = (day, hour, minute = 0) => day * DAY + hour * 3600 + minute * 60;
@@ -47,12 +47,52 @@ test("a round that goes on past midnight is still running", () => {
 });
 
 test("planned matches are one card for each mode, with a day when it is not today", () => {
-  const modes = { gangs: { label: "Gangs", text: "Two", icon: "swords" } };
+  const modes = { gangs: { label: "Gangs", text: "Two", icon: "swords", does: "look" } };
   const days = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
   const battles = [{ mode: "gangs", left: 50 }, { mode: "gangs", left: 3600, note: "Final" }, { mode: "gangs", left: 2 * DAY }, { mode: "other", left: 3600 }];
   const cards = cardsOf([], battles, modes, at(6, 20), 100, days);
   assert.equal(cards.length, 1);
   assert.deepEqual([cards[0].left, cards[0].text, cards[0].open, cards[0].times.map((time) => time.text), cards[0].times.map((time) => time.lit)], [3500, "Final", true, ["20:58", "Tu 19:58"], [true, false]]);
+  assert.deepEqual([cards[0].id, cards[0].does], ["match:gangs", "look"]);
+});
+
+test("a match in more than six days has the day of the month with it", () => {
+  const days = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+  const wednesday = new Date(2026, 11, 30, 12, 0, 0).getTime();
+  const battles = [{ mode: "gangs", left: 6 * DAY }, { mode: "gangs", left: 7 * DAY }, { mode: "gangs", left: 13 * DAY }];
+  const [card] = cardsOf([], battles, { gangs: { label: "Gangs" } }, at(2, 12), 0, days, wednesday);
+  assert.deepEqual(card.times.map((time) => time.text), ["Tu 12:00", "We 6, 12:00", "Tu 12, 12:00"]);
+  const [late] = cardsOf([], battles.slice(1), { gangs: { label: "Gangs" } }, at(2, 12), 0, days, wednesday);
+  assert.deepEqual([waitOf(late), late.date], ["date", 6]);
+});
+
+test("the day of the month is the one of the server, also across midnight and the week", () => {
+  const late = new Date(2026, 11, 30, 23, 0, 0).getTime();
+  assert.deepEqual([dateOf(at(2, 23), 0, late), dateOf(at(3, 5), 0, late), dateOf(at(2, 20), 8, late)], [30, 31, 7]);
+  const sunday = new Date(2027, 0, 3, 23, 0, 0).getTime();
+  assert.equal(dateOf(at(0, 1), 0, sunday), 4);
+});
+
+test("a round after midnight counts down and is not only tomorrow", () => {
+  const card = (left, day, running = false) => ({ left, day, running });
+  assert.deepEqual([waitOf(card(600, 1)), waitOf(card(7 * 3600, 1)), waitOf(card(80000, 0)), waitOf(card(3 * DAY, 3)), waitOf(card(-5, 0, true))], ["starts", "tomorrow", "starts", "weekday", "running"]);
+});
+
+test("a choice that is refused goes back to the last one that was taken", async () => {
+  const answers = [];
+  const pick = chooser(() => new Promise((done) => answers.push((ok) => done({ ok }))));
+  const line = { id: "set:hud", value: 1 };
+  const first = pick(line, 2);
+  const second = pick(line, 1);
+  answers[0](false);
+  answers[1](false);
+  assert.deepEqual([await first, await second, line.value], [false, true, 1]);
+  const third = pick(line, 2);
+  answers[2](true);
+  assert.deepEqual([await third, line.value], [false, 2]);
+  const fourth = pick(line, 1);
+  answers[3](false);
+  assert.deepEqual([await fourth, line.value], [true, 2]);
 });
 
 test("what comes first stands first, and cards keep their place while the light goes on", () => {
@@ -69,6 +109,11 @@ test("a reward gets ready while the window is open, and not while the time stand
   assert.deepEqual(discsOf(rewards, 10).map((disc) => [disc.state, disc.part]), [["taken", 1], ["ready", 1], ["open", 0]]);
   assert.equal(discsOf({ ...rewards, still: true }, 900)[1].state, "open");
   assert.deepEqual(discsOf(undefined, 5), []);
+});
+
+test("a locked reward never gets ready", () => {
+  const [disc] = discsOf({ seconds: 9000, list: [{ minutes: 60, state: "locked" }] }, 100);
+  assert.deepEqual([disc.state, disc.part], ["locked", 0]);
 });
 
 test("pages with nothing on them are not in the row", () => {

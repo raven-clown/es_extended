@@ -83,6 +83,31 @@ test("names are there once, and a page that is named has to exist", function()
     })
 end)
 
+test("a wrong page is named wherever it is written, and a page that is switched off is no mistake", function()
+    local config = {
+        Rail = { "home", button({ name = "a", export = false, resource = false, page = "gone" }) }, Settings = { { name = "b", label = "B", page = "gone" } },
+        Banners = { { title = "C", page = "gone" } }, Battles = { join = { page = "gone" } },
+    }
+    config.Rail[2].export, config.Rail[2].resource = nil, nil
+    local _, said = read(config)
+    eq(said, { "a: there is no page gone", "b: there is no page gone", "C: there is no page gone", "battles: there is no page gone" })
+    _, said = read({ Features = { categories = false, news = false }, Categories = page(button()), Banners = { { page = "shops" }, { page = "news" } } })
+    eq(said, {})
+end)
+
+test("two settings with one name are said, and the first one stays", function()
+    local book, said = read({ Settings = { button(), button({ label = "Again" }), button({ name = "x:1" }) } })
+    eq({ #book.settings, book.settings[1].label, said }, { 1, "One", { "settings: there is another line one", "settings: x:1: a name can not have a :" } })
+end)
+
+test("jobs that are written wrong leave the entry out, wherever they are", function()
+    local line = { name = "hud", label = "Hud", resource = "x", get = "a", set = "b", choices = { { value = 1, label = "A" }, { value = 2, label = "B" } }, jobs = "police" }
+    local book, said = read({ Banners = { { title = "A", jobs = "police" } }, Schedule = { { label = "B", times = "18:00", jobs = 5 } }, News = { { title = "C", jobs = true } }, Settings = { line } })
+    eq({ #book.banners, #book.events, #book.news, #book.settings }, { 0, 0, 0, 0 })
+    local text = "jobs has to look like { police = 0 }"
+    eq(said, { "settings: hud: " .. text, "banner 1: " .. text, "event 1: " .. text, "news 1: " .. text })
+end)
+
 test("the front page is always on the rail", function()
     local book = read({ Rail = { "news", button() } })
     eq({ book.rail[1].own, book.rail[2].own, book.rail[3].button.name }, { "home", "news", "one" })
@@ -111,7 +136,7 @@ test("what the server sends comes out the same", function()
     local pages = {
         {
             players = 3, most = 48, clock = 100, duty = { 4, false, 0 }, session = 60, number = "0812345678", battles = { { left = 90, mode = "gangs", note = "Final" }, { left = 100, mode = "open" } },
-            rewards = { seconds = 3600, still = true, list = { { minutes = 60, state = "ready", kind = "item", name = "bread", count = 2 }, { minutes = 120, state = "open", count = 1 } } },
+            rewards = { seconds = 3600, still = true, list = { { minutes = 60, state = "ready", kind = "item", name = "bread", count = 2 }, { minutes = 120, state = "open", count = 1 }, { minutes = 180, state = "locked", count = 1 } } },
         },
         { clock = 0, duty = {}, battles = {} },
     }

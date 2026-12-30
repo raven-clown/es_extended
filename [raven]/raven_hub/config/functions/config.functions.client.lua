@@ -33,7 +33,7 @@ Config.Hooks.Picture = function()
 end
 
 --@ Whether a button is shown to this player, next to resource and jobs in config.buttons.lua
----@param name string the name of the button
+---@param name string the name of the button, "set:phone" for the line phone of the settings
 ---@return boolean|nil false hides it
 Config.Hooks.CanSee = function(name)
     return true
@@ -47,7 +47,8 @@ Config.Hooks.Closed = function()
 end
 
 --@ Before a button does what it is there for. false stops it
----@param name string the name of the button, "event:1" for the first event and "banner:1" for the first banner of the config
+---@param name string the name of the button, "travel" and "rewards" for the ones of the hub, "set:phone" for the line phone of the
+--- settings, "match:gangs" for a planned match, "event:1", "banner:1" and "news:1" for the first one of the config
 ---@return boolean|nil false stops it
 ---@return string|nil why, a text or a key of config.locale.lua
 Config.Hooks.WillUse = function(name)

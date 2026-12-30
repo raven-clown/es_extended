@@ -3,6 +3,7 @@
 --@   tag            the small tab at the top
 --@   image          a picture, about 1200 x 610, see Config.Images. Without one, or until it is there, the scene is drawn
 --@   scene          "city", "battle" or "gifts"
+--@   jobs           only shown to these jobs: { police = 0 }
 --@   and what a click does, the same as for a button in config.buttons.lua. A banner without any of it is only a picture
 Config.Banners = {
     { title = "Welcome to the city", text = "What is new, and what comes next", tag = "News", scene = "city", page = "news" },

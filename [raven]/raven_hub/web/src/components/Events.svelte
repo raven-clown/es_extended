@@ -1,6 +1,7 @@
 <script>
   import Icon from "./Icon.svelte";
-  import { litOf, ordered, rest } from "../lib/rules.js";
+  import { glide } from "../lib/motion.js";
+  import { litOf, ordered, rest, waitOf } from "../lib/rules.js";
   import { cards, press, say, t, ui } from "../lib/ui.svelte.js";
 
   const list = $derived(ordered(cards(), ui.order));
@@ -10,7 +11,15 @@
   let row = $state();
   let ends = $state({ left: true, right: true });
 
-  const when = (card) => (card.running ? t("running") : card.day === 0 ? say("starts", rest(card.left)) : card.day === 1 ? t("tomorrow") : (ui.locale.days?.[card.weekday] ?? ""));
+  const weekday = (card) => ui.locale.days?.[card.weekday] ?? "";
+  const WAITS = {
+    running: () => t("running"),
+    starts: (card) => say("starts", rest(card.left)),
+    tomorrow: () => t("tomorrow"),
+    weekday,
+    date: (card) => `${weekday(card)} ${card.date ?? ""}`,
+  };
+  const when = (card) => WAITS[waitOf(card)](card);
 
   function look() {
     if (row) ends = { left: row.scrollLeft < 4, right: row.scrollWidth - row.clientWidth - row.scrollLeft < 4 };
@@ -20,11 +29,11 @@
     look();
   });
 
-  const step = (way) => row.scrollBy({ left: way * row.clientWidth, behavior: "smooth" });
+  const step = (way) => row.scrollBy({ left: way * row.clientWidth, behavior: glide() });
 
   function roll(e) {
     if (e.deltaX !== 0 || row.scrollWidth <= row.clientWidth) return;
-    row.scrollBy({ left: Math.sign(e.deltaY) * (row.children[1]?.offsetLeft - row.children[0]?.offsetLeft || 0), behavior: "smooth" });
+    row.scrollBy({ left: Math.sign(e.deltaY) * (row.children[1]?.offsetLeft - row.children[0]?.offsetLeft || 0), behavior: glide() });
   }
 </script>
 

@@ -5,7 +5,7 @@ HubWire = {}
 local Wire = HubWire
 
 --@ The place in the list is what is sent, only add new ones at the end
-local STATES <const> = { "open", "ready", "waits", "taken" }
+local STATES <const> = { "open", "ready", "waits", "taken", "locked" }
 local STATE <const> = {}
 for i, name in ipairs(STATES) do
     STATE[name] = i

@@ -14,7 +14,7 @@ end
 function RegisterNetEvent(name, fn) AddEventHandler(name, fn) end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
 function TriggerEvent(name, ...) world.did[#world.did + 1] = { "event", name, ... } end
-function CreateThread() end
+function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
 function SetTimeout(ms, fn) world.late[#world.late + 1] = { world.now + ms, fn } end
 function GetGameTimer() return world.now end
 function SendNUIMessage(message) world.page[#world.page + 1] = message end
@@ -35,6 +35,14 @@ function GetConvar(_, usual) return usual end
 function GetPlayerServerId() return 44 end
 function PlayerId() return 0 end
 function IsPauseMenuActive() return world.paused == true end
+function joaat(text) return #text end
+function GetControlInstructionalButton() return world.bound end
+function PlayerPedId() return 1 end
+function RegisterPedheadshotTransparent() world.faces = (world.faces or 0) + 1 return world.faces end
+function IsPedheadshotReady() return world.drawn == true end
+function IsPedheadshotValid() return true end
+function GetPedheadshotTxdString() return "head_1" end
+function Wait() coroutine.yield() end
 function ExecuteCommand(text) world.did[#world.did + 1] = { "command", text } end
 function SetNewWaypoint(x, y) world.did[#world.did + 1] = { "waypoint", x, y } end
 function UnregisterPedheadshot(handle) world.did[#world.did + 1] = { "face", handle } end
@@ -59,8 +67,8 @@ local function pass(ms)
     world.now = till
 end
 
-local function boot(change)
-    world = { handlers = {}, sent = {}, late = {}, page = {}, nui = {}, out = {}, notes = {}, keys = {}, commands = {}, did = {}, now = 5000, ready = true, runs = { shop = true, raven_admin = true }, me = { name = "Anna", job = "police", grade = 2 } }
+local function boot(change, shipped)
+    world = { threads = {}, handlers = {}, sent = {}, late = {}, page = {}, nui = {}, out = {}, notes = {}, keys = {}, commands = {}, did = {}, now = 5000, ready = true, runs = { shop = true, raven_admin = true }, me = { name = "Anna", job = "police", grade = 2 } }
     exports = setmetatable({
         shop = { open = function(self, ...) world.did[#world.did + 1] = { "open", self, ... } end, broken = function() error("gone wrong") end },
         raven_hud = { getMode = function() return world.mode end, setMode = function(_, value) if world.locked then return false end world.mode = value end },
@@ -74,6 +82,7 @@ local function boot(change)
     for _, file in ipairs({ "general", "locale", "events", "features", "buttons", "banners", "schedule", "news" }) do
         load_module("raven_hub/config/config." .. file .. ".lua")
     end
+    local own = { Categories = Config.Categories, Banners = Config.Banners, Schedule = Config.Schedule, News = Config.News }
     Config.Categories = {
         {
             name = "shops", label = "Shops", buttons = {
@@ -86,6 +95,11 @@ local function boot(change)
     Config.Banners = { { title = "One", page = "news" }, { title = "Two", resource = "not_here", export = "open" }, { title = "Three" } }
     Config.Schedule = { { label = "Race", times = "18:00", waypoint = vector3(1.0, 2.0, 3.0) }, { label = "Other", times = "18:00", resource = "not_here" } }
     Config.News = { { title = "Hi", button = "Go", command = "shop" }, { title = "No button", command = "shop" } }
+    if shipped then
+        for key, value in pairs(own) do
+            Config[key] = value
+        end
+    end
     if change then
         change(Config)
     end
@@ -197,8 +211,8 @@ test("only what runs and what the job may see is shown", function()
     pass(200)
     eq(#world.page, 2)
     parts = world.page[2].parts
-    eq({ ids(parts.categories[1].buttons), ids(parts.rail) }, { { "shop", "bad", "chief", "read" }, { "home", "news", "travel", "settings" } })
-    eq({ parts.settings[1].id, parts.settings[1].value, parts.settings[1].choices }, { "hud", 2, { "Corner", "Middle" } })
+    eq({ ids(parts.categories[1].buttons), ids(parts.rail) }, { { "shop", "bad", "chief", "read" }, { "home", "news", "own:travel", "settings" } })
+    eq({ parts.settings[1].id, parts.settings[1].value, parts.settings[1].choices }, { "set:hud", 2, { "Corner", "Middle" } })
 end)
 
 test("a press closes the window and does its work, a page only turns", function()
@@ -225,7 +239,7 @@ end)
 test("the page can not press what is not shown", function()
     boot()
     open()
-    for _, id in ipairs({ "gone", "chief", "nothing", "banner:2", "banner:3", "banner:9", "event:2", "news:2", "travel", "battle", "home", "x:1", "" }) do
+    for _, id in ipairs({ "gone", "chief", "nothing", "banner:2", "banner:3", "banner:9", "event:2", "news:2", "own:travel", "own:set", "own:home", "match:gangs", "match:nothing", "set:hud", "rail:shop", "home", "x:1", "" }) do
         eq(world.nui.press({ id = id }).ok, false, id)
     end
     for _, data in ipairs({ {}, { id = 5 }, { id = {} }, "x" }) do
@@ -246,28 +260,195 @@ test("travel and the rewards open the script they belong to", function()
     boot()
     world.runs.raven_travel, world.runs.raven_rewards, world.anywhere = true, true, true
     open()
-    world.nui.press({ id = "travel" })
+    local asked = {}
+    Config.Hooks.WillUse = function(name) asked[#asked + 1] = name end
+    world.nui.press({ id = "own:travel" })
     open()
-    world.nui.press({ id = "rewards" })
-    eq(world.did, { { "travel" }, { "rewards" } })
+    world.nui.press({ id = "own:rewards" })
+    eq({ world.did, asked }, { { { "travel" }, { "rewards" } }, { "travel", "rewards" } })
     world.anywhere = false
     open()
-    eq(world.nui.press({ id = "travel" }).ok, false)
+    eq(world.nui.press({ id = "own:travel" }).ok, false)
+end)
+
+test("two things with one name each open their own", function()
+    local function opens(name)
+        return { name = "phone", label = "Phone", resource = "shop", export = "open", args = { name } }
+    end
+    boot(function(config)
+        config.Categories[1].buttons = { opens("app"), { name = "battle", label = "Battles", resource = "shop", export = "open", args = { "rooms" } }, { name = "travel", label = "Trips", resource = "shop", export = "open", args = { "trips" } } }
+        config.Rail = { "home", "travel", opens("rail") }
+        config.Settings = { opens("settings") }
+        config.Battles.join = { resource = "shop", export = "open", args = { "schedule" } }
+    end)
+    world.runs.raven_travel, world.anywhere = true, true
+    local asked = {}
+    Config.Hooks.WillUse = function(name) asked[#asked + 1] = name end
+    local parts = open().parts
+    eq({ parts.categories[1].buttons[1].id, parts.rail[3].id, parts.settings[1].id, parts.battles.gangs.does }, { "phone", "rail:phone", "set:phone", "look" })
+    for i, id in ipairs({ "phone", "rail:phone", "set:phone", "match:gangs", "battle", "travel", "own:travel" }) do
+        pass(2000)
+        open()
+        world.nui.press({ id = id })
+        eq(#world.did, i, id)
+    end
+    eq(world.did, { { "open", nil, "app" }, { "open", nil, "rail" }, { "open", nil, "settings" }, { "open", nil, "schedule" }, { "open", nil, "rooms" }, { "open", nil, "trips" }, { "travel" } })
+    eq(asked, { "phone", "phone", "set:phone", "match:gangs", "battle", "travel", "travel" })
+end)
+
+test("everything in the shipped config opens what is written there", function()
+    boot(nil, true)
+    world.runs = setmetatable({}, { __index = function() return true end })
+    world.anywhere, world.mode = true, "corner"
+    world.me = { name = "Anna", job = "police", grade = 4 }
+    for _, name in ipairs({ "raven_gangsystem", "raven_battleworld", "raven_gameshop", "raven_billing", "raven_alljob", "raven_agency", "raven_police", "raven_ambulance", "raven_phone", "raven_rewards" }) do
+        exports[name] = setmetatable({}, { __index = function(_, export)
+            return function(_, ...) world.did[#world.did + 1] = table.concat({ name, export, ... }, " ") end
+        end })
+    end
+    local parts, all = open().parts, {}
+    for _, page in ipairs(parts.categories) do
+        for _, id in ipairs(ids(page.buttons)) do
+            all[#all + 1] = id
+        end
+    end
+    for _, list in ipairs({ parts.banners, parts.events }) do
+        for _, entry in ipairs(list) do
+            all[#all + 1] = entry.does and entry.id or nil
+        end
+    end
+    for mode in pairs(parts.battles) do
+        eq(HubButtons.press("match:" .. mode).args, { "schedule" })
+    end
+    for _, id in ipairs(all) do
+        eq(HubButtons.press(id) ~= false, true, id)
+    end
+    assert(#all >= 15, #all)
+    for _, case in ipairs({ { "battle", "raven_battleworld open rooms" }, { "match:gangs", "raven_battleworld open schedule" }, { "phone", "raven_phone open" }, { "set:phone", "raven_phone openApp settings" }, { "own:rewards", "raven_rewards open" } }) do
+        world.did = {}
+        pass(2000)
+        open()
+        world.nui.press({ id = case[1] })
+        eq(world.did, { case[2] })
+    end
+end)
+
+test("a way to a page that is not there is not shown, and can not be pressed", function()
+    boot(function(config)
+        config.Categories = {
+            { name = "a", label = "A", buttons = { { name = "to_b", label = "B", page = "b" }, { name = "to_staff", label = "Staff", page = "report" }, { name = "to_home", label = "Home", page = "home" } } },
+            { name = "b", label = "B", buttons = { { name = "to_c", label = "C", page = "c" } } },
+            { name = "c", label = "C", buttons = { { name = "back", label = "B", page = "b" } } },
+        }
+        config.Features.news = false
+        config.News[1] = { title = "Hi" }
+        config.Settings = {}
+    end)
+    world.runs.raven_admin = nil
+    local parts = open().parts
+    eq({ ids(parts.categories[1].buttons), #parts.categories[2].buttons, #parts.categories[3].buttons, parts.banners[1].does }, { { "to_home" }, 0, 0, false })
+    for _, id in ipairs({ "to_b", "to_staff", "to_c", "banner:1" }) do
+        eq(world.nui.press({ id = id }).ok, false, id)
+    end
+    world.caller, world.runs.club = "club", true
+    eq(world.out.addButton("c", { name = "club", label = "Club", export = "open" }), true)
+    pass(200)
+    parts = world.page[#world.page].parts
+    eq({ ids(parts.categories[1].buttons), ids(parts.categories[2].buttons), ids(parts.categories[3].buttons) }, { { "to_b", "to_home" }, { "to_c" }, { "back", "club" } })
+    world.runs.raven_admin = true
+    eq(world.nui.press({ id = "to_staff" }), { ok = true, at = "report" })
+end)
+
+test("jobs hide banners, events, announcements and settings as they hide buttons", function()
+    boot(function(config)
+        local chief = { police = 3 }
+        config.Banners = { { title = "One", jobs = chief, page = "news" }, { title = "Two" } }
+        config.Schedule = { { label = "Race", times = "18:00", jobs = chief, command = "race" } }
+        config.News = { { title = "Hi", button = "Go", command = "shop", jobs = chief } }
+        config.Settings[1].jobs = chief
+    end)
+    world.runs.raven_hud, world.mode = true, "corner"
+    local parts = open().parts
+    eq({ ids(parts.banners), #parts.events, #parts.news, #parts.settings }, { { "banner:2" }, 0, 0, 0 })
+    for _, id in ipairs({ "banner:1", "event:1", "news:1" }) do
+        eq(world.nui.press({ id = id }).ok, false, id)
+    end
+    eq({ world.nui.set({ name = "set:hud", value = 2 }).ok, world.mode }, { false, "corner" })
+    world.me.grade = 3
+    eq({ world.nui.set({ name = "set:hud", value = 2 }).ok, world.mode }, { true, "middle" })
+    eq(world.nui.press({ id = "event:1" }).ok, true)
+end)
+
+test("a config or a function of the owner that fails does not leave it half open", function()
+    boot(function(config) config.Report = nil end)
+    eq(ids(open().parts.rail), { "home", "news" })
+    eq(world.nui.report({ text = "somebody is stuck" }).ok, false)
+    boot()
+    Config.ServiceReports = function() error("gone wrong") end
+    eq(ids(open().parts.rail), { "home", "news" })
+    boot()
+    local whole = Config.FrameworkMe
+    Config.FrameworkMe = function() error("gone wrong") end
+    world.out.open()
+    eq(pcall(answer), false)
+    eq({ world.out.isOpen(), world.focus, #world.page }, { false, nil, 0 })
+    Config.FrameworkMe = whole
+    open()
+    eq(world.out.isOpen(), true)
+end)
+
+test("the pause menu that opens while it is asked keeps it closed", function()
+    boot()
+    world.out.open()
+    world.paused = true
+    answer()
+    eq({ world.out.isOpen(), #world.page }, { false, 0 })
+end)
+
+test("the page closes with the key the player has set", function()
+    for _, case in ipairs({ { "t_K", "K" }, { "b_1000", "" }, { nil, "I" }, { "", "I" } }) do
+        boot()
+        world.bound = case[1]
+        eq(open().words.key, case[2])
+    end
+end)
+
+test("the picture of the character is given back, also when the resource stops before it is there", function()
+    boot()
+    open()
+    local shot = world.threads[1]
+    assert(coroutine.resume(shot))
+    world.handlers.onResourceStop("raven_hub")
+    eq(world.did, { { "face", 1 } })
+    boot()
+    open()
+    world.drawn = true
+    assert(coroutine.resume(world.threads[1]))
+    eq({ world.page[2].action, world.page[2].url:match("^https://nui%-img/head_1/head_1") ~= nil }, { "face", true })
+    world.nui.close()
+    eq(world.did, { { "face", 1 } })
+    boot()
+    open()
+    shot = world.threads[1]
+    assert(coroutine.resume(shot))
+    world.nui.close()
+    assert(coroutine.resume(shot))
+    eq({ world.did, #world.page }, { { { "face", 1 } }, 2 })
 end)
 
 test("a setting is changed in the script it belongs to", function()
     boot()
     world.runs.raven_hud, world.mode = true, "corner"
     open()
-    eq({ world.nui.set({ name = "hud", value = 2 }).ok, world.mode }, { true, "middle" })
+    eq({ world.nui.set({ name = "set:hud", value = 2 }).ok, world.mode }, { true, "middle" })
     world.locked = true
-    eq({ world.nui.set({ name = "hud", value = 1 }).ok, world.mode }, { false, "middle" })
+    eq({ world.nui.set({ name = "set:hud", value = 1 }).ok, world.mode }, { false, "middle" })
     world.locked = false
-    for _, data in ipairs({ { name = "hud", value = 3 }, { name = "hud", value = "x" }, { name = "hud", value = 1.5 }, { name = "phone", value = 1 }, { value = 1 }, "x" }) do
+    for _, data in ipairs({ { name = "set:hud", value = 3 }, { name = "set:hud", value = "x" }, { name = "set:hud", value = 1.5 }, { name = "set:phone", value = 1 }, { name = "hud", value = 1 }, { value = 1 }, "x" }) do
         eq(world.nui.set(data).ok, false)
     end
     world.runs.raven_hud = nil
-    eq(world.nui.set({ name = "hud", value = 1 }).ok, false)
+    eq(world.nui.set({ name = "set:hud", value = 1 }).ok, false)
 end)
 
 test("a message to the staff is one line of a command and nothing else", function()
@@ -302,8 +483,8 @@ test("other scripts add buttons, and lose them when they stop", function()
     eq(world.did[1], { "event", "club:open" })
     local wrong = {
         { "nowhere", { name = "a", label = "A", event = "x" }, "there is no page nowhere" }, { "empty", 5, "has to be a table" }, { "empty", { name = "a", label = "A" }, "a: it does nothing, write export, event, command, waypoint or page" },
-        { "empty", { name = "shop", label = "A", event = "x" }, "there is another button shop" }, { "empty", { name = "report", label = "A", event = "x" }, "there is another button report" },
-        { "empty", { name = "news:1", label = "A", event = "x" }, "there is another button news:1" }, { "empty", { name = "a", label = "A", page = "nowhere" }, "there is no page nowhere" },
+        { "empty", { name = "shop", label = "A", event = "x" }, "there is another button shop" },
+        { "empty", { name = "news:1", label = "A", event = "x" }, "news:1: a name can not have a :" }, { "empty", { name = "a", label = "A", page = "nowhere" }, "there is no page nowhere" },
     }
     for _, case in ipairs(wrong) do
         eq({ add(case[1], case[2]) }, { false, case[3] })

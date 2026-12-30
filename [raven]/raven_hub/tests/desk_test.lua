@@ -100,6 +100,24 @@ test("the other scripts fill in the rest", function()
     eq({ page.number, page.rewards }, { nil, nil })
 end)
 
+test("a premium reward is locked for somebody without premium", function()
+    boot(nil, { raven_rewards = true })
+    local pass
+    exports.raven_rewards.getProgress = function() return { seconds = 9000, premium = pass, still = false } end
+    exports.raven_rewards.getToday = function() return { { minutes = 60, premium = true, state = "open", things = {} }, { minutes = 90, premium = true, state = "taken", things = {} }, { minutes = 120, state = "ready", things = {} } } end
+    local function states()
+        local out = {}
+        for i, entry in ipairs(look(1).rewards.list) do
+            out[i] = entry.state
+        end
+        return out
+    end
+    pass = false
+    eq(states(), { "locked", "taken", "ready" })
+    pass = true
+    eq(states(), { "open", "taken", "ready" })
+end)
+
 test("no more rounds of a mode than the config says", function()
     boot(function(config) config.Battles.most = 2 end, { raven_battleworld = true })
     world.plan = {}

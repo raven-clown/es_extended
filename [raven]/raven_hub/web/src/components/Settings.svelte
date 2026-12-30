@@ -2,15 +2,13 @@
   import Icon from "./Icon.svelte";
   import Tabs from "./Tabs.svelte";
   import { more } from "../lib/scroll.js";
+  import { chooser } from "../lib/rules.js";
   import { ask, press, t, tell, ui } from "../lib/ui.svelte.js";
 
+  const pick = chooser(ask);
+
   async function set(line, value) {
-    const before = line.value;
-    line.value = value;
-    const answer = await ask("set", { name: line.id, value });
-    if (answer.ok || line.value !== value) return;
-    line.value = before;
-    tell(t("settings_failed"));
+    if (await pick(line, value)) tell(t("settings_failed"));
   }
 </script>
 

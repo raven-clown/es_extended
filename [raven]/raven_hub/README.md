@@ -74,7 +74,7 @@ What is wrong in the config is left out and named in the console at the start. `
 { name = "shop", label = "Shop", text = "Food and tools", icon = "cart", resource = "my_shop", export = "open", args = { "main" }, jobs = { police = 0 } }
 ```
 
-Instead of an export it can be an `event`, a `command`, a `waypoint` or a `page` of the hub. Banners, events and announcements take the same.
+Instead of an export it can be an `event`, a `command`, a `waypoint` or a `page` of the hub. Banners, events and announcements take the same, `jobs` included. A button to a page the player does not have is not shown.
 
 ### An event
 
@@ -133,7 +133,7 @@ On the server:
 
 Nothing is sent to anybody who has the window closed, and there is no loop on the server. An open window asks for new numbers every 30 seconds. What is the same for everybody is kept for five seconds, so other scripts are asked once and not for every player. Texts and pictures are on the client.
 
-2,000 simulated players who open it in the same moment: about 30 ms.
+2,000 simulated players who open it in the same moment: 30 to 70 ms in all.
 
 ## Tests
 

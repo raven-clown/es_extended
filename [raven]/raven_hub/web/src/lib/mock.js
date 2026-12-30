@@ -78,7 +78,7 @@ export function start(receive, mock, asked) {
     me: { name: has("long") ? LONG : "Mint Suwan", job: "police", grade: 2, label: "Police", rank: has("long") ? "Deputy commissioner" : "Officer" },
     rail: rail.map(([name, icon]) => ({ id: name, page: name === "travel" ? undefined : name, label: locale.ui[name], icon })),
     categories: alone || off.has("categories") ? [] : pages,
-    settings: alone ? [] : [{ id: "hud", icon: "car", label: "Speedometer", text: pick("Where the numbers of your vehicle stand", "ตำแหน่งของมาตรวัดบนรถ"), choices: ["Corner", "Middle"], value: 1 }, B("phone", "phone", "Phone", pick("Sounds, picture and size of your phone", "เสียง รูป และขนาดของโทรศัพท์"))],
+    settings: alone ? [] : [{ id: "set:hud", icon: "car", label: "Speedometer", text: pick("Where the numbers of your vehicle stand", "ตำแหน่งของมาตรวัดบนรถ"), choices: ["Corner", "Middle"], value: 1 }, B("set:phone", "phone", "Phone", pick("Sounds, picture and size of your phone", "เสียง รูป และขนาดของโทรศัพท์"))],
     banners: off.has("banners") ? [] : [
       { id: "banner:1", tag: "News", title: has("long") ? LONG : pick("Welcome to the city", "ยินดีต้อนรับสู่เมือง"), text: pick("What is new, and what comes next", "มีอะไรใหม่ และอะไรกำลังจะมา"), scene: "city", does: true, image: image("city") },
       { id: "banner:2", tag: "Event", title: pick("Battle night", "คืนแห่งการต่อสู้"), text: pick("Bring your gang and take the arena", "พาแก๊งของคุณมายึดสนาม"), scene: "battle", does: true },
@@ -90,7 +90,7 @@ export function start(receive, mock, asked) {
       { id: "event:3", icon: "bag", label: "Supply drop", text: pick("One box for the first who are there", "กล่องเดียว ใครถึงก่อนได้ก่อน"), times: sorted(-240, -60, 70, 190, 310), before: 10, lasts: 15, does: "export" },
       ...(has("many") ? ["Fishing cup", "Treasure hunt", "Boat race"].map((label, i) => ({ id: `event:${4 + i}`, icon: "star", label, text: pick("Every evening", "ทุกเย็น"), times: sorted(300 + i * 30), before: 10, lasts: 15, does: i ? "export" : undefined })) : []),
     ],
-    battles: { gangs: { label: "Gang battle", text: pick("Two gangs, one arena", "สองแก๊ง หนึ่งสนาม"), icon: "swords" }, open: { label: "Open battle", icon: "trophy" } },
+    battles: { gangs: { label: "Gang battle", text: pick("Two gangs, one arena", "สองแก๊ง หนึ่งสนาม"), icon: "swords", does: "look" }, open: { label: "Open battle", icon: "trophy", does: "look" } },
     news: has("empty") ? [] : [
       { id: "news:1", date: "30 December 2026", tag: "New", image: image("city"), title: has("long") ? LONG : pick("The city has a new front page", "เมืองมีหน้าแรกใหม่แล้ว"), text: pick("Everything is in one place now: who is online, what comes next, and the way to your gang, the shops and your work.\n\nOpen it with its key at any time. The key can be changed in the settings of the game.", "ทุกอย่างอยู่ในที่เดียวแล้ว ใครออนไลน์ กิจกรรมต่อไปคืออะไร และทางไปแก๊ง ร้านค้า กับงานของคุณ\n\nกดปุ่มเปิดได้ทุกเมื่อ เปลี่ยนปุ่มได้ในการตั้งค่าของเกม").repeat(has("long") ? 5 : 1), button: "Rewards" },
       ...Array.from({ length: has("many") ? 9 : 1 }, (_, i) => ({ id: `news:${i + 2}`, date: "28 December 2026", tag: "Event", title: pick("Rules of the street race", "กติกาการแข่งรถบนถนน"), text: pick("Any car is allowed. Be at the start five minutes before a round.", "ใช้รถอะไรก็ได้ มาถึงจุดสตาร์ทก่อนเริ่มรอบห้านาที") })),
@@ -102,10 +102,10 @@ export function start(receive, mock, asked) {
     players: off.has("players") ? undefined : 1000 + Math.floor(Math.random() * 9), most: 2048, duty: off.has("duty") ? [] : [has("nopolice") ? false : 12, 5, 3],
     clock: ((now.getDay() + 6) % 7) * 86400 + minutes * 60 + new Date().getSeconds(),
     session: 4210, number: alone ? undefined : "081 234 5678",
-    battles: alone || has("empty") ? [] : [{ left: 5400, mode: "gangs", note: undefined }, { left: 12600, mode: "gangs" }, { left: 100000, mode: "gangs" }],
+    battles: alone || has("empty") ? [] : [{ left: 5400, mode: "gangs", note: undefined }, { left: 12600, mode: "gangs" }, { left: 100000, mode: "gangs" }, ...(has("far") ? [{ left: 9 * 86400, mode: "gangs" }, { left: 12 * 86400, mode: "open" }] : [])],
     rewards: alone ? undefined : {
       seconds: 5 * 60 + 7198 - 300, still: has("still"),
-      list: [[60, "taken", "bread"], [120, "open", "water"], [180, "open", "phone"], [240, "open", "money"], [300, "open", "box"], ...(has("many") ? [[360, "open", "bread"], [480, "open", "box"]] : [])].map(([time, state, name]) => ({ minutes: time, state, kind: "item", name, count: time, label: name })),
+      list: [[60, "taken", "bread"], [120, "open", "water"], [180, has("locked") ? "locked" : "open", "phone"], [240, "open", "money"], [300, "open", "box"], ...(has("many") ? [[360, "open", "bread"], [480, "open", "box"]] : [])].map(([time, state, name]) => ({ minutes: time, state, kind: "item", name, count: time, label: name })),
     },
   });
 

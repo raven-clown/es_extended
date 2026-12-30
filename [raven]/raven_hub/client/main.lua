@@ -29,7 +29,7 @@ local function open(at)
         asking = false
         if not page then
             return tell("no_answer")
-        elseif not next(blocked) and Config.FrameworkLoaded() then
+        elseif not next(blocked) and Config.FrameworkLoaded() and not IsPauseMenuActive() then
             Window.show(page, at)
         end
     end)

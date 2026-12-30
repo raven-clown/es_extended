@@ -5,6 +5,7 @@
 --@   days           { "mon", "tue", "wed", "thu", "fri", "sat", "sun" }, every day when it is left out
 --@   before         minutes before a round the button to join opens, 10 when it is left out
 --@   lasts          minutes a round goes on, the button stays open until then, 30 when it is left out
+--@   jobs           only shown to these jobs: { police = 0 }
 --@   and what the button does, the same as for a button in config.buttons.lua: an export, an event, a command or a waypoint. The script
 --@   behind it checks whether somebody can still join. An event without any of it only shows its times
 --@ With resource an event is only shown while that one runs

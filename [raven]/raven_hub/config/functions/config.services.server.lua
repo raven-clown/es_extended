@@ -50,7 +50,7 @@ end
 --@ The time online today and its rewards
 ---@param playerId integer the server id of the player
 ---@return table|nil { seconds, still = true while the time does not count, list = { { minutes, state, kind, name, count }, ... } }.
---- state is "open", "ready", "waits" or "taken", kind is "item", "account", "weapon", "vehicle" or "custom"
+--- state is "open", "ready", "waits", "taken" or "locked" for somebody who can not get it, kind is "item", "account", "weapon", "vehicle" or "custom"
 function Config.ServiceRewards(playerId)
     if not runs("raven_rewards") then
         return nil
@@ -62,7 +62,8 @@ function Config.ServiceRewards(playerId)
     local list = {}
     for i, entry in ipairs(today) do
         local first = entry.things[1] or {}
-        list[i] = { minutes = entry.minutes, state = entry.state, kind = first.kind, name = first.name, count = first.count }
+        local locked = entry.premium and not now.premium and entry.state == "open"
+        list[i] = { minutes = entry.minutes, state = locked and "locked" or entry.state, kind = first.kind, name = first.name, count = first.count }
     end
     return { seconds = now.seconds, still = now.still, list = list }
 end

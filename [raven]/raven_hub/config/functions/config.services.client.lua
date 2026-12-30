@@ -20,7 +20,7 @@ end
 
 ---@return boolean whether messages to the staff can be sent
 function Config.ServiceReports()
-    return GetResourceState(Config.Report.resource) == "started"
+    return type(Config.Report) == "table" and GetResourceState(tostring(Config.Report.resource)) == "started"
 end
 
 --@ Sends a message to the staff. The script behind the command says whether it arrived, and refuses what is too much
