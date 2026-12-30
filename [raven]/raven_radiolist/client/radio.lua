@@ -241,3 +241,9 @@ end)
 exports("getChannel", function()
     return Config.VoiceChannel()
 end)
+
+--@ How a channel is written: "67.67" for a room, "5" for channel 5
+exports("frequencyOf", function(channel)
+    channel = math.tointeger(tonumber(channel))
+    return channel and frequency.text(channel) or nil
+end)

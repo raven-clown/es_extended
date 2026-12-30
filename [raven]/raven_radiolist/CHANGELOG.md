@@ -2,6 +2,25 @@
 
 All notable changes to raven_radiolist. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-30
+
+Three new config files come with it: `config.features.lua`, `config.rooms.lua` and `config.pictures.lua`. Add the new lines of `config.locale.lua` to a translated one. `Config.Features.window = false` keeps the radio as it was.
+
+### Added
+- A window for the radio with rooms players make: a frequency with up to two decimals, a password, open to all or locked to a job
+- A list of the rooms and the channels with a search, how many people are on each, and who is in one, talks or is muted
+- Joining by frequency and password, also with `/radio 67.67 1234`
+- Settings for the owner of a room, who gets it when they leave, and an end for empty ones
+- A strip that always shows the connection, with buttons to leave, to mute the own radio and to hear nobody
+- Pictures next to the names: twelve given ones, or one from a link that only the server loads
+- Exports to make, change, delete and read rooms, for pictures, and to turn frequencies into channels and back
+- Hooks before and after everything players do with a room or a picture
+- A switch for every part in `config.features.lua`
+
+### Changed
+- raven_voice takes the place of pma-voice, both work
+- A room shows its frequency in the list of who is on the channel
+
 ## [1.2.0] - 2026-12-29
 
 Your `config.look.lua` stays as it is. For the lighter panel of this version set `opacity = 0.62`, `radius = 16` and `muted = "#b2b8c7"`.
