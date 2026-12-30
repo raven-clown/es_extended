@@ -17,6 +17,7 @@ local function load(record)
     Config.FrameworkHoldings = function()
         return { accounts = { bank = 500, money = 20 }, items = { bread = 2 }, weapons = { WEAPON_BAT = 0 } }
     end
+    People = { resolve = function(id) return id == 3 and { char = "Officer 3" } or nil end }
     Logs = { write = function(entry) written[#written + 1] = entry end }
     load_module("raven_logs/server/record.lua")
 end
@@ -98,7 +99,7 @@ test("a_mute_names_who_did_it_to_whom_and_for_how_long", function()
     fire(Config.EventRoute.playerMuted, 4, 3, true, 900)
     fire(Config.EventRoute.playerMuted, 4, 0, false, 900)
     eq({ written[1].category, written[1].event, written[1].actor, written[1].target, written[1].message }, { "admin", "voice:muted", 3, 4, "900 seconds" })
-    eq({ written[2].event, written[2].actor, written[2].target, written[2].message }, { "voice:unmuted", nil, 4, nil })
+    eq({ written[2].event, written[2].actor, written[2].target, written[2].message }, { "voice:unmuted", nil, 4, "from the console or a script" })
 end)
 
 test("a_mute_without_an_end_or_with_odd_values_breaks_nothing", function()
@@ -130,6 +131,25 @@ test("a_caller_who_closes_or_is_gone_is_not_their_own_target", function()
     fire(Config.EventRoute.requestClosed, { id = 8, service = "police" })
     fire(Config.EventRoute.requestClosed, "text")
     eq({ #written, written[1].actor, written[1].target, written[2].actor, written[2].target }, { 2, 4 })
+end)
+
+test("a_case_closed_elsewhere_still_names_who_was_with_the_caller", function()
+    load()
+    fire(Config.EventRoute.requestClosed, { id = 7, service = "police", playerId = 4, number = "081", taker = 3 })
+    fire(Config.EventRoute.requestClosed, { id = 7, service = "police", playerId = 4, number = "081", taker = 3 }, 3)
+    fire(Config.EventRoute.requestClosed, { id = 8, service = "police", playerId = 4, number = "081", taker = 9 })
+    eq({ written[1].actor, written[1].target, written[1].fields }, { nil, 4, { { name = "Was there", value = "Officer 3" } } })
+    eq({ written[2].actor, written[2].fields }, { 3 })
+    eq(written[3].fields, nil)
+end)
+
+test("a_hidden_number_is_marked_and_the_console_is_named", function()
+    load()
+    fire(Config.EventRoute.requestOpened, { id = 7, service = "police", playerId = 4 })
+    eq(written[1].message, "police, request 7, number hidden")
+    fire(Config.EventRoute.playerMuted, 4, 0, true, 60)
+    fire(Config.EventRoute.playerMuted, 4, 0, false)
+    eq({ written[2].actor, written[2].message, written[3].message }, { nil, "60 seconds, from the console or a script", "from the console or a script" })
 end)
 
 test("a_config_without_the_new_texts_writes_nothing_new_and_goes_on", function()
