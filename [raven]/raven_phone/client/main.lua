@@ -705,12 +705,18 @@ RegisterNetEvent(Config.EventRoute.playerLogout, function()
 end)
 
 RegisterNetEvent(Config.EventRoute.itemRemoved, function(_, count)
-    if (count or 0) <= 0 and (shown or light or Around.has("music") or playing) and not carries() then
-        light, playing = false, false
-        send("gone")
-        close()
-        TriggerServerEvent("raven_phone:open", false)
+    if (count or 0) > 0 then
+        return
     end
+    --@ The core can hear the same event after this resource, and only then the bag is right
+    SetTimeout(0, function()
+        if (shown or light or Around.has("music") or playing) and not carries() then
+            light, playing = false, false
+            send("gone")
+            close()
+            TriggerServerEvent("raven_phone:open", false)
+        end
+    end)
 end)
 
 --@ A message for a phone that is put away shows its edge for a moment, or stays with the others for later

@@ -499,6 +499,7 @@ end
 RegisterNetEvent(Config.EventRoute.playerLogout, function()
     close()
     mine, invited = {}, nil
+    TriggerEvent("raven_gangsystem:gang", nil)
     send("logout")
 end)
 

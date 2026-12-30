@@ -5,7 +5,7 @@ local world
 local function nothing() end
 
 local function start()
-    world = { handlers = {}, net = {}, sent = {}, page = {}, nui = {}, out = {}, commands = {}, bag = 1 }
+    world = { handlers = {}, net = {}, sent = {}, page = {}, nui = {}, out = {}, commands = {}, late = {}, bag = 1 }
     GetCurrentResourceName = function() return "raven_phone" end
     GetInvokingResource, GetResourceKvpString, GetVehiclePedIsIn, GetPedInVehicleSeat = nothing, nothing, nothing, nothing
     GetCurrentServerEndpoint = function() return "1.2.3.4:30120" end
@@ -20,7 +20,8 @@ local function start()
         if fn then AddEventHandler(name, fn) end
     end
     TriggerServerEvent = function(name, ...) world.sent[#world.sent + 1] = { name, ... } end
-    TriggerEvent, AddStateBagChangeHandler, SetTimeout, RegisterKeyMapping = nothing, nothing, nothing, nothing
+    TriggerEvent, AddStateBagChangeHandler, RegisterKeyMapping = nothing, nothing, nothing
+    SetTimeout = function(ms, fn) if ms == 0 then world.late[#world.late + 1] = fn end end
     CreateThread = function(fn) assert(coroutine.resume(coroutine.create(fn))) end
     Wait = function() coroutine.yield() end
     GetGameTimer, PlayerId, PlayerPedId = function() return 0 end, function() return 0 end, function() return 1 end
@@ -72,6 +73,12 @@ local function game(name, ...)
     for _, fn in ipairs(world.handlers[name] or {}) do fn(...) end
 end
 
+local function later()
+    local list = world.late
+    world.late = {}
+    for _, fn in ipairs(list) do fn() end
+end
+
 local function open()
     world.commands[Config.Open.command]()
     server("raven_phone:open", true, 1, {})
@@ -102,9 +109,12 @@ test("phone client: the last phone is gone, told by the game or by the server", 
         start()
         open()
         tell("esx:removeInventoryItem", "bread", 0)
+        later()
         eq(world.out.isOpen(), true)
-        world.bag = 0
         tell("esx:removeInventoryItem", Config.Models[1].item, 0)
+        --@ The core can hear the same event after the phone
+        world.bag = 0
+        later()
         eq({ world.out.isOpen(), told("gone") }, { false, true })
     end
 end)

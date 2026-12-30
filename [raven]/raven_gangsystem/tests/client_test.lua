@@ -3,7 +3,7 @@
 local world
 
 local function boot(change)
-    world = { page = {}, out = {}, handlers = {}, net = {}, nui = {}, caller = "raven_medic" }
+    world = { page = {}, out = {}, handlers = {}, net = {}, nui = {}, raised = {}, caller = "raven_medic" }
     GetConvar = function(_, value) return value end
     GetCurrentResourceName = function() return "raven_gangsystem" end
     GetInvokingResource = function() return world.caller end
@@ -17,7 +17,8 @@ local function boot(change)
         world.net[name] = true
         if fn then AddEventHandler(name, fn) end
     end
-    TriggerEvent, TriggerServerEvent = function() end, function() end
+    TriggerEvent = function(name, gang) world.raised[#world.raised + 1] = { name, gang and gang.name or false } end
+    TriggerServerEvent = function() end
     CreateThread = function(fn) assert(coroutine.resume(coroutine.create(fn))) end
     Wait = function() coroutine.yield() end
     SetTimeout = function() end
@@ -112,7 +113,8 @@ test("a_player_who_leaves_the_character_has_no_gang_any_more", function()
     tell("raven_gangsystem:mine", { { id = 1, type = "gang", name = "Hawks" } })
     eq(world.out.getGang().name, "Hawks")
     tell("esx:onPlayerLogout")
-    eq({ world.out.getGang(), world.page[#world.page].action }, { nil, "logout" })
+    eq({ world.out.getGang() or false, world.page[#world.page].action }, { false, "logout" })
+    eq(world.raised, { { "raven_gangsystem:gang", "Hawks" }, { "raven_gangsystem:gang", false } })
 end)
 
 test("the_gang_of_a_player_has_a_logo_an_img_can_use", function()
