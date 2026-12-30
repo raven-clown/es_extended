@@ -2,6 +2,11 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.23.0] - 2026-12-30
+
+### Added
+- Server export `keepPosition(playerId, coords, ms)`: the place that is saved for a player who is somewhere else for a while. raven_admin uses it while staff watch a player, whose place under the map was saved until now
+
 ## [3.22.0] - 2026-12-30
 
 ### Added

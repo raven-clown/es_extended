@@ -22,6 +22,7 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `SavePlayer` | `playerId, cb?` | Forced save of one player |
 | `SaveTogether` | `playerId, otherId` | Call it after something went from one player to the other: whoever is saved first takes the other one along |
 | `SavePlayers` | `cb?, force?` | Save everyone in batches of 25 every 50 ms |
+| `keepPosition` | `playerId, coords, ms` | This place is saved for the player instead of where they are, for `ms` milliseconds. `coords` is a `vector3`, a `vector4` or `{ x, y, z, heading }`, and `nil` ends it. Call it again before the time is over to go on. A player who leaves meanwhile is saved there too. Returns `false` when nothing was taken: no such player, already leaving, or no real place or time. New in 3.23.0 |
 | `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
 | `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |
 | `allowServerEntity` | `model, count?, ms?` | A server script is about to create this with `CreateObject`, `CreatePed` or `CreateVehicle`. It counts for no player. New in 3.11.0 |

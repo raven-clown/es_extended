@@ -7,6 +7,7 @@ local TOGETHER <const> = 16
 local lastSaved = setmetatable({}, { __mode = "k" })
 local saving = setmetatable({}, { __mode = "k" })
 local linked = setmetatable({}, { __mode = "k" })
+local kept = setmetatable({}, { __mode = "k" })
 local savingAll = false
 
 local quick <const> = (Config.Database or {}).QuickSave or {}
@@ -56,18 +57,80 @@ local function isCurrent(xPlayer)
     return ESX.Players[xPlayer.source] == xPlayer
 end
 
+local function isNumber(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local PLACES <const> = { table = true, vector3 = true, vector4 = true }
+
+---The place that is saved for a player who is somewhere else for a while, such as staff who watch somebody.
+---It ends by itself after ms. A player who is leaving keeps it, for their last save.
+---@param playerId number
+---@param coords? vector3|vector4|table { x, y, z, heading }, nil ends it
+---@param ms? number how long, call it again before that
+---@return boolean taken
+function Core.KeepPosition(playerId, coords, ms)
+    local xPlayer = ESX.Players[tonumber(playerId)]
+
+    if not xPlayer or xPlayer.dropping then
+        return false
+    end
+
+    if coords == nil then
+        kept[xPlayer] = nil
+        return true
+    end
+
+    local kind <const> = type(coords)
+
+    if not PLACES[kind] or not isNumber(ms) or ms <= 0 or not isNumber(coords.x) or not isNumber(coords.y) or not isNumber(coords.z) then
+        return false
+    end
+
+    local heading = 0.0
+
+    if kind == "table" then
+        heading = coords.heading or coords.w
+    elseif kind == "vector4" then
+        heading = coords.w
+    end
+
+    kept[xPlayer] = {
+        position = json.encode({ x = coords.x, y = coords.y, z = coords.z, heading = isNumber(heading) and heading or 0.0 }),
+        ends = GetGameTimer() + ms,
+    }
+
+    return true
+end
+
+local function keptPosition(xPlayer)
+    local entry = kept[xPlayer]
+
+    if entry and GetGameTimer() >= entry.ends then
+        kept[xPlayer] = nil
+        return nil
+    end
+
+    -- the last save may be tried again for a while
+    if entry and xPlayer.dropping then
+        entry.ends = math.huge
+    end
+
+    return entry and entry.position
+end
+
 local function buildParameters(xPlayer)
     local metadata = xPlayer.metadata
     local ped = isCurrent(xPlayer) and xPlayer.spawned and GetPlayerPed(xPlayer.source) or 0
-    local position
+    local position = keptPosition(xPlayer)
 
     if ped ~= 0 and DoesEntityExist(ped) then
         metadata.health = GetEntityHealth(ped)
         metadata.armor = GetPedArmour(ped)
-        position = json.encode(xPlayer.getCoords(false, true))
+        position = position or json.encode(xPlayer.getCoords(false, true))
         xPlayer.lastPosition = position
     else
-        position = xPlayer.lastPosition
+        position = position or xPlayer.lastPosition
     end
 
     if not position then
@@ -457,6 +520,7 @@ end)
 
 exports("SavePlayers", Core.SavePlayers)
 exports("SaveTogether", Core.SaveTogether)
+exports("keepPosition", Core.KeepPosition)
 
 local function saveBeforeShutdown()
     while savingAll do

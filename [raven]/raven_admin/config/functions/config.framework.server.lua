@@ -215,6 +215,20 @@ function Config.FrameworkExempt(playerId, ms, check)
     end
 end
 
+--@ The place the framework saves for a player who watches somebody, because they are under that player meanwhile. It is
+--@ told again every few seconds, and once more with a short time at the end. Needs raven_core 3.23.0, an older one saves
+--@ where the player really is
+---@param playerId integer the server id of the player
+---@param place vector4 where they stood before
+---@param ms integer how long it counts from now, in milliseconds
+function Config.FrameworkKeepPlace(playerId, place, ms)
+    if GetResourceState("raven_core") == "started" then
+        pcall(function()
+            exports.raven_core:keepPosition(playerId, place, ms)
+        end)
+    end
+end
+
 --@ Tells the core that a player is frozen, so events of other resources refuse them
 ---@param playerId integer the server id of the player
 ---@param on boolean true while they are frozen
