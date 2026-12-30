@@ -520,6 +520,21 @@ test("radio rooms server: somebody in a room whose state says nothing is found",
     eq({ world.voice[2], world.voice[3] }, { at(50) })
 end)
 
+test("radio rooms server: a voice resource that can not take a question away keeps the old one, without a word", function()
+    boot()
+    world.older = true
+    request(2, "create", "50")
+    request(2, "change", at(50), { frequency = "51" })
+    request(2, "delete", at(51))
+    eq(world.said, {})
+    world.put(3, at(50))
+    world.put(3, at(51))
+    eq(world.voice[3], nil)
+    request(2, "create", "50")
+    eq(request(3, "enter", "50", false), true)
+    eq(world.voice[3], at(50))
+end)
+
 test("radio rooms server: the rules another script gave a channel stay", function()
     boot()
     local mine = function() return false end

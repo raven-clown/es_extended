@@ -138,7 +138,10 @@ function kit.boot(change, present, keep)
                     world.joins[#world.joins + 1] = { id, channel, #world.released }
                     world.put(id, channel)
                 end, addChannelCheck = function(_, channel, may) world.guards[channel] = may end,
-                removeChannelCheck = function(_, channel) world.guards[channel] = nil end,
+                removeChannelCheck = function(_, channel)
+                    if world.older then error("No such export removeChannelCheck in resource pma-voice") end
+                    world.guards[channel] = nil
+                end,
                 getPlayersInRadioChannel = function(_, channel)
                     world.asked = world.asked + 1
                     local out = {}

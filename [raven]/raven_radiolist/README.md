@@ -121,7 +121,7 @@ The server checks the rules, also when a client asks the voice resource for the 
 | `getRoom(room)`, `getRooms()` | server | `{ channel, frequency, password, job, label, owner, script, members }`. `password` is only whether there is one |
 | `channelOf(frequency)` | server | `"67.67"` to the channel of the voice resource |
 | `frequencyOf(channel)` | both | The other way, `"5"` for channel 5 |
-| `setPicture(playerId, value)`, `getPicture(playerId)` | server | 0 for none, 1 to 12, or `"phone"` |
+| `setPicture(playerId, value)`, `getPicture(playerId)` | server | 0 for none, 1 to 12, or `"phone"`. One from a link reads as the name of its file |
 | `open()`, `close()`, `isOpen()` | client | The radio |
 | `getChannel()` | client | The channel, 0 for none |
 | `getMembers()` | client | `{ { id, name, talking } }` |
