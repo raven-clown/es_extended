@@ -109,9 +109,7 @@ local function buildParameters(xPlayer)
 
     if xPlayer.unknownItems then
         for name, count in pairs(xPlayer.unknownItems) do
-            if inventory[name] == nil then
-                inventory[name] = count
-            end
+            inventory[name] = (inventory[name] or 0) + count
         end
     end
 

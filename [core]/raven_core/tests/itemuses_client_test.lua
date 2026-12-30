@@ -137,3 +137,16 @@ test("a_core_without_item_uses_answers_nothing", function()
     answers.itemPieces({}, function(list) eq(list, {}) end)
     eq(RavenPieces.of("can__0_1"), nil)
 end)
+
+test("a_search_in_the_bag_counts_ordinary_ones_and_old_pieces_together", function()
+    local code = __read("raven_core/client/functions.lua")
+    local from = code:find("function ESX.SearchInventory", 1, true)
+    ESX = { PlayerData = { inventory = {
+        { name = "can", count = 1, label = "Can" }, { name = "can__0_2", count = 2, label = "Can", base = "can" }, { name = "bread", count = 3, label = "Bread" },
+    } } }
+    assert(load(code:sub(from, code:find("---@param key string Table key to set", from, true) - 1)))()
+    eq({ ESX.SearchInventory("can", true), ESX.SearchInventory("can__0_2", true), ESX.SearchInventory("nothing", true) }, { 3, 2 })
+    eq(ESX.SearchInventory({ "bread", "can" }, true), { bread = 3, can = 3 })
+    eq({ ESX.SearchInventory("can").count, ESX.PlayerData.inventory[1].count }, { 3, 1 })
+    eq(ESX.SearchInventory("bread"), ESX.PlayerData.inventory[3])
+end)

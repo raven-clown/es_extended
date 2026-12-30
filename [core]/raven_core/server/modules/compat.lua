@@ -41,13 +41,18 @@ end
 if compat.ItemNetEvents then
     local function forward(clientEvent)
         return function(playerId, itemName, count)
-            --@ The main name of an item with uses is in no bag, the client tells its scripts about it
+            --@ The client would put the main name of an item with uses into the bag, it tells its scripts about that one itself
             local record = Core.UsesOf and Core.UsesOf(itemName)
 
             if type(source) ~= "number" and type(playerId) == "number" and not (record and record.main) then
                 TriggerClientEvent(clientEvent, playerId, itemName, count)
             end
         end
+    end
+
+    --@ An item without its uses is in the bag again, next to its pieces from before
+    function Core.TellItemChange(playerId, itemName, delta, count)
+        TriggerClientEvent(delta > 0 and "esx:addInventoryItem" or "esx:removeInventoryItem", playerId, itemName, count)
     end
 
     AddEventHandler("esx:onAddInventoryItem", forward("esx:addInventoryItem"))

@@ -67,7 +67,7 @@ end
 for uses = 0, settings.can.most do
     usable(settings.can.items[uses], uses == 0 and Wire.REFILL or Wire.WATER, uses)
 end
-if settings.can.item then
+if settings.can.item and Config.FrameworkUses then
     Config.FrameworkUsable(settings.can.item, function(playerId, piece)
         local uses = piece and Config.FrameworkUses(piece)
         if uses then
@@ -78,7 +78,7 @@ end
 
 Config.FrameworkMissing(GardenSetup.items(), function(missing)
     --@ With a can the core counts nobody needs the old names
-    if settings.can.item and Config.FrameworkUses(settings.can.item) then
+    if settings.can.item and Config.FrameworkUses and Config.FrameworkUses(settings.can.item) then
         for i = #missing, 1, -1 do
             if settings.can.levels[missing[i]] then
                 table.remove(missing, i)

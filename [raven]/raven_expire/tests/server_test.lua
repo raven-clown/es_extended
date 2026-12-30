@@ -143,8 +143,11 @@ end)
 
 test("a_thing_with_uses_keeps_its_date_in_a_vault_and_is_taken_out_of_it", function()
     local w, _, synced, inv = giving({})
-    local vault, time = {}, os.time
-    exports.raven_core.describeItem = function(_, name) return name:find("card_vip__", 1, true) and { base = "card_vip" } or nil end
+    local vault, time, asked = {}, os.time, 0
+    exports.raven_core.describeItem = function(_, name)
+        asked = asked + (name == "bread" and 1 or 0)
+        return name:find("card_vip__", 1, true) and { base = "card_vip" } or nil
+    end
     exports.raven_vault = {
         personalIds = function() return { "home" } end,
         getVault = function() return { items = vault } end,
@@ -160,6 +163,11 @@ test("a_thing_with_uses_keeps_its_date_in_a_vault_and_is_taken_out_of_it", funct
     inv.card_vip, vault.card_vip__1_3, vault.bread = nil, 1, 4
     Expire.sweep(1, true)
     eq(#Expire.player(1).item.card_vip, 1, "the date stays while it lies in the vault")
+    Expire.sweep(1, true)
+    eq(asked, 1, "the core is asked once for each name")
+    w.events["esx:itemsRefreshed"][1]()
+    Expire.sweep(1, true)
+    eq(asked, 2, "and again when the items have changed")
     os.time = function() return time() + 90000 end
     local ok, err = pcall(w.quiet, Expire.sweep, 1, true)
     os.time = time

@@ -190,3 +190,17 @@ test("when_everybody_is_saved_those_who_belong_together_go_in_the_same_batch", f
     end
     eq(apart <= 1, true)
 end)
+
+test("an_item_the_server_did_not_know_is_added_to_those_in_the_bag", function()
+    load()
+    local p, saved = player(1), nil
+    p.getInventory = function() return { can__0_2 = 1, bread = 2 } end
+    p.unknownItems = { can__0_2 = 3, ghost = 1 }
+    json.encode = function(value)
+        if type(value) == "table" and value.bread then saved = value end
+        return ""
+    end
+    ESX.Players[1] = p
+    handlers.onResourceStop("raven_core")
+    eq(saved, { can__0_2 = 4, bread = 2, ghost = 1 })
+end)

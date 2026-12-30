@@ -698,3 +698,25 @@ test("a_database_that_is_late", function()
     W.run(10000)
     eq({ W.plant(1, 0, 0), W.exports.isReady() }, { "planted", true })
 end)
+
+test("the_files_an_owner_kept_from_before_go_on_with_the_old_cans", function()
+    local plain = load_module
+    load_module = function(name)
+        plain(name)
+        if name:find("config.framework.server.lua", 1, true) then
+            local player = Config.FrameworkPlayer
+            Config.FrameworkUses = nil
+            Config.FrameworkPlayer = function(...)
+                local self = player(...)
+                if self then self.pieces, self.level = nil, nil end
+                return self
+            end
+        end
+    end
+    start(nil, { farm_seed_cabbage = 1, tool_wateringcan_1 = 1 })
+    load_module = plain
+    W.plant(1, 0, 0)
+    eq({ W.work(1, "WATER", 1), W.count(1, "tool_wateringcan") }, { "watered", 1 })
+    eq({ W.work(1, "REFILL", 0), W.count(1, "tool_wateringcan_5") }, { "refilled", 1 })
+    quiet()
+end)

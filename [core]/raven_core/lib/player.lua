@@ -278,6 +278,12 @@ function RavenPlayer.getItemCounts(playerId, names)
 
     for name, count in pairs(data.items) do
         if count == false then
+            --@ The count of a main name is the one of all pieces, only the whole list has what lies there under that name
+            if data.itemTotals[name] ~= nil then
+                data.items = ask("getItemCounts", id) or data.items
+                break
+            end
+
             itemCount(data, id, name)
         end
     end

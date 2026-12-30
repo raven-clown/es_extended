@@ -7,7 +7,9 @@ local WRITE_QUERY <const> = "INSERT INTO `item_uses` (`name`, `tier`, `uses`, `l
 local USED_FOR <const> = 120000
 --@ How long after giving something a script that takes it back gets the same piece
 local UNDO_FOR <const> = 5000
-local KEPT <const> = 16
+--@ How long after taking something a script that gives it back puts in the same piece, and how many kinds it remembers at most
+local BACK_FOR <const> = 1800000
+local KEPT <const> = 1024
 
 local pairs <const>, ipairs <const>, type <const>, next <const> = pairs, ipairs, type, next
 
@@ -177,6 +179,8 @@ local function announce(self, list, reason)
         --@ A retired family can hold its main name as a piece, that is told once below
         if not (names[change.name] and names[change.name].main) then
             TriggerEvent(change.delta > 0 and "esx:onAddInventoryItem" or "esx:onRemoveInventoryItem", source, change.name, change.after)
+        elseif Core.TellItemChange then
+            Core.TellItemChange(source, change.name, change.delta, change.after)
         end
     end
 
@@ -187,7 +191,7 @@ local function announce(self, list, reason)
     end
 end
 
----@return table memory { out = { { name, count, main }, ... }, given }
+---@return table memory { out = { { name, count, main, at }, ... }, given }
 local function memoryOf(self, family)
     local resource = GetInvokingResource() or SELF
     local mine = moves[self] or {}
@@ -195,19 +199,24 @@ local function memoryOf(self, family)
     local memory = ofFamily[resource] or { out = {} }
 
     moves[self], mine[family.base], ofFamily[resource] = mine, ofFamily, memory
+
+    while memory.out[1] and GetGameTimer() - memory.out[1].at > BACK_FOR do
+        table.remove(memory.out, 1)
+    end
+
     return memory
 end
 
 local function remember(memory, name, count, main)
-    local out = memory.out
+    local out, now = memory.out, GetGameTimer()
     local last = out[#out]
 
-    if last and last.name == name and last.main == main then
+    if last and last.name == name and last.main == main and last.at == now then
         last.count = last.count + count
         return
     end
 
-    out[#out + 1] = { name = name, count = count, main = main }
+    out[#out + 1] = { name = name, count = count, main = main, at = now }
 
     if #out > KEPT then
         table.remove(out, 1)
@@ -242,6 +251,24 @@ local function owed(memory, record, count)
     return parts, covered
 end
 
+--@ A piece that is back in the bag can not be given back a second time
+local function settle(memory, name, count)
+    for i = #memory.out, 1, -1 do
+        local entry = memory.out[i]
+
+        if count > 0 and entry.name == name then
+            local n = math.min(entry.count, count)
+
+            count = count - n
+            entry.count = entry.count - n
+
+            if entry.count == 0 then
+                table.remove(memory.out, i)
+            end
+        end
+    end
+end
+
 local function owedCount(memory, record)
     local count = 0
 
@@ -269,6 +296,10 @@ local function add(self, record, count, reason, force, fresh)
 
     --@ carry also holds for staff and rewards that go past the limit of an item. Only what this script took from the bag itself goes back in
     if limit >= 0 and total + count > limit and (force ~= true or family.carry and (fresh or owedCount(memory, record) < count)) then
+        if force == true and not fresh then
+            say(family.base, "%s was to get %d more from %s, which is over what one player may have, nothing was given", self.name, count, GetInvokingResource() or SELF)
+        end
+
         return false, "limit"
     end
 
@@ -295,6 +326,8 @@ local function add(self, record, count, reason, force, fresh)
 
         if record.main then
             memory.given = { name = name, count = rest, at = GetGameTimer() }
+        else
+            settle(memory, name, rest)
         end
     end
 
@@ -568,6 +601,9 @@ wrap("removeInventoryItems", function(plain)
                 return plain(self, items)
             end
 
+            --@ An old name is the piece it stands for
+            local record = names[name]
+            name = record and not record.main and record.name or name
             wanted[name] = (wanted[name] or 0) + count
             any = any or names[name] ~= nil
         end

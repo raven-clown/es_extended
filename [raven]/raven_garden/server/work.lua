@@ -190,7 +190,9 @@ local function stolen(player, plant)
 end
 
 local function cansOf(player)
-    return Can.bag(can, player.count, can.item and player.pieces(can.item))
+    --@ A config.framework.server.lua from before 1.1.0 knows only the old cans
+    local counted = can.item and player.pieces and player.level
+    return Can.bag(can, player.count, counted and player.pieces(can.item))
 end
 
 --@ Another number of uses in one can. What the core counts it changes in one step itself

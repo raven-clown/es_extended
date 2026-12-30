@@ -696,3 +696,89 @@ test("the_shipped_examples_are_off_and_read_without_a_word", function()
     local read = ItemUses.read(examples, function(base, text, ...) said[#said + 1] = base .. text:format(...) end)
     eq({ said, read.tool_can.was.tool_wateringcan, read.tool_can.was.tool_wateringcan_3, #read.gear_vest.tiers }, { {}, "tool_can__0_0", "tool_can__0_3", 2 })
 end)
+
+--@ What a script took and gives back
+
+test("what_was_taken_long_ago_is_not_given_back", function()
+    boot(can())
+    local p = host.join(1, { can__0_0 = 1 })
+    host.invoking = "raven_admin"
+    p.removeInventoryItem("can", 1)
+    host.advance(3600000)
+    eq(p.addInventoryItem("can", 1, "A present", true), true)
+    eq(host.bag(p), { can__0_5 = 1 })
+end)
+
+test("carry_holds_for_a_present_long_after_something_was_taken", function()
+    boot(vest())
+    local p = host.join(1, { vest__0_2 = 1 })
+    host.invoking = "raven_admin"
+    p.removeInventoryItem("vest", 1)
+    host.advance(3600000)
+    host.invoking = "raven_economy"
+    p.addInventoryItem("vest", 1)
+    host.invoking = "raven_admin"
+    eq({ p.addInventoryItem("vest", 1, "A present", true) }, { false, "limit" })
+    eq(host.bag(p), { vest__0_8 = 1 })
+    eq(#host.said, 1)
+end)
+
+test("a_piece_goes_back_only_once_also_without_force", function()
+    for _, taken in ipairs({ "vest", "vest__0_2" }) do
+        boot(vest())
+        local p = host.join(1, { vest__0_2 = 1 })
+        host.invoking = "raven_trunk"
+        p.removeInventoryItem(taken, 1)
+        eq(p.addInventoryItem("vest__0_2", 1), true)
+        eq({ p.addInventoryItem(taken, 1, "Undone", true) }, { false, "limit" })
+        eq(host.bag(p), { vest__0_2 = 1 })
+    end
+end)
+
+test("many_different_pieces_all_come_back_as_they_were", function()
+    boot(can({ uses = 30 }))
+    local bag = {}
+    for left = 0, 29 do bag["can__0_" .. left] = 1 end
+    local p = host.join(1, bag)
+    p.removeInventoryItem("can", 30)
+    eq(p.addInventoryItem("can", 30, "Undone", true), true)
+    eq(host.bag(p), bag)
+end)
+
+test("a_list_with_an_old_name_and_its_piece_counts_both", function()
+    boot(can({ was = { old_can = 0 } }))
+    local p = host.join(1, { can__0_0 = 1, can__0_5 = 1 })
+    eq(p.removeInventoryItems({ old_can = 1, can__0_0 = 1 }), false)
+    eq(host.bag(p), { can__0_0 = 1, can__0_5 = 1 })
+    eq(p.removeInventoryItems({ old_can = 1, can__0_5 = 1 }), true)
+    eq(host.bag(p), {})
+end)
+
+test("the_player_library_lists_an_item_that_lost_its_uses_after_a_change", function()
+    boot(can())
+    boot({}, { history = host.history })
+    local p = host.join(1, { can__0_2 = 2, can = 2 })
+    local listen, before, others, invoker = {}, AddEventHandler, exports, GetInvokingResource
+    IsDuplicityVersion = function() return true end
+    AddEventHandler = function(name, fn) listen[name] = fn end
+    GetInvokingResource = function() return "raven_core" end
+    exports = { raven_core = setmetatable({}, { __index = function(_, name)
+        return function(_, ...) return host.exports[name](...) end
+    end }) }
+    local Player = load_module("raven_core/lib/player.lua") or RavenPlayer
+    eq(Player.getItemCounts(1), { can__0_2 = 2, can = 2 })
+    host.onEvent = function(name, ...) if name == "esx:playerDataChanged" then listen[name](...) end end
+    p.removeInventoryItem("can", 1)
+    eq({ Player.getItemCounts(1), Player.getItemCount(1, "can") }, { { can__0_2 = 2, can = 1 }, 3 })
+    exports, AddEventHandler, GetInvokingResource = others, before, invoker
+end)
+
+test("with_net_item_events_an_item_that_lost_its_uses_is_told_with_its_own_count", function()
+    boot(can())
+    boot({}, { history = host.history })
+    local p, told = host.join(1, { can__0_2 = 2, can = 2 }), {}
+    Core.TellItemChange = function(...) told[#told + 1] = { ... } end
+    p.removeInventoryItem("can", 1)
+    p.removeInventoryItem("can__0_2", 1)
+    eq(told, { { 1, "can", -1, 1 } })
+end)

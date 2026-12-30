@@ -71,11 +71,11 @@ Scripts that know nothing about uses go on with the main name:
 
 A script that sells for the main name also sells an empty one. Use `getItemLeft` when that matters.
 
-A script that takes pieces and gives them back with `force = true`, because a trade or a craft failed, gives back the same pieces. After a relog the core does not know them any more and a full one comes back.
+A script that takes pieces and gives them back with `force = true`, because a trade or a craft failed, gives back the same pieces. It has half an hour for that. Later, or after a relog, the core does not know them any more and a full one comes in.
 
 ### One for each person
 
-`carry = 1` counts every piece of the item, and it holds on every way into the bag: shops, crafting, other players, the ground, trunks, vaults, the market, garages, rewards, staff and other scripts. `force = true` does not get past it. Whoever has more already keeps them and gets no more. Storages are not the bag, a player can have more in a vault.
+`carry = 1` counts every piece of the item, and it holds on every way into the bag: shops, crafting, other players, the ground, trunks, vaults, the market, garages, rewards, staff and other scripts. `force = true` does not get past it, only what the same script took a moment ago goes back in. When something was to be given with `force` and `carry` was in the way, `addInventoryItem` answers `false, "limit"` and the console says who was to get what. Staff who change the bag of somebody who is offline are not held to `carry`. Whoever has more already keeps them and gets no more. Storages are not the bag, a player can have more in a vault.
 
 `xPlayer.addInventoryItem` answers `false, "limit"` then. A script that does not look at the answer has taken the money already, the same as with any other limit.
 
@@ -139,4 +139,5 @@ The download comes with the item list, once for each version of it, and is kept 
 ## Not supported
 
 - Weapon skins and outfits that are items look for their exact name, leave them without uses
+- With `ItemNetEvents` in `config/compat.lua` the pieces are sent as net events. The main name still comes as a local event on the client, for `AddEventHandler`
 - Crafting that takes ingredients out of a vault counts exact names there. An ingredient with uses has to be in the bag
