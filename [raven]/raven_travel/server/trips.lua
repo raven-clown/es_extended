@@ -309,23 +309,29 @@ end
 
 --@ They were moved and are not there. The client can still do what it was told, so it is told to go back as well
 local function bring(trip)
-    local why = Trips.blocked(trip.playerId)
-    if why and why ~= "fight" then
-        --@ Somebody else has them now, for example the jail, and they stay there
-        if Config.FrameworkDimension(trip.playerId).bucket == trip.inside then
-            Config.FrameworkBack(trip.people, trip.before, nil, trip.seat)
-        else
-            for _, id in ipairs(trip.people) do
-                Config.FrameworkArrived(id)
+    local free, inside = {}, {}
+    for _, id in ipairs(trip.people) do
+        local at, why = Config.FrameworkPlace(id), Trips.blocked(id)
+        local away = at and Rules.apart(at, trip.left) > METERS
+        --@ Somebody else has them now, for example the jail, and they stay there. The same for a passenger who is in neither place
+        local theirs = why and why ~= "fight" or away and id ~= trip.playerId and Rules.apart(at, trip.to) > METERS
+        if at and not theirs then
+            free[#free + 1] = id
+            if away and id == trip.playerId then
+                Config.FrameworkFlag(id, ("was somewhere else on the way to %s"):format(trip.place.name))
             end
+        elseif at and Config.FrameworkDimension(id).bucket == trip.inside then
+            inside[#inside + 1] = id
+        elseif at then
+            Config.FrameworkArrived(id)
         end
-        return
     end
-    local at = Config.FrameworkPlace(trip.playerId)
-    if at and Rules.apart(at, trip.left) > METERS then
-        Config.FrameworkFlag(trip.playerId, ("was somewhere else on the way to %s"):format(trip.place.name))
+    if #free > 0 then
+        Config.FrameworkBack(free, trip.before, trip.left, trip.seat)
     end
-    Config.FrameworkBack(trip.people, trip.before, trip.left, trip.seat)
+    if #inside > 0 then
+        Config.FrameworkBack(inside, trip.before, nil, #free == 0 and trip.seat or nil)
+    end
 end
 
 --@ Whoever has the price back and is there anyway

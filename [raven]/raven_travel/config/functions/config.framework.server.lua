@@ -301,7 +301,7 @@ function Config.FrameworkUnknown(things)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character.
---@ Whoever is down or held still is let through, Config.State answers them with the reason
+--@ Whoever is down is let through, Config.State answers them with the reason
 ---@param name string the name of the event
 ---@param run fun(playerId: integer, ...: any) called when it passed the checks
 function Config.FrameworkEvent(name, run)
@@ -309,7 +309,6 @@ function Config.FrameworkEvent(name, run)
         rate = Config.RateLimit,
         payload = { args = 6, string = 16, depth = 1, entries = 1 },
         alive = false,
-        notFrozen = false,
     }, function(playerId, ...)
         local args = table.pack(...)
         CreateThread(function()

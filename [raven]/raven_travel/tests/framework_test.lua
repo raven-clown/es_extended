@@ -216,10 +216,10 @@ test("things the server does not have are found", function()
     eq({ unknown[list[1]], unknown[list[3]] }, { true, true })
 end)
 
-test("the rules here answer whoever is down or frozen, the core does not drop them", function()
+test("the rules here answer whoever is down, but whoever staff holds still does not get this far", function()
     boot()
     local options
     exports.raven_core.secureEvent = function(_, _, given) options = given return true end
     Config.FrameworkEvent("x", function() end)
-    eq({ options.alive, options.notFrozen }, { false, false })
+    eq({ options.alive, options.notFrozen ~= false }, { false, true })
 end)

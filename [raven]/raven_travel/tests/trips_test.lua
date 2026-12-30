@@ -357,6 +357,37 @@ test("whoever is somewhere else when the time is over is written down and brough
     eq({ anna.at.x, anna.money.money, W.flags, anna.exempt }, { -5000.0, 1000, {}, false })
 end)
 
+test("who comes back is asked for each of them, a passenger somebody else has now stays where they are", function()
+    local function ride(change)
+        local anna = start()
+        anna.items.ticket = 1
+        local people = { anna, W.enter(2, "ben"), W.enter(3, "cleo") }
+        W.car({ 1, 2, 3 })
+        W.stuck = true
+        eq({ W.click(1, "go", 3) }, { true })
+        W.run(6000)
+        change(people)
+        W.stuck = false
+        W.run(12000)
+        eq(anna.money.money, 1000)
+        return { people[1].at.x, people[2].at.x, people[3].at.x }, { people[1].exempt, people[2].exempt, people[3].exempt }
+    end
+    local places, exempt = ride(function(people)
+        W.states.jailed, people[2].at.x = { [2] = true }, 700.0
+        people[3].at.x = 3100.0
+    end)
+    eq({ places, exempt }, { { 0.0, 700.0, 0.0 }, { true, false, true } })
+    places, exempt = ride(function(people)
+        people[2].at.x = -5000.0
+    end)
+    eq({ places, exempt }, { { 0.0, -5000.0, 0.0 }, { true, false, true } })
+    places = ride(function(people)
+        W.states.jailed, people[1].at.x = { [1] = true }, 700.0
+        people[2].at.x = 3100.0
+    end)
+    eq(places, { 700.0, 0.0, 0.0 })
+end)
+
 test("the anti-cheat looks away until somebody has landed, and no longer", function()
     local anna = start(nil, { items = { ticket = 1 } })
     local ben = W.enter(2, "char1:ben")
