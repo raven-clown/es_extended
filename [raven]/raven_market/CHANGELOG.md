@@ -7,6 +7,11 @@ All notable changes to raven_market. Versions follow [semantic versioning](https
 ### Added
 - Items with a number of uses show the bar with what is left and the picture of the piece. Needs raven_core 3.22.0 or newer, with an older one and for every other item nothing changes
 
+## [1.1.1] - 2026-12-30
+
+### Fixed
+- With `Compat.ItemNetEvents` of raven_core an open shop shows the bag as it is after items came or went
+
 ## [1.1.0] - 2026-12-29
 
 Works with the config and the pictures you have. A `custom.css` that changes sizes or single parts may need a look, the class names of the page are new. Copy `second`, `things` and `thing` from `config.locale.lua` when you want them.

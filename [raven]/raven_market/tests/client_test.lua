@@ -13,7 +13,10 @@ function AddEventHandler(name, fn)
         fn(...)
     end or fn
 end
-function RegisterNetEvent(name, fn) AddEventHandler(name, fn) end
+function RegisterNetEvent(name, fn)
+    world.net[name] = true
+    AddEventHandler(name, fn)
+end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = table.pack(name, ...) end
 --@ A thread runs until it waits, that is all the client needs
 function CreateThread(fn) assert(coroutine.resume(coroutine.create(fn))) end
@@ -39,7 +42,7 @@ function IsModelInCdimage(name) return name ~= "nocar" end
 function GetVehicleClassFromName() return 2 end
 
 local function boot(change, gangs)
-    world = { handlers = {}, sent = {}, late = {}, page = {}, nui = {}, out = {}, points = {}, notes = {}, keys = {}, hooks = {} }
+    world = { handlers = {}, net = {}, sent = {}, late = {}, page = {}, nui = {}, out = {}, points = {}, notes = {}, keys = {}, hooks = {} }
     exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
     Config = nil
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "shared/domain/things", "adapters/hooks" }) do
@@ -74,6 +77,14 @@ local function boot(change, gangs)
     world.handlers.onClientResourceStart("raven_market")
 end
 
+--@ An event of the server: the game only delivers it to a resource that registered it
+local function server(name, ...)
+    if not world.net[name] then
+        error(name .. " comes from the server and is not registered", 2)
+    end
+    world.handlers[name](...)
+end
+
 local function stand(name)
     world.active = { key = name }
 end
@@ -91,13 +102,13 @@ end
 local function openShop()
     stand("general")
     world.keys.E.press(world.active)
-    world.handlers["raven_market:window"](1, { 900, 5000, { 2 } })
+    server("raven_market:window", 1, { 900, 5000, { 2 } })
 end
 
 local function openGang(index, page)
     stand(Config.Places[index].name)
     world.keys.E.press(world.active)
-    world.handlers["raven_market:window"](index, { { MarketWire.gangs.pack({ id = 7, name = "Vagos", tickets = 40, level = 1, may = true }) }, 7, page })
+    server("raven_market:window", index, { { MarketWire.gangs.pack({ id = 7, name = "Vagos", tickets = 40, level = 1, may = true }) }, 7, page })
 end
 
 local ONE <const> = { { n = 1, times = 1 } }
@@ -113,9 +124,9 @@ test("places show only for who may use them", function()
     boot(nil, { { id = 7, type = "mc", tag = "LSV" } })
     eq(seen(), { general = true, gang_rewards = true })
     boot()
-    world.handlers["esx:setJob"]({ name = "police", grade = 1, onDuty = false })
+    server("esx:setJob", { name = "police", grade = 1, onDuty = false })
     eq(seen(), { general = true })
-    world.handlers["esx:setJob"]({ name = "police", grade = 1, onDuty = true })
+    server("esx:setJob", { name = "police", grade = 1, onDuty = true })
     eq(seen(), { general = true, police = true })
 end)
 
@@ -155,13 +166,13 @@ test("a click goes to the server, and its answer back to the page", function()
     local box = world.nui.buy({ lines = { { n = 1, times = 3.0 }, { n = 3, times = 2 } }, way = "bank" })
     local sent = world.sent[#world.sent]
     eq(sent, { "raven_market:do", sent[2], MarketWire.DOES.buy, { 1, 3, 3, 2 }, 2, n = 5 })
-    world.handlers["raven_market:answer"](sent[2], true)
+    server("raven_market:answer", sent[2], true)
     eq(box, { count = 1, value = { ok = true } })
     eq({ #world.bought.goods, world.bought.goods[1] }, { 2, { kind = "item", name = "food_bread", count = 3 } })
     world.bought = nil
     box = world.nui.buy({ lines = ONE, way = "cash" })
     local notice = RavenNotice.new(Config.Locale)
-    world.handlers["raven_market:answer"](world.sent[#world.sent][2], false, notice.pack("no_cash", "error", 12500))
+    server("raven_market:answer", world.sent[#world.sent][2], false, notice.pack("no_cash", "error", 12500))
     eq(box.value, { ok = false, text = "You are $12,500 short in cash" })
     eq(world.bought, nil)
 end)
@@ -190,13 +201,22 @@ test("the page hears once about a bag that changed several times", function()
     eq({ #world.page, world.page[#world.page].bag }, { before + 1, { weight = 9, max = 30, have = { { 1, 4 } } } })
 end)
 
+test("the bag also changes when the core sends the item events from the server", function()
+    for _, name in ipairs({ "esx:addInventoryItem", "esx:removeInventoryItem" }) do
+        boot()
+        openShop()
+        server(name, "food_bread", 4)
+        eq(#world.late, 1, name)
+    end
+end)
+
 test("without an answer the page hears it once", function()
     boot()
     openShop()
     local box = world.nui.buy({ lines = ONE, way = "cash" })
     world.late[#world.late]()
     eq(box, { count = 1, value = { ok = false, text = Config.Locale.database } })
-    world.handlers["raven_market:answer"](world.sent[#world.sent][2], true)
+    server("raven_market:answer", world.sent[#world.sent][2], true)
     eq(box.count, 1)
 end)
 
@@ -258,7 +278,7 @@ test("walking away closes, and who walked on before the answer sees nothing", fu
     world.keys.E.press(world.active)
     stand("police")
     local pages = #world.page
-    world.handlers["raven_market:window"](1, { 1, 1, {} })
+    server("raven_market:window", 1, { 1, 1, {} })
     eq(#world.page, pages)
 end)
 
@@ -302,7 +322,7 @@ test("the welfare and the rewards in words", function()
     world.nui.close({})
     openGang(5, { MarketWire.rewards.pack({ id = 3, kind = 4, name = "baller2", count = 1, place = 1, board = "Kills" }) })
     eq({ world.page[#world.page].page[1].thing.label, world.page[#world.page].page[1].id }, { "Baller", 3 })
-    world.handlers["raven_market:gangs"]({}, 7, {})
+    server("raven_market:gangs", {}, 7, {})
     eq(world.page[#world.page].page, {})
 end)
 

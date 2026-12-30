@@ -27,7 +27,7 @@ end
 ---@param change fun(config: table)|nil
 ---@param kvp table|nil What the game kept from the last time
 function kit.boot(change, kvp)
-    world = { exported = {}, events = {}, threads = {}, page = {}, sent = {}, commands = {}, maps = {}, kvp = kvp or {}, nui = {}, state = {}, told = {},
+    world = { exported = {}, events = {}, net = {}, threads = {}, page = {}, sent = {}, commands = {}, maps = {}, kvp = kvp or {}, nui = {}, state = {}, told = {},
         ran = {}, props = {}, timers = {}, bits = 0, volume = 60, me = { group = "user", job = { name = "police", label = "Police", grade = 0 } } }
     kit.world = world
     GetCurrentResourceName = function() return "raven_radiolist" end
@@ -40,7 +40,10 @@ function kit.boot(change, kvp)
         world.events[name] = world.events[name] or {}
         table.insert(world.events[name], fn)
     end
-    RegisterNetEvent = function(name, fn) if fn then AddEventHandler(name, fn) end end
+    RegisterNetEvent = function(name, fn)
+        world.net[name] = true
+        if fn then AddEventHandler(name, fn) end
+    end
     TriggerServerEvent = function(name, ...) world.sent[#world.sent + 1] = table.pack(name, ...) end
     TriggerEvent = function(_, text) world.told[#world.told + 1] = text end
     AddStateBagChangeHandler = function(key, bag, fn) world.changed = function(value)
@@ -96,7 +99,14 @@ function kit.boot(change, kvp)
     return world
 end
 
+--@ What the game and the voice resource raise on the client. Everything else comes from the server, and the game only delivers that to
+--@ a resource that registered the event
+local LOCAL <const> = { onClientResourceStart = true, onClientResourceStop = true, onResourceStop = true, ["pma-voice:radioActive"] = true }
+
 function kit.fire(name, ...)
+    if not LOCAL[name] and not world.net[name] then
+        error(name .. " comes from the server and is not registered", 2)
+    end
     for _, fn in ipairs(world.events[name] or {}) do fn(...) end
 end
 

@@ -665,8 +665,8 @@ AddEventHandler("onClientResourceStart", function(name)
     end
 end)
 
-AddEventHandler(Config.EventRoute.itemAdded, Inv.Refresh)
-AddEventHandler(Config.EventRoute.itemRemoved, Inv.Refresh)
+RegisterNetEvent(Config.EventRoute.itemAdded, Inv.Refresh)
+RegisterNetEvent(Config.EventRoute.itemRemoved, Inv.Refresh)
 RegisterNetEvent(Config.EventRoute.accountChanged, Inv.Refresh)
 RegisterNetEvent(Config.EventRoute.weaponAdded, Inv.Refresh)
 RegisterNetEvent(Config.EventRoute.weaponRemoved, Inv.Refresh)

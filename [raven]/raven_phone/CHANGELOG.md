@@ -2,6 +2,12 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the phone and forgets what belongs to it. The game never told the phone, so everything stayed until the next character was there
+- With `Compat.ItemNetEvents` of raven_core the phone notices that the last phone left the bag
+
 ## [1.11.0] - 2026-12-30
 
 In a config you already changed:

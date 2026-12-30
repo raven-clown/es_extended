@@ -206,7 +206,7 @@ RadioPage.bind(Config.Keys and Config.Keys.open, Config.Locale.key_open, functio
     join(channel)
 end)
 
-AddEventHandler(Config.EventRoute.clientLogout, close)
+RegisterNetEvent(Config.EventRoute.clientLogout, close)
 
 --@ A restart of the voice resource takes everyone off, so everyone asks for their channel again
 AddEventHandler("onClientResourceStop", function(resource)
