@@ -7,11 +7,15 @@ local SETTLE <const> = 10000
 local LOADING <const> = 60000
 --@ With more channels than this only the restricted ones are looked through after a start
 local MOST <const> = 10000
+--@ How often empty rooms are looked for
+local SWEEP <const> = 1000
 
 local channels = RadioChannels.new()
 local tags = RadioTags.new(Config.Tags)
 local book = RadioBook.new(Config.Channels)
 local notice = RavenNotice.new(Config.Locale)
+local Hall <const> = RadioHall
+local frequency = Hall.frequency
 
 --@ Players to look at again. A change of the channel, the job or the name only marks them
 local marked = {}
@@ -62,10 +66,10 @@ end
 
 local function log(playerId, channel, before)
     if before then
-        Config.FrameworkLog("Left a radio channel", ("Channel %s"):format(before), playerId)
+        Config.FrameworkLog("Left a radio channel", ("Channel %s"):format(frequency.text(before)), playerId)
     end
     if channel then
-        Config.FrameworkLog("Joined a radio channel", ("Channel %s"):format(channel), playerId)
+        Config.FrameworkLog("Joined a radio channel", ("Channel %s"):format(frequency.text(channel)), playerId)
     end
 end
 
@@ -111,17 +115,19 @@ local function refuses(playerId, channel, person)
     if Config.Item and not Config.FrameworkHasItem(playerId, Config.Item) then
         return "no_item"
     end
-    if not mayAlways(playerId, channel) and not book.allows(channel, person) then
-        return "restricted"
+    if mayAlways(playerId, channel) then
+        return nil
     end
+    return not book.allows(channel, person) and "restricted" or Hall.refuses(channel, playerId, person)
 end
 
 --@ The rules for a channel a player chose by themself. The hook may wait
 ---@return string? why
 local function refusesChoice(playerId, channel, person)
     local always = mayAlways(playerId, channel)
-    if not always and not book.valid(channel) then
-        return "bad_channel"
+    if not always and not book.valid(channel) and not Hall.has(channel) then
+        --@ Only a room can have a number behind the point
+        return Hall.settings.features.window and frequency.text(channel):find(".", 1, true) and "room_none" or "bad_channel"
     end
     local why = refuses(playerId, channel, person)
     if why or always then
@@ -141,14 +147,24 @@ local function guard(channel)
     end
 end
 
+---@return boolean done
+local function setGuard(channel, on)
+    local ok, err = pcall(Config.VoiceGuard, channel, on and guard(channel) or nil)
+    if not ok then
+        Console.error("voice", "the rules of the channels are not checked by %s: %s", Config.VoiceRoute.resource, tostring(err))
+    end
+    return ok
+end
+
 local function guardAll(on)
     if not Config.VoiceRuns() then
         return
     end
-    for _, channel in ipairs(book.restricted()) do
-        local ok, err = pcall(Config.VoiceGuard, channel, on and guard(channel) or nil)
-        if not ok then
-            return Console.error("voice", "the rules of the channels are not checked by %s: %s", Config.VoiceRoute.resource, tostring(err))
+    for _, list in ipairs({ book.restricted(), Hall.channels() }) do
+        for _, channel in ipairs(list) do
+            if not setGuard(channel, on) then
+                return
+            end
         end
     end
 end
@@ -237,7 +253,47 @@ local function look(playerId)
         log(playerId, channel, before)
         RavenHooks.run("OnChannel", playerId, channel, before)
     end
+    Hall.moved(playerId, entry)
 end
+
+Hall.connect({
+    join = join,
+    mark = mark,
+    say = say,
+    refusesChoice = refusesChoice,
+    letIn = mayAlways,
+    still = function()
+        return not Config.VoiceRuns() or GetGameTimer() < settledAt
+    end,
+    guard = function(channel, on)
+        if Config.VoiceRuns() then
+            setGuard(channel, on)
+        end
+    end,
+    --@ A script let the player into the room, and the room has another number now
+    carry = function(playerId, from, to)
+        if placed[playerId] and placed[playerId].channel == from then
+            placed[playerId].channel = to
+        end
+        if let[playerId] and let[playerId][from] then
+            let[playerId][from], let[playerId][to] = nil, let[playerId][from]
+        end
+    end,
+    --@ Whether a script lets anybody onto this channel
+    known = function(channel)
+        for _, list in pairs(let) do
+            if list[channel] then
+                return true
+            end
+        end
+        for _, place in pairs(placed) do
+            if place.channel == channel then
+                return true
+            end
+        end
+        return false
+    end,
+})
 
 local function publish()
     for _, message in ipairs(channels.flush()) do
@@ -249,6 +305,7 @@ local function publish()
             send("raven_radiolist:off", message.to)
         end
     end
+    Hall.publish(send)
 end
 
 RegisterNetEvent("raven_radiolist:join", function(channel)
@@ -320,6 +377,7 @@ end
 AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
     let[playerId], placed[playerId], joinedAt[playerId] = nil, nil, nil
     join(playerId, 0)
+    Hall.gone(playerId)
     mark(playerId)
 end)
 
@@ -340,6 +398,7 @@ AddEventHandler("playerDropped", function()
         log(playerId, nil, before)
         RavenHooks.run("OnChannel", playerId, nil, before)
     end
+    Hall.gone(playerId)
 end)
 
 --@ Without the voice resource nobody is on a channel. Each client asks for its channel again when it is back
@@ -349,8 +408,10 @@ AddEventHandler("onResourceStop", function(resource)
             mark(playerId)
         end
     elseif resource == GetCurrentResourceName() then
+        Hall.save()
         guardAll(false)
     else
+        Hall.scriptStopped(resource)
         for playerId, list in pairs(let) do
             for channel, owner in pairs(list) do
                 if owner == resource then
@@ -376,7 +437,7 @@ AddEventHandler("onServerResourceStart", function(resource)
 end)
 
 CreateThread(function()
-    local wait = math.max(50, tonumber(Config.Update) or 200)
+    local wait, sweepAt = math.max(50, tonumber(Config.Update) or 200), 0
     while true do
         Wait(wait)
         if next(marked) then
@@ -387,8 +448,14 @@ CreateThread(function()
                     Citizen.CreateThreadNow(function()
                         look(playerId)
                     end)
+                    Hall.check(playerId)
                 end
             end
+        end
+        local now = GetGameTimer()
+        if now >= sweepAt and now - startedAt >= GRACE and now >= settledAt and Config.VoiceRuns() then
+            sweepAt = now + SWEEP
+            Hall.sweep()
         end
         publish()
     end
@@ -497,6 +564,7 @@ local function search(list)
 end
 
 --@ Everyone who is here already, after a restart of this resource. Again when the rules count, and when all characters are loaded
+Hall.restore()
 everyone()
 CreateThread(function()
     Wait(GRACE)

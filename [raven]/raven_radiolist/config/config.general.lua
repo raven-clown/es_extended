@@ -71,4 +71,8 @@ Config.LogCategory = "radio"
 Config.Logs = {
     -- ["Joined a radio channel"] = false,
     -- ["Left a radio channel"] = false,
+    -- ["Made a radio room"] = false,
+    -- ["Changed a radio room"] = false,
+    -- ["Deleted a radio room"] = false,
+    -- ["Wrong radio password"] = false,
 }

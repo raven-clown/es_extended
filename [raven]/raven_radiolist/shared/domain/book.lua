@@ -35,6 +35,12 @@ function RadioBook.new(channels)
         return math.type(channel) == "integer" and channel > 0 and (channel >= min and channel <= max or find(channel) ~= nil)
     end
 
+    --@ Whether the channel is in the list at all, with a name or a rule
+    ---@return boolean
+    function self.has(channel)
+        return find(channel) ~= nil
+    end
+
     ---@return string?
     function self.label(channel)
         local rule = find(channel)
