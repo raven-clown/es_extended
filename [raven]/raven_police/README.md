@@ -17,7 +17,7 @@ What officers do on raven_core: handcuffs, identity cards, walking somebody alon
 - Searching somebody, looking up whose vehicle it is, and sending it to the pound
 - A board on F5 with a map: calls and messages to 191, robberies, thefts and whatever a script reports. The place can be blurred, and the pin never follows the suspect
 - A small card for every new case. ALT and its number takes it and marks the way
-- Several officers for one case, the first one has it. Every player can turn off the cards of some kinds for themselves, here or on the phone
+- Several officers for one case, the first one has it. Whoever goes there calls back who asked for help on the phone. Every player can turn off the cards of some kinds for themselves, here or on the phone
 - A result for every case, and a history by kind, person and time
 - Charging several people at once, with a fine or a fine and jail. Every officer stars the charges they need often, and the own case is closed with it
 - One bill for each person and time, through raven_billing. Without it cash is taken

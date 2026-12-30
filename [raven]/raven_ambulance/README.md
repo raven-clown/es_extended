@@ -108,7 +108,7 @@ Who keeps their own `config` folder has to add `config/config.dispatch.lua`, and
 - A medic who does not move for three minutes, goes down, leaves or gives up loses the case, and it goes to the next one
 - Medics of a high enough grade send others to a case and turn the queue off and on
 - `calm` stops somebody from calling for a while who gave up again and again while a medic was on the way
-- Who calls or writes to 1669 on raven_phone is a case too, at the place they did it from. When they are down they keep the case they have. `service = false` at `dispatch` turns it off
+- Who calls or writes to 1669 on raven_phone is a case too, at the place they did it from. When they are down they keep the case they have. `service = false` at `dispatch` turns it off. The medic who goes there calls them back from the case
 - Medics choose on the phone what they hear of. Who turned the question of the queue off is skipped
 
 The map is drawn. `picture` puts one of your own in its place.

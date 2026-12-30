@@ -27,9 +27,15 @@ end
 --@ The camera of the phone is on the screen, or not any more. The page of another resource is never in a picture, text that is
 --@ drawn in the world is: stop drawing it here
 Config.Hooks.CameraOn = function()
+    if GetResourceState("raven_hud") == "started" then
+        exports.raven_hud:hide(true, "camera")
+    end
 end
 
 Config.Hooks.CameraOff = function()
+    if GetResourceState("raven_hud") == "started" then
+        exports.raven_hud:hide(false, "camera")
+    end
 end
 
 --@ The weather and the lights. raven_weather when it runs, what the game shows otherwise

@@ -2,27 +2,37 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
-## [1.11.0] - 2026-12-29
+## [1.11.0] - 2026-12-30
 
 In a config you already changed:
 - Add `requests` and `workNotices` to `config/config.features.lua`, and `desk` to `Config.Rates` in `config/config.general.lua`
 - `config/config.requests.lua`, `config/config.database.requests.lua`, `config/functions/config.cases.server.lua` and `config/functions/config.cases.client.lua` are new
 - Copy `Config.FrameworkWorks` and `Config.FrameworkHasJobs` into your `config/functions/config.framework.server.lua`, and the hooks `WillRequest`, `Requested`, `WillTakeRequest`, `RequestTaken` and `RequestClosed` into your `config/functions/config.functions.server.lua`
 - Add `serverSetJob` and `serverSetDuty` to `config/config.events.lua`
+- Add `Config.ServiceStatus` to `config/config.calls.lua` when the list of services should not say whether anybody is on duty
 - Copy the new texts of `config/config.locale.lua`: `desk_`, `work_`, `event_desk` and `service_`
 
 ### Added
 - Writing to the services of the city, such as the police, the medics, the mechanics and the council: text, pictures and the own location in one chat, from the list of services or by typing the number in Messages. The chat says when it was sent, who took it, and when it is over
 - A box in Messages for the people on duty in a service. Everybody there sees the same request, one of them takes it, and only that one gets the way. They answer in the name of the service, give it back or finish it
 - A call to a service makes a request too. Calling and writing are one request and one case
+- The services are on top of the contacts, for everybody and without saving them. Each row calls, writes or sends the own location with one press, and says whether anybody is on duty there, never how many. `Config.ServiceStatus` in `config/config.calls.lua` turns that off
+- Whoever took a request calls back from its chat, from their case in raven_police or raven_ambulance, and for ten minutes after it is finished. The other side sees the service and not the number of who calls. Somebody who called with a hidden number can be called back too, and the number stays hidden. All of it is in `back` in `config/config.requests.lua`
 - raven_police 1.5.0 and raven_ambulance 1.4.0 have the same case: whoever takes it on the phone has it there, and the other way round. Without them the phone does it alone
 - Settings has a page for work notifications: calls, new requests, messages, the kinds of cases of the police and the calls of the medics, each with its own switch for sound, vibration and banner, and a button that keeps all of it quiet for a while. Kept for each character
 - The service `council`. A service whose jobs the server does not have is not in the phone, and any other job needs one line in `config/config.calls.lua`
-- Exports `getRequests`, `openRequest`, `takeRequest`, `giveBackRequest`, `closeRequest` and `getWork` on the server, `getWork`, `setWork`, `choseWork` and `buzzWork` on the client, and events for requests that are opened, taken, given back and closed
+- Exports `getRequests`, `openRequest`, `takeRequest`, `giveBackRequest`, `closeRequest`, `callBack` and `getWork` on the server, `getWork`, `setWork`, `choseWork`, `buzzWork`, `canCallBack` and `callBack` on the client, and events for requests that are opened, taken, given back and closed
 - The tables `raven_phone_requests`, `raven_phone_request_writers` and `raven_phone_work` are made on start
 
 ### Changed
-- `raven_phone:serviceCalled` has `request` in its third value, the number of the request the call belongs to
+- `raven_phone:serviceCalled` has `request` in its third value, the number of the request the call belongs to, and `located`, which is `false` when `locate` in `config/config.requests.lua` is off. A script then waits for the place instead of taking the one of the player
+- `WillCall` has a third value, the name of the service somebody calls back for
+- The services in the phone app are the same list as the one in the contacts, and a missed call from a service goes back to the service
+
+## [1.10.1] - 2026-12-29
+
+### Changed
+- The camera takes [raven_hud](../raven_hud/README.md) off the screen while it runs. In a config you already changed, copy `Config.Hooks.CameraOn` and `Config.Hooks.CameraOff` from the new `config.functions.client.lua`
 
 ## [1.10.0] - 2026-12-29
 

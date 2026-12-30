@@ -278,7 +278,7 @@ On the server. `side` is 1 or 2, 0 is nobody.
 
 ### Hooks
 
-In `config/functions/`. On the server `CanOpen`, `WillCreate`, `WillPlan`, `WillChallenge`, `WillPrize`, `CanJoin`, `CanSpectate` and `WillAmend` can refuse and say why, `IsCouncil` answers who belongs to the council, and `Created`, `Entered`, `Left`, `Started`, `Died`, `RoundOver`, `Over`, `Cancelled`, `Watching`, `Reported`, `Corrected`, `Amended`, `Planned`, `Challenged`, `ChallengeAnswered`, `Prized` and `Spectating` tell what happened. On the client `CanOpen` can refuse, `Entered`, `Left`, `BigScreen` and `RoundOver` tell what happened, and `Notify`, `ShowText` and `HideText` do the work.
+In `config/functions/`. On the server `CanOpen`, `WillCreate`, `WillPlan`, `WillChallenge`, `WillPrize`, `CanJoin`, `CanSpectate` and `WillAmend` can refuse and say why, `IsCouncil` answers who belongs to the council, and `Created`, `Entered`, `Left`, `Started`, `Died`, `RoundOver`, `Over`, `Cancelled`, `Watching`, `Reported`, `Corrected`, `Amended`, `Planned`, `Challenged`, `ChallengeAnswered`, `Prized` and `Spectating` tell what happened. On the client `CanOpen` can refuse, `Entered`, `Left`, `BigScreen`, `Spectating` and `RoundOver` tell what happened, and `Notify`, `ShowText` and `HideText` do the work.
 
 ## Tests
 

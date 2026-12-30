@@ -52,7 +52,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 | --- | --- |
 | Phone | Calls that came and went, a keypad, and the services of the city to call or to write to |
 | Messages | Chats and groups with the picture and name everybody chose. Search, pin, mute for a while, block, report. On duty also the requests to the own service |
-| Contacts | Names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
+| Contacts | The services of the city on top, then names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
 | World chat | What everybody in the city writes, with up to four pictures. Answers, likes, reposts, following people, a page for each person, stories, private accounts, close friends, hiding somebody, reporting. No account to make, posts have the name and picture of the profile |
 | Music | Songs with cover, title and artist, found by name or by a link of YouTube. Playlists, shuffle, repeat, what plays next, and the speaker. It is on the lock screen, in the control centre and at the top of the phone too |
 | Photos | The pictures of the player in albums. Add, edit and send them, use one as wallpaper, profile picture or for a contact. Deleted ones wait in the trash |
@@ -188,7 +188,9 @@ A service is a number of a job. One line in `config.calls.lua` is all a job need
 - The caller reads answers in the name of the service. `names` in `config.requests.lua` shows them who writes
 - With nobody on duty the caller is told so, and the request waits for whoever comes
 - Who goes off duty, loses the job, is in handcuffs or has no phone sees no requests and gets none. What they had goes back to the others
-- A place is always the one the server knows of the player
+- A place is always the one the server knows of the player. With `locate = false` in `config.requests.lua` it is only there once the caller sends it, and a case of raven_police or raven_ambulance starts at that moment
+- The services stand on top of the contacts and in the phone app, with a button to send the own location, to write and to call. `Config.ServiceStatus` lets them say whether anybody is on duty
+- Whoever took a request calls the caller back from its chat or from the case, and for `after` minutes when it is finished. The caller sees the service, also when they missed the call. Hidden callers can be called back while their number stays hidden. `back` in `config.requests.lua` changes or turns off all of this
 - Limits for open requests, new ones an hour and messages, and the days until they are deleted, are in `config.requests.lua`
 - `requests` in `config.features.lua` turns writing off, `call` and `write` in the line of a service only for that one
 
@@ -364,6 +366,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `formatNumber(number)` | The number as it is shown |
 | `message(target, { from, text })` | A message from a name like "City hall". `target` is a player id, a phone number or an identifier, they read it later when they are not here. `coords` or `picture` instead of `text` sends a place or a picture |
 | `call(playerId, number, { hidden })` | Lets a player call a number. Gives the id of the call, or `false` and why |
+| `callBack(playerId, id, { hidden })` | Lets a player call back who a request came from, when they took it. Gives the same as `call` |
 | `endCall(playerId)`, `isInCall(playerId)` | |
 | `hasPhone(playerId)`, `isOpen(playerId)`, `close(playerId)` | |
 | `addApp(app)`, `removeApp(id)` | |
@@ -385,7 +388,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `closeRequest(id)` | Ends a request, whoever took it. A case of a job script stays open |
 | `getWork(playerId, keys)` | What a player turned off in their work notifications: `{ [key] = { bits, quiet } }`. `bits` is 1 for all of it, 2 the sound, 4 the vibration and 8 the banner, `quiet` the `os.time` until when everything is off |
 
-The server event `raven_phone:serviceCalled` has `(playerId, service, call)` when somebody calls a service of `Config.Services`, with `call = { number, hidden, rings, request }`. `number` is the one of the caller, `hidden` says that they do not want to show it, `rings` is at how many phones it rings, 0 when nobody is there, and `request` is the number of the request it belongs to, `nil` without one.
+The server event `raven_phone:serviceCalled` has `(playerId, service, call)` when somebody calls a service of `Config.Services`, with `call = { number, hidden, rings, request, located }`. `number` is the one of the caller, `hidden` says that they do not want to show it, `rings` is at how many phones it rings, 0 when nobody is there, and `request` is the number of the request it belongs to, `nil` without one. When `located` is `false` the caller did not give their place: do not take it from the player.
 
 `raven_phone:requestOpened`, `requestTaken`, `requestBack` and `requestClosed` tell what happens to a request, with what `getRequests` answers for one and, for `requestTaken` and `requestClosed`, the player id of who did it. `raven_phone:workChanged` has the player id of somebody who changed their work notifications.
 
@@ -395,6 +398,8 @@ The server event `raven_phone:serviceCalled` has `(playerId, service, call)` whe
 | --- | --- |
 | `open()`, `close()`, `isOpen()` | |
 | `openApp(id, page, data)` | Takes the phone out and opens the app |
+| `canCallBack()` | Whether the player has a phone that can call back who a case came from |
+| `callBack(service, case)` | Takes the phone out and calls them. `service` is a name in `Config.Services`, `case` the number a job script gave the case. The server only does it for somebody who goes there |
 | `isCameraOpen()` | Whether the camera of the phone shows the game now |
 | `notify(notice)`, `setBadge(id, count)` | |
 | `sendApp(id, data)` | To `Phone.on("data")` of the web page of an app |
