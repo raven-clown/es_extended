@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_radiolist"
 description "The radio: rooms and channels, who is in them and who talks. For raven_voice or pma-voice"
 author "raven-clown"
-version "1.3.0"
+version "1.3.1"
 
 dependencies {
     "raven_core",

@@ -3,7 +3,7 @@
 local world
 
 local function boot(change)
-    world = { page = {}, out = {}, handlers = {}, nui = {}, caller = "raven_medic" }
+    world = { page = {}, out = {}, handlers = {}, net = {}, nui = {}, caller = "raven_medic" }
     GetConvar = function(_, value) return value end
     GetCurrentResourceName = function() return "raven_gangsystem" end
     GetInvokingResource = function() return world.caller end
@@ -13,7 +13,10 @@ local function boot(change)
         world.handlers[name] = world.handlers[name] or {}
         table.insert(world.handlers[name], fn)
     end
-    RegisterNetEvent = function(name, fn) if fn then AddEventHandler(name, fn) end end
+    RegisterNetEvent = function(name, fn)
+        world.net[name] = true
+        if fn then AddEventHandler(name, fn) end
+    end
     TriggerEvent, TriggerServerEvent = function() end, function() end
     CreateThread = function(fn) assert(coroutine.resume(coroutine.create(fn))) end
     Wait = function() coroutine.yield() end
@@ -51,7 +54,14 @@ local function boot(change)
     world.ready = answered
 end
 
-local function tell(name, ...) for _, fn in ipairs(world.handlers[name] or {}) do fn(...) end end
+--@ Only a stopping resource is told by the game itself. The rest comes from the server, and the game only delivers that to a resource that
+--@ registered the event
+local function tell(name, ...)
+    if name ~= "onClientResourceStop" and not world.net[name] then
+        error(name .. " comes from the server and is not registered", 2)
+    end
+    for _, fn in ipairs(world.handlers[name] or {}) do fn(...) end
+end
 
 local function banners()
     local out = {}
@@ -95,6 +105,14 @@ test("without_the_banner_the_export_is_there_and_does_nothing", function()
     boot(function(config) config.Features.banner = false end)
     hide("raven_medic", true)
     eq(banners(), {})
+end)
+
+test("a_player_who_leaves_the_character_has_no_gang_any_more", function()
+    boot()
+    tell("raven_gangsystem:mine", { { id = 1, type = "gang", name = "Hawks" } })
+    eq(world.out.getGang().name, "Hawks")
+    tell("esx:onPlayerLogout")
+    eq({ world.out.getGang(), world.page[#world.page].action }, { nil, "logout" })
 end)
 
 test("the_gang_of_a_player_has_a_logo_an_img_can_use", function()

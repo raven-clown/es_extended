@@ -124,6 +124,19 @@ function Config.FrameworkExempt(playerId, ms)
     end)
 end
 
+--@ Puts a player into another routing bucket, into the one of the jail and back. The core tells the other scripts. It says no when its
+--@ dimensions are turned off, and then the player is moved without it
+---@param playerId integer the server id of the player
+---@param bucket integer the number of the routing bucket
+function Config.FrameworkDimension(playerId, bucket)
+    local ok, moved = pcall(function()
+        return exports.raven_core:setDimension(playerId, bucket, { vehicles = "leave", force = true })
+    end)
+    if not ok or not moved then
+        SetPlayerRoutingBucket(playerId, bucket)
+    end
+end
+
 --@ Moves a player, into jail and out of it. Their game gets raven_police:moved right after it and waits for the ground
 ---@param playerId integer the server id of the player
 ---@param place table { x, y, z, w }

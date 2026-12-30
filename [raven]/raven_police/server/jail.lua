@@ -86,7 +86,7 @@ end
 ---@param bucket integer
 local function move(playerId, at, bucket)
     if GetPlayerRoutingBucket(playerId) ~= bucket then
-        SetPlayerRoutingBucket(playerId, bucket)
+        Config.FrameworkDimension(playerId, bucket)
     end
     Config.FrameworkMove(playerId, at)
     TriggerClientEvent("raven_police:moved", playerId, at.x, at.y, at.z, at.w)

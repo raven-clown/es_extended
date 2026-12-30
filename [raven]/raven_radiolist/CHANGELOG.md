@@ -2,6 +2,12 @@
 
 All notable changes to raven_radiolist. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the radio
+- The next character hears the radio and is heard. A microphone or a sound that was turned off stayed off for them
+
 ## [1.3.0] - 2026-12-30
 
 Three new config files come with it: `config.features.lua`, `config.rooms.lua` and `config.pictures.lua`. Add the new lines of `config.locale.lua` to a translated one. `Config.Features.window = false` keeps the radio as it was.

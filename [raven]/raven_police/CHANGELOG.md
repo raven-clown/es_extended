@@ -2,6 +2,13 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.1] - 2026-12-30
+
+In a config you already changed copy `Config.FrameworkDimension` into your `config/functions/config.framework.server.lua`.
+
+### Fixed
+- raven_core moves a prisoner into the routing bucket of `Config.Jail.bucket` and back, so `esx:dimensionChanged` is raised and scripts that follow the dimension of a player, such as raven_hold, hear of it
+
 ## [1.5.0] - 2026-12-30
 
 `config/functions/config.phone.client.lua` is new. In a config you already changed copy `call_back` of `config/config.locale.lua`.

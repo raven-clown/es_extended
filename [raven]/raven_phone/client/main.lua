@@ -696,7 +696,7 @@ RegisterNetEvent(Config.EventRoute.setJob, function(value)
     send("job", { job = { name = value.name, grade = value.grade } })
 end)
 
-AddEventHandler(Config.EventRoute.playerLogout, function()
+RegisterNetEvent(Config.EventRoute.playerLogout, function()
     close()
     booted, clockWatch, light, badges = false, false, false, {}
     Mine.forget()
@@ -704,7 +704,7 @@ AddEventHandler(Config.EventRoute.playerLogout, function()
     send("logout")
 end)
 
-AddEventHandler(Config.EventRoute.itemRemoved, function(_, count)
+RegisterNetEvent(Config.EventRoute.itemRemoved, function(_, count)
     if (count or 0) <= 0 and (shown or light or Around.has("music") or playing) and not carries() then
         light, playing = false, false
         send("gone")
