@@ -118,6 +118,7 @@
     progressEnd: ({ serial, done }) => panels.progressEnd(serial, done),
     compose: ({ allowed, text }) => (form = { open: true, allowed, start: text || "" }),
     composeAnswer: ({ key }) => (answer = { key }),
+    composeEnd: () => (form = { ...form, open: false }),
   };
 
   function closeForm() {

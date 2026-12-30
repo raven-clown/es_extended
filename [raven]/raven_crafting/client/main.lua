@@ -342,7 +342,7 @@ RegisterNetEvent("raven_crafting:started", function(tableIndex, recipeIndex, met
         lookAt(point)
     end
     mine = {
-        entry = entry, recipe = recipe, method = method, count = count, round = 1, duration = duration or method.duration,
+        entry = entry, recipe = recipe, method = method, count = count, round = 1, duration = duration or method.duration, made = 0, failed = 0,
         act = RavenAct.start(method.act or {}, -1),
         spot = { ped = PlayerPedId(), point = point, own = true },
         work = Effects.play(nil),
@@ -456,6 +456,8 @@ RegisterNetEvent("raven_crafting:made", function(place, points, limits)
         return
     end
     craft.over, craft.outcome = craft.round, outcome
+    local count = Rules.WON[outcome] and "made" or "failed"
+    craft[count] = craft[count] + 1
     closeBar(craft)
     craft.work.stop()
     Effects.play(craft.method.effects[outcome], craft.spot)
@@ -488,6 +490,21 @@ RegisterNetEvent("raven_crafting:ended", function(made, failed)
     end
     Window.ended(craft.entry, made, failed)
     RavenHooks.run("Stopped", craftOf(craft), made, failed)
+end)
+
+--@ The answer of the server about a craft that ran comes when nobody waits for it any more
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    local craft = mine
+    job, mine, here = nil, nil, nil
+    if craft then
+        craft.act.stop()
+        craft.work.stop()
+        closeBar(craft)
+        RavenHooks.run("Stopped", craftOf(craft), craft.made, craft.failed)
+    end
+    Window.close()
+    RavenPoints.clear()
+    roaming, placed = {}, {}
 end)
 
 RegisterNetEvent("raven_crafting:customs", function(tableIndex, counts)

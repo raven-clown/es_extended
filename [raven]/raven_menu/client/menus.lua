@@ -459,6 +459,10 @@ end
 --@ A script that stops can not close its menus itself
 AddEventHandler("onClientResourceStop", closeOf)
 
+RegisterNetEvent(Config.EventRoute and Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    closeOf(nil)
+end)
+
 AddEventHandler("onResourceStop", function(resource)
     if resource == OWN then
         closeOf(nil)

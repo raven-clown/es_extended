@@ -137,6 +137,10 @@ page.cleaners[#page.cleaners + 1] = function(resource)
     end
 end
 
+RegisterNetEvent(Config.EventRoute and Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    finish(false)
+end)
+
 --@ This event still comes for the resource itself, the one for clients comes too late to give the player back
 AddEventHandler("onResourceStop", function(resource)
     if resource == OWN then

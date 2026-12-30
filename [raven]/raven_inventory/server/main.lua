@@ -660,9 +660,8 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     ), searcher, s.target)
 end)
 
-AddEventHandler("playerDropped", function()
-    local playerId = source
-
+--@ Ends what this player searches or robs, and what somebody does to them
+local function leave(playerId)
     if sessions[playerId] then
         endSession(playerId)
     end
@@ -677,7 +676,20 @@ AddEventHandler("playerDropped", function()
             endSession(searcher)
         end
     end
+end
 
+--@ The same player goes on with another character
+AddEventHandler(Config.EventRoute.serverPlayerLogout or "esx:playerLogout", function(playerId)
+    leave(playerId)
+    if raised[playerId] then
+        setHandsUp(playerId, false)
+    end
+    robbedAt[playerId] = nil
+end)
+
+AddEventHandler("playerDropped", function()
+    local playerId = source
+    leave(playerId)
     raised[playerId] = nil
     robbedAt[playerId] = nil
     RobBans.leave(playerId)

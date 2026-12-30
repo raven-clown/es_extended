@@ -1084,20 +1084,31 @@ RegisterNetEvent("raven_crafting:close", function()
     Places.leave(source)
 end)
 
-AddEventHandler("playerDropped", function()
-    local playerId = source
+local function left(playerId)
     local mine = running[playerId]
-    running[playerId], seen[playerId], buckets[playerId], opening[playerId], rests[playerId] = nil, nil, nil, nil, nil
+    running[playerId], seen[playerId] = nil, nil
     Places.leave(playerId)
     if mine then
         if mine.choice then
             Vaults.release(mine.choice)
+        end
+        if mine.playing then
+            RavenHooks.run("StopGame", playerId)
         end
         log(mine)
         if mine.started then
             RavenHooks.run("Stopped", playerId, craftOf(mine), mine.made, mine.failed, "refused")
         end
     end
+end
+
+--@ Before the core saves the character, so no round ends on one that is already written down
+AddEventHandler(Config.EventRoute.playerDropped or "esx:playerDropped", left)
+
+AddEventHandler("playerDropped", function()
+    local playerId = source
+    left(playerId)
+    buckets[playerId], opening[playerId], rests[playerId] = nil, nil, nil
 end)
 
 --@ Starts a craft for a player wherever they are. Everything but the distance is checked as always.

@@ -2,6 +2,13 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the shop and the price guide and takes the places on the map away. They stayed on the screen over the selection of the characters, and the next one could not always open a shop at once
+
+`playerLogout` in `config.events.lua` is the event of the framework for it. A file without it uses the one of raven_core.
+
 ## [1.9.0] - 2026-12-30
 
 ### Added

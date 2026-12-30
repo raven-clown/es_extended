@@ -6,6 +6,10 @@ Config.EventRoute = {
     notify = "esx:showNotification",
     --@ Server: a character is ready. Gets (playerId)
     playerLoaded = "esx:playerLoaded",
+    --@ Client: this player left the character and is choosing another one. The panel closes and watching somebody ends
+    playerLogout = "esx:onPlayerLogout",
+    --@ Server: a character leaves, with the player or without. Gets (playerId)
+    playerDropped = "esx:playerDropped",
     --@ Server: the item list of the framework changed
     itemsRefreshed = "esx:itemsRefreshed",
     --@ Server: the anticheat flagged a player. Gets (playerId, reason, detail)

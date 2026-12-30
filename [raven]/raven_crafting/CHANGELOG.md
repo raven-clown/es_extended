@@ -2,6 +2,14 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the table and ends the craft on the screen: the bar, the animation and the sounds stop, and `Stopped` runs with what was made until then. The window stayed open and a message about the craft came up over the selection of the characters
+- The server ends the craft before the character is saved, gives back what it held in a vault and lets the next one in line at the table
+
+`playerLogout` and `playerDropped` in `config.events.lua` are the events of the framework for it. A file without them uses the ones of raven_core.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added

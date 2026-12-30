@@ -2,6 +2,14 @@
 
 All notable changes to raven_menu. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes every menu, field and table a script left open, and gives the mouse back
+
+### Added
+- `config.events.lua` with the event of the framework for it. Without the file the one of raven_core is used
+
 ## [1.1.0] - 2026-12-29
 
 Nothing in the config is new. A `custom.css` with the colors of the example keeps working, one that changes single parts may need a look.

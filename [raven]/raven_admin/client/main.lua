@@ -4,6 +4,8 @@ local Hooks = RavenHooks
 local notice = RavenNotice.new(Locale)
 
 local open = false
+--@ Counts the characters, so an answer for the one before opens nothing
+local visit = 0
 
 function Client.isOpen()
     return open
@@ -20,8 +22,9 @@ local function show()
     if open or not Hooks.allow("CanOpen") then
         return
     end
+    local mine = visit
     Config.FrameworkAsk("raven_admin:call", function(res)
-        if open or type(res) ~= "table" or not res.ok then
+        if open or mine ~= visit or type(res) ~= "table" or not res.ok then
             return
         end
         open = true
@@ -159,7 +162,15 @@ RegisterNUICallback("call", function(data, cb)
     if stop then
         return cb({ ok = false, error = stop })
     end
+    local mine = visit
     Client.call(data.name, payload, function(res)
+        if mine ~= visit then
+            --@ The server already counts this player as watching
+            if data.name == "spectate" and res.ok then
+                Client.call("spectateEnd", {}, function() end)
+            end
+            return cb({ ok = false, error = "closed" })
+        end
         if res.ok and after[data.name] then
             after[data.name](payload, res)
         end
@@ -228,6 +239,14 @@ RegisterNetEvent("raven_admin:role", function()
     if open then
         close()
     end
+end)
+
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    visit = visit + 1
+    if open then
+        close()
+    end
+    AdminControl.leave()
 end)
 
 RegisterNetEvent("raven_admin:tools", function(list)

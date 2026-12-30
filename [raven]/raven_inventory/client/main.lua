@@ -677,6 +677,12 @@ AddEventHandler(Config.EventRoute.playerDeath, function()
     end
 end)
 
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    if Inv.open then
+        Inv.Close()
+    end
+end)
+
 RegisterNetEvent(Config.EventRoute.setMaxWeight, function()
     SetTimeout(0, checkWeight)
     if Inv.open then

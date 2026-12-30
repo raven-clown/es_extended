@@ -1,7 +1,7 @@
 local world
 
 local function boot(side, change)
-    world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, threads = {}, focus = {}, off = {}, sounds = {}, health = 200, told = {} }
+    world = { exported = {}, events = {}, net = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, threads = {}, focus = {}, off = {}, sounds = {}, health = 200, told = {} }
     GetCurrentResourceName = function() return "raven_minigames" end
     GetInvokingResource = function() return world.invoking end
     GetResourceState = function(name) return world.core and name == "raven_core" and "started" or "missing" end
@@ -10,7 +10,10 @@ local function boot(side, change)
         world.events[name] = world.events[name] or {}
         table.insert(world.events[name], fn)
     end
-    RegisterNetEvent = AddEventHandler
+    RegisterNetEvent = function(name, fn)
+        world.net[name] = true
+        AddEventHandler(name, fn)
+    end
     RegisterNUICallback = function(name, fn) world.nui[name] = fn end
     RegisterCommand = function() end
     SendNUIMessage = function(message) world.page[#world.page + 1] = message end
@@ -47,7 +50,7 @@ local function boot(side, change)
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua", "raven_lib/adapters/act.lua",
         "raven_minigames/config/config.general.lua", "raven_minigames/config/config.features.lua", "raven_minigames/config/config.games.lua", "raven_minigames/config/config.presets.lua",
-        "raven_minigames/shared/domain/games.lua", ("raven_minigames/config/functions/config.functions.%s.lua"):format(side),
+        "raven_minigames/config/config.events.lua", "raven_minigames/shared/domain/games.lua", ("raven_minigames/config/functions/config.functions.%s.lua"):format(side),
         side == "server" and "raven_minigames/config/functions/config.framework.server.lua" or "raven_minigames/shared/domain/games.lua",
         ("raven_minigames/%s/main.lua"):format(side),
     }) do
@@ -134,6 +137,19 @@ test("dying_and_a_script_that_stops_lose_the_game", function()
     fire("onClientResourceStop", nil, "robbery")
     pass(10)
     eq(second.won, false)
+end)
+
+test("leaving_the_character_ends_the_game_and_gives_the_player_back", function()
+    for _, older in ipairs({ false, true }) do
+        boot("client", older and function(config) config.EventRoute = nil end or nil)
+        local result = run(function() return world.exported.start("targets") end)
+        eq(world.focus, { true, true })
+        eq(world.net["esx:onPlayerLogout"], true, "the game only delivers it to a resource that registered it")
+        fire("esx:onPlayerLogout")
+        pass(10)
+        eq({ result.won, result.stats.reason, world.focus, world.exported.isPlaying() }, { false, "stopped", { false, false }, false })
+        eq(world.page[#world.page], { action = "stop", serial = 1 })
+    end
 end)
 
 test("damage_and_walking_are_settings", function()

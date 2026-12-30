@@ -380,8 +380,7 @@ function Rentals.pass(row, xFrom, xTo)
     return true
 end
 
-AddEventHandler("playerDropped", function()
-    local playerId = source
+local function left(playerId)
     for id, o in pairs(offers) do
         if o.target == playerId or o.ownerSrc == playerId then
             drop(id)
@@ -390,6 +389,12 @@ AddEventHandler("playerDropped", function()
             end
         end
     end
+end
+
+AddEventHandler(Config.EventRoute.playerDropped, left)
+
+AddEventHandler("playerDropped", function()
+    left(source)
 end)
 
 if Config.Rent.endCommand and Config.Rent.endCommand ~= "" then

@@ -3,7 +3,8 @@ local catalog = EconomyCatalog.build(Config.Shops, { max = Config.MaxTimes, tick
 
 local job = nil
 local open = nil
-local pending = false
+--@ The visit the server still has to answer
+local pending = nil
 
 RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
 RavenPoints.hideText = Config.Hooks.HideText or RavenPoints.hideText
@@ -118,9 +119,8 @@ local function openShop(p)
     if not shop then
         return
     end
-    pending = true
     local session = { shop = shop, point = p.point, mode = "shop" }
-    open = session
+    open, pending = session, session
     SendNUIMessage(setup())
     SendNUIMessage({ action = "open", shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, tickets = shop.tickets } })
     SetNuiFocus(true, true)
@@ -130,7 +130,7 @@ local function openShop(p)
             return
         end
         session.answered = true
-        pending = false
+        pending = nil
         if open == session then
             close()
             notify(L.failed, "error", "failed")
@@ -141,7 +141,7 @@ local function openShop(p)
             return
         end
         session.answered = true
-        pending = false
+        pending = nil
         if open ~= session then
             return
         end
@@ -218,6 +218,16 @@ local function start()
 end
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, start)
+
+RegisterNetEvent(Config.EventRoute.playerLogout or "esx:onPlayerLogout", function()
+    job = nil
+    if pending then
+        pending.answered = true
+        pending = nil
+    end
+    close()
+    RavenPoints.clear()
+end)
 
 RegisterNetEvent(Config.EventRoute.setJob, function(newJob)
     job = Config.FrameworkJob(newJob)

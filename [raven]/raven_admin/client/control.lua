@@ -78,6 +78,7 @@ RegisterNetEvent("raven_admin:kill", function()
 end)
 
 local watching
+--@ Where the player stood before, until they are back there
 local home
 
 function Control.spectating()
@@ -85,12 +86,13 @@ function Control.spectating()
 end
 
 local function restore()
+    if not home then
+        return
+    end
     local ped = PlayerPedId()
     NetworkSetInSpectatorMode(false, ped)
-    if home then
-        SetEntityCoordsNoOffset(ped, home.x, home.y, home.z, false, false, false)
-        SetEntityHeading(ped, home.w)
-    end
+    SetEntityCoordsNoOffset(ped, home.x, home.y, home.z, false, false, false)
+    SetEntityHeading(ped, home.w)
     FreezeEntityPosition(ped, false)
     SetEntityCollision(ped, true, true)
     SetEntityVisible(ped, true, false)
@@ -102,6 +104,12 @@ end
 
 function Control.stop()
     watching = nil
+end
+
+--@ At once. The selection of the characters moves and hides the same ped a moment later
+function Control.leave()
+    watching = nil
+    restore()
 end
 
 function Control.spectate(id, coords)

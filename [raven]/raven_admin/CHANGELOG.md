@@ -2,6 +2,13 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.15.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the staff panel and ends watching a player, on the screen and on the server. Both went on during the selection of the characters
+
+`playerLogout` and `playerDropped` in `config.events.lua` are the events of the framework for it. A file without them uses the ones of raven_core.
+
 ## [1.15.0] - 2026-12-30
 
 ### Added
