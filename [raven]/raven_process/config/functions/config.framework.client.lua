@@ -13,12 +13,15 @@ function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
 
---@ Everything the player carries: { ["item:farm_rice"] = 5, ["account:money"] = 500 }. Only to show it, the server counts for itself
+--@ Everything the player carries: { ["item:farm_rice"] = 5, ["account:money"] = 500 }. Only to show it, the server counts for itself.
+--@ An item with a number of uses counts under its main name with all its pieces
 ---@return table<string, number>
 function Config.FrameworkHeld()
     local data, out = ESX.GetPlayerData(), {}
     for _, item in pairs(data.inventory or {}) do
-        out["item:" .. item.name] = item.count
+        for _, name in ipairs({ item.name, item.base ~= item.name and item.base or nil }) do
+            out["item:" .. name] = (out["item:" .. name] or 0) + item.count
+        end
     end
     for _, account in pairs(data.accounts or {}) do
         out["account:" .. account.name] = account.money

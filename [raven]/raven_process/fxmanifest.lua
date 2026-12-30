@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_process"
 description "Places where raw goods become products: by hand, round after round, all at once, in furnaces and from station to station"
 author "raven-clown"
-version "1.0.0"
+version "1.0.1"
 
 dependencies {
     "raven_core",

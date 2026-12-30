@@ -2,6 +2,12 @@
 
 All notable changes to raven_process. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-30
+
+### Fixed
+
+- An item with a number of uses from raven_core 3.22.0 is counted with all its pieces in the panel and the furnaces, the way the server counts. In a config you already changed, copy `Config.FrameworkHeld` from the new `config.framework.client.lua`
+
 ## [1.0.0] - 2026-12-30
 
 ### Added
