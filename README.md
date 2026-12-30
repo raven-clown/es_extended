@@ -110,6 +110,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
 ### On the screen
 
 <table>
+  <tr><td width="230"><a href="%5Braven%5D/raven_hud/README.md">raven_hud</a></td><td width="666">Health, food and voice, dials for every kind of vehicle in two layouts, a car panel and seat belts</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_notify/README.md">raven_notify</a></td><td width="666">Messages, items in and out, announcements, countdowns, prompts, bars and sounds in six designs</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_menu/README.md">raven_menu</a></td><td width="666">The menus scripts open with <code>ESX.UI.Menu.Open</code></td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_playersname/README.md">raven_playersname</a></td><td width="666">Names over heads, with rules for who sees which part of whom</td></tr>
@@ -143,6 +144,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_economy/README.md">raven_economy</a></td><td width="666">Shops, sell points, exchanges and daily missions with limits and shared stock</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_market/README.md">raven_market</a></td><td width="666">Shops with a cart, the shop of a gang for tickets, its welfare and its rewards</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_gameshop/README.md">raven_gameshop</a></td><td width="666">Store front, packages, top up, and boxes and prize machines in sixteen looks</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_rewards/README.md">raven_rewards</a></td><td width="666">Rewards for the time online today, a calendar of days and hours, and a bonus for days in a row</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_crafting/README.md">raven_crafting</a></td><td width="666">Crafting with several ways to make a thing, chances, boosters and guarantees</td></tr>
 </table>
 
