@@ -72,6 +72,18 @@ test("admin watching: a stop just before leaving does not come late either", fun
     eq(world.ped, { at = "selection" })
 end)
 
+test("admin watching: leaving in the same moment it starts hides nobody", function()
+    client()
+    --@ The game runs a new thread a moment after it was made
+    CreateThread = function(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
+    AdminControl.spectate(9, { x = 90.0, y = 90.0, z = 40.0 })
+    AdminControl.leave()
+    world.ped = { at = "selection" }
+    step()
+    step()
+    eq(world.ped, { at = "selection" })
+end)
+
 test("admin watching: stopping still gives the ped back a moment later", function()
     client()
     AdminControl.spectate(9, { x = 90.0, y = 90.0, z = 40.0 })

@@ -1092,6 +1092,9 @@ local function left(playerId)
         if mine.choice then
             Vaults.release(mine.choice)
         end
+        if mine.working then
+            show(mine, "stop")
+        end
         if mine.playing then
             RavenHooks.run("StopGame", playerId)
         end

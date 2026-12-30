@@ -121,12 +121,12 @@ function Control.spectate(id, coords)
     home = vector4(c.x, c.y, c.z, GetEntityHeading(ped))
     watching = id
     SendNUIMessage({ action = "spectate", id = id })
+    SetEntityVisible(ped, false, false)
+    SetEntityCollision(ped, false, false)
+    SetEntityInvincible(ped, true)
+    FreezeEntityPosition(ped, true)
+    SetEntityCoordsNoOffset(ped, coords.x, coords.y, coords.z - 15.0, false, false, false)
     CreateThread(function()
-        SetEntityVisible(ped, false, false)
-        SetEntityCollision(ped, false, false)
-        SetEntityInvincible(ped, true)
-        FreezeEntityPosition(ped, true)
-        SetEntityCoordsNoOffset(ped, coords.x, coords.y, coords.z - 15.0, false, false, false)
         local lost = 0
         local ticks = 0
         local spectating = false

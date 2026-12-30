@@ -1734,6 +1734,13 @@ test("players_close_by_hear_when_the_work_begins_and_ends", function()
     tick(10)
     fire(1, "raven_crafting:stop")
     eq(near()[4], { 5 })
+    start(1, 1)
+    tick(10)
+    world.handlers["esx:playerDropped"](1, "esx_player_logout")
+    eq(near()[6], { 5 }, "the work does not go on without the player")
+    source = 1
+    world.handlers.playerDropped()
+    eq(#near(), 6)
 end)
 
 test("players_close_by_hear_a_stop_without_any_work", function()
