@@ -27,6 +27,7 @@ Copies:
 - `[raven]/raven_gangsystem/web/src/styles/depth.css`
 - `[raven]/raven_garage/web/src/styles/depth.css`
 - `[raven]/raven_garden/web/src/styles/depth.css`
+- `[raven]/raven_hub/web/src/styles/depth.css`
 - `[raven]/raven_hud/web/src/styles/depth.css`
 - `[raven]/raven_inventory/web/src/styles/depth.css`
 - `[raven]/raven_market/web/src/styles/depth.css`
