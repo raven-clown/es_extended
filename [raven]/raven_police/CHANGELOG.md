@@ -2,6 +2,16 @@
 
 All notable changes to raven_police. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-30
+
+`config/functions/config.phone.client.lua` is new. In a config you already changed copy `call_back` of `config/config.locale.lua`.
+
+### Added
+- An officer on a case that came from raven_phone 1.11.0 calls back whoever asked for help, from the case. They see that the police calls, and a hidden number stays hidden. Without such a phone the button is not there
+- A message to 191 on raven_phone 1.11.0 is a case on the board, and calling and writing are the same one. Taking it, giving it back and closing it on the phone or here is the same thing
+- The switch for a kind of case and the page for work notifications on the phone are one choice, kept with the character. What was turned off here before is taken over once. Sound and banner can be turned off alone there, and the phone vibrates for a card. Without such a phone the choice stays on the computer of the player as before
+- Exports `openService`, `takeCase`, `leaveCase` and `finishCase` on the server, and `getKinds` on the client
+
 ## [1.4.0] - 2026-12-29
 
 ### Changed

@@ -10,8 +10,8 @@ local Number = PhoneNumber or load_module("raven_phone/shared/domain/number.lua"
 --@ ACCOUNT, BILL, PAID, ENVELOPE and DUE are about money, only server/bills.lua, server/envelopes.lua and server/billing.lua write them
 Chat.GONE, Chat.TEXT, Chat.PICTURE, Chat.PLACE, Chat.CARD, Chat.EVENT, Chat.DATE = 0, 1, 2, 3, 4, 5, 6
 Chat.ACCOUNT, Chat.BILL, Chat.PAID, Chat.ENVELOPE, Chat.DUE = 7, 8, 9, 10, 11
---@ Two people, a group, or a script that only writes
-Chat.PAIR, Chat.GROUP, Chat.SERVICE = 1, 2, 3
+--@ Two people, a group, a script that only writes, or a service such as the police. Only the caller is a member of the last one
+Chat.PAIR, Chat.GROUP, Chat.SERVICE, Chat.DESK = 1, 2, 3, 4
 Chat.MUTED, Chat.PINNED = 1, 2
 Chat.REACTIONS = 6
 --@ Kept with the reactions: this message is hidden for the one who has it

@@ -14,7 +14,7 @@ Wire.PLUS = 100
 Wire.DO = { "revive", "group", "heal", "saline", "card", "carry", "drop", "gather" }
 
 --@ How a case ended
-Wire.ENDS = { "medic", "group", "expired", "giveup", "respawn", "leave", "admin", "item", "script", "heal", "saline", "desk", "accepted" }
+Wire.ENDS = { "medic", "group", "expired", "giveup", "respawn", "leave", "admin", "item", "script", "heal", "saline", "desk", "accepted", "helped", "nobody" }
 
 --@ Somebody went down, or their screen changed: left and since are seconds, giveup is seconds until it is possible or false, members how
 --@ many of the gang are here, medics how many are on duty or false, call and ring the seconds until they can be asked again
@@ -46,13 +46,14 @@ end
 Wire.card = RavenRow.new({ "name", "job", "grade", "birth", "sex", "height" })
 
 --@ The window. till, called and since are moments of the server clock, medics and asked are ids of players on duty, zone is the place in
---@ Config.Zones. Players are never named by their identifier: who in the old cases is a number that is only good until a restart
-Wire.case = RavenRow.new({ "n", "name", "x", "y", "zone", "till", "called", "calls", "count", "want", "medics", "asked", "number", "marked", "note" })
+--@ Config.Zones. Players are never named by their identifier: who in the old cases is a number that is only good until a restart. call is
+--@ the number of the case when the phone can call back who asked for help
+Wire.case = RavenRow.new({ "n", "name", "x", "y", "zone", "till", "called", "calls", "count", "want", "medics", "asked", "number", "marked", "note", "service", "call" })
 Wire.medic = RavenRow.new({ "id", "name", "state", "since", "case", "place", "zone", "till" })
 Wire.old = RavenRow.new({ "id", "at", "name", "medic", "helpers", "zone", "how", "arrive", "finish", "fee", "paid", "open", "who" })
 Wire.sum = RavenRow.new({ "who", "name", "cases", "arrive", "finish", "skips", "duty", "fees" })
 Wire.mark = RavenRow.new({ "who", "name", "reason", "by", "at" })
 --@ The card of a medic who is asked or on the way
-Wire.job = RavenRow.new({ "n", "name", "x", "y", "z", "left", "count", "want", "medics", "seconds", "helper", "marked", "note" })
+Wire.job = RavenRow.new({ "n", "name", "x", "y", "z", "left", "count", "want", "medics", "seconds", "helper", "marked", "note", "service" })
 
 return Wire

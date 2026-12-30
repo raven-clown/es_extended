@@ -15,6 +15,11 @@ Config.Calls = {
         blip = { sprite = 310, color = 1, scale = 1.0 },
         seconds = 300,          --@ how long the place stays on the map of the members
     },
+    --@ Calls and messages to the number of the medics on the phone, Features.dispatch.service
+    phone = {
+        service = "ambulance",  --@ the name in Config.Services of raven_phone
+        minutes = 30,           --@ a case nobody took is gone after so many minutes
+    },
     --@ The team in an event, for a mode with a help button
     team = {
         blip = { sprite = 153, color = 3, scale = 0.9 },

@@ -30,7 +30,7 @@ export function keep() {
 
 function silence() {
   phone.ring = null;
-  phone.peek = phone.tone === "in";
+  phone.peek = phone.calls;
   clearTimeout(ringTimer);
   hush();
   tellNear("alarm");

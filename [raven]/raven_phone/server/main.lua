@@ -2,6 +2,7 @@ local People, Pictures, Albums, ServerApps, Use = PhonePeople, PhonePictures, Ph
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
 local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
 local Music, Shops, Billing = PhoneMusic, PhoneShops, PhoneBilling
+local Requests, Notices = PhoneRequests, PhoneWorkNotices
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -70,6 +71,9 @@ local function boot(person)
         wraps = Config.Features.envelopes and wraps or nil,
         shops = Shops.enabled() or nil,
         dues = Billing.shown(),
+        services = Requests.services(),
+        desks = Requests.shown(person),
+        work = Notices.enabled() and Notices.may(person) and Notices.show(person) or nil,
         now = os.time(),
     }
 end
@@ -196,6 +200,7 @@ SELF.profile = inTurn(function(person, name, about, picture)
     Config.DatabaseProfile(person.uid, name, about ~= "" and about or nil, picture, named)
     person.name, person.about, person.picture, person.named = name, about, picture, named
     Chats.changed(person)
+    Requests.changed(person)
     if before ~= name then
         Config.FrameworkLog("Profile changed", ("%s to %s"):format(before or "?", name), person.identifier, nil, { before = before, after = name })
     end
@@ -234,6 +239,11 @@ SELF.contact = inTurn(function(person, number, name, note, picture, mark, before
     local card = Config.DatabaseCard(number)
     return { card and card.name or false, card and card.about or false, card and card.picture or false }
 end)
+
+--@ For the list of services: which ones have somebody on duty
+function SELF.duty(person)
+    return Requests.staffed(person)
+end
 
 function SELF.dropContact(person, number)
     number = Number.clean(number)
@@ -333,6 +343,7 @@ SELF.wipe = inTurn(function(person, value)
     if not right then
         return false, wait > 0 and "code_wait" or "code_wrong"
     end
+    Requests.wiped(person)
     Outbox.flush()
     if not Pictures.wipe(person) or not Config.DatabaseWipeTalk(person.uid, Config.Features.staffKeep) then
         return false, "failed"
@@ -427,6 +438,12 @@ Config.FrameworkEvent("raven_phone:app", Config.Rates.app, { args = 6, string = 
 }))
 
 Config.FrameworkEvent("raven_phone:chat", Config.Rates.chat, { args = 8, string = 2400 }, Config.WhileDead, answering(Chats.ASK))
+if next(Requests.ASK) then
+    for _, what in ipairs({ "take", "give", "close", "set", "pause" }) do
+        Requests.ASK[what] = Requests.ASK[what] and inTurn(Requests.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:desk", Config.Rates.desk or Config.Rates.chat, { args = 6, string = 2400 }, Config.WhileDead, answering(Requests.ASK))
+end
 Plans.ASK.save = inTurn(Plans.ASK.save)
 Config.FrameworkEvent("raven_phone:plan", Config.Rates.plan, { args = 10, string = 8200 }, Config.WhileDead, answering(Plans.ASK))
 if Bank.enabled() then
@@ -527,9 +544,27 @@ function People.arrived(list)
             TriggerClientEvent("raven_phone:push", person.source, "waiting", person.unread, person.missed)
         end
     end
+    for _, person in pairs(byUid) do
+        Requests.duty(person.source)
+    end
 end
 
-People.renumbered = Chats.changed
+function People.renumbered(person)
+    Chats.changed(person)
+    Requests.changed(person)
+end
+
+--@ What they are now is only known after everybody heard of it
+local function soonDuty(playerId)
+    SetTimeout(0, function()
+        Requests.duty(playerId)
+    end)
+end
+
+if Requests.enabled() then
+    AddEventHandler(Config.EventRoute.serverSetJob or "esx:setJob", soonDuty)
+    AddEventHandler(Config.EventRoute.serverSetDuty or "esx:setDuty", soonDuty)
+end
 
 for i, model in ipairs(Config.Models) do
     if Config.NeedItem then
@@ -554,6 +589,7 @@ local function gone(playerId)
     Feed.gone(person)
     if person.uid then
         Calls.drop(person.uid)
+        Requests.gone(person)
         Chats.left(person)
     end
     if person.held then
@@ -581,8 +617,10 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateBilling()
         Config.DatabaseCreateAlbums()
         Config.DatabaseCreateStaff()
+        Config.DatabaseCreateRequests()
         Pictures.sweep()
         Shops.start()
+        Requests.start()
     end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
@@ -703,6 +741,10 @@ local function clean()
     if not ok then
         return Console.error("database", "old stories and songs could not be deleted: %s", tostring(gone))
     end
+    ok, gone = pcall(Requests.clean)
+    if not ok then
+        return Console.error("database", "old requests could not be deleted: %s", tostring(gone))
+    end
     ok, gone = pcall(Albums.clean)
     if not ok then
         return Console.error("database", "deleted pictures could not be cleared: %s", tostring(gone))
@@ -724,6 +766,7 @@ CreateThread(function()
         Stories.tidy()
         Music.tidy(GetGameTimer())
         Shops.tidy()
+        Requests.tidy()
         local now = os.date("*t")
         local at = ("%02d:%02d"):format(now.hour, now.min)
         --@ The first time also catches a server that starts after it
@@ -822,6 +865,17 @@ exports("call", function(playerId, number, options)
         return false, "no_phone"
     end
     return Calls.ASK.dial(person, number, type(options) == "table" and options.hidden == true)
+end)
+
+--@ Lets a player call back who a request came from, with every rule of the phone. options = { hidden }
+---@param id integer the number of a request they took
+---@return integer|false call, string|nil why
+exports("callBack", function(playerId, id, options)
+    local person = Config.Calls.enable and People.get(tonumber(playerId))
+    if not person or barred(person.source) then
+        return false, "no_phone"
+    end
+    return Calls.ASK.back(person, math.tointeger(tonumber(id)), type(options) == "table" and options.hidden == true)
 end)
 
 exports("endCall", function(playerId)
@@ -952,6 +1006,55 @@ exports("sendBill", function(playerId, bill, chat)
     end
     local value, why = Billing.ASK.send(person, chat, bill)
     return value and value[1] or false, why
+end)
+
+--@ Open requests to the services: { { id, service, state = "waiting" or "taken", playerId, name, number, coords, taker, at }, ... }
+---@param service string|nil only the ones of this name in Config.Services
+exports("getRequests", function(service)
+    return Requests.all(service)
+end)
+
+--@ Writes to a service for a player, with every rule of the phone
+---@return boolean sent, string|nil why
+exports("openRequest", function(playerId, service, text)
+    local number = Requests.enabled() and Requests.numberOf(service)
+    local person = number and People.get(tonumber(playerId))
+    if not person then
+        return false, "failed"
+    end
+    local sent, why = Chats.ASK.send(person, number, Chat.TEXT, text)
+    return sent ~= false, why
+end)
+
+---@param run string
+local function worker(run)
+    return function(playerId, id, ...)
+        local person = Requests.enabled() and People.get(tonumber(playerId))
+        if not person or barred(person.source) then
+            return false, "no_phone"
+        end
+        local done, why = Requests.ASK[run](person, math.tointeger(tonumber(id)), ...)
+        return done ~= false, why
+    end
+end
+
+--@ (playerId, id) as if the player had done it on their phone. Each returns boolean done, string|nil why
+exports("takeRequest", worker("take"))
+exports("giveBackRequest", worker("give"))
+
+--@ Ends a request, whoever took it. A case of a job script is not closed by this
+---@return boolean closed
+exports("closeRequest", function(id)
+    return Requests.finish(id)
+end)
+
+--@ The work notifications a player chose, for the rows of keys: { [key] = { bits, quiet } }. bits is 1 off, 2 no sound, 4 no vibration and
+--@ 8 no banner, quiet the os.time until when everything is off, 0 is not at all
+---@param keys string[] { "down", "case:rob" }
+---@return table<string, table>
+exports("getWork", function(playerId, keys)
+    local person = People.known(tonumber(playerId))
+    return person and Notices.enabled() and Notices.public(person, keys) or {}
 end)
 
 --@ Shops there are right now, of one player or all: { { id, uid, account, name, price, coords, till }, ... }

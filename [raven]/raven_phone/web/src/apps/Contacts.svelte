@@ -16,10 +16,14 @@
   import { block } from "../lib/chats.svelte.js";
   import { copyText } from "../lib/copy.js";
   import { loadPeople, people } from "../lib/people.svelte.js";
-  import { can, installedApps, number, openApp, phone, pictureUrl, request, say, t } from "../lib/phone.svelte.js";
+  import Services from "../components/Services.svelte";
+  import { can, installedApps, number, openApp, phone, pictureUrl, request, say, services, t } from "../lib/phone.svelte.js";
   import { byLetter, digits } from "../lib/rules.js";
+  import { find as found } from "../lib/services.svelte.js";
 
+  let { active } = $props();
   let find = $state("");
+  const helps = $derived(found(find));
   let open = $state(null);
   let form = $state(null);
   let mine = $state(false);
@@ -102,12 +106,13 @@
   {#if shares}<button class="rnd give press" onclick={() => (sharing = { number: phone.me.number, name: phone.me.name, picture: phone.me.picture })} aria-label={t("share")}><Icon name="share" size={23} /></button>{/if}
   </div>
 
+  {#if !list || list.length || services().length}<Search bind:value={find} />{/if}
+  {#if helps.length}<div class="helps"><Services list={helps} {active} /></div>{/if}
   {#if !list}
     <Skeleton rows={7} height={66} />
-  {:else if !list.length}
+  {:else if !list.length && !find}
     <Empty icon="people" title={t("contacts_none")} text={t("contacts_none_text")}><button class="btn main press" onclick={() => edit(null)}>{t("contact_new")}</button></Empty>
   {:else}
-    <Search bind:value={find} />
     {#if stars.length}
       <div class="stars">
         {#each stars as c (c.number)}<button class="press" onclick={() => (open = c.number)}><Avatar name={c.name} picture={face(c)} size={70} /><span class="cut">{c.name}</span></button>{/each}
@@ -120,7 +125,7 @@
           <Row label={c.name} text={number(c.number)} onclick={() => (open = c.number)}>{#snippet lead()}<Avatar name={c.name} picture={face(c)} size={44} />{/snippet}</Row>
         {/each}
       </div>
-    {:else}<p class="hint">{t("nothing_found")}</p>{/each}
+    {:else}{#if !helps.length}<p class="hint">{t("nothing_found")}</p>{/if}{/each}
   {/if}
 </Page>
 
@@ -227,6 +232,9 @@
     font-style: normal;
     font-size: 13.5px;
     opacity: 0.8;
+  }
+  .helps {
+    margin-bottom: 14px;
   }
   .stars {
     display: flex;

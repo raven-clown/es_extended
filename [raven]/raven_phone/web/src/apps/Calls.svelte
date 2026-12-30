@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Avatar from "../components/Avatar.svelte";
   import Confirm from "../components/Confirm.svelte";
   import Empty from "../components/Empty.svelte";
@@ -8,15 +9,15 @@
   import Segment from "../components/Segment.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
-  import { calls, dial, forgetCall, loadHistory } from "../lib/calls.svelte.js";
+  import Services from "../components/Services.svelte";
+  import { callCase, calls, dial, forgetCall, loadHistory } from "../lib/calls.svelte.js";
   import { hold } from "../lib/hold.js";
   import { faceOf, loadPeople, nameOf, people, personOf } from "../lib/people.svelte.js";
-  import { number, openApp, phone, t } from "../lib/phone.svelte.js";
+  import { number, openApp, phone, services, t } from "../lib/phone.svelte.js";
   import { clockText, digits, spanText } from "../lib/rules.js";
   import { timeOf } from "../lib/talk.js";
 
   let { active } = $props();
-  const C = phone.cfg.calls;
   let tab = $state("past");
   let typed = $state("");
   let menu = $state(null);
@@ -27,16 +28,21 @@
   });
   $effect(() => {
     if (phone.go?.id !== "calls") return;
-    tab = phone.go.page === "pad" ? "pad" : "past";
-    typed = phone.go.data?.number || typed;
+    const { page, data } = $state.snapshot(phone.go);
     phone.go = null;
+    tab = page === "pad" ? "pad" : "past";
+    typed = data?.number || typed;
+    if (page === "back" && data?.service) untrack(() => callCase(data.service, data.case));
   });
   $effect(() => {
     if (tab === "pad") loadPeople();
   });
 
-  const service = (num) => C.services.find((s) => s.number === num);
-  const named = (c) => (!c.number ? t("call_hidden") : service(c.number) ? t(`service_${service(c.number).name}`) : nameOf(c.number, c.name));
+  const service = (num) => phone.cfg.services.find((s) => s.number === num);
+  const toService = (s) => openApp("messages", { page: "chat", data: { number: s.number } });
+  // A service that can not be called gets a message
+  const again = (num) => (service(num)?.call === false ? toService(service(num)) : dial(num));
+  const named = (c) => (c.number ? nameOf(c.number, c.name) : t("call_hidden"));
   // The same person several times in a row is one line
   const past = $derived.by(() => {
     const out = [];
@@ -70,7 +76,7 @@
     }
     if (await dial(typed)) typed = "";
   }
-  const tabs = [{ value: "past", label: t("calls_past") }, { value: "pad", label: t("calls_pad") }, ...(C.services.length ? [{ value: "services", label: t("calls_services") }] : [])];
+  const tabs = $derived([{ value: "past", label: t("calls_past") }, { value: "pad", label: t("calls_pad") }, ...(services().length ? [{ value: "services", label: t("calls_services") }] : [])]);
 </script>
 
 <svelte:window onkeydown={key} onpaste={(e) => active && tab === "pad" && phone.shown && (typed = digits(e.clipboardData?.getData("text")).slice(0, 15))} />
@@ -87,7 +93,7 @@
         <div class="rows">
           {#each past as c (c.id)}
             <div class="row" class:missed={c.missed} use:hold={() => (menu = c)}>
-              <button class="main" onclick={() => (c.number ? dial(c.number) : (menu = c))}>
+              <button class="main" onclick={() => (c.number ? again(c.number) : (menu = c))}>
                 <Avatar name={c.number ? named(c) : ""} picture={c.number ? faceOf(c.number, c.picture) : null} size={50} />
                 <span class="mid"><b class="cut">{named(c)}{#if c.ids.length > 1}&nbsp;({c.ids.length}){/if}</b><small><Icon name={c.out ? "out" : "in"} size={15} width={2.4} />{c.missed ? t("call_missed") : c.seconds ? spanText(c.seconds * 1000) : t("call_unanswered")}</small></span>
                 <time>{when(c.id)}</time>
@@ -114,8 +120,8 @@
       {#if phone.settings.hide}<p class="hint">{t("call_hides")}</p>{/if}
     </div>
   {:else}
-    <p class="hint" style="margin:18px 8px 12px">{t("calls_services_text")}</p>
-    <div class="group">{#each C.services as s (s.number)}<Row icon="phone" label={t(`service_${s.name}`)} value={s.number} onclick={() => dial(s.number)} />{/each}</div>
+    <p class="hint" style="margin:18px 8px 12px">{t(services().some((s) => s.write) ? "services_text" : "calls_services_text")}</p>
+    <Services list={services()} {active} />
   {/if}
 </Page>
 
@@ -124,8 +130,10 @@
     {#if menu.number}<p class="num">{number(menu.number)}</p>{/if}
     <div class="group">
       {#if menu.number}
-        <Row icon="phone" label={t("do_call")} onclick={() => { dial(menu.number); menu = null; }} />
-        {#if !service(menu.number)}
+        {#if service(menu.number)?.call !== false}<Row icon="phone" label={t("do_call")} onclick={() => { dial(menu.number); menu = null; }} />{/if}
+        {#if service(menu.number)}
+          {#if services().some((s) => s.write && s.number === menu.number)}<Row icon="chat" label={t("do_write")} onclick={() => { toService(menu); menu = null; }} />{/if}
+        {:else}
           <Row icon="chat" label={t("do_write")} onclick={() => { openApp("messages", { page: "chat", data: { number: menu.number, name: menu.name, picture: menu.picture } }); menu = null; }} />
           <Row icon="user" label={t(personOf(menu.number) ? "contact_see" : "contact_add")} onclick={() => { openApp("contacts", { page: personOf(menu.number) ? "one" : "add", data: { number: menu.number, name: menu.name } }); menu = null; }} />
         {/if}

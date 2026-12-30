@@ -112,6 +112,10 @@ Config.Locale = {
     work_saline = "Setting a drip",
     work_desk = "Treating your wounds",
 
+    --@ Somebody who called the number of the medics and is not down
+    note_called = "Called for help, is not down",
+    no_name = "Hidden number",
+
     --@ Blips
     blip_medic = "Needs a medic",
     blip_gang = "Gang member down",
@@ -212,6 +216,7 @@ Config.Locale.ui = {
     do_release = "Give it back",
     send = "Send a medic",
     waypoint = "Waypoint",
+    call_back = "Call back",
     mark = "Put on the blacklist",
     no_cases = "Nobody needs a medic right now",
 
@@ -280,6 +285,8 @@ Config.Locale.ui = {
     end_script = "Ended by a script",
     end_desk = "Treated at a desk",
     end_accepted = "Ended by a script",
+    end_helped = "Helped after a call",
+    end_nobody = "Called, nobody came",
 
     --@ The blacklist
     player_id = "ID of the player",

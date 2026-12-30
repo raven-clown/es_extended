@@ -16,7 +16,7 @@ local queued = false
 
 local function keyOf(row)
     local out = {}
-    for i = 1, 16 do
+    for i = 1, 17 do
         local value = row[i]
         out[i] = type(value) == "table" and table.concat(value, ",") or tostring(value)
     end
@@ -36,6 +36,7 @@ local function look()
         local row = Wire.case.pack({
             n = job.n, name = job.patients[1].name, x = math.floor(job.x), y = math.floor(job.y), zone = job.zone, till = Dispatch.till(job), called = job.called, calls = job.calls,
             count = #job.patients, want = job.want, medics = crew, asked = job.offer and job.offer.id or nil, number = job.patients[1].phone, marked = Dispatch.marked(job) or nil, note = job.note,
+            service = job.service, call = Dispatch.callable(job),
         })
         now.cases[job.n] = { row = row, key = keyOf(row) }
     end
@@ -199,7 +200,7 @@ function Board.run(playerId, code, a, b)
     elseif op == "pass" then
         ok, why = Dispatch.pass(playerId)
     elseif op == "release" then
-        ok, why = Dispatch.release(playerId, "gave_up")
+        ok, why = Dispatch.over(playerId)
     elseif op == "more" then
         ok, why = Dispatch.more(playerId)
     elseif op == "send" then

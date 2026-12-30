@@ -14,6 +14,8 @@ export const DUE = 11;
 export const PAIR = 1;
 export const GROUP = 2;
 export const SERVICE = 3;
+// The own chat with a service such as the police
+export const DESK = 4;
 export const MUTED = 1;
 export const PINNED = 2;
 
@@ -77,7 +79,7 @@ export function lines(messages) {
   messages.forEach((m, i) => {
     const before = messages[i - 1];
     const after = messages[i + 1];
-    const near = (a, b) => a && b && a.sender === b.sender && a.kind !== EVENT && b.kind !== EVENT && Math.abs(b.at - a.at) < TOGETHER_MS && day(a.at) === day(b.at);
+    const near = (a, b) => a && b && a.sender === b.sender && (a.by || null) === (b.by || null) && a.kind !== EVENT && b.kind !== EVENT && Math.abs(b.at - a.at) < TOGETHER_MS && day(a.at) === day(b.at);
     if (!before || day(before.at) !== day(m.at)) out.push({ key: `d${m.key}`, day: m.at });
     out.push({ key: m.key, m, first: !near(before, m), last: !near(m, after) });
   });

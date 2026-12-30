@@ -119,7 +119,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_radiolist/README.md">raven_radiolist</a></td><td width="666">The radio for pma-voice, with a list of who is on it and who talks</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_squad/README.md">raven_squad</a></td><td width="666">Members of a job or a team on the map for each other</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_minigames/README.md">raven_minigames</a></td><td width="666">Twenty four short games a script starts and waits for</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_phone/README.md">raven_phone</a></td><td width="666">Messages, calls, bank, bills, music, photos, a world chat, shops of players and an app store for your own apps</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_phone/README.md">raven_phone</a></td><td width="666">Messages, calls, requests to the police and other services, bank, bills, music, photos, a world chat, shops of players and an app store for your own apps</td></tr>
 </table>
 
 ### Things and vehicles
@@ -154,8 +154,8 @@ Each name leads to the page of the resource, with more pictures, its config and 
 
 <table>
   <tr><td width="230"><a href="%5Braven%5D/raven_agency/README.md">raven_agency</a></td><td width="666">Duty, members, ranks and pay for every job people work in together</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_police/README.md">raven_police</a></td><td width="666">Handcuffs, identity cards, cases on a map, charges, jail, warrants and curfews</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_ambulance/README.md">raven_ambulance</a></td><td width="666">Being down, calling, treating, and a dispatch with a map and a queue</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_police/README.md">raven_police</a></td><td width="666">Handcuffs, identity cards, cases on a map with the calls and messages to 191, charges, jail, warrants and curfews</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_ambulance/README.md">raven_ambulance</a></td><td width="666">Being down, calling, treating, and a dispatch with a map, a queue and the calls to 1669</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_council/README.md">raven_council</a></td><td width="666">The menu of the city council, and community service</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_alljob/README.md">raven_alljob</a></td><td width="666">Gathering by hand with levels, perks and delivery into the trunk</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_garden/README.md">raven_garden</a></td><td width="666">Plants of the players: seeds, water, fertiliser and harvests</td></tr>

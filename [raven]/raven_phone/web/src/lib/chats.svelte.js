@@ -2,7 +2,8 @@ import { ask, send as tell } from "./nui.js";
 import { can, complain, notify, phone, t } from "./phone.svelte.js";
 import { money } from "./bank.svelte.js";
 import { faceOf, loadPeople, nameOf } from "./people.svelte.js";
-import { ACCOUNT, BILL, DATE, DUE, ENVELOPE, EVENT, GONE, PAID, GROUP, MUTED, PAIR, PICTURE, PLACE, CARD, SERVICE, merge, readBody, timeOf } from "./talk.js";
+import { ACCOUNT, BILL, DATE, DUE, ENVELOPE, EVENT, GONE, PAID, GROUP, MUTED, PAIR, PICTURE, PLACE, CARD, DESK, SERVICE, merge, readBody, timeOf } from "./talk.js";
+import { WAITING, stateAfter } from "./request.js";
 
 const NAME_MS = 1500;
 const TYPING_MS = 5000;
@@ -37,14 +38,22 @@ export const seeing = (id) => phone.shown && !phone.locked && phone.app === "mes
 export const rowOf = (id) => chats.list?.find((r) => r.id === id);
 // A muted chat may be loud again after a while
 export const isMuted = (r) => (r.flags & MUTED) > 0 && !(r.quiet && r.quiet * 1000 <= Date.now());
-export const roomName = (r) => (r.kind === PAIR ? r.nick || nameOf(r.number, r.name) : r.name || "");
+export const roomName = (r) => (r.kind === PAIR ? r.nick || nameOf(r.number, r.name) : r.kind === DESK ? t(`service_${r.name}`) : r.name || "");
 export const roomFace = (r) => (r.kind === PAIR ? faceOf(r.number, r.picture) : r.picture);
 export const others = (room) => room.members.filter((m) => m.uid !== phone.me.uid);
 
 export function whoIs(room, uid) {
   if (uid === phone.me.uid) return { uid, me: true, name: t("me"), nick: room.members.find((m) => m.uid === uid)?.nick, number: phone.me.number, picture: phone.me.picture };
   const one = room.members.find((m) => m.uid === uid) || room.people[uid];
-  return one ? { uid, number: one.number, nick: one.nick, name: one.nick || nameOf(one.number, one.name), picture: faceOf(one.number, one.picture) } : { uid, name: room.name || t("call_unknown"), picture: null };
+  return one ? { uid, number: one.number, nick: one.nick, name: one.nick || nameOf(one.number, one.name), picture: faceOf(one.number, one.picture) } : { uid, name: roomName(room) || t("call_unknown"), picture: null };
+}
+
+export function dayName(at) {
+  const d = new Date(at);
+  const gone = Math.round((new Date(phone.now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+  if (gone < 1) return t("today");
+  if (gone === 1) return t("yesterday");
+  return d.toLocaleDateString(t("date_locale"), { weekday: gone < 7 ? "long" : undefined, day: "numeric", month: "long" });
 }
 
 // One line about a message, for the list and for notifications
@@ -60,6 +69,7 @@ export function brief(kind, body) {
   if (kind === DUE) return [t("due_line", money(v.amount)), v.label].filter(Boolean).join("  ");
   if (kind === BILL) return [t("chat_bill_line", money(v.amount)), v.note].filter(Boolean).join("  ");
   if (kind === PAID) return [t("chat_paid_line", money(v.amount)), v.note].filter(Boolean).join("  ");
+  if (kind === EVENT && v.what === "desktaken" && v.name) return t("event_desktaken_by", v.name);
   if (kind === EVENT) return ["name", "add", "kick", "plan", "unplan"].includes(v.what) ? t(`event_${v.what}`, v.name) : v.what === "leave" ? t("event_leave", v.name) : t(`event_${v.what}`);
   return v.text;
 }
@@ -83,7 +93,13 @@ function takeIn(room, value) {
   for (const m of list(value.refs)) room.refs[m[0]] = readMessage(m);
   for (const [uid, number, name, picture] of list(value.people)) room.people[uid] = { uid, number, name: name || null, picture: picture || null };
   for (const [id, uid, kind] of list(value.reactions)) room.reactions[id] = { ...room.reactions[id], [uid]: kind };
+  // Who of a service wrote something, where the config shows it
+  for (const [id, name] of list(value.names)) {
+    const one = room.messages.find((m) => m.id === id);
+    if (one) one.by = name;
+  }
 }
+const readDesk = (raw) => (Array.isArray(raw) ? { service: raw[0] || null, state: raw[1] || null, name: raw[2] || null, writes: raw[3] === true } : null);
 
 export async function loadRoom(id) {
   const mine = turn;
@@ -103,7 +119,7 @@ export async function loadRoom(id) {
   // After a break in between the old ones would leave a gap
   const gap = was?.messages.length && value.messages.length && value.more && value.messages[value.messages.length - 1][0] > was.messages[was.messages.length - 1].id;
   const next = {
-    id, kind: head.kind, name: head.name || null, picture: head.picture || null, theme: head.theme || null, flags: head.flags, quiet: head.quiet || 0, blocks: !!head.blocks, unread: head.unread,
+    id, kind: head.kind, name: head.name || null, picture: head.picture || null, theme: head.theme || null, flags: head.flags, quiet: head.quiet || 0, blocks: !!head.blocks, unread: head.unread, desk: readDesk(head.desk),
     members: head.members.map(readMember), messages: was && !gap ? was.messages : [], waiting: was?.waiting || [], refs: was?.refs || {}, people: was?.people || {}, reactions: {}, more: was && !gap ? was.more : value.more, busy: was?.busy || false,
     pins: (Array.isArray(value.pins) ? value.pins : []).map(readMessage).sort((a, b) => a.id - b.id),
   };
@@ -174,9 +190,10 @@ export async function sendTo(room, kind, body, ref = null, again = null) {
   const done = { id: message, key: wait.key, at: timeOf(message), sender: phone.me.uid, kind, body: clean, ref };
   if (room.id) {
     room.messages = merge(room.messages, [done]);
+    if (room.desk) room.desk.state ||= WAITING;
     if (arrived) for (const m of room.members) if (m.uid !== phone.me.uid && room.kind === PAIR) m.reached = message;
   }
-  toList(id, { last: message, sender: phone.me.uid, what: kind, body: clean, unread: 0, ...(room.id || rowOf(id) ? {} : { number: room.number, name: room.name, picture: room.picture, uid: room.uid }) });
+  toList(id, { last: message, sender: phone.me.uid, what: kind, body: clean, unread: 0, ...(room.id || rowOf(id) ? {} : { kind: room.kind || PAIR, number: room.kind === DESK ? null : room.number, name: room.name, picture: room.picture, uid: room.uid }) });
   return id;
 }
 
@@ -188,24 +205,40 @@ export function written(id, message, kind, body) {
   toList(id, { last: message, sender, what: kind, body, unread: 0 });
 }
 
+// Where the player is, sent to a service without opening its chat
+export async function placeTo(number) {
+  const at = await tell("spot");
+  if (at?.x === undefined) return complain("failed"), false;
+  const { value, why } = await ask("chat", "send", number, PLACE, `${at.x} ${at.y}`, null);
+  if (why) return complain(why), false;
+  const [id, message, clean] = value;
+  if (chats.list && !rowOf(id)) loadChats();
+  written(id, message, PLACE, clean);
+  if (chats.rooms[id]?.desk) chats.rooms[id].desk.state ||= WAITING;
+  return true;
+}
+
 async function announce(id, [, sender, kind, body], [what, name, picture, number, shown, face, nick]) {
   await Promise.race([loadPeople(), new Promise((done) => setTimeout(done, NAME_MS))]);
   if (seeing(id)) return;
   const who = nick || nameOf(number || "", shown);
   const text = brief(kind, body);
+  const title = what === PAIR ? who : roomName({ kind: what, name });
   notify({
-    app: "messages", tag: `chat${id}`, page: "chat", data: { id }, title: what === PAIR ? who : name, text: what === GROUP ? `${who}: ${text}` : text,
-    face: what === SERVICE ? null : { name: what === PAIR ? who : name, picture: what === PAIR ? faceOf(number, face) : picture || null },
+    app: "messages", tag: `chat${id}`, page: "chat", data: { id }, title, text: what === GROUP ? `${who}: ${text}` : text,
+    face: what === SERVICE ? null : { name: title, picture: what === PAIR ? faceOf(number, face) : picture || null },
   });
 }
 
 const live = {
   message([id, raw, head, unread, flags], has) {
     const m = readMessage(raw);
+    if (head[0] === DESK && head[4]) m.by = head[4];
     if (m.kind === DATE || (m.kind === EVENT && /^(un)?plan /.test(m.body))) planned();
     const room = chats.rooms[id];
     if (room) {
       room.messages = merge(room.messages, [m]);
+      if (room.desk) Object.assign(room.desk, stateAfter(room.desk.state, room.desk.name, m.kind, m.body));
       const from = room.members.find((v) => v.uid === m.sender);
       if (from) from.read = from.reached = Math.max(from.read, m.id);
       if (m.ref && !room.refs[m.ref] && !room.messages.some((v) => v.id === m.ref)) loadRoom(id);
@@ -222,7 +255,9 @@ const live = {
     phone.badges = { ...phone.badges, messages: unread };
     if (seen) return markRead(id);
     if (room && counts) room.unread += 1;
-    if (has && counts && !(flags & MUTED)) announce(id, raw, head);
+    // Help is on the way, or not any more
+    const tells = counts || (kind === DESK && /^desk(taken|back|closed)/.test(m.body));
+    if (has && tells && !(flags & MUTED)) announce(id, raw, head);
   },
   read([id, uid, last]) {
     const one = chats.rooms[id]?.members.find((m) => m.uid === uid);
