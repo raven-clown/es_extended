@@ -80,7 +80,7 @@ AddEventHandler("onClientResourceStart", function(resource)
 end)
 
 --@ The next character starts with both on
-AddEventHandler(Config.EventRoute.clientLogout, function()
+RegisterNetEvent(Config.EventRoute.clientLogout, function()
     set(0)
 end)
 

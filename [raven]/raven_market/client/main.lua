@@ -150,11 +150,7 @@ RegisterNetEvent(Config.EventRoute.playerLogout, function()
     Window.close()
 end)
 
-for _, name in ipairs({ "itemAdded", "itemRemoved" }) do
-    AddEventHandler(Config.EventRoute[name], Window.bag)
-end
-
-for _, name in ipairs({ "weaponAdded", "weaponRemoved", "setMaxWeight" }) do
+for _, name in ipairs({ "itemAdded", "itemRemoved", "weaponAdded", "weaponRemoved", "setMaxWeight" }) do
     RegisterNetEvent(Config.EventRoute[name], Window.bag)
 end
 

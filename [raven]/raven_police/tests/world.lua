@@ -336,8 +336,8 @@ end
 function GetPlayerRoutingBucket(id)
     return W.players[tonumber(id)].bucket
 end
-function SetPlayerRoutingBucket(id, bucket)
-    W.players[tonumber(id)].bucket = bucket
+function SetPlayerRoutingBucket()
+    error("only the framework changes the dimension of a player, or nobody hears of it")
 end
 function GetEntityRoutingBucket(entity)
     return W.cars[entity].bucket
@@ -646,6 +646,9 @@ local function framework()
         if W.players[id] and not W.dead then
             W.save(id)
         end
+    end
+    function Config.FrameworkDimension(id, bucket)
+        W.players[id].bucket = bucket
     end
     function Config.FrameworkMove(id, place)
         W.moves[#W.moves + 1] = { id = id, x = place.x, y = place.y }

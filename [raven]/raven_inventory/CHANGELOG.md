@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.20.1] - 2026-12-30
+
+### Fixed
+- With `Compat.ItemNetEvents` of raven_core an open bag and the shortcuts follow the items again
+
 ## [1.20.0] - 2026-12-29
 
 ### Changed

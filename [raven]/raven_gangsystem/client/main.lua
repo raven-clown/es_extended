@@ -496,9 +496,10 @@ if on.banner then
     end)
 end
 
-AddEventHandler(Config.EventRoute.playerLogout, function()
+RegisterNetEvent(Config.EventRoute.playerLogout, function()
     close()
     mine, invited = {}, nil
+    TriggerEvent("raven_gangsystem:gang", nil)
     send("logout")
 end)
 

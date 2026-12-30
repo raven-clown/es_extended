@@ -105,6 +105,18 @@ test("prisoners are in the dimension of the jail, and in the one of everybody af
     clean()
 end)
 
+test("a config from before 1.5.1 still moves a prisoner into the dimension of the jail", function()
+    scene()
+    local native = SetPlayerRoutingBucket
+    Config.FrameworkDimension = nil
+    SetPlayerRoutingBucket = function(id, bucket) W.players[id].bucket = bucket end
+    W.players[2].bucket = 7
+    jail(10)
+    SetPlayerRoutingBucket = native
+    eq({ W.players[2].bucket, inside(), left() > 0 }, { 0, true, true })
+    clean()
+end)
+
 test("another character of the same player can be carried", function()
     scene()
     jail(60)

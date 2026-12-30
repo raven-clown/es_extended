@@ -2,6 +2,12 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.1] - 2026-12-30
+
+### Fixed
+- Leaving the character closes the window and forgets its gangs and an open invitation. The game never told the resource, so they stayed until the next character was there
+- `raven_gangsystem:gang` comes with `nil` then, so the places of the old gang leave the map
+
 ## [1.11.0] - 2026-12-29
 
 ### Changed
