@@ -35,6 +35,7 @@ Copies:
 - `[raven]/raven_notify/web/src/styles/depth.css`
 - `[raven]/raven_police/web/src/styles/depth.css`
 - `[raven]/raven_radiolist/web/src/depth.css`
+- `[raven]/raven_rewards/web/src/styles/depth.css`
 - `[raven]/raven_skin/web/src/styles/depth.css`
 - `[raven]/raven_voice/web/src/styles/depth.css`
 
