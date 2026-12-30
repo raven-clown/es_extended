@@ -387,7 +387,7 @@ test("who comes back is asked for each of them, a passenger somebody else has no
     end)
     eq({ places, #W.flags }, { { 700.0, 0.0, 0.0 }, 0 })
     places = ride(function(people)
-        W.states.cuffed, W.states.dead = { [2] = true }, { [3] = true }
+        W.states.cuffed, W.states.dead, W.states.carried = { [2] = true }, { [3] = true }, { [2] = true }
         people[2].at.x, people[3].at.x = 3100.0, 3100.0
     end)
     eq({ places, #W.flags }, { { 0.0, 0.0, 0.0 }, 0 })
@@ -404,6 +404,22 @@ test("a passenger who stays there although the price went back is written down",
     ben.at.x = 3100.0
     W.run(16000)
     eq({ anna.at.x, anna.money.money, #W.flags, W.flags[1] and W.flags[1][1] }, { 0.0, 1000, 1, 2 })
+end)
+
+test("whoever was left where another script had them is looked at as well, unless it still has them", function()
+    for _, out in ipairs({ true, false }) do
+        local anna = start()
+        W.stuck = true
+        W.click(1, "go", 1)
+        W.run(6000)
+        W.states.jailed = { [1] = true }
+        W.run(9500)
+        eq({ anna.money.money, #W.flags }, { 1000, 0 })
+        W.states.jailed[1] = not out
+        anna.at.x = 1000.0
+        W.run(5000)
+        eq(#W.flags, out and 1 or 0)
+    end
 end)
 
 test("the anti-cheat looks away until somebody has landed, and no longer", function()

@@ -21,8 +21,8 @@ local ACCOUNTS <const> = book.accounts
 local FAILED <const>, FAILED_SECONDS <const> = "*", 60
 --@ Until then they are back where they were
 local BACK_MS <const> = 4000
---@ What puts somebody in a place of its own
-local PLACES <const> = { "jailed", "activity", "carried" }
+--@ What puts somebody in a place of its own. Players carry each other as they like, so that is none of them
+local PLACES <const> = { "jailed", "activity" }
 
 --@ Everybody on the way, also those who only sit in the vehicle
 local riding = {}
@@ -323,7 +323,6 @@ local function placed(id)
 end
 
 --@ They were moved and are not there. The client can still do what it was told, so it is told to go back as well
----@return integer[] free who was told to go back
 local function bring(trip)
     local free, inside = {}, {}
     for _, id in ipairs(trip.people) do
@@ -345,22 +344,20 @@ local function bring(trip)
     if #inside > 0 then
         Config.FrameworkBack(inside, trip.before, nil, #free == 0 and trip.seat or nil)
     end
-    return free
 end
 
---@ Whoever was told to go back and is there anyway
----@param people integer[]
-local function check(trip, people)
+--@ Whoever is there although the price went back
+local function check(trip)
     local names = {}
-    for _, id in ipairs(people) do
+    for _, id in ipairs(trip.people) do
         local player = Config.FrameworkPlayer(id)
         names[id] = player and player.identifier
     end
     CreateThread(function()
         Wait(BACK_MS)
-        for _, id in ipairs(people) do
+        for _, id in ipairs(trip.people) do
             local player, at = Config.FrameworkPlayer(id), Config.FrameworkPlace(id)
-            if player and at and player.identifier == names[id] and not riding[id] and Rules.arrived(trip.left, at, trip.to, METERS) then
+            if player and at and player.identifier == names[id] and not riding[id] and Rules.arrived(trip.left, at, trip.to, METERS) and not placed(id) then
                 Config.FrameworkFlag(id, ("stayed at %s with the price back"):format(trip.place.name))
             end
         end
@@ -426,7 +423,7 @@ local function depart(trip)
         end
     until GetGameTimer() >= limit
     local back = giveBack(trip)
-    local people = bring(trip)
+    bring(trip)
     if not trip.place.free then
         wait(trip.player.identifier, FAILED, FAILED_SECONDS)
     end
@@ -434,7 +431,7 @@ local function depart(trip)
         returned(trip.player, back)
     end
     stop(trip, #back > 0 and "returned" or "stopped")
-    check(trip, people)
+    check(trip)
 end
 
 local function look()
