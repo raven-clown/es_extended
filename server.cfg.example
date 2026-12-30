@@ -362,6 +362,9 @@ ensure raven_travel
 ## Members of a job or a team on the map for each other. Optional.
 ensure raven_squad
 
+## Health, food, dials of the vehicle, a car panel and seat belts. Optional. Take out any other HUD, speedometer and seat belt script.
+ensure raven_hud
+
 ## The radio, only with pma-voice. Take out any other radio script.
 # setr voice_enableRadios 1
 # ensure pma-voice

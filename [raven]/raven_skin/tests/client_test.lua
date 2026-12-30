@@ -539,6 +539,22 @@ test("an offer is answered with a key, not by a press that was meant for somethi
     eq((sent("open")), 0)
 end)
 
+test("the hud is off the screen while a panel is open", function()
+    boot()
+    local before, told = GetResourceState, {}
+    load_module("raven_skin/config/functions/config.functions.client.lua")
+    exports.raven_hud = { hide = function(_, on) told[#told + 1] = on end }
+    Config.Hooks.Opened("clothes")
+    Config.Hooks.Closed("clothes")
+    eq(told, {})
+    GetResourceState = function(name) return name == "raven_hud" and "started" or "missing" end
+    open("clothes")
+    eq(told, { true })
+    SkinWindow.close()
+    GetResourceState = before
+    eq(told, { true, false })
+end)
+
 test("what is turned off is not there", function()
     boot(function(config)
         config.Features = { shops = false, wardrobe = false, locks = false, creation = false, staff = false, view = false }

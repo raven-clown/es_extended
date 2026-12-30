@@ -2,6 +2,11 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.1] - 2026-12-29
+
+### Changed
+- The camera takes [raven_hud](../raven_hud/README.md) off the screen while it runs. In a config you already changed, copy `Config.Hooks.CameraOn` and `Config.Hooks.CameraOff` from the new `config.functions.client.lua`
+
 ## [1.10.0] - 2026-12-29
 
 ### Changed
