@@ -149,6 +149,11 @@ local function boot(change)
         raven_phone = {
             getWork = function(_, row) return (world.work or {})[row] or 0 end,
             buzzWork = function(_, row) world.buzzed = row end,
+            canCallBack = function() return world.phone == true end,
+            callBack = function(_, service, case)
+                world.called = { service, case }
+                return true
+            end,
         },
         raven_notify = { push = function(_, options) world.notes[#world.notes + 1] = options end },
     }, { __call = function(_, name, fn) world.out[name] = fn end })
@@ -643,6 +648,26 @@ test("the window opens with the first board, only for a medic on duty who stands
     local count = #world.page
     hear("raven_ambulance:board", { now = 502 })
     eq(#world.page, count)
+end)
+
+test("whoever asked for help on the phone is called back from the case, the window makes room for the phone", function()
+    local function look(phone)
+        boot(center)
+        world.started.raven_phone, world.phone = true, phone
+        duty()
+        world.out.openDispatch()
+        local cases = { { n = 4, name = "", x = 30, y = 40, called = 400, calls = 1, count = 1, want = 1, medics = {}, service = true, call = 6 }, { n = 5, name = "Ivy", x = 1, y = 2, called = 400, calls = 1, count = 1, want = 1, medics = {} } }
+        hear("raven_ambulance:board", board({ cases = MedicWire.case.packAll(cases) }))
+        return told("board").cases
+    end
+    eq({ look(false)[1].call }, {})
+    local cases = look(true)
+    eq({ cases[1].call, cases[2].call }, { 6, nil })
+    click("callBack", { id = 6 })
+    eq({ world.called, world.focus, told("board") }, { { "ambulance", 6 }, false, false })
+    world.called = nil
+    click("callBack", { id = 6 })
+    eq(world.called, nil)
 end)
 
 test("the window closes when the medic goes off duty, falls, or the server says so", function()

@@ -205,6 +205,11 @@ local function boot(change, keep)
                     return true
                 end,
                 choseWork = function() return next(C.work) ~= nil end,
+                canCallBack = function() return C.phone == true end,
+                callBack = function(_, service, case)
+                    C.called = { service, case }
+                    return true
+                end,
             }
         end,
     })
@@ -392,6 +397,32 @@ test("the window opens with the answer of the server and closes on both sides", 
     eq({ C.focus, board.cases[1].street, board.cases[1].weapon }, { true, "Alta Street", "weapon 55" })
     exported.openBoard()
     eq({ C.focus, shown("board"), ops() }, { false, false, "open close" })
+end)
+
+test("whoever asked for help on the phone is called back from the case, the window makes room for the phone", function()
+    local function look(phone)
+        boot()
+        C.phone = phone
+        exported.openBoard()
+        local service
+        for i, kind in ipairs(PoliceMe.book.settings.kinds) do
+            service = kind.service and i or service
+        end
+        local board = full()
+        board.cases = PoliceWire.case.packAll({
+            { id = 7, n = 1, kind = service, x = 1.0, y = 0.0, at = 1, till = 900, count = 1, call = true }, { id = 8, n = 2, kind = service, x = 1.0, y = 0.0, at = 1, till = 900, count = 1 },
+        })
+        fire("board", board)
+        return shown("board").cases
+    end
+    eq({ look(false)[1].call }, {})
+    local cases = look(true)
+    eq({ cases[1].call, cases[2].call }, { "police", nil })
+    C.nui.callBack({ service = "police", id = 7 }, nothing)
+    eq({ C.called, C.focus, (shown("board")) }, { { "police", 7 }, false, false })
+    C.called = nil
+    C.nui.callBack({ service = "police", id = 7 }, nothing)
+    eq(C.called, nil)
 end)
 
 test("closed before the answer came: nothing opens and the server knows", function()

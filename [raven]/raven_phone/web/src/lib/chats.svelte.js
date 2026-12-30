@@ -205,6 +205,19 @@ export function written(id, message, kind, body) {
   toList(id, { last: message, sender, what: kind, body, unread: 0 });
 }
 
+// Where the player is, sent to a service without opening its chat
+export async function placeTo(number) {
+  const at = await tell("spot");
+  if (at?.x === undefined) return complain("failed"), false;
+  const { value, why } = await ask("chat", "send", number, PLACE, `${at.x} ${at.y}`, null);
+  if (why) return complain(why), false;
+  const [id, message, clean] = value;
+  if (chats.list && !rowOf(id)) loadChats();
+  written(id, message, PLACE, clean);
+  if (chats.rooms[id]?.desk) chats.rooms[id].desk.state ||= WAITING;
+  return true;
+}
+
 async function announce(id, [, sender, kind, body], [what, name, picture, number, shown, face, nick]) {
   await Promise.race([loadPeople(), new Promise((done) => setTimeout(done, NAME_MS))]);
   if (seeing(id)) return;

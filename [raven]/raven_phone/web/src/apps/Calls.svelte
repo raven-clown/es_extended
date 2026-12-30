@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Avatar from "../components/Avatar.svelte";
   import Confirm from "../components/Confirm.svelte";
   import Empty from "../components/Empty.svelte";
@@ -8,7 +9,8 @@
   import Segment from "../components/Segment.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
-  import { calls, dial, forgetCall, loadHistory } from "../lib/calls.svelte.js";
+  import Services from "../components/Services.svelte";
+  import { callCase, calls, dial, forgetCall, loadHistory } from "../lib/calls.svelte.js";
   import { hold } from "../lib/hold.js";
   import { faceOf, loadPeople, nameOf, people, personOf } from "../lib/people.svelte.js";
   import { number, openApp, phone, services, t } from "../lib/phone.svelte.js";
@@ -26,9 +28,11 @@
   });
   $effect(() => {
     if (phone.go?.id !== "calls") return;
-    tab = phone.go.page === "pad" ? "pad" : "past";
-    typed = phone.go.data?.number || typed;
+    const { page, data } = $state.snapshot(phone.go);
     phone.go = null;
+    tab = page === "pad" ? "pad" : "past";
+    typed = data?.number || typed;
+    if (page === "back" && data?.service) untrack(() => callCase(data.service, data.case));
   });
   $effect(() => {
     if (tab === "pad") loadPeople();
@@ -36,10 +40,9 @@
 
   const service = (num) => phone.cfg.services.find((s) => s.number === num);
   const toService = (s) => openApp("messages", { page: "chat", data: { number: s.number } });
-  // Only one way to reach it needs no question
-  const reach = (s) => (!s.write ? dial(s.number) : !s.call ? toService(s) : (asked = s));
-  let asked = $state(null);
-  const named = (c) => (!c.number ? t("call_hidden") : service(c.number) ? t(`service_${service(c.number).name}`) : nameOf(c.number, c.name));
+  // A service that can not be called gets a message
+  const again = (num) => (service(num)?.call === false ? toService(service(num)) : dial(num));
+  const named = (c) => (c.number ? nameOf(c.number, c.name) : t("call_hidden"));
   // The same person several times in a row is one line
   const past = $derived.by(() => {
     const out = [];
@@ -90,7 +93,7 @@
         <div class="rows">
           {#each past as c (c.id)}
             <div class="row" class:missed={c.missed} use:hold={() => (menu = c)}>
-              <button class="main" onclick={() => (c.number ? dial(c.number) : (menu = c))}>
+              <button class="main" onclick={() => (c.number ? again(c.number) : (menu = c))}>
                 <Avatar name={c.number ? named(c) : ""} picture={c.number ? faceOf(c.number, c.picture) : null} size={50} />
                 <span class="mid"><b class="cut">{named(c)}{#if c.ids.length > 1}&nbsp;({c.ids.length}){/if}</b><small><Icon name={c.out ? "out" : "in"} size={15} width={2.4} />{c.missed ? t("call_missed") : c.seconds ? spanText(c.seconds * 1000) : t("call_unanswered")}</small></span>
                 <time>{when(c.id)}</time>
@@ -118,7 +121,7 @@
     </div>
   {:else}
     <p class="hint" style="margin:18px 8px 12px">{t(services().some((s) => s.write) ? "services_text" : "calls_services_text")}</p>
-    <div class="group">{#each services() as s (s.number)}<Row icon={s.call ? "phone" : "chat"} label={t(`service_${s.name}`)} value={s.number} onclick={() => reach(s)} />{/each}</div>
+    <Services list={services()} {active} />
   {/if}
 </Page>
 
@@ -127,7 +130,7 @@
     {#if menu.number}<p class="num">{number(menu.number)}</p>{/if}
     <div class="group">
       {#if menu.number}
-        <Row icon="phone" label={t("do_call")} onclick={() => { dial(menu.number); menu = null; }} />
+        {#if service(menu.number)?.call !== false}<Row icon="phone" label={t("do_call")} onclick={() => { dial(menu.number); menu = null; }} />{/if}
         {#if service(menu.number)}
           {#if services().some((s) => s.write && s.number === menu.number)}<Row icon="chat" label={t("do_write")} onclick={() => { toService(menu); menu = null; }} />{/if}
         {:else}
@@ -136,14 +139,6 @@
         {/if}
       {/if}
       <Row icon="trash" label={t("calls_drop")} bad onclick={async () => { const { ids } = menu; menu = null; for (const id of ids.slice(0, 8)) await forgetCall(id); }} />
-    </div>
-  </Sheet>
-{/if}
-{#if asked}
-  <Sheet title={t(`service_${asked.name}`)} onclose={() => (asked = null)}>
-    <div class="group">
-      <Row icon="phone" label={t("do_call")} text={t("service_call_text")} onclick={() => { dial(asked.number); asked = null; }} />
-      <Row icon="chat" label={t("do_write")} text={t("service_write_text")} onclick={() => { toService(asked); asked = null; }} />
     </div>
   </Sheet>
 {/if}

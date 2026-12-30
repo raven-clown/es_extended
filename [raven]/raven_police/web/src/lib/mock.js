@@ -5,7 +5,7 @@ import source from "@locale?raw";
 import { desk, useMock } from "./desk.svelte.js";
 
 // Only for `npm run dev`. ?screen=board|alerts|card|jail|chase|curfew, view=charge|prisoners|records, and none, many, long, low (a rank that may do little), slow, broken,
-// card=gang|tag|both|none|photo, mine, taken
+// card=gang|tag|both|none|photo, mine, caller (an own case from the phone), taken
 
 const pairs = (text) => Object.fromEntries([...text.matchAll(/^\s*(?:\["(\w+)"\]|(\w+))\s*=\s*"((?:[^"\\]|\\.)*)",/gm)].map(([, quoted, key, value]) => [quoted ?? key, value]));
 const locale = pairs(source.slice(source.indexOf("ui = {")));
@@ -37,7 +37,7 @@ const streets = ["Vespucci Boulevard", "Route 68", "Elgin Avenue", "Joshua Road"
 const cases = has("none") ? [] : [
   { id: 1, n: 1, kind: 3, title: pick("Fuse box", "ลักตู้ไฟ"), street: streets[0], x: -700, y: -900, at: start - 42, till: start + 258, count: 1 },
   { id: 2, n: 2, kind: 2, title: has("long") ? pick("Robbery of the savings bank at the northern harbour", "ปล้นธนาคารออมทรัพย์สาขาท่าเรือฝั่งเหนือและร้านค้าข้างเคียง") : undefined, street: streets[1], x: 420, y: 2680, at: start - 118, till: start + 182, count: 3, by: has("long") ? LONG : "Marisa Quinn", phone: "081 552 0147", weapon: pick("Pool cue", "ไม้พูล"), note: has("long") ? pick("Two people in dark clothes, one of them went to the back entrance", "คนร้ายสองคนใส่ชุดดำ คนหนึ่งเดินอ้อมไปทางประตูหลัง") : undefined },
-  { id: 3, n: 3, kind: 1, street: streets[2], x: 220, y: -320, at: start - 400, till: start + 1500, count: 1, crew: [21], by: "Theo Lang" },
+  { id: 3, n: 3, kind: 1, street: streets[2], x: 220, y: -320, at: start - 400, till: start + 1500, count: 1, crew: has("caller") ? [1] : [21], by: "Theo Lang", call: "police" },
   { id: 4, n: 4, kind: 4, title: pick("Shop break-in", "งัดร้านค้า"), street: streets[3], x: 1900, y: 3300, at: start - 700, till: start + 1200, count: 1, crew: [22, 23] },
 ];
 const officers = [

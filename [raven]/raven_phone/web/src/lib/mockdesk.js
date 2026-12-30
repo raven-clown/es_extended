@@ -63,13 +63,16 @@ export function deskOf({ thai, pictures, push, q }) {
       tell(4, n, 8, crew);
     },
     closed(n) {
+      const seconds = find(n)?.[15] ? 600 : undefined;
       rows = rows.filter((r) => r[0] !== n);
-      tell(5, n);
+      tell(5, n, seconds);
     },
     off: () => push({ action: "desks", places: [], rows: [] }),
   };
 
   return {
+    // What the phone shows of the caller of a request
+    caller: (n) => (find(n) ? [-1, find(n)[6], find(n)[5], find(n)[7], 2, false] : [-1, false, false, false, 2, false]),
     job: job ? { name: job, grade: 3 } : null,
     boot: { services: SERVICES.map((_, i) => i + 1), desks: duty ? [[mine], rows] : undefined, work: job ? told() : undefined },
     workRows: () => ({ groups: job === "police" ? [{ service: "police", rows: kinds.map(([key, th, en]) => ({ key: `case:${key}`, label: pick(th, en) })) }] : job === "ambulance" ? [{ service: "ambulance", rows: [["down", "Somebody is down"], ["queue", "The next patient", ["sound", "vibration"]]].map(([key, label, parts]) => ({ key, label, parts })) }] : [] }),

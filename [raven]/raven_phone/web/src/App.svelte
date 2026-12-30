@@ -123,7 +123,7 @@
       if (data.format) bank.format = data.format;
       phone.services = Array.isArray(data.services) ? data.services : null;
       if (data.work) onWork({ rows: data.work[0], quiet: data.work[1], now: data.work[2] });
-      onDesks({ places: data.desks?.[0], rows: data.desks?.[1] });
+      onDesks({ places: data.desks?.[0], rows: data.desks?.[1], done: data.desks?.[2] });
       phone.booted = true;
       phone.opened = [];
       phone.app = null;

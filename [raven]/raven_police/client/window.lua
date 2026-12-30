@@ -86,7 +86,12 @@ RegisterNetEvent("raven_police:board", function(board)
     board.cases = board.cases and Wire.case.unpackAll(board.cases) or nil
     board.officers = board.officers and Wire.officer.unpackAll(board.officers) or nil
     board.latest = board.latest and Wire.old.unpackAll(board.latest) or nil
+    local phone
     for _, case in ipairs(board.cases or {}) do
+        if case.call then
+            phone = phone == nil and Config.CallBack.ready() or phone or false
+            case.call = phone and (settings.kinds[case.kind] or {}).service or nil
+        end
         case.street = People.street(case.x, case.y)
         case.weapon = case.weapon and Config.FrameworkWeaponLabel(case.weapon) or nil
     end
@@ -201,6 +206,14 @@ end)
 RegisterNUICallback("waypoint", function(data, done)
     if tonumber(data.x) and tonumber(data.y) then
         SetNewWaypoint(data.x + 0.0, data.y + 0.0)
+    end
+    done({})
+end)
+
+RegisterNUICallback("callBack", function(data, done)
+    if open and type(data.service) == "string" and math.tointeger(data.id) then
+        shut()
+        Config.CallBack.call(data.service, math.tointeger(data.id))
     end
     done({})
 end)

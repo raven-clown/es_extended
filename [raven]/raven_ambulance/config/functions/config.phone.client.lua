@@ -47,3 +47,27 @@ function Config.WorkNotices.asked()
     buzz("queue")
     return bits("queue") & SILENT == 0
 end
+
+--@ Calling back who asked for help on the phone, from their case
+Config.CallBack = {}
+
+--@ Whether the medic has a phone that can do it. Without one the button is not there
+---@return boolean
+function Config.CallBack.ready()
+    if GetResourceState("raven_phone") ~= "started" then
+        return false
+    end
+    --@ An older phone has no such export
+    local ok, can = pcall(function()
+        return exports.raven_phone:canCallBack()
+    end)
+    return ok and can == true
+end
+
+---@param service string the service of the phone, from Config.Calls
+---@param case integer the number of the case. The phone asks the server whose it is, no number is known here
+function Config.CallBack.call(service, case)
+    pcall(function()
+        exports.raven_phone:callBack(service, case)
+    end)
+end

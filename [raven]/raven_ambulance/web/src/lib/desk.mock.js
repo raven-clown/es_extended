@@ -21,7 +21,7 @@ export function desk(query, pick, take, LONG) {
   const cases = [
     row(4, has("long") ? LONG : "Marisa Quinn", "Vespucci Boulevard", -700, -900, 2, 1560, 2660, { calls: 2, number: "081 552 0147" }),
     row(5, "Theo Lang", "Route 68", 420, 2680, 4, 840, 2700, { marked: true, count: 3 }),
-    row(9, "Ivy Marsh", "Elgin Avenue", 220, -320, 2, 130, 2700, { number: "084 120 7781" }),
+    row(9, "Ivy Marsh", "Elgin Avenue", 220, -320, 2, 130, 2700, { number: "084 120 7781", service: true, call: 9 }),
     row(2, "Karl Osei", "Joshua Road", 1900, 3300, 4, 1290, 2700, { medics: [21] }),
     row(7, "Pim Hollis", "Strawberry Avenue", 60, -1500, 2, 560, 2700, { medics: [22], want: 2 }),
     row(8, pick("Boat aground", "เรือเกยตื้น"), "Procopio Beach", -300, 6500, 3, 60, 0, { note: pick("Two people on the beach", "มีคนเจ็บสองคนบนหาด") }),

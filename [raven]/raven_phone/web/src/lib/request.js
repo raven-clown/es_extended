@@ -40,6 +40,10 @@ export function change(list, code, args) {
   });
 }
 
+// The ones that are over, as long as their caller can still be called: until is the moment that ends
+export const readDone = (now) => ([row, seconds]) => ({ ...readRequest(row), until: now + seconds * 1000 });
+export const doneAfter = (list, r, seconds, now) => (r && seconds ? [{ ...r, state: CLOSED, holder: false, until: now + seconds * 1000 }, ...list.filter((d) => d.id !== r.id)] : list);
+
 // How the request of a caller stands after something happened in the chat. state is null without an open one
 export function stateAfter(state, name, kind, body) {
   if (kind !== EVENT) return { state: state || WAITING, name };

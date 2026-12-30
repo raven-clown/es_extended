@@ -216,6 +216,7 @@ Config.Locale.ui = {
     do_release = "Give it back",
     send = "Send a medic",
     waypoint = "Waypoint",
+    call_back = "Call back",
     mark = "Put on the blacklist",
     no_cases = "Nobody needs a medic right now",
 

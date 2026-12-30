@@ -186,7 +186,12 @@ RegisterNetEvent("raven_ambulance:board", function(board)
         told(entry)
     end
     board.medics = board.medics and Wire.medic.unpackAll(board.medics) or nil
+    local phone
     for _, case in ipairs(board.cases or {}) do
+        if case.call then
+            phone = phone == nil and Config.CallBack.ready() or phone or false
+            case.call = phone and case.call or nil
+        end
         case.street = street(case.x, case.y)
     end
     for _, person in ipairs(board.medics or {}) do
@@ -249,6 +254,15 @@ if any then
     RegisterNUICallback("waypoint", function(data, done)
         if tonumber(data.x) and tonumber(data.y) then
             SetNewWaypoint(data.x + 0.0, data.y + 0.0)
+        end
+        done({})
+    end)
+
+    RegisterNUICallback("callBack", function(data, done)
+        local service = settings.calls.phone.service
+        if open and service and math.tointeger(data.id) then
+            shut()
+            Config.CallBack.call(service, math.tointeger(data.id))
         end
         done({})
     end)

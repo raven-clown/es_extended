@@ -171,6 +171,18 @@ export function talk({ thai, pictures, push, empty, people }) {
       }, 2500);
       return c.id;
     },
+    ring: (person) => {
+      for (const c of now) c.state = 4;
+      const c = { id: ++turn, state: 1, at: Date.now(), people: [person], muted: false };
+      now.push(c);
+      setTimeout(tell, 30);
+      setTimeout(() => {
+        if (!now.includes(c)) return;
+        Object.assign(c, { state: 3, at: Date.now(), people: [person.with(4, 3)] });
+        tell();
+      }, 2500);
+      return c.id;
+    },
     answer: (n) => {
       for (const c of now) Object.assign(c, c.id === n ? { state: 3, at: Date.now() } : { state: 4 });
       tell();
@@ -189,8 +201,9 @@ export function talk({ thai, pictures, push, empty, people }) {
     list: () => (empty ? [] : [[id(22), who[3][0], 2, 184, who[3][1], who[3][2]], [id(75), who[2][0], 4, 0, who[2][1], who[2][2]], [id(77), who[2][0], 4, 0, who[2][1], who[2][2]], [id(240), "191", 1, 63, false, false], [id(410), false, 3, 0, false, false], [id(1600), who[6][0], 1, 0, who[6][1], who[6][2]], [id(1800), who[4][0], 1, 1312, who[4][1], who[4][2]], [id(3300), who[5][0], 2, 47, who[5][1], false]]),
     forget: () => true,
   };
+  // uid is a number of who, nothing for a hidden one, or the number of a service that calls back
   window.phoneRing = (uid, service, work) => {
-    now.push({ id: ++turn, state: 2, at: Date.now(), people: [uid ? leg(uid, 1) : [-1, false, false, false, 1, false]], muted: false, service, work });
+    now.push({ id: ++turn, state: 2, at: Date.now(), people: [typeof uid === "string" ? [-1, uid, false, false, 1, false] : uid ? leg(uid, 1) : [-1, false, false, false, 1, false]], muted: false, service, work });
     tell();
   };
   chat.write = (n, sender, kind, body, minutes = 0) => {

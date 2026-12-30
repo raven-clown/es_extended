@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY, actions, card, cases, ending, free, groups, merge, ranked, span, time, waiting, when } from "../src/lib/desk.js";
+import { EMPTY, actions, callable, card, cases, ending, free, groups, merge, ranked, span, time, waiting, when } from "../src/lib/desk.js";
 
 const L = {
   minutes: "{n} min", hours: "{n} h", today: "Today", yesterday: "Yesterday", months: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
@@ -55,6 +55,11 @@ test("the crew is grouped, a busy medic shows how far they still have to go", ()
   assert.deepEqual([list.queue, list.busy, list.out].map((part) => part.map((one) => one.id)), [[1, 2], [3], [4]]);
   assert.deepEqual([list.busy[0].goes.n, list.busy[0].meters], [9, 40]);
   assert.deepEqual([list.queue[0].me, list.queue[0].meters, list.out[0].meters], [true, null, null]);
+});
+
+test("only who goes to a case can call back, and only where the phone knows who asked", () => {
+  const of = (medics, call) => callable(cases(merge(full(), { cases: [row(7, NOW, { medics, call })] }), "long", NOW).find((entry) => entry.n === 7));
+  assert.deepEqual([of([1], 3), of([2, 1], 3), of([1]), of([2], 3), of([], 3)], [true, true, false, false, false]);
 });
 
 test("a case only has the buttons that would work", () => {

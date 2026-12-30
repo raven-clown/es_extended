@@ -96,7 +96,7 @@ export function start(setMock, push) {
     quiet: { minutes: 60, morning: 420, from: 1320, to: 420, again: 3 },
     motion: { enable: true, length: Number(q.get("length")) || 100, curve: [0.22, 1, 0.36, 1], times: { open: 320, close: 250, app: 280, page: 250, sheet: 250, banner: 250, island: 260, lock: 260, icons: 260, fade: 200, normal: 250, quick: 150, wave: 2600 } },
     calls: { enable: true, people: 6, hide: true, speaker: !q.has("nospeaker") },
-    services: SERVICES, requests: { locate: true }, work: { off: ["others"], locked: (q.get("locks") || "").split(",").filter(Boolean), quiet: 60 },
+    services: SERVICES, requests: { locate: true, back: !q.has("noback"), hidden: !q.has("nohidden") }, status: !q.has("nostatus"), work: { off: ["others"], locked: (q.get("locks") || "").split(",").filter(Boolean), quiet: 60 },
   };
   config.defaults.call = "harbor";
   const settings = {
@@ -125,6 +125,8 @@ export function start(setMock, push) {
   };
   Object.assign(forecast.now, { degrees: forecast.degrees[0], feels: forecast.degrees[0] - 2 });
   const { chat, call, plan, badges } = talk({ thai, pictures, push, empty: q.has("empty"), people: { me: me.name, picture: me.picture || false } });
+  call.back = (n) => call.ring(desk.caller(n));
+  call.case = () => call.ring(desk.caller(2));
   const shops = shopsOf({ thai, push, q });
   const billing = duesOf({ thai, push, q, chat });
   const bank = bankOf({ thai, empty: q.has("empty"), push });
@@ -160,6 +162,7 @@ export function start(setMock, push) {
         return [false, false, false];
       },
       dropContact: () => true,
+      duty: () => (q.has("nobody") ? [] : [1, 2]),
       notes: () => notes,
       note: () => Math.floor(Date.now() / 1000),
       dropNote: () => true,

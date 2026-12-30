@@ -116,11 +116,20 @@ function over(why) {
   if (NOBODY.includes(why) && !phone.tone) play(phone.cfg.tones.line, "busy", phone.device.volume);
 }
 
-export async function dial(value) {
+export function dial(value) {
   const number = digits(value);
-  if (!number || calls.trying) return false;
-  calls.trying = number;
-  const { why } = await ask("call", "dial", number, phone.settings?.hide === true);
+  return number ? start(number, "dial", number) : false;
+}
+// Whoever has a request calls back who asked for help, without seeing a hidden number. A job script only knows its own case
+export const callBack = (id) => start(`r${id}`, "back", id);
+export const callCase = (service, id) => start(`${service}${id}`, "case", service, id);
+// Whether the caller of a request can be called: it is an own one, or it was until a moment ago
+export const reachable = (r) => phone.cfg.requests.back && !r.own && (r.holder || !!r.until) && (!!r.number || phone.cfg.requests.hidden);
+
+async function start(trying, what, ...args) {
+  if (calls.trying) return false;
+  calls.trying = trying;
+  const { why } = await ask("call", what, ...args, phone.settings?.hide === true);
   calls.trying = null;
   calls.history = null;
   if (why) over(why);

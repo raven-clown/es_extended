@@ -11,7 +11,7 @@
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import Writer from "../components/Writer.svelte";
-  import { dial } from "../lib/calls.svelte.js";
+  import { callBack, calls, reachable } from "../lib/calls.svelte.js";
   import { brief, dayName, placeName } from "../lib/chats.svelte.js";
   import { copyText } from "../lib/copy.js";
   import { callerFace, callerLetters, callerName, close, desk, giveBack, loadBefore, loadTalk, read, requestOf, seeingDesk, serviceName, showWay, stateText, take, write } from "../lib/desk.svelte.js";
@@ -100,7 +100,7 @@
     <header>
       <button class="rnd bar press" onclick={onback} aria-label={t("back")}><Icon name="back" size={26} width={2} /></button>
       <div class="who"><Avatar name={callerLetters(r)} picture={callerFace(r)} size={42} /><span><b class="cut">{callerName(r)}</b><small class="cut">{serviceName(r.service)}</small></span></div>
-      {#if r.number && phone.cfg.calls.enable && !r.own}<button class="rnd bar press" onclick={() => dial(r.number)} aria-label={t("do_call")}><Icon name="phone" size={23} /></button>{/if}
+      {#if reachable(r)}<button class="rnd bar press" disabled={!!calls.trying} onclick={() => callBack(id)} aria-label={t("desk_call")} title={t("desk_call")} transition:pop={{}}><Icon name="phone" size={23} /></button>{/if}
     </header>
 
     <div class="case">

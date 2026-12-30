@@ -351,6 +351,10 @@ local function myServices()
     return out
 end
 
+local function callsBack()
+    return Config.Features.requests == true and Config.Calls.enable == true and Config.Requests.back.enable == true
+end
+
 --@ The server tells whoever goes on duty. After a new start of this script, or of the page, somebody has to ask
 local function refreshDesk()
     if #myServices() == 0 then
@@ -359,7 +363,7 @@ local function refreshDesk()
     if Config.Features.requests then
         askServer("desk", "list", {}, 0, function(got)
             if got.value then
-                send("desks", { places = got.value[1], rows = got.value[2] })
+                send("desks", { places = got.value[1], rows = got.value[2], done = got.value[3] })
             end
         end)
     end
@@ -573,7 +577,7 @@ RegisterNUICallback("ready", function(_, cb)
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
             features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable }, services = shown_,
-            requests = { locate = Config.Requests.locate == true }, work = { off = Config.Work.off, locked = Config.Work.locked, quiet = Config.Work.quiet },
+            requests = { locate = Config.Requests.locate == true, back = callsBack(), hidden = Config.Requests.back.hidden == true }, status = Config.ServiceStatus ~= false, work = { off = Config.Work.off, locked = Config.Work.locked, quiet = Config.Work.quiet },
             share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, shops = { name = Config.Shops.name }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
             stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
             camera = {
@@ -743,7 +747,7 @@ RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
     elseif what == "desk" then
         send("desk", { code = a, args = { b, ... } })
     elseif what == "desks" then
-        send("desks", { places = a, rows = b })
+        send("desks", { places = a, rows = b, done = (...) })
     elseif what == "work" then
         Mine.set(a, b, (...))
         send("work", Mine.page())
@@ -784,7 +788,7 @@ exports("isCameraOpen", function()
 end)
 
 --@ Opens an app, and a page of it. Takes the phone out when it is put away
-exports("openApp", function(id, name, data)
+local function openApp(id, name, data)
     local go = { id = id, page = name, data = data }
     if shown then
         send("goto", go)
@@ -796,6 +800,22 @@ exports("openApp", function(id, name, data)
     end
     waitingPage = nil
     return false
+end
+
+exports("openApp", openApp)
+
+--@ Whether a job script can offer to call back who a case came from
+---@return boolean
+exports("canCallBack", function()
+    return callsBack() and carries()
+end)
+
+--@ Takes the phone out and calls back who asked a service for help. The server only does it for somebody who goes to the case
+---@param service string name in Config.Services
+---@param case integer the number of the case in the job script
+---@return boolean opened
+exports("callBack", function(service, case)
+    return callsBack() and openApp("calls", "back", { service = tostring(service), case = case })
 end)
 
 exports("setBadge", function(id, count)

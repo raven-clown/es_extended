@@ -2,14 +2,16 @@ import { ask, send } from "./nui.js";
 import { brief } from "./chats.svelte.js";
 import { complain, notify, phone, say, t } from "./phone.svelte.js";
 import { faceOf, loadPeople, nameOf } from "./people.svelte.js";
-import { CLOSED, PUSH, WAITING, change, counted, inOrder, put, readLine, readRequest } from "./request.js";
+import { CLOSED, PUSH, WAITING, change, counted, doneAfter, inOrder, put, readDone, readLine, readRequest } from "./request.js";
 import { GROUP, PICTURE, merge, readBody, timeOf } from "./talk.js";
 import { ALL, listOf } from "./work.js";
 
 // The requests of the services the player is on duty for. places are their numbers, open is the request on the screen,
 // talks are the messages of what was opened: { [id]: { id, kind, members, people, messages, waiting, refs, reactions, more, busy } }
-export const desk = $state({ places: [], list: [], open: null, talks: {}, gone: null, trying: false });
+// done are the finished ones whose caller can still be called
+export const desk = $state({ places: [], list: [], done: [], open: null, talks: {}, gone: null, trying: false });
 let turn = 0;
+export const finished = () => desk.done.filter((r) => r.until > phone.now);
 
 const sorted = $derived(inOrder(desk.list));
 const waiting = $derived(counted(desk.list));
@@ -26,12 +28,13 @@ export const seeingDesk = (id) => phone.shown && !phone.locked && phone.app === 
 
 export function forgetDesk() {
   turn += 1;
-  Object.assign(desk, { places: [], list: [], open: null, talks: {}, gone: null, trying: false });
+  Object.assign(desk, { places: [], list: [], done: [], open: null, talks: {}, gone: null, trying: false });
 }
 
-export function onDesks({ places, rows }) {
+export function onDesks({ places, rows, done }) {
   desk.places = listOf(places);
   desk.list = listOf(rows).map(readRequest);
+  desk.done = listOf(done).map(readDone(Date.now()));
   if (desk.open && !desk.list.some((r) => r.id === desk.open)) {
     if (!desk.places.length) complain("desk_off");
     desk.open = null;
@@ -103,7 +106,8 @@ function announce(r, text, bits) {
 export function onDesk({ code, args }) {
   const id = code === PUSH.row || code === PUSH.fresh ? args[0][0] : args[0];
   const before = known(id);
-  if (code === PUSH.closed && before && desk.open === id) desk.gone = { ...before, state: CLOSED, holder: false };
+  if (code === PUSH.closed) desk.done = doneAfter(finished(), before, args[1], Date.now());
+  if (code === PUSH.closed && before && desk.open === id) desk.gone = { ...before, state: CLOSED, holder: false, until: desk.done.find((r) => r.id === id)?.until };
   desk.list = change(desk.list, code, args);
   const r = known(id);
   const talk = desk.talks[id];

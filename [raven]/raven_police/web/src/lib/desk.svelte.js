@@ -80,3 +80,6 @@ export function close() {
 }
 
 export const waypoint = (x, y) => fetchNui("waypoint", { x, y });
+
+// The game closes the window, the phone comes out in its place
+export const callBack = (entry) => fetchNui("callBack", { service: entry.call, id: entry.id });

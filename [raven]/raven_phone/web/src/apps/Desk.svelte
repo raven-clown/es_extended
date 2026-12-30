@@ -4,14 +4,18 @@
   import Empty from "../components/Empty.svelte";
   import Page from "../components/Page.svelte";
   import { brief, placeName } from "../lib/chats.svelte.js";
-  import { callerFace, callerLetters, callerName, openRequest, requests, serviceName, stateText } from "../lib/desk.svelte.js";
+  import Icon from "../components/Icon.svelte";
+  import { callBack, calls, reachable } from "../lib/calls.svelte.js";
+  import { callerFace, callerLetters, callerName, finished, openRequest, requests, serviceName, stateText } from "../lib/desk.svelte.js";
   import { eased, fold, ms } from "../lib/motion.js";
-  import { t } from "../lib/phone.svelte.js";
+  import { phone, t } from "../lib/phone.svelte.js";
   import { TAKEN, waits } from "../lib/request.js";
+  import { clockOf } from "../lib/rules.js";
 
   // The open requests of one service: its place in the config
   let { service, when, onback } = $props();
   const list = $derived(requests().filter((r) => r.service === service));
+  const done = $derived(finished().filter((r) => r.service === service && reachable(r)));
   let areas = $state({});
   $effect(() => {
     for (const { x, y } of list) if (x !== null && areas[`${x} ${y}`] === undefined) {
@@ -41,6 +45,20 @@
       {/each}
     </div>
   {/if}
+  {#if done.length}
+    <div transition:fold={{}}>
+      <h3>{t("desk_done")}</h3>
+      <div class="rooms">
+        {#each done as r (r.id)}
+          <div class="room over" animate:flip={{ duration: ms("normal"), easing: eased }} transition:fold={{}}>
+            <Avatar name={callerLetters(r)} picture={callerFace(r)} size={56} />
+            <span class="mid"><b class="cut">{callerName(r)}</b><small class="cut">{t("desk_until", clockOf(r.until, phone.settings?.hour24 !== false))}</small></span>
+            <button class="rnd bar press" disabled={!!calls.trying} onclick={() => callBack(r.id)} aria-label={t("desk_call")} title={t("desk_call")}><Icon name="phone" size={22} /></button>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
 </Page>
 
 <style>
@@ -55,8 +73,17 @@
     padding: 11px 18px 11px 20px;
     transition: background-color var(--dur-fast) var(--ease);
   }
-  .room:hover {
+  .room:not(.over):hover {
     background: var(--line);
+  }
+  .over .rnd {
+    width: 46px;
+    height: 46px;
+  }
+  h3 {
+    margin: 20px 4px 4px;
+    font: 600 15px var(--head);
+    color: var(--tx2);
   }
   .room:focus-visible {
     outline-offset: -3px;

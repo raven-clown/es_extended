@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLOSED, PUSH, TAKEN, WAITING, change, counted, inOrder, readLine, readRequest, stateAfter } from "../src/lib/request.js";
+import { CLOSED, PUSH, TAKEN, WAITING, change, counted, doneAfter, inOrder, readDone, readLine, readRequest, stateAfter } from "../src/lib/request.js";
 import { ALL, OFF, SILENT, STILL, chosen, isLocked, listOf, saysOf } from "../src/lib/work.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -27,6 +27,17 @@ test("own requests stand first, then the ones that wait, and only what needs som
   const list = [row(1), row(2, { 2: TAKEN, 3: 8 }), row(3, { 2: TAKEN, 3: 1, 14: 2, 15: true }), row(4), row(5, { 16: true })].map(readRequest);
   assert.deepEqual(inOrder(list).map((r) => r.id), [3, 5, 4, 1, 2]);
   assert.equal(counted(list), 4);
+});
+
+test("a finished request stays for a while for whoever had it", () => {
+  const r = readRequest(row(1, { 2: TAKEN, 3: 1, 15: true }));
+  const list = doneAfter([], r, 600, 1000);
+  assert.deepEqual([list[0].state, list[0].holder, list[0].until], [CLOSED, false, 601000]);
+  assert.equal(doneAfter(list, r, undefined, 1000), list);
+  assert.equal(doneAfter(list, undefined, 600, 1000), list);
+  assert.equal(doneAfter(list, r, 60, 1000).length, 1);
+  assert.deepEqual([readDone(1000)([row(4), 30])].map((d) => [d.id, d.until]), [[4, 31000]]);
+  for (const key of ["desk_call", "desk_done", "desk_until", "desk_hides", "service_on", "service_off", "service_place", "service_placed"]) has(key);
 });
 
 test("one change of the game changes one request", () => {
