@@ -27,6 +27,7 @@ Players selling things and exchanging them stays in [raven_economy](../raven_eco
 - Any number of shops and places, with ped, prop, marker, blip and key
 - Every part can be turned off
 - Exports, events and hooks for other scripts, and logs
+- Items with a [number of uses](../../[core]/raven_core/docs/item-uses.md) show a bar with what is left. Needs raven_core 3.22.0 or newer, everything else runs with an older one
 
 ## Nothing is only half done
 

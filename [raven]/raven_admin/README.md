@@ -88,6 +88,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 - Set a player's job and grade
 - Screenshot of a player on demand through raven_logs
 - Every action is written to raven_logs under the `admin` category with the staff member and the target
+- Items with a [number of uses](../../[core]/raven_core/docs/item-uses.md) show a bar with what is left. Needs raven_core 3.22.0 or newer, everything else runs with an older one
 
 ## Requirements
 

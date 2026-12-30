@@ -2,6 +2,11 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.3] - 2026-12-30
+
+### Changed
+- An item that runs out and has a number of uses is found in a vault whatever is left in it. In a config you already changed, copy `Config.FrameworkItemBase` from the new `config.framework.server.lua`, without it only the exact name is found as before
+
 ## [2.2.2] - 2026-12-27
 
 ### Changed

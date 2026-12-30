@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_market"
 description "Shops for players: a general shop for cash or bank with tax, a gang shop for tickets, the welfare of a gang and its rewards, each in a popup of its own at places on the map, and no purchase that is only half done"
 author "raven-clown"
-version "1.1.0"
+version "1.2.0"
 
 dependencies {
     "raven_core",

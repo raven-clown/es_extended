@@ -26,6 +26,7 @@ Crafting tables, exchanges and deliveries for raven_core. Several ways to make t
 - Jobs, grades, groups, duty and routing buckets for a table, a recipe or a method
 - Animation, prop, light, particles and sounds of its own for every table, and for a craft that works or fails. The prop and the ped of the table move too, and players close by see it
 - Tables only a few people can use at once, with a line for the others, and a window that closes when nobody touches it
+- Items with a [number of uses](../../[core]/raven_core/docs/item-uses.md) show a bar with what is left. Needs raven_core 3.22.0 or newer, everything else runs with an older one
 
 ## Safe with many players
 
@@ -218,6 +219,8 @@ The player picks one vault. The list says how many of the ingredients each one c
 With `vault = "family"` the list has every family vault the player owns or is a member of. A member needs the `craft` right there, which the owner turns on in the vault, and does not need the right to take things out. The history of the vault shows what was used and by whom.
 
 `config/functions/config.vault.server.lua` holds the vault scripts it can use. Another one is five functions: is it running, which vaults may this player use, what is in it, take, give back. The entry for `nc_vault` follows its manual and has not been run against it.
+
+An ingredient with a [number of uses](../../[core]/raven_core/docs/item-uses.md) has to be in the bag. A vault keeps its pieces under names of their own, so there it counts as missing.
 
 ## Config
 

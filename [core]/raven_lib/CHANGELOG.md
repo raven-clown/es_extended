@@ -2,6 +2,14 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.14.0] - 2026-12-30
+
+### Added
+- The storage library knows the items with a number of uses of raven_core 3.22.0: a rule for the main name holds for every piece, the limit of a player counts all of them, and `purge` takes them all out
+
+### Changed
+- A move out of the bag stops when the player no longer has the item at that moment
+
 ## [1.13.0] - 2026-12-27
 
 ### Changed

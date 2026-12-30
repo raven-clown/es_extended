@@ -1,7 +1,8 @@
 --@ Vaults a craft can take its ingredients and money from. A recipe or a table lists them:
 --@   vaults = { { source = "raven_vault", vault = "personal" }, { source = "raven_vault", vault = "police", jobs = { police = 2 } } }
 --@ The player picks one of them at the table. What they carry is used first, the vault gives the rest. Items in needs, boost
---@ and protect and every weapon have to be on the player, and what is made always goes to the player.
+--@ and protect and every weapon have to be on the player, and what is made always goes to the player. So does an ingredient
+--@ with a number of uses, a vault keeps its pieces under names of their own
 --@
 --@ To use another vault script, add an entry with the name of the resource and these five functions. An entry with another name
 --@ needs resource = "name", so a craft ends when that script is stopped while it still answers:

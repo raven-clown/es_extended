@@ -124,7 +124,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
 ### Things and vehicles
 
 <table>
-  <tr><td width="230"><a href="%5Braven%5D/raven_inventory/README.md">raven_inventory</a></td><td width="666">Bag, shortcuts, and searching players</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_inventory/README.md">raven_inventory</a></td><td width="666">Bag, shortcuts, items with a number of uses, and searching players</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_vault/README.md">raven_vault</a></td><td width="666">Vaults for one person, a family, a job or a gang, with rights, upgrades and history</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_trunk/README.md">raven_trunk</a></td><td width="666">Trunks that open next to the bag</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_garage/README.md">raven_garage</a></td><td width="666">Garages, impound lot and police impound</td></tr>

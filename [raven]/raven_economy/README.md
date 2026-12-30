@@ -27,6 +27,7 @@ Shops, sell points, item exchanges and daily missions for raven_core, all from o
 - Logs every trade to raven_logs (`economy` category) or to `ESX.DiscordLog` when raven_logs is not running
 - Price guide (`/economy`, `=` by default): every shop that is not hidden with its sell and buy prices, a waypoint to each shop and a Find button for where an item is gathered
 - Peds, props, markers and blips per shop point, drawn only near the player
+- Items with a [number of uses](../../[core]/raven_core/docs/item-uses.md) show a bar with what is left. Needs raven_core 3.22.0 or newer, everything else runs with an older one
 
 ## UI
 

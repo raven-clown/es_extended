@@ -43,6 +43,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - Items and a job for members, for scripts that go by those
 - One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
 - Changes show up in open windows at once. Nobody has to close and open them
+- Items with a [number of uses](../../[core]/raven_core/docs/item-uses.md) show a bar with what is left. Needs raven_core 3.22.0 or newer, everything else runs with an older one
 
 A bank account is not part of this version.
 

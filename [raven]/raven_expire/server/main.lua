@@ -81,7 +81,7 @@ local function vaultCounts(identifier, name)
         end
         for stored, count in pairs(data.items or {}) do
             local n = tonumber(count) or 0
-            if n > 0 and (stored == name or Config.FrameworkItemBase(stored) == name) then
+            if n > 0 and (stored == name or Config.FrameworkItemBase and Config.FrameworkItemBase(stored) == name) then
                 out[#out + 1] = { id = id, name = stored, count = n }
                 total = total + n
             end

@@ -1,6 +1,6 @@
 <p align="center"><a href="../../../README.md"><img src="../../../docs/media/mark.svg" width="64" alt="raven core"></a></p>
 <h1 align="center">Server API</h1>
-<p align="center"><a href="installation.md">Installation</a> | <a href="configuration.md">Configuration</a> | <b>API</b> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="network-and-desync.md">Network</a> | <a href="benchmarks.md">Benchmarks</a></p>
+<p align="center"><a href="installation.md">Installation</a> | <a href="configuration.md">Configuration</a> | <b>API</b> | <a href="saving-and-data-safety.md">Saving</a> | <a href="anticheat.md">Anti-cheat</a> | <a href="console.md">Console</a> | <a href="dimensions-and-spawn.md">Dimensions</a> | <a href="skin-and-outfits.md">Skin</a> | <a href="status-paycheck-duty-ranks.md">Status and pay</a> | <a href="weapon-skins.md">Weapon skins</a> | <a href="item-uses.md">Item uses</a> | <a href="network-and-desync.md">Network</a> | <a href="benchmarks.md">Benchmarks</a></p>
 
 Everything from ESX Legacy is still there: `ESX.GetPlayerFromId`, `ESX.RegisterServerCallback`, `ESX.RegisterUsableItem`, `xPlayer.addInventoryItem`, `xPlayer.setJob` and the rest work as documented at [docs.esx-framework.org](https://docs.esx-framework.org). This page lists what this core adds or changes.
 
@@ -78,9 +78,10 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `isItemGuarded` | `playerId` | `true` when a guard in `Config.ItemGuards` blocks this player from using, giving or dropping right now, see [Item guards](configuration.md#item-guards). Resources that spend or move items outside `esx:useItem` call it to refuse the same way. Wrap it in `pcall` so a stopped core never blocks |
 | `isMoneyGuarded` | `playerId, account, amount, target?` | `true` and maybe a text when a guard says that this money may not leave the player right now, see [Money guards](configuration.md#money-guards). For resources that move cash of a player on their own. Wrap it in `pcall` so a stopped core never blocks |
 | `setMoneyGuard` | `export?` | The core asks this export of the calling resource before a player gives or drops money, see [Money guards](configuration.md#money-guards). `nil` ends it. Returns `false, "off"` when `Config.MoneyGuards` is `false` |
+| `spendItem`, `refillItem`, `repairItem`, `upgradeItem`, `setItemLeft`, `getItemLeft`, `getItemPieces`, `describeItem` | | Items with a number of uses, see [Items with a number of uses](item-uses.md#for-scripts) |
 | `generatePlate` | `letters?` | A free plate like `ABC 123`, `ABC 1234` or `ABCD 123`: 3 letters with 3 or 4 digits, or 4 letters with 3 digits. `letters` (3 or 4 of A-Z) fixes the start, anything else draws random letters. No owned vehicle, no vehicle in the world and no earlier call has it. It waits on the database, so call it from a thread. Returns nil when 50 draws found nothing free or the database is down |
 
-Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`, `Notify`.
+Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`, `GetItemPieces`, `GetItemWorks`, `Notify`.
 
 `Notify(notifyType, length, message, title, position)` takes the same arguments as `exports.esx_notify:Notify` and shows the notification the way `ESX.ShowNotification` does, see [Notifications](#notifications).
 
@@ -127,7 +128,8 @@ Changed behaviour:
 
   Weight is not checked here, call `canCarryItem` first as before. Check the return value wherever the item was paid for or taken from somewhere else, so nothing is lost when the add is refused.
 - `canSwapItem(first, firstCount, test, testCount)` also refuses when `test` would pass its limit. When both are the same item, the `firstCount` that leaves is counted first.
-- `setInventoryItem` sets the exact count even above the limit.
+- `setInventoryItem` sets the exact count even above the limit, but not above `carry` of an item with uses.
+- An item with uses is counted, given and taken by its main name, see [what the main name means](item-uses.md#what-the-main-name-means-for-a-script).
 - `triggerEvent` sends the player's waiting item changes before the event, so the client sees the items first.
 
 - `removeAccountMoney` and `setAccountMoney` may go below zero when the account has `negative = true`. With `negative = false` a removal that would go negative returns `false`.

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_garden"
 description "Plants of the players: seeds, water, fertiliser and harvests, with growth worked out from the time and nothing of it an entity of the server"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "/onesync",
