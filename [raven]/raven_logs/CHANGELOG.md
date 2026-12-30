@@ -2,7 +2,7 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
-## [1.27.0] - 2026-12-30
+## [1.28.0] - 2026-12-30
 
 ### Added
 - A category `travel` for raven_travel, kept 30 days in SQL. `discord = true` also sends it to `raven_logs_travel`. To get it in a config you already changed, copy the line into `Config.Categories`

@@ -44,7 +44,7 @@ These are used when they run:
 | [raven_alljob](../raven_alljob/README.md) | `level` |
 | [raven_inventory](../raven_inventory/README.md) | Nobody pays while they are searched |
 | [raven_notify](../raven_notify/README.md) | Messages, and the text at a point |
-| [raven_logs](../raven_logs/README.md) 1.27.0 | Logs. Without it they go to the Discord logs of the core |
+| [raven_logs](../raven_logs/README.md) 1.28.0 | Logs. Without it they go to the Discord logs of the core |
 
 Other scripts can take their place in `config/functions/config.state.server.lua`.
 
