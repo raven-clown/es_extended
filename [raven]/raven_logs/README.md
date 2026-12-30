@@ -35,8 +35,9 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Player history. The Players view opens one player and shows everything they did in one list, newest first: logs, items, money, weapons and cars together, with filters for each, a search and a time range. See [Player history](#player-history)
 - Who a player is in the city, on the same page: gang and job now and before, the phone with calls and chats, police, bank and bills, vehicles. Every staff member can have a key and a role of their own. See [Who a player is in the city](#who-a-player-is-in-the-city)
 - Economy. Charts of the money, items and weapons of the whole city or of one player: how much came in and went out, from which script, when, and who has the most. See [Economy](#economy)
-- Everything around one thing. Click a vault, trunk, plate, bank account, bill, case, match, gang, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
+- Everything around one thing. Click a vault, trunk, plate, bank account, bill, case, match, gang, request, plant, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
 - Records by itself, with raven_core: characters coming in and leaving with the money, items and weapons they hold, new jobs and grades, duty, groups, ranks, staff commands and on whom they were used, and rolled weapon skins (`Config.Record`)
+- Voices turned off and on by staff, with raven_voice or pma-voice, and every call for the police, the medics or another service on raven_phone: who called, who took it and when it was closed. A call that was closed on the board of raven_police or raven_ambulance names who was there. Staff also see who called when the caller hid their number, the log says that it was hidden
 - Deaths are checked on the server: killer, weapon and distance
 - Joins and leaves, txAdmin warns, bans, kicks, revokes and announcements
 - Chat messages when `Config.Chat` is on. Commands are left out

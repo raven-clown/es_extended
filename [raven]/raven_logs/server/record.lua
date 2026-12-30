@@ -164,6 +164,67 @@ listen(Config.EventRoute.dimensionChanged, cfg.Dimension == true, function(playe
     })
 end)
 
+--@ A config from before 1.29.0 has no texts for what follows
+listen(Config.EventRoute.playerMuted, cfg.Mutes ~= false, function(playerId, by, muted, seconds)
+    local target = math.tointeger(tonumber(playerId))
+    local title = muted and L.muted or not muted and L.unmuted
+    if not target or not title then
+        return
+    end
+    by, seconds = math.tointeger(tonumber(by)), math.tointeger(tonumber(seconds))
+    local message = {}
+    if muted and seconds and L.mutedFor then
+        message[1] = L.mutedFor:format(seconds)
+    end
+    if by == 0 then
+        message[#message + 1] = L.mutedByScript
+    end
+    Logs.write({
+        category = "admin",
+        event = muted and "voice:muted" or "voice:unmuted",
+        title = title,
+        message = #message > 0 and table.concat(message, ", ") or nil,
+        actor = by and by > 0 and by or nil,
+        target = target,
+    })
+end)
+
+---@param route string|false|nil
+---@param step string
+---@param label string the text in Config.Labels
+---@param own boolean|nil the caller did it
+local function request(route, step, label, own)
+    listen(route, cfg.Requests ~= false, function(what, by)
+        if type(what) ~= "table" or not L[label] or not L.request then
+            return
+        end
+        local caller = what.playerId
+        by = own and caller or by
+        local message = L.request:format(tostring(what.service), tostring(what.id))
+        if not what.number and L.requestHidden then
+            message = ("%s, %s"):format(message, L.requestHidden)
+        end
+        --@ Closed on the board of the police or the medics, nobody is named as the one who did it
+        local taker = not by and what.taker and L.requestWith and People.resolve(what.taker)
+        local name = taker and (taker.char or taker.name)
+        Logs.write({
+            category = "phone",
+            event = "phone:request_" .. step,
+            title = L[label],
+            message = message,
+            actor = by,
+            target = caller ~= by and caller or nil,
+            fields = name and { { name = L.requestWith, value = name } } or nil,
+            refs = { "request:" .. tostring(what.id), "phone_service:" .. tostring(what.service) },
+        })
+    end)
+end
+
+request(Config.EventRoute.requestOpened, "opened", "requestOpened", true)
+request(Config.EventRoute.requestTaken, "taken", "requestTaken")
+request(Config.EventRoute.requestBack, "back", "requestBack")
+request(Config.EventRoute.requestClosed, "closed", "requestClosed")
+
 AddEventHandler("playerDropped", function()
     jobAt[source] = nil
 end)

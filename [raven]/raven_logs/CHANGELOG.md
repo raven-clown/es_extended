@@ -2,6 +2,19 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.29.0] - 2026-12-30
+
+### Added
+- Staff who turn the voice of a player off or on are written down with who, whom and for how long, from raven_voice and pma-voice. From the console or a script the log says so, it has no name then. `Config.Record.Mutes = false` turns it off
+- Calls for the police, the medics or another service on raven_phone 1.11.0 or newer: who called, who took it, when it waits again and when it was closed, with who closed it on the phone or who was there. Callers who hide their number are named too, the log says it was hidden. The logs of one request are one click away. `Config.Record.Requests = false` turns it off
+- `Config.About` knows raven_process (place and recipe), raven_garden (plant) and raven_travel (where to), so everything around one of them opens from the logs that name it
+- The page names the new links and gives the new categories a colour
+
+### Fixed
+- Long event names on the page were cut off in the middle of a letter. The column is wider and what does not fit ends with dots
+
+To get the new logs in a config you already changed, copy the new lines of `Config.About`, `Config.Record` and `Config.Labels` from `config/config.general.lua` and the new events from `config/config.events.lua`. Without the texts nothing new is written and everything else goes on as before
+
 ## [1.28.0] - 2026-12-30
 
 ### Added
