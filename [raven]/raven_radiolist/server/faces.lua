@@ -8,6 +8,8 @@ local HOLD_MS <const> = 60000
 local TICKET_MS <const> = 30000
 local HOLD_BYTES <const> = 32 * 1024 * 1024
 local HOUR_MS <const> = 3600000
+--@ When a site neither answers nor hangs up, its place is free again
+local GONE_MS <const> = 120000
 
 local settings = RadioSettings.read(Config)
 local F <const>, P <const> = settings.features, settings.pictures
@@ -171,6 +173,15 @@ end
 ---@return string|nil data, string|nil why
 local function load(url)
     local answer, open, most = promise.new(), true, P.linkSize * 1024
+    --@ Until the site is done its file may still be on its way into the memory, also after the player was told it took too long
+    local counted = true
+    loading = loading + 1
+    local function free()
+        if counted then
+            counted, loading = false, loading - 1
+        end
+    end
+    SetTimeout(GONE_MS, free)
     local function finish(value)
         if open then
             open = false
@@ -181,6 +192,7 @@ local function load(url)
         finish({})
     end)
     PerformHttpRequest(url, function(status, body)
+        free()
         finish({ status = status, body = body })
     end, "GET", "", { ["Accept"] = "image/webp,image/png,image/jpeg,image/gif", ["Range"] = ("bytes=0-%d"):format(most) }, { followLocation = false })
     local got = Citizen.Await(answer)
@@ -218,9 +230,9 @@ function Faces.link(playerId, url)
         return nil, "picture_hourly"
     end
     list[#list + 1], recent[who] = GetGameTimer(), list
-    busy[playerId], loading = true, loading + 1
+    busy[playerId] = true
     local ok, data, reason = pcall(load, url)
-    busy[playerId], loading = nil, loading - 1
+    busy[playerId] = nil
     if not ok then
         Console.error("pictures", "a link could not be loaded: %s", tostring(data))
         return nil, "picture_failed"

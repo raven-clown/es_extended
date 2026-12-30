@@ -6,8 +6,8 @@ Config.Rooms = {
     max = 999.99,
     decimals = 2,
 
-    --@ The voice resource only knows whole channels. 67 is channel 67, and 67.67 is this number + 6767. It has to be higher than every
-    --@ channel a script uses, change it only when something else is up there
+    --@ The voice resource only knows whole channels, 67.67 is this number + 6767 for it. So no room is ever on a channel another script
+    --@ uses or has rules for. Change it only when something else is up there
     numbers = 1000000,
 
     --@ Rooms on the whole server, and how many one player can own. 0 is no limit for a player

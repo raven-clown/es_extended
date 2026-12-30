@@ -207,7 +207,8 @@ function RadioRooms.new(options, clock)
                 room.owner = nil
             elseif room.owner == playerId then
                 room.owner = longest(room)
-                if options.owner == "delete" then
+                --@ Without options.empty nothing else would ever end a room nobody owns
+                if options.owner == "delete" or not room.owner and not options.empty then
                     deleted[#deleted + 1] = channel
                 elseif room.owner then
                     handed[#handed + 1] = channel

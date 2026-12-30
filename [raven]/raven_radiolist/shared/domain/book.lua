@@ -15,7 +15,11 @@ function RadioBook.new(channels)
         end
     end
 
-    local self = { min = min, max = max }
+    --@ highest is the highest number in here at all
+    local self = { min = min, max = max, highest = max }
+    for i = 1, #list do
+        self.highest = math.max(self.highest, list[i].to)
+    end
 
     local function find(channel)
         for i = 1, #list do

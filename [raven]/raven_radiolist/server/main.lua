@@ -118,7 +118,14 @@ local function refuses(playerId, channel, person)
     if mayAlways(playerId, channel) then
         return nil
     end
-    return not book.allows(channel, person) and "restricted" or Hall.refuses(channel, playerId, person)
+    if not book.allows(channel, person) then
+        return "restricted"
+    end
+    --@ The channel of a room that is gone, nothing would guard it any more
+    if frequency.isRoom(channel) and not Hall.has(channel) then
+        return "room_none"
+    end
+    return Hall.refuses(channel, playerId, person)
 end
 
 --@ The rules for a channel a player chose by themself. The hook may wait
@@ -126,8 +133,7 @@ end
 local function refusesChoice(playerId, channel, person)
     local always = mayAlways(playerId, channel)
     if not always and not book.valid(channel) and not Hall.has(channel) then
-        --@ Only a room can have a number behind the point
-        return Hall.settings.features.window and frequency.text(channel):find(".", 1, true) and "room_none" or "bad_channel"
+        return frequency.isRoom(channel) and "room_none" or "bad_channel"
     end
     local why = refuses(playerId, channel, person)
     if why or always then
@@ -319,6 +325,7 @@ RegisterNetEvent("raven_radiolist:join", function(channel)
         join(playerId, 0)
         return
     end
+    channel = Hall.roomOn(channel) or channel
     local person = Config.FrameworkPerson(playerId)
     if not person then
         return
@@ -411,7 +418,6 @@ AddEventHandler("onResourceStop", function(resource)
         Hall.save()
         guardAll(false)
     else
-        Hall.scriptStopped(resource)
         for playerId, list in pairs(let) do
             for channel, owner in pairs(list) do
                 if owner == resource then
@@ -426,6 +432,7 @@ AddEventHandler("onResourceStop", function(resource)
                 mark(playerId)
             end
         end
+        Hall.scriptStopped(resource)
     end
 end)
 

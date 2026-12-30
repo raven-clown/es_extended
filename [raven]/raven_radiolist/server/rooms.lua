@@ -40,6 +40,13 @@ function Hall.has(channel)
     return rooms.at(channel) ~= nil
 end
 
+--@ The room that is written like this channel, so typing 67 leads to the room 67.00
+---@return integer|nil channel
+function Hall.roomOn(channel)
+    local room = math.type(channel) == "integer" and channel <= frequency.max // 100 and frequency.channel(channel * 100)
+    return room and rooms.at(room) and room or nil
+end
+
 ---@return string|nil why
 function Hall.refuses(channel, playerId, person)
     return rooms.at(channel) and rooms.refuses(channel, playerId, person) or nil
@@ -127,6 +134,10 @@ local function close(channel, key, by)
     local room = rooms.remove(channel)
     if not room then
         return false
+    end
+    for _, playerId in ipairs(desk.lookers(channel)) do
+        desk.look(playerId, nil)
+        TriggerClientEvent("raven_radiolist:fold", playerId, channel)
     end
     for _, playerId in ipairs(everybodyOn(channel)) do
         if not main.letIn(playerId, channel) then
@@ -280,13 +291,19 @@ function Hall.look(playerId, person, channel)
     desk.look(playerId, channel)
 end
 
---@ Whether somebody is on a whole channel that is no room, or a script let players into it. Such a channel can not become one
-local function taken(channel)
+--@ Whether somebody is on a channel that is no room, or a script lets players into it
+local function used(channel)
     if main.known(channel) then
         return true
     end
     local ok, people = pcall(Config.VoiceMembers, channel)
     return not ok or type(people) == "table" and next(people) ~= nil
+end
+
+--@ A room can not be written like a channel that is in use, nobody could tell the two apart
+local function taken(number)
+    local open = frequency.open(number)
+    return used(frequency.channel(number)) or open ~= nil and used(open)
 end
 
 ---@return string|nil why, any ...
@@ -304,7 +321,7 @@ local function badChannel(number, own)
         return badFrequency(why)
     end
     local channel = frequency.channel(number)
-    if channel ~= own and (rooms.at(channel) or taken(channel)) then
+    if channel ~= own and (rooms.at(channel) or taken(number)) then
         return "room_taken"
     end
 end
@@ -366,8 +383,13 @@ function Hall.create(playerId, person, given)
     if not allowed then
         return refused(reason, "room_no_create")
     end
+    --@ Making a room also puts them on it, so it is asked like every other channel they choose
+    allowed, reason = RavenHooks.allow("CanJoin", playerId, channel, person)
+    if not allowed then
+        return refused(reason, "restricted")
+    end
     person = Config.FrameworkPerson(playerId)
-    if not person or not GetPlayerName(playerId) then
+    if not person or not GetPlayerName(playerId) or not Config.VoiceRuns() then
         return "refused"
     end
     why, from, to = ask()
@@ -402,6 +424,12 @@ function Hall.enter(playerId, person, text, password)
         return badFrequency("bad_frequency")
     end
     local channel = frequency.channel(number)
+    if not rooms.at(channel) then
+        channel = frequency.open(number)
+        if not channel then
+            return "room_none"
+        end
+    end
     local why = rooms.at(channel) and not main.letIn(playerId, channel) and rooms.refuses(channel, playerId, person)
     if why == "room_password" and type(password) == "string" and password ~= "" then
         local who = RadioFaces.who(playerId)
@@ -701,10 +729,10 @@ function Hall.scriptStopped(resource)
     end
 end
 
---@ The number a script means: a channel, or a frequency written as text
+--@ The room a script means: its channel, or its frequency as a number or as text
 ---@return integer|nil channel
 local function channelOf(value)
-    if math.type(value) == "integer" then
+    if frequency.isRoom(value) then
         return value
     end
     local number = frequency.read(value)
