@@ -26,6 +26,7 @@ Copies:
 - `[raven]/raven_gameshop/web/src/styles/depth.css`
 - `[raven]/raven_gangsystem/web/src/styles/depth.css`
 - `[raven]/raven_garage/web/src/styles/depth.css`
+- `[raven]/raven_garden/web/src/styles/depth.css`
 - `[raven]/raven_hud/web/src/styles/depth.css`
 - `[raven]/raven_inventory/web/src/styles/depth.css`
 - `[raven]/raven_market/web/src/styles/depth.css`
@@ -37,6 +38,7 @@ Copies:
 - `[raven]/raven_rewards/web/src/styles/depth.css`
 - `[raven]/raven_travel/web/src/styles/depth.css`
 - `[raven]/raven_skin/web/src/styles/depth.css`
+- `[raven]/raven_voice/web/src/styles/depth.css`
 
 Pages without the copy have their own dark glass tokens in `web/src/styles`: a see-through outer ring (`--frame`, `--frame-ring`), panels at about 72% (`--glass-panel`) and lightly tinted cards (`--glass-card`), with menus and dialogs kept solid. All of them share the accent, the curve and the motion rules below.
 
