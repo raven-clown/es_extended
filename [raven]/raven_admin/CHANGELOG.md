@@ -2,6 +2,13 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.15.3] - 2026-12-30
+
+### Fixed
+- Send back takes a staff member who was moved while watching a player to where they stood before the watch. It was the place under the watched player
+- Bring, go to and placing an offline character use the place from before too when the staff member in question is watching somebody
+- A staff member who was brought into another dimension while watching comes back to their own at the end, one who was moved to a dimension stays in it
+
 ## [1.15.2] - 2026-12-30
 
 ### Fixed

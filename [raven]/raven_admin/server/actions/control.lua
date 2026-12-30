@@ -20,17 +20,54 @@ local function coordsOf(src)
     return vector4(c.x, c.y, c.z, GetEntityHeading(ped))
 end
 
-Core.coordsOf = coordsOf
+--@ The body of somebody who watches a player is under that player, so the place and dimension from before count
+local function standsAt(src)
+    local home = AdminSelf.home(src)
+    local bucket = Core.bucketOf(src)
+    if not home then
+        return coordsOf(src), bucket
+    end
+    return home, watchHome[src] or bucket
+end
+
+Core.coordsOf = function(src)
+    return (standsAt(src))
+end
 
 local function remember(src)
-    local c = coordsOf(src)
+    local c, bucket = standsAt(src)
     if c then
-        back[src] = { coords = c, bucket = Core.bucketOf(src) }
+        back[src] = { coords = c, bucket = bucket }
     end
 end
 
+--@ The dimension somebody who watches goes back to at the end
+local function homeBucket(src, bucket)
+    if AdminSelf.home(src) then
+        watchHome[src] = bucket
+    end
+end
+
+--@ Returns the dimension from before, nil when there was nothing to change
+local function moveDimension(src, bucket)
+    local _, before = standsAt(src)
+    local now = Core.bucketOf(src)
+    if before == bucket and now == bucket then
+        return nil
+    end
+    remember(src)
+    homeBucket(src, bucket)
+    if now ~= bucket then
+        Core.setBucket(src, bucket)
+    end
+    return before
+end
+
 local function moveTo(src, coords, bucket)
+    AdminSelf.moved(src)
     if bucket ~= Core.bucketOf(src) then
+        local _, before = standsAt(src)
+        homeBucket(src, before)
         return Core.setBucket(src, bucket, coords)
     end
     local player = Config.FrameworkPlayer(src)
@@ -47,6 +84,9 @@ local function sendBack(src)
         return false
     end
     back[src] = nil
+    if b.coords == AdminSelf.home(src) then
+        homeBucket(src, b.bucket)
+    end
     return moveTo(src, b.coords, b.bucket)
 end
 
@@ -90,12 +130,12 @@ A["goto"] = { perm = "teleport", run = function(ctx, p)
     if src == ctx.src then
         return fail("self")
     end
-    local c = coordsOf(src)
+    local c, bucket = standsAt(src)
     if not c then
         return fail("offline")
     end
     remember(ctx.src)
-    moveTo(ctx.src, vector4(c.x + 1.0, c.y, c.z, c.w), Core.bucketOf(src))
+    moveTo(ctx.src, vector4(c.x + 1.0, c.y, c.z, c.w), bucket)
     Core.log(ctx, "goto", "Go to player", nil, src)
     return { ok = true }
 end }
@@ -105,12 +145,12 @@ A.bring = { perm = "teleport", run = function(ctx, p)
     if not src then
         return fail(err)
     end
-    local c = coordsOf(ctx.src)
+    local c, bucket = standsAt(ctx.src)
     if not c then
         return fail("offline")
     end
     remember(src)
-    moveTo(src, vector4(c.x + 1.0, c.y, c.z, c.w), Core.bucketOf(ctx.src))
+    moveTo(src, vector4(c.x + 1.0, c.y, c.z, c.w), bucket)
     Core.log(ctx, "bring", "Bring player", nil, src)
     return { ok = true }
 end }
@@ -136,13 +176,10 @@ A.bucket = { perm = "bucket", run = function(ctx, p)
     if not bucket then
         return fail("bad")
     end
-    local before = Core.bucketOf(src)
-    if before == bucket then
-        return { ok = true, bucket = bucket }
+    local before = moveDimension(src, bucket)
+    if before then
+        Core.log(ctx, "bucket", "Dimension", ("%d -> %d"):format(before, bucket), src)
     end
-    remember(src)
-    Core.setBucket(src, bucket)
-    Core.log(ctx, "bucket", "Dimension", ("%d -> %d"):format(before, bucket), src)
     return { ok = true, bucket = bucket }
 end }
 
@@ -176,10 +213,7 @@ local function groupRun(ctx, op, src, i, n, extra)
     elseif op == "freeze" or op == "unfreeze" then
         Core.freeze(src, op == "freeze")
     elseif op == "bucket" then
-        if Core.bucketOf(src) ~= extra.bucket then
-            remember(src)
-            Core.setBucket(src, extra.bucket)
-        end
+        moveDimension(src, extra.bucket)
     end
     return true
 end
@@ -210,8 +244,7 @@ A.group = { perm = "panel", run = function(ctx, p)
     end
     local extra = {}
     if op == "bring" then
-        extra.c = coordsOf(ctx.src)
-        extra.bucket = Core.bucketOf(ctx.src)
+        extra.c, extra.bucket = standsAt(ctx.src)
         if not extra.c then
             return fail("offline")
         end
@@ -305,6 +338,10 @@ A.spectate = { perm = "spectate", run = function(ctx, p)
     local c, place = coordsOf(src), coordsOf(ctx.src)
     if not c or not place then
         return fail("offline")
+    end
+    --@ Left over from a watch whose end never came
+    if not AdminSelf.home(ctx.src) then
+        watchHome[ctx.src] = nil
     end
     local bucket = Core.bucketOf(src)
     if bucket ~= Core.bucketOf(ctx.src) then
