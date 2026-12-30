@@ -7,8 +7,8 @@ const UNKNOWN = /color-mix\(|:has\(|(?<![\w.-])(?:translate|rotate|scale)\s*:\s/
 const src = new URL("../src/", import.meta.url);
 
 test("the styles only use what the browser of the game knows", () => {
-  const files = readdirSync(src).filter((name) => name.endsWith(".css"));
-  assert.ok(files.length > 0);
+  const files = readdirSync(src, { recursive: true }).filter((name) => /\.(css|svelte)$/.test(name)).map((name) => name.replaceAll("\\", "/"));
+  assert.ok(files.includes("window/window.css"));
   for (const name of files) {
     readFileSync(new URL(name, src), "utf8")
       .split("\n")

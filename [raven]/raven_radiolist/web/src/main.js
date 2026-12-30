@@ -9,6 +9,7 @@ import "./desk.css";
 import { litOf, read } from "./colors.js";
 import { createPanel } from "./panel.js";
 import { createDesk } from "./desk.js";
+import { createWindow } from "./window/open.js";
 import { number } from "./dom.js";
 
 const inGame = typeof window.GetParentResourceName === "function";
@@ -25,7 +26,8 @@ async function send(name, data = {}) {
 }
 
 const panel = createPanel(document.getElementById("list"));
-const desk = createDesk(document.getElementById("desk"), send);
+// The window with the rooms, or the plain radio without them
+let radio = null;
 
 const app = {
   configure(setup) {
@@ -40,18 +42,24 @@ const app = {
       root.setProperty("--lit", litOf(accent));
     }
     panel.configure(setup);
-    desk.configure(setup);
+    if (setup.window) radio = createWindow(document.getElementById("window"), setup, send);
+    else {
+      radio = createDesk(document.getElementById("desk"), send);
+      radio.configure(setup);
+    }
   },
   handle(message) {
     panel.handle(message);
-    desk.handle(message);
+    radio.handle(message);
   },
 };
 
 async function start() {
   // The first list comes after this answer
-  window.addEventListener("message", (event) => app.handle(event.data));
+  const early = [];
+  window.addEventListener("message", (event) => (radio ? app.handle(event.data) : early.push(event.data)));
   app.configure(await send("ready"));
+  early.forEach(app.handle);
 }
 
 if (inGame) start();

@@ -2,6 +2,11 @@
 
 All notable changes to raven_voice. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-30
+
+### Added
+- The hook `ChannelText` in `config.functions.client.lua` says how a radio channel is written on the plate. A room of raven_radiolist shows its frequency. Without the hook the plate shows the number as before
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

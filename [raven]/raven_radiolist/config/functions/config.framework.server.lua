@@ -2,9 +2,9 @@ local ESX = exports.raven_core:getSharedObject()
 
 --@ Where the server finds a player's name, group and job. Change this file to use another framework
 
---@ { name, group, job, grade, onDuty }, nil while the player has no character
+--@ { name, group, job, jobLabel, grade, onDuty }, nil while the player has no character
 ---@param playerId integer the server id of the player
----@return table|nil { name, group, job, grade, onDuty }, nil without a character
+---@return table|nil { name, group, job, jobLabel, grade, onDuty }, nil without a character. jobLabel stands on a room of that job
 function Config.FrameworkPerson(playerId)
     if GetResourceState("raven_core") ~= "started" then
         return nil
@@ -18,6 +18,7 @@ function Config.FrameworkPerson(playerId)
         name = fields.name,
         group = fields.group,
         job = job and job.name,
+        jobLabel = job and job.label,
         grade = job and tonumber(job.grade) or 0,
         onDuty = not job or job.onDuty ~= false,
     }

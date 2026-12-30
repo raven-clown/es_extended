@@ -116,7 +116,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_menu/README.md">raven_menu</a></td><td width="666">The menus scripts open with <code>ESX.UI.Menu.Open</code></td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_playersname/README.md">raven_playersname</a></td><td width="666">Names over heads, with rules for who sees which part of whom</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_voice/README.md">raven_voice</a></td><td width="666">Voices near by, on the radio and in calls. Takes the place of pma-voice, scripts for it go on working</td></tr>
-  <tr><td width="230"><a href="%5Braven%5D/raven_radiolist/README.md">raven_radiolist</a></td><td width="666">The radio for pma-voice, with a list of who is on it and who talks</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_radiolist/README.md">raven_radiolist</a></td><td width="666">The radio: rooms with a frequency and a password, channels with rules, who is on them and who talks</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_squad/README.md">raven_squad</a></td><td width="666">Members of a job or a team on the map for each other</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_minigames/README.md">raven_minigames</a></td><td width="666">Twenty four short games a script starts and waits for</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_phone/README.md">raven_phone</a></td><td width="666">Messages, calls, requests to the police and other services, bank, bills, music, photos, a world chat, shops of players and an app store for your own apps</td></tr>

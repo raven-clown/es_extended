@@ -32,6 +32,19 @@ Config.Hooks.Covered = function()
     return Config.Plate.hideInPause and IsPauseMenuActive()
 end
 
+--@ How a radio channel is written on the plate. The rooms of raven_radiolist have a frequency such as 67.67, their channel is only
+--@ a number behind it. Asked once for each channel, nil shows the number
+---@param channel integer the channel they are on now
+---@return string|nil
+Config.Hooks.ChannelText = function(channel)
+    if GetResourceState("raven_radiolist") == "started" then
+        local ok, text = pcall(function()
+            return exports.raven_radiolist:frequencyOf(channel)
+        end)
+        return ok and text or nil
+    end
+end
+
 --@ Every message of raven_voice. code is the key of the text in config.locale.lua
 ---@param text string what it says
 ---@param kind string "success", "error" or "info"

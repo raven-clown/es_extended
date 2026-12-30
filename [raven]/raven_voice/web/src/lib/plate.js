@@ -32,11 +32,11 @@ export function barsOf(now) {
 
 /** Which parts show: the range, the radio, the call, or only the word that the microphone is off next to another HUD */
 export function partsOf(plate, now) {
-  if (!now.shown) return { range: false, radio: 0, call: false };
-  if (now.hud) return { range: Boolean(plate.withHud && now.muted), radio: 0, call: false };
+  if (!now.shown) return { range: false, radio: "", call: false };
+  if (now.hud) return { range: Boolean(plate.withHud && now.muted), radio: "", call: false };
   return {
     range: Boolean(plate.range || now.muted),
-    radio: plate.radio && now.radio > 0 ? now.radio : 0,
+    radio: plate.radio && now.radio > 0 ? now.radioText || String(now.radio) : "",
     call: Boolean(plate.call && now.call > 0),
   };
 }
