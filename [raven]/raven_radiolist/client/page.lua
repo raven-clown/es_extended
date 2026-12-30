@@ -2,6 +2,10 @@ RadioPage = {}
 
 local loaded = false
 
+RadioPage.book = RadioBook.new(Config.Channels)
+RadioPage.settings = RadioSettings.read(Config)
+RadioPage.frequency = RadioFrequency.new(RadioPage.settings.rooms, RadioPage.book)
+
 --@ Nothing is sent before the page asked for its texts, client/main.lua sends it everything then
 function RadioPage.send(message)
     if loaded then
@@ -23,12 +27,11 @@ function RadioPage.onReady(after)
             min = RadioPage.book.min,
             max = RadioPage.book.max,
             key = type(Config.Keys) == "table" and Config.Keys.open and Config.Keys.open.key or nil,
+            window = RadioWindow.setup(),
         })
         after()
     end)
 end
-
-RadioPage.book = RadioBook.new(Config.Channels)
 
 function RadioPage.remember(key, value)
     if Config.RememberChoice then

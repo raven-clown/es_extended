@@ -262,15 +262,21 @@ local function checkLookers(channel)
     end
 end
 
----@return string|nil why
+--@ Also gives the player's own name and picture, as the others see them
+---@return string|nil why, string|nil name, integer|string|nil picture
 function Hall.open(playerId, person)
     if not F.window then
         return "room_off"
+    end
+    local name = main.nameOf(playerId, person)
+    if not GetPlayerName(playerId) then
+        return "refused"
     end
     local fixed = fixedOf(person)
     shown[playerId], owned[playerId] = table.concat(fixed, ","), nil
     desk.open(playerId, fixed)
     sendOwned(playerId, person)
+    return nil, name, RadioFaces.of(playerId)
 end
 
 function Hall.close(playerId)
@@ -482,7 +488,9 @@ local function move(room, to)
     main.guard(to, true)
     for _, playerId in ipairs(everybodyOn(from)) do
         main.carry(playerId, from, to)
-        if not main.join(playerId, to) then
+        if main.join(playerId, to) then
+            main.ask(playerId, to)
+        else
             main.join(playerId, 0)
         end
     end
@@ -565,6 +573,12 @@ function Hall.change(playerId, person, channel, given)
     })
     if not allowed then
         return refused(reason, "room_no_change")
+    end
+    if changes.channel and changes.channel ~= channel then
+        allowed, reason = RavenHooks.allow("CanJoin", playerId, changes.channel, person)
+        if not allowed then
+            return refused(reason, "restricted")
+        end
     end
     person = Config.FrameworkPerson(playerId)
     if not person or rooms.at(channel) ~= room or not rooms.owns(channel, playerId, person) then

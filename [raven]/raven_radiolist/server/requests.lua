@@ -63,7 +63,8 @@ local ACTIONS <const> = {
     end,
     delete = Hall.delete,
     picture = function(playerId, _, value)
-        return RadioFaces.choose(playerId, value)
+        local why = RadioFaces.choose(playerId, value)
+        return why, not why and RadioFaces.of(playerId) or nil
     end,
     link = function(playerId, _, url)
         return key(RadioFaces.link(playerId, url))
@@ -108,11 +109,9 @@ RegisterNetEvent("raven_radiolist:closed", function()
     Hall.close(source)
 end)
 
+--@ Only the last one before the next round goes out, so it needs no limit
 RegisterNetEvent("raven_radiolist:quiet", function(value)
-    local playerId = source
-    if maySend(playerId) then
-        Hall.setFlags(playerId, value)
-    end
+    Hall.setFlags(source, value)
 end)
 
 AddEventHandler("playerDropped", function()

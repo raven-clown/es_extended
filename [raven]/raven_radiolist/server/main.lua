@@ -264,6 +264,7 @@ end
 
 Hall.connect({
     join = join,
+    nameOf = nameOf,
     mark = mark,
     say = say,
     refusesChoice = refusesChoice,
@@ -275,6 +276,12 @@ Hall.connect({
         if Config.VoiceRuns() then
             setGuard(channel, on)
         end
+    end,
+    --@ The hook CanJoin has a say about a channel the player came to without choosing it
+    ask = function(playerId, channel)
+        unasked[playerId] = unasked[playerId] or {}
+        unasked[playerId][channel] = true
+        mark(playerId)
     end,
     --@ A script let the player into the room, and the room has another number now
     carry = function(playerId, from, to)
@@ -584,10 +591,12 @@ CreateThread(function()
     end
     search(all)
     search(restricted)
+    search(Hall.channels())
     Wait(LOADING)
     everyone()
-    while #restricted > 0 do
+    while true do
         search(restricted)
+        search(Hall.channels())
         Wait(60000)
     end
 end)

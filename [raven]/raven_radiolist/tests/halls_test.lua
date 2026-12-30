@@ -35,7 +35,8 @@ end
 
 test("radio rooms server: made, seen in the open windows, joined and left", function()
     boot()
-    eq({ request(2, "open"), request(1, "open") }, { true, true })
+    eq({ request(2, "open") }, { true, "Bob", 0 })
+    eq({ request(1, "open") }, { true, "Ann", 0 })
     tick()
     eq(got(1, "rooms")[1], {})
     eq(got(1, "rooms")[2], { 1, 0, 2, 0, 4, 0 })
@@ -490,6 +491,33 @@ end)
 test("radio rooms server: the hook for channels is asked for a new room too", function()
     boot(function(config) config.Hooks.CanJoin = function() return false, "Not now" end end)
     eq({ (request(2, "create", "50")), world.voice[2], world.exported.getRoom("50") }, { "Not now" })
+end)
+
+test("radio rooms server: the hook for channels is asked when a room gets another frequency", function()
+    boot(function(config)
+        config.Hooks.CanJoin = function(playerId, channel)
+            if channel == at(60) or channel == at(61) and playerId == 3 then return false, "Not there" end
+        end
+    end)
+    request(2, "create", "50")
+    request(3, "enter", "50", false)
+    tick()
+    eq({ (request(2, "change", at(50), { frequency = "60" })), world.voice[2] }, { "Not there", at(50) })
+    eq((request(2, "change", at(50), { frequency = "61" })), true)
+    tick()
+    eq({ world.voice[2], world.voice[3] }, { at(61) })
+end)
+
+test("radio rooms server: somebody in a room whose state says nothing is found", function()
+    boot()
+    request(2, "create", "50", "abc")
+    tick()
+    world.voice[3] = at(50)
+    for _ = 1, 200 do
+        assert(coroutine.resume(world.threads[3]))
+        tick()
+    end
+    eq({ world.voice[2], world.voice[3] }, { at(50) })
 end)
 
 test("radio rooms server: the rules another script gave a channel stay", function()
