@@ -305,6 +305,10 @@ ensure raven_weather
 ## and raven_garage so gathered items can go into the player's parked vehicle.
 ensure raven_alljob
 
+## Plants of the players: seeds, water, fertiliser and harvests. Optional. Needs raven_lib and OneSync. Its tables are made when it starts,
+## its items are in [raven]/raven_garden/sql/items.sql.
+ensure raven_garden
+
 ## Staff panel (F10 or /admin): roles by rank, bans that cover hardware IDs and follow players to new
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.
 ensure raven_admin
@@ -358,13 +362,16 @@ ensure raven_rewards
 ## Members of a job or a team on the map for each other. Optional.
 ensure raven_squad
 
+## Voices near by, on the radio and in calls. Takes the place of pma-voice: scripts for it go on working, take its folder off the server.
+## The game reads the first line before any resource starts.
+setr voice_useNativeAudio true
+ensure raven_voice
+
+## The radio, with raven_voice or pma-voice. Take out any other radio script.
+ensure raven_radiolist
+
 ## Health, food, dials of the vehicle, a car panel and seat belts. Optional. Take out any other HUD, speedometer and seat belt script.
 ensure raven_hud
-
-## The radio, only with pma-voice. Take out any other radio script.
-# setr voice_enableRadios 1
-# ensure pma-voice
-# ensure raven_radiolist
 
 ## Carrying other players: bodies, and living people who said yes. Optional. Take out any other script for it.
 ensure raven_hold

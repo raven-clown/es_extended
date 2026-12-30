@@ -1,0 +1,62 @@
+:root {
+  --scale: 1;
+  /* One pixel of a 1080p screen, times the scale of config.look.lua */
+  --u: calc(1vh / 10.8 * var(--scale));
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 250ms;
+  --quick: 150ms;
+
+  --text: #eef2f8;
+  --text-2: #b4b9c6;
+  --muted: #858b9c;
+  --quiet: #a7b3c6;
+  --accent-rgb: 10, 175, 251;
+  --accent: rgb(var(--accent-rgb));
+  --red-rgb: 255, 93, 93;
+
+  --font-head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font-family: var(--font-head);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+svg {
+  display: block;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition: none !important;
+  }
+  /* This one is the time of the work and not a motion for its looks */
+  .turn {
+    animation-duration: var(--time) !important;
+  }
+}

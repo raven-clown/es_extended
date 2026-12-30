@@ -114,6 +114,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_notify/README.md">raven_notify</a></td><td width="666">Messages, items in and out, announcements, countdowns, prompts, bars and sounds in six designs</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_menu/README.md">raven_menu</a></td><td width="666">The menus scripts open with <code>ESX.UI.Menu.Open</code></td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_playersname/README.md">raven_playersname</a></td><td width="666">Names over heads, with rules for who sees which part of whom</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_voice/README.md">raven_voice</a></td><td width="666">Voices near by, on the radio and in calls. Takes the place of pma-voice, scripts for it go on working</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_radiolist/README.md">raven_radiolist</a></td><td width="666">The radio for pma-voice, with a list of who is on it and who talks</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_squad/README.md">raven_squad</a></td><td width="666">Members of a job or a team on the map for each other</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_minigames/README.md">raven_minigames</a></td><td width="666">Twenty four short games a script starts and waits for</td></tr>
@@ -155,6 +156,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_ambulance/README.md">raven_ambulance</a></td><td width="666">Being down, calling, treating, and a dispatch with a map and a queue</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_council/README.md">raven_council</a></td><td width="666">The menu of the city council, and community service</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_alljob/README.md">raven_alljob</a></td><td width="666">Gathering by hand with levels, perks and delivery into the trunk</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_garden/README.md">raven_garden</a></td><td width="666">Plants of the players: seeds, water, fertiliser and harvests</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_stealjobs/README.md">raven_stealjobs</a></td><td width="666">Stealing from bins, machines and cables, with cooldowns and the police</td></tr>
 </table>
 
