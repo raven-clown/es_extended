@@ -156,6 +156,7 @@ set raven_logs_banking ""                                                # raven
 set raven_logs_billing ""                                                # raven_billing, SQL only unless discord = true in raven_logs
 set raven_logs_market ""                                                 # raven_market, SQL only unless discord = true in raven_logs
 set raven_logs_rewards ""                                                # raven_rewards, SQL only unless discord = true in raven_logs
+set raven_logs_travel ""                                                 # raven_travel, SQL only unless discord = true in raven_logs
 set raven_logs_agency ""                                                 # raven_agency, SQL only unless discord = true in raven_logs
 set raven_logs_council ""                                                # raven_council, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
@@ -358,6 +359,9 @@ ensure raven_market
 ## Rewards for the time online today, for days and hours in a month, and for days in a row. Optional. Needs oxmysql and raven_lib. Its tables
 ## are made when it starts. Vehicles as a reward need raven_garage.
 ensure raven_rewards
+
+## Pick a place from a picture and go there. Optional. Needs raven_lib. Check its landing places before players use them.
+ensure raven_travel
 
 ## Members of a job or a team on the map for each other. Optional.
 ensure raven_squad

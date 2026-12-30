@@ -145,6 +145,7 @@ Each name leads to the page of the resource, with more pictures, its config and 
   <tr><td width="230"><a href="%5Braven%5D/raven_market/README.md">raven_market</a></td><td width="666">Shops with a cart, the shop of a gang for tickets, its welfare and its rewards</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_gameshop/README.md">raven_gameshop</a></td><td width="666">Store front, packages, top up, and boxes and prize machines in sixteen looks</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_rewards/README.md">raven_rewards</a></td><td width="666">Rewards for the time online today, a calendar of days and hours, and a bonus for days in a row</td></tr>
+  <tr><td width="230"><a href="%5Braven%5D/raven_travel/README.md">raven_travel</a></td><td width="666">Pick a place from a picture and go there, with prices, opening hours, rules and a countdown</td></tr>
   <tr><td width="230"><a href="%5Braven%5D/raven_crafting/README.md">raven_crafting</a></td><td width="666">Crafting with several ways to make a thing, chances, boosters and guarantees</td></tr>
 </table>
 
