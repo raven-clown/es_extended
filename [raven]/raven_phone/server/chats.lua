@@ -133,13 +133,15 @@ local function head(room, sender)
 end
 
 --@ quiet: something that happened in a group. It is not counted and makes no sound
+---@param writer string|nil the name of who writes for a service, for Config.Requests.names
 ---@return integer id, boolean arrived
-local function post(room, sender, kind, body, ref, quiet)
+local function post(room, sender, kind, body, ref, quiet, writer)
     local row = { chat = room.id, id = Outbox.id(GetGameTimer()), sender = sender, kind = kind, body = body, ref = ref }
     room.last, room.writer, room.used = row.id, sender, GetGameTimer()
     Outbox.message(row)
     Outbox.room(room)
     local from, arrived = head(room, sender), false
+    from[5] = from[5] or writer or false
     for uid, member in pairs(room.members) do
         local person = People.ofUid(uid)
         if uid == sender then
@@ -278,6 +280,12 @@ function ASK.room(person, id, before)
             out.reactions[i] = { r.message, r.uid, r.kind }
         end
     end
+    if room.kind == Chat.DESK and Config.Requests.names and #rows > 0 then
+        out.names = {}
+        for i, one in ipairs(Config.DatabaseRequestNames(id, rows[#rows].id, rows[1].id) or {}) do
+            out.names[i] = { one.id, one.name }
+        end
+    end
     --@ People who left still have their name on what they wrote
     for i, card in ipairs(Config.DatabaseCards("uid", missing) or {}) do
         out.people[i] = { card.uid, card.number, card.name or false, card.picture or false }
@@ -306,13 +314,28 @@ function Chats.show(room, person)
     local partner = room.kind == Chat.PAIR and other(room, person.uid)
     return {
         id = room.id, kind = room.kind, name = room.name, picture = room.picture, theme = room.theme, flags = me.flags, quiet = me.quiet, unread = me.unread, members = members,
-        blocks = partner and room.blocks[person.uid] or nil, last = room.last,
+        blocks = partner and room.blocks[person.uid] or nil, last = room.last, desk = room.kind == Chat.DESK and Chats.deskState(room, person) or nil,
     }
+end
+
+--@ Set by server/requests.lua: the service behind a number, how a request of a player stands, and what is written to a service
+function Chats.desk()
+end
+
+function Chats.deskState()
+end
+
+function Chats.toDesk()
+    return false, "chat_service"
 end
 
 --@ Whom a number belongs to and the room with them, before anything is written
 function ASK.find(person, number)
     number = Number.clean(number)
+    local desk = number and Chats.desk(number)
+    if desk then
+        return { Config.DatabaseFindRoom(PhoneRequest.pair(desk.name, person.uid)) or false, 0, desk.number, desk.name, false, desk.index }
+    end
     local card = number and Config.DatabaseCards("number", { number })[1]
     if not card then
         return false, number and "number_none" or "number_bad"
@@ -328,23 +351,39 @@ local SENDS <const> = {
     [Chat.TEXT] = true, [Chat.PICTURE] = Config.Pictures.enable, [Chat.PLACE] = Config.Features.places, [Chat.CARD] = Config.Features.contacts,
 }
 
---@ target is the number of a room, or a phone number as text for the first message
-function ASK.send(person, target, kind, body, ref)
+--@ What a player wants to send, the way it is kept. count() is called when it goes out
+---@return string|nil body, string|function why or count
+local function ready(person, kind, body)
     if Outbox.full() then
-        return false, "chat_full"
+        return nil, "chat_full"
     end
     if not SENDS[kind] then
-        return false, "chat_bad"
+        return nil, "chat_bad"
     end
     local clean, why = check(person, kind, body)
     if not clean then
-        return false, why
+        return nil, why
     end
     local now, mark = GetGameTimer(), ("%d:%s"):format(person.uid, clean)
     if same.full(mark, now) then
-        return false, "chat_same"
+        return nil, "chat_same"
     end
-    local room
+    return clean, function()
+        same.add(mark, now)
+    end
+end
+
+--@ target is the number of a room, or a phone number as text for the first message
+function ASK.send(person, target, kind, body, ref)
+    local clean, count = ready(person, kind, body)
+    if not clean then
+        return false, count
+    end
+    local desk = type(target) == "string" and Chats.desk(Number.clean(target))
+    if desk then
+        return Chats.toDesk(person, desk.name, kind, clean, count)
+    end
+    local room, why
     if type(target) == "string" then
         room, why = between(person, target)
     else
@@ -352,6 +391,9 @@ function ASK.send(person, target, kind, body, ref)
     end
     if not room then
         return false, why
+    end
+    if room.kind == Chat.DESK then
+        return Chats.toDesk(person, room.name, kind, clean, count)
     end
     if room.kind == Chat.SERVICE then
         return false, "chat_service"
@@ -373,7 +415,7 @@ function ASK.send(person, target, kind, body, ref)
     if not room.members[person.uid] then
         return false, "chat_gone"
     end
-    same.add(mark, now)
+    count()
     local id, arrived = post(room, person.uid, kind, clean, Chat.isId(ref) and ref or nil)
     RavenHooks.run("Sent", person.source, { chat = room.id, id = id, kind = kind, text = clean })
     return { room.id, id, clean, arrived }
@@ -405,7 +447,7 @@ end
 
 function ASK.typing(person, id)
     local room = enter(person, id)
-    if room and room.kind ~= Chat.SERVICE then
+    if room and room.kind ~= Chat.SERVICE and room.kind ~= Chat.DESK then
         local partner = room.kind == Chat.PAIR and other(room, person.uid)
         if not partner or not room.blocks[partner.uid] and not room.blocks[person.uid] then
             tell(room, person.uid, "typing", id, person.uid)
@@ -436,7 +478,8 @@ function ASK.unsend(person, id, message)
     if not room or not Chat.isId(message) then
         return false, "chat_gone"
     end
-    if os.time() - Chat.secondsOf(message) > M.unsend then
+    --@ Somebody may be on the way because of it
+    if room.kind == Chat.DESK or os.time() - Chat.secondsOf(message) > M.unsend then
         return false, "chat_late"
     end
     if not Outbox.flush() then
@@ -632,7 +675,7 @@ local function shape(person, id, alone)
     if not room then
         return nil, "chat_gone"
     end
-    if room.kind == Chat.SERVICE then
+    if room.kind == Chat.SERVICE or room.kind == Chat.DESK then
         return nil, "chat_service"
     end
     if room.kind == Chat.GROUP then
@@ -909,6 +952,18 @@ end
 
 --@ For the calendar and for money, which belong to rooms
 Chats.enter, Chats.shape, Chats.between, Chats.post, Chats.event, Chats.push = enter, shape, between, post, event, push
+Chats.ready = ready
+
+--@ The room of a character and a service, made with the first request
+---@return table|nil room
+function Chats.deskRoom(uid, name)
+    local pair = PhoneRequest.pair(name, uid)
+    local id = Config.DatabaseFindRoom(pair) or Config.DatabaseMakeRoom({ id = Outbox.id(GetGameTimer()), kind = Chat.DESK, pair = pair, name = name }, { { uid = uid, role = 0 } })
+    return id and load(id) or nil
+end
+
+--@ A room by its number, for a script that knows it may
+Chats.load = load
 
 ---@return table<integer, table> members by uid, empty when the room is gone
 function Chats.members(id)

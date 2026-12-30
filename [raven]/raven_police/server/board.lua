@@ -14,7 +14,7 @@ local queued, moving, telling = false, false, false
 
 local function keyOf(row)
     local out = {}
-    for i = 1, 14 do
+    for i = 1, 15 do
         local value = row[i]
         out[i] = type(value) == "table" and table.concat(value, ",") or tostring(value)
     end
@@ -34,6 +34,7 @@ local function look()
         local row = Wire.case.pack({
             id = id, n = case.n, kind = case.kind, title = case.title ~= "" and case.title or nil, x = case.x, y = case.y, at = case.at, till = case.till, count = case.count,
             by = case.byName ~= "" and case.byName or nil, phone = case.phone, weapon = case.weapon, note = case.note ~= "" and case.note or nil, crew = crew,
+            call = case.refs and true or nil,
         })
         now.cases[id] = { row = row, key = keyOf(row) }
     end

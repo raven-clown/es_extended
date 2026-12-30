@@ -33,9 +33,10 @@ body {
   background: transparent;
 }
 
-/* Both roots fill the screen and place what is in them */
+/* The roots fill the screen and place what is in them */
 #list,
-#desk {
+#desk,
+#window {
   --u: calc(100vh / 1080 * var(--scale, 1));
   --from-x: 0px;
   --from-y: 0px;

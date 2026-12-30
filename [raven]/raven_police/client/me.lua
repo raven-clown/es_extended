@@ -33,6 +33,14 @@ function Me.may(right)
     return rights[right] == true
 end
 
+--@ The same as if they were on duty, for what somebody sets up before it
+---@param right string of PoliceRights.NAMES
+---@return boolean
+function Me.would(right)
+    local on = job and PoliceBook.rights(Me.book, { name = job.name, grade = job.grade, onDuty = true })
+    return on and on[right] == true or false
+end
+
 ---@param key string of config.locale.lua
 function Me.tell(key, kind)
     Config.Hooks.Notify(Config.Locale[key], kind or "error", key)

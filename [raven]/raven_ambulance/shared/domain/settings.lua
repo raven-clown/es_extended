@@ -211,6 +211,11 @@ function Settings.read(config, place, say)
     for _, name in ipairs({ "medic", "gang", "team" }) do
         out.calls[name] = call(say, name, calls[name])
     end
+    local phone = tableOf(say, "Config.Calls.phone", calls.phone)
+    out.calls.phone = {
+        service = type(phone.service) == "string" and phone.service ~= "" and phone.service or phone.service == nil and "ambulance" or nil,
+        seconds = whole(say, "Config.Calls.phone.minutes", phone.minutes, 30, 1, 1440) * 60,
+    }
 
     local desk = tableOf(say, "Config.Desk", config.Desk)
     out.desk = {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY, actions, cases, kind, merge } from "../src/lib/desk.js";
+import { EMPTY, actions, callable, cases, kind, merge } from "../src/lib/desk.js";
 import { birth, clock, distance, legible, letters, when } from "../src/lib/format.js";
 import { around, beside, readable, short } from "../src/lib/labels.js";
 
@@ -47,6 +47,11 @@ test("the own case is first, then the open ones, the taken ones last", () => {
 test("without a place of our own there is no distance", () => {
   assert.equal(cases(full({ moves: [] }), NOW, L)[0].meters, null);
   assert.equal(distance(null, L), "");
+});
+
+test("only who goes to a case can call back, and only where the phone knows who asked", () => {
+  const of = (crew, call) => callable(cases(merge(full(), { cases: [row(7, 1, { crew, call })] }), NOW, L).find((entry) => entry.id === 7));
+  assert.deepEqual([of([1], "police"), of([2, 1], "police"), of([1]), of([2], "police"), of([], "police")], [true, true, false, false, false]);
 });
 
 test("a case only has the buttons that would work", () => {

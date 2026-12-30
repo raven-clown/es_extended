@@ -4,8 +4,8 @@
   import Segmented from "./Segmented.svelte";
   import Sign from "./Sign.svelte";
   import SubtleNumber from "../SubtleNumber.svelte";
-  import { actions, far, free, span, waiting } from "../../lib/desk.js";
-  import { desk, op, waypoint } from "../../lib/desk.svelte.js";
+  import { actions, callable, far, free, span, waiting } from "../../lib/desk.js";
+  import { callBack, desk, op, waypoint } from "../../lib/desk.svelte.js";
   import { clock, fill } from "../../lib/format.js";
   import { dissolve, glideOut, reduced } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
@@ -58,9 +58,10 @@
                     <button type="button" class="act grow {LOOK[name] ?? ''}" onclick={() => own(name, entry)}>{L[`do_${name}`]}</button>
                   {/each}
                   {#if send.length}
-                    <div class="grow"><Pick title={L.send} items={send.map((medic) => ({ value: medic.id, label: medic.name, right: far(medic.meters, L) }))} onpick={(id) => op("send", entry.n, id)} /></div>
+                    <div class="grow" class:whole={callable(entry)}><Pick title={L.send} items={send.map((medic) => ({ value: medic.id, label: medic.name, right: far(medic.meters, L) }))} onpick={(id) => op("send", entry.n, id)} /></div>
                   {/if}
-                  <button type="button" class="act" onclick={() => waypoint(entry.x, entry.y)}><Sign name="pin" size={16} />{L.waypoint}</button>
+                  {#if callable(entry)}<button type="button" class="act grow" onclick={() => callBack(entry)}><Sign name="phone" size={16} />{L.call_back}</button>{/if}
+                  <button type="button" class="act" class:grow={callable(entry)} onclick={() => waypoint(entry.x, entry.y)}><Sign name="pin" size={16} />{L.waypoint}</button>
                   {#if board.me.may && setup.blacklist && !entry.marked && !entry.note}
                     <button type="button" class="act square" onclick={() => onmark({ case: entry.n, name: entry.name })} aria-label={L.mark} title={L.mark}><Sign name="flag" size={16} /></button>
                   {/if}
@@ -241,6 +242,9 @@
     margin-top: calc(12 * var(--u));
   }
   .grow {
-    flex: 1 1 calc(140 * var(--u));
+    flex: 1 1 calc(130 * var(--u));
+  }
+  .whole {
+    flex-basis: 100%;
   }
 </style>

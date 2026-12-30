@@ -846,6 +846,7 @@ test("a group is paid by zone", function()
 end)
 
 test("the number on the card is the one of who is shown", function()
+    local before = exports.raven_phone
     exports.raven_phone = {
         getNumber = function(_, who)
             return "nr-" .. who
@@ -864,7 +865,7 @@ test("the number on the card is the one of who is shown", function()
     W.seconds(2)
     local patient = MedicDispatch.sorted()[1].patients[1]
     eq({ patient.name, patient.phone }, { "ben", "nr-ben" })
-    W.state.raven_phone, exports.raven_phone = nil, nil
+    W.state.raven_phone, exports.raven_phone = nil, before
 end)
 
 test("after a restart the cases of today and the place in line are the same", function()
@@ -999,6 +1000,197 @@ test("scripts add and close cases", function()
     W.call(W.out.addCase, { name = "Fire", coords = { x = 50, y = 0, z = 0 }, seconds = 30 })
     W.seconds(40)
     eq({ #cases(), W.case().how }, { 0, MedicWire.END.expired })
+    fine()
+end)
+
+local function ask(ref, playerId, more)
+    local request = { ref = ref, playerId = playerId, name = "Anna Moss", phone = "0811111111", coords = vector3(50.0, 0.0, 0.0), bucket = 0 }
+    for key, value in pairs(more or {}) do
+        request[key] = value or nil
+    end
+    local id, crew = W.call(W.out.openService, request)
+    W.run(100)
+    return id, crew
+end
+
+local function ring(id, more)
+    local called = { number = "0811111111" }
+    for key, value in pairs(more or {}) do
+        called[key] = value
+    end
+    W.fire("raven_phone:serviceCalled", id, "ambulance", called)
+    W.run(100)
+end
+
+test("a call to the number of the medics is a case, the same caller again is the same one", function()
+    start()
+    ring(1)
+    ring(1)
+    eq({ #cases(), cases()[1].patients[1].name, asked(), card("offer", 11).service, card("offer", 11).left }, { 1, "anna", 11, true, nil })
+    ring(2, { hidden = true })
+    eq({ #cases(), cases()[2].patients[1].name, cases()[2].patients[1].identifier }, { 2, "", nil })
+    W.fire("raven_phone:serviceCalled", 3, "police", {})
+    W.run(100)
+    eq(#cases(), 2)
+    fine()
+end)
+
+test("without a place there is no case, unless they asked for help themselves already", function()
+    start()
+    ring(1, { located = false })
+    eq({ #cases(), ask(5, 1, { coords = false }) }, { 0, false, "coords is no place" })
+    W.kill(2)
+    eq({ (ask(6, 2, { coords = false })), #cases() }, { false, 0 })
+    call(2)
+    eq({ (ask(6, 2, { coords = false })), #cases() }, { cases()[1].id, 1 })
+    fine()
+end)
+
+test("the window knows which case came from a request of the phone, by its number", function()
+    start()
+    local function row()
+        W.seconds(4)
+        return MedicWire.case.unpack(W.last("board", 11)[1].cases[1])
+    end
+    ring(1)
+    op(11, "open")
+    eq(row().call, nil)
+    local id = ask(5, 1)
+    eq(row().call, id)
+    fine()
+end)
+
+test("a message and a call about the same thing are one case", function()
+    start()
+    local id = ask(5, 1)
+    ring(1, { request = 5 })
+    eq({ ask(5, 1) }, { id, {} })
+    eq(#cases(), 1)
+    eq(W.call(W.out.acceptCase, 11, id), true)
+    eq({ W.call(W.out.acceptCase, 11, id) }, { false, "on_it" })
+    eq({ ask(5, 1) }, { id, { 11 } })
+    fine()
+end)
+
+test("somebody who is down and called has one case, whichever they did first", function()
+    start()
+    call(1)
+    local own = cases()[1].id
+    eq({ ask(5, 1), #cases() }, { own, 1 })
+    --@ Down, but never pressed the button: writing is the same as pressing it
+    W.kill(2)
+    local second = ask(6, 2)
+    eq({ #cases(), W.out.getDown(2).called > 0, W.out.getDown(2).id }, { 2, true, second })
+    --@ Written first, down later
+    local third = ask(7, 3)
+    call(3)
+    eq({ #cases(), #cases()[3].patients, cases()[3].patients[2].id }, { 3, 2, third })
+    eq({ ask(7, 3), #cases() }, { third, 3 })
+    W.call(W.out.revive, 3)
+    W.run(300)
+    eq(#cases(), 2)
+    eq(({ W.event("closed") })[1].id, third)
+    eq(W.call(W.out.closeCase, own, 11), false)
+    fine()
+end)
+
+test("a call nobody helped with does not say that somebody did", function()
+    start()
+    local function ends(id)
+        for _, one in ipairs({ W.event("closed") }) do
+            if one.id == id then
+                return one.how
+            end
+        end
+    end
+    local first, second = ask(5, 1), ask(6, 2)
+    W.kill(1)
+    call(1)
+    W.kill(2)
+    call(2)
+    W.call(W.out.revive, 1)
+    W.run(300)
+    eq(ends(first), "nobody")
+    W.quit(2)
+    W.run(300)
+    eq(ends(second), "nobody")
+    fine()
+end)
+
+test("a caller who was helped is over in the window and on the phone, and counts once for a medic who was there", function()
+    start()
+    local id = ask(5, 1)
+    op(11, "take", card("offer", 11).n)
+    eq({ W.call(W.out.leaveCase, 11, 1), W.call(W.out.leaveCase, 11, id), #cases()[1].medics }, { false, true, 0 })
+    --@ Given back, so the others are asked first
+    eq({ W.call(W.out.acceptCase, 11, id) }, { false, "case_asked" })
+    op(12, "pass")
+    op(13, "pass")
+    W.call(W.out.acceptCase, 11, id)
+    eq(cases()[1].medics, { 11 })
+    go(11, 50)
+    W.seconds(3)
+    op(11, "release")
+    eq({ #cases(), W.case().how, W.case().medic, day("doc").cases }, { 0, MedicWire.END.helped, "doc", 1 })
+    --@ The phone closes it without anybody having been there
+    local again = ask(6, 2)
+    W.call(W.out.closeCase, again, 12)
+    W.run(100)
+    eq({ #cases(), day("dora") and day("dora").cases or 0 }, { 0, 0 })
+    fine()
+end)
+
+test("nobody takes a case of their own, and one nobody takes goes away", function()
+    start(function(config)
+        config.Calls.phone.minutes = 1
+    end, nil, 1)
+    local id = ask(5, 11)
+    eq({ asked(), W.call(W.out.acceptCase, 11, id) }, { nil, false, "not_self" })
+    W.seconds(63)
+    eq({ #cases(), W.case().how }, { 0, MedicWire.END.nobody })
+    fine()
+end)
+
+test("without the dispatch or its part for calls there is no case", function()
+    start(function(config)
+        config.Features.dispatch = { service = false }
+    end)
+    ring(1)
+    eq({ #cases(), ask(5, 1) }, { 0, false, "the feature dispatch is off" })
+    eq(W.call(W.out.openService, "x"), false)
+    fine()
+end)
+
+test("the queue goes past a medic who turned its question off, at once and until they want it again", function()
+    start()
+    W.state.raven_phone = "started"
+    W.work = { [11] = { bits = 1, quiet = 0 }, [12] = { bits = 0, quiet = os.time() + 60 } }
+    W.fire("raven_phone:workChanged", 11)
+    W.fire("raven_phone:workChanged", 12)
+    W.run(100)
+    call(1)
+    eq(asked(), 13)
+    --@ The break of the second one is over by itself
+    W.seconds(62)
+    op(13, "pass")
+    op(12, "enter")
+    call(2)
+    eq(card("offer", 12) ~= nil, true)
+    W.work = nil
+    --@ All of the queue have it off: everybody hears of a call
+    start()
+    W.state.raven_phone = "started"
+    W.work = { [11] = { bits = 1, quiet = 0 }, [12] = { bits = 1, quiet = 0 }, [13] = { bits = 1, quiet = 0 } }
+    for id = 11, 13 do
+        W.fire("raven_phone:workChanged", id)
+    end
+    W.run(100)
+    call(1)
+    eq({ asked(), W.last("call", 11)[7] }, { nil, nil })
+    W.fire("onResourceStop", "raven_phone")
+    W.seconds(1)
+    eq(asked(), 11)
+    W.work = nil
     fine()
 end)
 

@@ -60,6 +60,19 @@ exports("openMenu", function()
     return Menu.open()
 end)
 
+--@ The notifications a medic can get here, for the page of a phone that turns them off
+---@return string[] "down" somebody calls the medics, "queue" the queue asks them
+exports("getNotices", function()
+    local out, features = {}, book.features
+    if features.call then
+        out[1] = "down"
+    end
+    if features.dispatch and features.dispatch.queue then
+        out[#out + 1] = "queue"
+    end
+    return out
+end)
+
 --@ Opens the window of the medics, or closes it when it is open
 ---@return boolean opened
 exports("openDispatch", function()

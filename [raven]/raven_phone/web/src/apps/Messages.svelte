@@ -12,13 +12,18 @@
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import Chat from "./Chat.svelte";
+  import Desk from "./Desk.svelte";
   import GroupForm from "./GroupForm.svelte";
+  import Request from "./Request.svelte";
   import { brief, chats, clearChat, isMuted, loadChats, roomFace, roomName, setFlags } from "../lib/chats.svelte.js";
+  import { desk, openRequest, requestOf, requests, serviceName } from "../lib/desk.svelte.js";
   import { hold } from "../lib/hold.js";
-  import { can, complain, phone, t } from "../lib/phone.svelte.js";
+  import { fold } from "../lib/motion.js";
+  import { can, complain, phone, services, t } from "../lib/phone.svelte.js";
   import { ask } from "../lib/nui.js";
-  import { clockText } from "../lib/rules.js";
-  import { EVENT, GROUP, MUTED, PINNED, pinnedFirst, timeOf } from "../lib/talk.js";
+  import { WAITING, counted } from "../lib/request.js";
+  import { clockText, digits } from "../lib/rules.js";
+  import { DESK, EVENT, GROUP, MUTED, PINNED, pinnedFirst, timeOf } from "../lib/talk.js";
 
   let { active } = $props();
   let find = $state("");
@@ -43,12 +48,36 @@
     const { data } = $state.snapshot(phone.go);
     phone.go = null;
     step = null;
-    if (data?.id) enter(data.id);
+    if (data?.request) toRequest(data.request);
+    else if (data?.id) enter(data.id);
     else if (data?.number) meet(data);
   });
 
+  // The requests of a service the player is on duty for: its place in the config
+  let box = $state(null);
+  const places = $derived(desk.places.filter((s) => !find.trim() || boxName(s).toLowerCase().includes(find.trim().toLowerCase())));
+  const boxName = (s) => t("desk_title", serviceName(s));
+  const boxed = (s) => requests().filter((r) => r.service === s);
+  const boxLine = (s) => {
+    const all = boxed(s);
+    const open = all.filter((r) => r.state === WAITING).length;
+    return open ? t("desk_open", open) : all.length ? t("desk_all_taken") : t("desk_none");
+  };
+  $effect(() => {
+    if (box && !desk.places.includes(box)) box = null;
+  });
+  function toRequest(id) {
+    const r = requestOf(id);
+    if (!r) return complain("desk_gone");
+    leave();
+    box = r.service;
+    openRequest(id);
+  }
+
   function enter(id) {
     fresh = null;
+    if (box) box = null;
+    if (desk.open) openRequest(null);
     chats.open = id;
   }
   const leave = () => {
@@ -58,14 +87,15 @@
   // Somebody by their number: the room with them, or a new one that starts with the first message
   async function meet({ number }) {
     step = null;
-    const known = chats.list?.find((r) => r.number === number);
+    const service = services().find((s) => s.write && s.number === digits(number));
+    const known = chats.list?.find((r) => (service ? r.kind === DESK && r.name === service.name : r.number === number));
     if (known) return enter(known.id);
     const { value, why } = await ask("chat", "find", number);
     if (why) return complain(why);
-    const [id, uid, num, name, picture] = value;
+    const [id, uid, num, name, picture, place] = value;
     if (id) return enter(id);
-    chats.open = null;
-    fresh = { uid, number: num, name: name || null, picture: picture || null };
+    enter(null);
+    fresh = { uid, number: num, name: name || null, picture: picture || null, desk: place || null };
   }
 
   function when(at) {
@@ -82,11 +112,22 @@
   {#if chats.failed}
     <Empty icon="chat" title={t("failed")}><button class="btn main press" onclick={loadChats}>{t("try_again")}</button></Empty>
   {:else if !chats.list}<Skeleton rows={7} height={77} top={60} />
-  {:else if !chats.list.length}
+  {:else if !chats.list.length && !desk.places.length}
     <Empty icon="chat" title={t("chats_none")} text={t("chats_none_text")}><button class="btn main press" onclick={() => (step = "new")}>{t("chat_new")}</button></Empty>
   {:else}
     <Search bind:value={find} />
     <div class="rooms">
+      {#each places as s (s)}
+        {@const all = boxed(s)}
+        {@const count = counted(all)}
+        <div class="box" transition:fold={{}}>
+          <button class="room" class:new={count > 0} onclick={() => (box = s)}>
+            <Avatar icon="bolt" size={56} />
+            <span class="mid"><b><span class="cut">{boxName(s)}</span></b><small>{boxLine(s)}</small></span>
+            <span class="end"><time>{all.length ? when(timeOf(Math.max(...all.map((r) => r.last)))) : ""}</time>{#if count}<em>{count > 99 ? "99+" : count}</em>{/if}</span>
+          </button>
+        </div>
+      {/each}
       {#each list as r (r.id)}
         <button class="room" class:new={r.unread > 0} onclick={() => enter(r.id)} use:hold={() => (menu = r)}>
           <Avatar name={roomName(r)} picture={roomFace(r)} size={56} />
@@ -96,10 +137,13 @@
           </span>
           <span class="end"><time>{r.last ? when(timeOf(r.last)) : ""}</time>{#if r.unread}<em class:quiet={isMuted(r)}>{r.unread > 99 ? "99+" : r.unread}</em>{/if}</span>
         </button>
-      {:else}<p class="hint">{t("nothing_found")}</p>{/each}
+      {:else}{#if find.trim() && !places.length}<p class="hint">{t("nothing_found")}</p>{/if}{/each}
     </div>
   {/if}
 </Page>
+
+{#if box}<Desk service={box} when={(r) => when(timeOf(r.last))} onback={() => (box = null)} />{/if}
+{#if desk.open}{#key desk.open}<Request id={desk.open} {active} onback={() => openRequest(null)} />{/key}{/if}
 
 {#if chats.open}{#key chats.open}<Chat id={chats.open} {active} onback={leave} />{/key}
 {:else if fresh}{#key fresh.number}<Chat {fresh} {active} onback={leave} onstart={enter} />{/key}{/if}

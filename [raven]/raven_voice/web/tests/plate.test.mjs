@@ -69,8 +69,10 @@ test("three bars whatever the number of ranges", () => {
 });
 
 test("next to another HUD only the muted microphone shows", () => {
-  assert.deepEqual(partsOf(plate, { ...now, radio: 5, call: 2 }), { range: true, radio: 5, call: true });
-  assert.deepEqual(partsOf(plate, { ...now, hud: true, radio: 5 }), { range: false, radio: 0, call: false });
+  assert.deepEqual(partsOf(plate, { ...now, radio: 5, call: 2 }), { range: true, radio: "5", call: true });
+  assert.deepEqual(partsOf(plate, { ...now, hud: true, radio: 5 }), { range: false, radio: "", call: false });
+  assert.equal(partsOf(plate, { ...now, radio: 1006767, radioText: "67.67" }).radio, "67.67");
+  assert.equal(partsOf(plate, { ...now, radio: 0, radioText: "67.67" }).radio, "");
   assert.equal(partsOf(plate, { ...now, hud: true, muted: true }).range, true);
   assert.equal(partsOf({ ...plate, withHud: false }, { ...now, hud: true, muted: true }).range, false);
   assert.equal(partsOf(plate, { ...now, shown: false, muted: true }).range, false);

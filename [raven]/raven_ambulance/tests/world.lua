@@ -472,7 +472,15 @@ function Hold:isCarried(id)
     return W.held[id] ~= nil, W.held[id]
 end
 
-exports = setmetatable({ raven_billing = Billing, raven_banking = Banking, raven_gangsystem = Gangs, raven_hold = Hold }, { __call = function(_, name, fn)
+--@ W.work = { [playerId] = { bits, quiet } } what medics chose for the question of the queue
+local Phone = {}
+function Phone:getWork(id)
+    return { queue = (W.work or {})[id] or { bits = 0, quiet = 0 } }
+end
+function Phone:getNumber()
+end
+
+exports = setmetatable({ raven_billing = Billing, raven_banking = Banking, raven_gangsystem = Gangs, raven_hold = Hold, raven_phone = Phone }, { __call = function(_, name, fn)
     W.out[name] = fn
 end })
 
@@ -947,7 +955,7 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "medics", "fees", "cases", "modes", "down", "blacklist", "records", "dispatch", "calls", "treat", "desk", "board", "exports", "main" }) do
+    for _, name in ipairs({ "medics", "fees", "cases", "modes", "down", "blacklist", "records", "quiet", "dispatch", "calls", "service", "treat", "desk", "board", "exports", "main" }) do
         load_module(("raven_ambulance/server/%s.lua"):format(name))
     end
     W.run(200)

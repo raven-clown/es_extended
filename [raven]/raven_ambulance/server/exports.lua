@@ -94,7 +94,31 @@ end)
 ---@return boolean ok, string|nil why
 exports("acceptCase", function(playerId, caseId)
     local job = Dispatch.of(math.tointeger(tonumber(caseId)))
+    local state, _, own = Dispatch.state(id(playerId))
+    if state == "busy" and own == job then
+        return false, "on_it"
+    end
     return Dispatch.take(id(playerId), job and job.n)
+end)
+
+--@ A medic does not go there any more, as if they had given it back
+---@param caseId integer|nil only when it is this one, nil is whichever they have
+---@return boolean ok, string|nil why
+exports("leaveCase", function(playerId, caseId)
+    playerId = id(playerId)
+    local state, _, job = Dispatch.state(playerId)
+    if state ~= "busy" or caseId ~= nil and Dispatch.of(id(caseId)) ~= job then
+        return false, "case_gone"
+    end
+    return Dispatch.release(playerId, "gave_up")
+end)
+
+--@ For a request of raven_phone or of another script. The same ref again answers with the same case, somebody who is down has their own case
+---@param request table { ref = number or text, playerId, name, phone, coords, bucket }, without a name nobody sees who it is
+---@return integer|false id
+---@return table|string crew the medics who go there already as player ids, or why not
+exports("openService", function(request)
+    return MedicService.open(request)
 end)
 
 --@ A case without a player who is down

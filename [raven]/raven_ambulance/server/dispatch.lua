@@ -3,7 +3,7 @@ MedicDispatch = {}
 --@ Which medic goes to whom. A job is everybody who is down in one place and called. The medics in the queue are asked one after the other,
 --@ and a job never has more medics than it wants: everything that gives one to a medic goes through assign()
 
-local Dispatch, Down, Medics, Cases, Records, Blacklist = MedicDispatch, MedicDown, MedicMedics, MedicCases, MedicRecords, MedicBlacklist
+local Dispatch, Down, Medics, Cases, Records, Blacklist, Quiet = MedicDispatch, MedicDown, MedicMedics, MedicCases, MedicRecords, MedicBlacklist, MedicQuiet
 local Wire, Zones = MedicWire, MedicZones
 
 local features <const>, settings <const> = Medics.book.features, Medics.book.settings
@@ -17,7 +17,10 @@ local SHOUTS <const> = 10
 --@ asked = { [medicId] = os.time }, offer = { id, till }, note, again, wanted }
 --@ quiet and wanted (the name of who asks for one more) are told to all medics as soon as nobody of the queue can be asked
 --@ work = { id, medic, name, taken, arrived, at, moved, before } before is their entry in the queue, nil when they were not in it
+--@ A patient with service called the number of the medics and is not down. Their job has it too until they go down, caller is their identifier
 local jobs, byCase, works, offers = {}, {}, {}, {}
+--@ { [identifier] = case } of those callers
+local callers = {}
 local queue <const> = MedicQueue.new()
 --@ { [medicId] = os.time } since when they are not in the queue, and { [medicId] = place in Config.Zones }
 local outside, zones = {}, {}
@@ -117,7 +120,7 @@ local function till(job)
     local best
     for _, patient in ipairs(job.patients) do
         local down = patient.playerId and Down.of(patient.playerId)
-        local at = down and down.till or patient.till
+        local at = down and down.till or not patient.service and patient.till
         best = at and (not best or at < best) and at or best
     end
     return best
@@ -141,6 +144,7 @@ local function card(job, seconds, helper)
     return Wire.job.pack({
         n = job.n, name = job.patients[1].name, x = job.x, y = job.y, z = job.z, left = ends and math.max(0, ends - os.time()) or nil, count = #job.patients, want = job.want,
         medics = #job.crew, seconds = seconds, helper = helper or nil, marked = Dispatch.marked(job) or nil, note = job.note,
+        service = job.service,
     })
 end
 
@@ -214,15 +218,27 @@ local function stopOffer(job)
     TriggerClientEvent("raven_ambulance:offer", offer.id, false)
 end
 
+--@ Whether the queue can ask them
 local function free(medicId)
-    return Medics.is(medicId) and not Down.of(medicId) and not works[medicId] and not offers[medicId]
+    return Medics.is(medicId) and not Down.of(medicId) and not works[medicId] and not offers[medicId] and not Quiet.is(medicId)
+end
+
+--@ Whether a medic called for this one themself
+local function called(job, medicId)
+    local who = Medics.all()[medicId]
+    for _, patient in ipairs(who and job.patients or {}) do
+        if patient.playerId == medicId or patient.caller == who.identifier then
+            return true
+        end
+    end
+    return false
 end
 
 ---@return boolean asked
 local function ask(job)
     local medicId = queue.pick(pick, function(id)
         local asked = job.asked[id]
-        return free(id) and (not asked or os.time() - asked >= rule.again) and gapTo(job, id) ~= nil
+        return free(id) and (not asked or os.time() - asked >= rule.again) and gapTo(job, id) ~= nil and not called(job, id)
     end, function(id)
         return gapTo(job, id)
     end, function(id)
@@ -326,7 +342,15 @@ end
 --@ Whether the queue hears of a new case first. The others only get a message when nobody of it can be asked, see unheard()
 ---@return boolean
 function Dispatch.asks()
-    return on ~= false and on.queue and auto and queue.size() > 0
+    if not on or not on.queue or not auto then
+        return false
+    end
+    for _, entry in ipairs(queue.all()) do
+        if not Quiet.is(entry.id) then
+            return true
+        end
+    end
+    return false
 end
 
 local function drop(work)
@@ -411,11 +435,8 @@ local function possible(medicId, job)
         return false, "have_case"
     elseif GetPlayerRoutingBucket(medicId) ~= job.bucket then
         return false, "too_far"
-    end
-    for _, patient in ipairs(job.patients) do
-        if patient.playerId == medicId then
-            return false, "not_self"
-        end
+    elseif called(job, medicId) then
+        return false, "not_self"
     end
     return true
 end
@@ -574,10 +595,19 @@ local function add(patient, at, bucket, called, note)
             patient.phone = Config.Phone.number(patient.identifier)
         end)
     end
+    --@ They called the number before they went down
+    local own = patient.playerId and byCase[callers[patient.identifier]]
+    if own then
+        table.insert(own.patients, 1, patient)
+        byCase[patient.case], own.service = own, nil
+        own.x, own.y, own.z, own.bucket = at.x + 0.0, at.y + 0.0, at.z + 0.0, bucket
+        tellCrew(own)
+        return own
+    end
     if rule.near > 0 and patient.playerId then
         local here, first = vector3(at.x, at.y, at.z), nil
         for _, job in pairs(jobs) do
-            if job.bucket == bucket and not job.note and (not first or job.n < first.n) and #(vector3(job.x, job.y, job.z) - here) <= rule.near then
+            if job.bucket == bucket and not job.note and not job.service and (not first or job.n < first.n) and #(vector3(job.x, job.y, job.z) - here) <= rule.near then
                 first = job
             end
         end
@@ -590,7 +620,7 @@ local function add(patient, at, bucket, called, note)
     end
     local job = {
         n = number(), patients = { patient }, x = at.x + 0.0, y = at.y + 0.0, z = at.z + 0.0, bucket = bucket, called = called, calls = 1, crew = {}, want = 1, asked = {}, note = note,
-        again = false, zone = features.zones and Zones.at(settings.zones, at.x, at.y) or nil,
+        service = patient.service, again = false, zone = features.zones and Zones.at(settings.zones, at.x, at.y) or nil,
     }
     jobs[job.n], byCase[patient.case] = job, job
     return job
@@ -626,6 +656,26 @@ function Dispatch.add(case)
     return id
 end
 
+--@ Somebody who is not down called the number of the medics. The same caller again is the same case
+---@param who table { caller = identifier, hidden, name, phone, coords, bucket, seconds }
+---@return integer id
+function Dispatch.help(who)
+    local case = who.caller and callers[who.caller]
+    if case and byCase[case] then
+        byCase[case].calls = byCase[case].calls + 1
+        return case
+    end
+    local id = Cases.number()
+    add({
+        case = id, service = true, caller = who.caller, identifier = not who.hidden and who.caller or nil, name = who.name, phone = who.phone, till = os.time() + who.seconds,
+    }, who.coords, who.bucket or 0, os.time())
+    if who.caller then
+        callers[who.caller] = id
+    end
+    soon()
+    return id
+end
+
 --@ One patient is not waiting any more. The job is over with the last one, and its medics are free again
 ---@param by string|nil identifier of the medic who helped
 local function done(case, by)
@@ -638,6 +688,8 @@ local function done(case, by)
         if patient.case == case then
             if patient.playerId then
                 lines[patient.playerId] = nil
+            elseif patient.caller then
+                callers[patient.caller] = nil
             end
             table.remove(job.patients, i)
             break
@@ -673,23 +725,61 @@ function Dispatch.of(case)
     return byCase[case]
 end
 
---@ Ends a case of another script
+--@ The phone has a request for this case, whoever goes there can call back
+function Dispatch.asked(case)
+    for _, patient in ipairs(byCase[case].patients) do
+        if patient.case == case then
+            patient.asked = true
+        end
+    end
+    soon()
+end
+
+---@return integer|nil case the first one of this job that came from the phone
+function Dispatch.callable(job)
+    for _, patient in ipairs(job.patients) do
+        if patient.asked then
+            return patient.case
+        end
+    end
+end
+
+--@ Ends a case of another script, or of somebody who called and is not down
 ---@param medicId integer|nil who helped
 ---@param how string|nil one of MedicWire.ENDS
+---@param by string|nil identifier of who helped them get up, for the crew
 ---@return boolean
-function Dispatch.close(id, medicId, how)
-    local job = byCase[id]
-    if not job or job.patients[1].playerId then
+function Dispatch.close(id, medicId, how, by)
+    local job, patient = byCase[id], nil
+    for _, entry in ipairs(job and job.patients or {}) do
+        patient = entry.case == id and entry or patient
+    end
+    if not patient or patient.playerId then
         return false
     end
-    local player, patient = medicId and Config.FrameworkPlayer(medicId), job.patients[1]
-    local now = os.time()
+    local player = medicId and Config.FrameworkPlayer(medicId)
+    local now, counts = os.time(), player ~= nil
+    if player and patient.service then
+        local work = works[medicId]
+        how = how or "helped"
+        counts = work ~= nil and work.job == job and work.arrived > 0 and patient.caller ~= nil and patient.caller ~= player.identifier and Cases.fresh(player.identifier, patient.caller)
+    end
     Cases.close("case:" .. id, nil, {
-        id = id, how = Wire.END[how or "script"], patient = "", patientName = patient.name, medic = player and player.identifier or nil, medicName = player and player.name() or nil, since = job.called,
-        called = job.called, ended = now, place = job.note or "", x = job.x, y = job.y, z = job.z, fee = 0, step = 0, counts = player ~= nil,
+        id = id, how = Wire.END[how or "script"], patient = patient.service and patient.identifier or "", patientName = patient.name, medic = player and player.identifier or nil,
+        medicName = player and player.name() or nil, since = job.called, called = job.called, ended = now, place = job.note or "", x = job.x, y = job.y, z = job.z, fee = 0, step = 0, counts = counts,
     })
-    done(id, player and player.identifier)
+    done(id, player and player.identifier or by)
     return true
+end
+
+--@ A medic leaves their case in the window. Somebody who called and is not down was helped once the medic was there, anybody else waits on
+---@return boolean ok, string|nil why
+function Dispatch.over(medicId)
+    local work = works[medicId]
+    if work and work.arrived > 0 and work.job.service then
+        return Dispatch.close(work.job.patients[1].case, medicId)
+    end
+    return Dispatch.release(medicId, "gave_up")
 end
 
 --@ Whether a medic is on the way to somebody or just got there, for Features.calm. Who waits next to a medic that does nothing may give up
@@ -720,6 +810,10 @@ end)
 Down.on("up", function(playerId, down, medic)
     lines[playerId] = nil
     done(down.id, medic)
+    --@ What they called for before they went down is over with it. Without a medic the request on the phone waits on
+    if callers[down.identifier] then
+        Dispatch.close(callers[down.identifier], nil, medic and "helped" or "nobody", medic)
+    end
 end)
 
 Down.on("down", function(playerId)
@@ -763,9 +857,11 @@ end)
 local function walk()
     local now = os.time()
     for _, job in ipairs(sorted()) do
-        local script = job.patients[1]
-        if script and script.till and now >= script.till then
-            Dispatch.close(script.case, nil, "expired")
+        for _, patient in ipairs({ table.unpack(job.patients) }) do
+            --@ A caller waits on while somebody is on the way
+            if not patient.playerId and patient.till and now >= patient.till and (not patient.service or job.service and #job.crew == 0) then
+                Dispatch.close(patient.case, nil, patient.service and "nobody" or "expired")
+            end
         end
         for _, patient in ipairs(job.patients) do
             local at = patient.playerId and Down.coords(patient.playerId)

@@ -120,7 +120,7 @@ test("the page asks for the texts of the config, and for all of them", () => {
   const asked = new Set(["respawn", "help", "leave", "custom", "until_up", "until_back", "waiting", "ready"]);
   for (const name of ["dispatch", "history", "stats", "blacklist"]) asked.add(`tab_${name}`);
   for (const name of ["take", "pass", "more", "release"]) asked.add(`do_${name}`);
-  for (const name of ["expired", "giveup", "respawn", "leave", "admin", "item", "script", "desk", "accepted"]) asked.add(`end_${name}`);
+  for (const name of ["expired", "giveup", "respawn", "leave", "admin", "item", "script", "desk", "accepted", "helped", "nobody"]) asked.add(`end_${name}`);
   for (const file of readdirSync(src, { recursive: true }).map((name) => name.replaceAll("\\", "/"))) {
     if (!/\.(js|svelte)$/.test(file) || file.endsWith("mock.js")) continue;
     for (const [, key] of readFileSync(new URL(file, src), "utf8").matchAll(/\b(?:L|locale)\.(\w+)/g)) asked.add(key);

@@ -15,7 +15,11 @@ function RadioBook.new(channels)
         end
     end
 
-    local self = { min = min, max = max }
+    --@ highest is the highest number in here at all
+    local self = { min = min, max = max, highest = max }
+    for i = 1, #list do
+        self.highest = math.max(self.highest, list[i].to)
+    end
 
     local function find(channel)
         for i = 1, #list do
@@ -33,6 +37,12 @@ function RadioBook.new(channels)
     ---@return boolean
     function self.valid(channel)
         return math.type(channel) == "integer" and channel > 0 and (channel >= min and channel <= max or find(channel) ~= nil)
+    end
+
+    --@ Whether the channel is in the list at all, with a name or a rule
+    ---@return boolean
+    function self.has(channel)
+        return find(channel) ~= nil
     end
 
     ---@return string?

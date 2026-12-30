@@ -29,6 +29,7 @@
 --@             queue      medics wait in a queue and are asked one after the other
 --@             corner     a small card with the own place in the queue
 --@             more       asking for another medic
+--@             service    who calls or writes to the number of the medics is a case too, also when they are not down. Needs raven_phone
 --@ zones       a price for each part of the map, a medic does not choose it any more
 --@ history     looking up old cases
 --@ stats       what each medic did

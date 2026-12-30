@@ -1,5 +1,5 @@
 import { ask } from "./nui.js";
-import { complain, number as show, t } from "./phone.svelte.js";
+import { complain, number as show, phone, t } from "./phone.svelte.js";
 
 // The contacts, for every app that shows a number
 export const people = $state({ list: null });
@@ -30,5 +30,9 @@ export function forgetPeople() {
 }
 
 export const personOf = (number) => byNumber.get(number);
-export const nameOf = (number, shown) => byNumber.get(number)?.name || shown || show(number) || t("call_unknown");
+const service = (number) => {
+  const one = number && phone.cfg?.services.find((s) => s.number === number);
+  return one ? t(`service_${one.name}`) : null;
+};
+export const nameOf = (number, shown) => byNumber.get(number)?.name || shown || service(number) || show(number) || t("call_unknown");
 export const faceOf = (number, face) => byNumber.get(number)?.picture || face || byNumber.get(number)?.face || null;

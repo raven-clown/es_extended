@@ -15,9 +15,9 @@ What officers do on raven_core: handcuffs, identity cards, walking somebody alon
 - An identity card on the screen with name, job, and the gang or family with its logo
 - Walking somebody in handcuffs along, and putting them into a vehicle and out of it
 - Searching somebody, looking up whose vehicle it is, and sending it to the pound
-- A board on F5 with a map: calls to 191, robberies, thefts and whatever a script reports. The place can be blurred, and the pin never follows the suspect
+- A board on F5 with a map: calls and messages to 191, robberies, thefts and whatever a script reports. The place can be blurred, and the pin never follows the suspect
 - A small card for every new case. ALT and its number takes it and marks the way
-- Several officers for one case, the first one has it. Every player can turn off the cards of some kinds for themselves
+- Several officers for one case, the first one has it. Whoever goes there calls back who asked for help on the phone. Every player can turn off the cards of some kinds for themselves, here or on the phone
 - A result for every case, and a history by kind, person and time
 - Charging several people at once, with a fine or a fine and jail. Every officer stars the charges they need often, and the own case is closed with it
 - One bill for each person and time, through raven_billing. Without it cash is taken
@@ -62,7 +62,7 @@ These are used when they run, without one its part is gone:
 | [raven_inventory](../raven_inventory/README.md) 1.18.0 | Hands up, searching, robberies on the board |
 | [raven_garage](../raven_garage/README.md) | Whose vehicle it is, and the pound |
 | [raven_keys](../raven_keys/README.md) | Whether a vehicle is locked |
-| [raven_phone](../raven_phone/README.md) 1.8.0 | Calls to 191 on the board |
+| [raven_phone](../raven_phone/README.md) 1.8.0 | Calls to 191 on the board. With 1.11.0 messages too, and its page for work notifications |
 | [raven_stealjobs](../raven_stealjobs/README.md) 1.3.0 | Thefts on the board |
 | [raven_gangsystem](../raven_gangsystem/README.md) | The gang or family on the card |
 | [raven_agency](../raven_agency/README.md) | An entry in the menu, and pay for cases |
@@ -150,6 +150,9 @@ On the server:
 | `forbidPolice(playerId, on)` | Nobody does anything to this player with raven_police, and they do it to nobody, until the same resource says `false`. See [Matches and events](#matches-and-events). `false` when there is no such player |
 | `addCase(kind, coords, options)` | Reports something. The id of the case, or `false` and why. When it was reported already it is the id of that case |
 | `closeCase(id, result)` | `result` is `"caught"`, `"fined"`, `"nobody"`, `"false"` or `"script"` |
+| `takeCase(playerId, id)`, `leaveCase(playerId, id)` | An officer goes to a case or does not go there any more, as if they had done it on the board. `true`, or `false` and why. Without `id` they leave whichever they have |
+| `finishCase(playerId, id, result)` | The officer who took it first says how it ended. `result` is one of `Config.Board.results` |
+| `openService(service, request)` | A case for a request on a phone: `service` is the one in `Config.Kinds`, `request` is `{ ref, playerId, name, phone, coords, bucket }`. The same `ref` again is the same case. Its id, the player ids of who goes there already, the results it can have and, for a new case, `{ key, players }` with who got its card, or `false` and why |
 | `getCases()` | The open cases |
 | `getHistory(filter)` | Waits for the database. Old cases, the newest first. `filter`: `kind`, `officer`, `by`, `result`, `from`, `to`, `limit` |
 | `jail(player, minutes, options)` | Puts somebody into jail or gives them more time there. `options`: `charges` with codes of `Config.Charges`, `place` with a name of `Config.Prisons`, `by` the player id of an officer, `note`. The minutes that were added, or `false` and why |
@@ -178,6 +181,7 @@ On the client:
 | `getActions()` | What the player may do now, in the order of the menu: `{ { id, label }, ... }` |
 | `act(id)` | Does one of them: `card`, `cuff`, `escort`, `vehicle`, `search`, `owner`, `impound`, `curfew` or `board` |
 | `openMenu()`, `openBoard()` | |
+| `getKinds()` | The kinds of cases the own player gets cards for while on duty: `{ { id, label }, ... }` |
 | `isCuffed()` | Whether the own player is in handcuffs |
 | `isJailed()`, `getJailTime()` | The own player. The time is in seconds |
 | `inCurfew()` | The name of the curfew the own player is in, or `false`. It only goes by the place: the game knows neither routing buckets nor who may stay, ask the server for that |

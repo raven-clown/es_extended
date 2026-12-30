@@ -1,4 +1,4 @@
-local Hand, ClientApps, Settings, Around, Dots, Camera = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround, PhoneDots, PhoneCamera
+local Hand, ClientApps, Settings, Around, Dots, Camera, Mine, Work = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround, PhoneDots, PhoneCamera, PhoneWorkClient, PhoneWork
 local L = Config.Locale
 local notice = RavenNotice.new(L)
 local RESOURCE <const> = GetCurrentResourceName()
@@ -20,6 +20,8 @@ local waitingPage = nil
 --@ What waits on the icons, the calls of this player, and who in them turned the microphone off
 local badges, calls = {}, {}
 local talking, quieted = false, {}
+--@ Without what is wrong in the config, so a place in it is the same one the server means
+local services <const> = PhoneRequest.services(Config.Services)
 
 local function send(action, data)
     data = data or {}
@@ -244,6 +246,9 @@ RegisterNetEvent("raven_phone:open", function(on, value, data)
         booted = true
         ClientApps.fromServer(data.apps)
         data.apps = nil
+        if data.work then
+            Mine.set(data.work[1], data.work[2], data.work[3])
+        end
         send("boot", { data = data })
     end
     if next(blocked) then
@@ -281,7 +286,20 @@ end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, plan = true, bank = true, share = true, shop = Config.Features.shops, bill = true, envelope = Config.Features.envelopes, billing = Config.Features.billing, feed = true, story = Config.Features.stories, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+--@ Both are new: a config from before does not have them, and then they are off
+local ASKS <const>, NOTES <const> = Config.Features.requests == true, Config.Features.workNotices == true
+local EVENTS <const> = { self = true, plan = true, bank = true, share = true, shop = Config.Features.shops, bill = true, envelope = Config.Features.envelopes, billing = Config.Features.billing, feed = true, story = Config.Features.stories, desk = ASKS or NOTES, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+
+--@ cb gets { value, why, extra }
+local function askServer(name, what, args, count, cb)
+    lastId = lastId + 1
+    local id = lastId
+    pending[id] = cb
+    TriggerServerEvent("raven_phone:" .. name, id, what, table.unpack(args, 1, count))
+    SetTimeout(ANSWER_MS, function()
+        finish(id, nil, "no_answer")
+    end)
+end
 
 --@ { event, what, args, count }. Empty places in args are false, a list with holes does not survive the way
 RegisterNUICallback("ask", function(data, cb)
@@ -312,9 +330,6 @@ RegisterNUICallback("ask", function(data, cb)
             answer(got)
         end
     end
-    lastId = lastId + 1
-    local id = lastId
-    pending[id] = cb
     for i = 1, tonumber(data.count) or 0 do
         if args[i] == false and data.event == "app" then
             args[i] = nil
@@ -322,9 +337,66 @@ RegisterNUICallback("ask", function(data, cb)
             args[i] = math.tointeger(args[i]) or args[i]
         end
     end
-    TriggerServerEvent("raven_phone:" .. data.event, id, data.what, table.unpack(args, 1, tonumber(data.count) or #args))
-    SetTimeout(ANSWER_MS, function()
-        finish(id, nil, "no_answer")
+    askServer(data.event, data.what, args, tonumber(data.count) or #args, cb)
+end)
+
+--@ The services the player has a job for, on duty or not
+---@return table[]
+local function myServices()
+    local out = {}
+    for _, service in ipairs(services) do
+        local grade = job and service.jobs[job.name]
+        if grade and (tonumber(job.grade) or 0) >= grade then
+            out[#out + 1] = service
+        end
+    end
+    return out
+end
+
+local function callsBack()
+    return ASKS and Config.Calls.enable == true and Config.Requests.back.enable == true
+end
+
+--@ The server tells whoever goes on duty. After a new start of this script, or of the page, somebody has to ask
+local function refreshDesk()
+    if #myServices() == 0 then
+        return
+    end
+    if ASKS then
+        askServer("desk", "list", {}, 0, function(got)
+            if got.value then
+                send("desks", { places = got.value[1], rows = got.value[2], done = got.value[3] })
+            end
+        end)
+    end
+    if not Mine.known() then
+        askServer("desk", "work", {}, 0, function(got)
+            if got.value then
+                Mine.set(got.value[1], got.value[2], got.value[3])
+                send("work", Mine.page())
+            end
+        end)
+    end
+end
+
+--@ What job scripts have for the page of work notifications: { { service, rows }, ... }
+RegisterNUICallback("workRows", function(_, cb)
+    CreateThread(function()
+        local out = {}
+        for _, service in ipairs(NOTES and myServices() or {}) do
+            local make = (Config.WorkRows or {})[service.name]
+            local ok, rows = pcall(make or function() end)
+            local list = {}
+            for _, row in ipairs(ok and type(rows) == "table" and rows or {}) do
+                if type(row) == "table" and Work.isKey(row.key) then
+                    list[#list + 1] = { key = row.key, label = tostring(row.label or row.key), text = row.text, parts = row.parts }
+                end
+            end
+            if #list > 0 then
+                out[#out + 1] = { service = service.name, rows = list }
+            end
+        end
+        cb({ groups = out })
     end)
 end)
 
@@ -475,6 +547,10 @@ local function character()
     job = Config.FrameworkJob(job)
     send("character", { clock = GetResourceKvpString("clock:" .. tostring(Config.FrameworkIdentifier())), job = job and { name = job.name, grade = job.grade }, badges = badges })
     send("calls", { calls = calls, has = carries() })
+    if Mine.known() then
+        send("work", Mine.page())
+    end
+    refreshDesk()
 end
 
 --@ The key the player has for the phone now. Config.Open.key is only the first one
@@ -485,13 +561,18 @@ end
 
 RegisterNUICallback("ready", function(_, cb)
     page = true
+    local features = {}
+    for name, value in pairs(Config.Features) do
+        features[name] = value
+    end
+    features.requests, features.workNotices = ASKS, NOTES
     local P, M, S, T, C = Config.Pictures, Config.Messages, Config.Stories, Config.Music, Config.Camera
-    local services, poses = {}, {}
+    local shown_, poses = {}, {}
     for i, pose in ipairs(C.poses) do
         poses[i] = pose.name
     end
-    for i, service in ipairs(Config.Services or {}) do
-        services[i] = { name = service.name, number = service.number }
+    for i, service in ipairs(services) do
+        shown_[i] = { name = service.name, number = service.number, jobs = service.jobs, call = service.call and Config.Calls.enable, write = service.write and ASKS }
     end
     cb({
         locale = L,
@@ -501,8 +582,9 @@ RegisterNUICallback("ready", function(_, cb)
             finishes = Config.Finishes, tones = Config.Tones, weather = Config.Weather, limits = Config.Limits, notices = Config.Notices,
             number = Config.Number.pattern, nameHours = Config.ProfileNameHours, lockAfter = Config.LockAfter, model = Config.Models[1].label, key = key(),
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
-            features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
-            calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
+            features = features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
+            calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable }, services = shown_,
+            requests = { locate = Config.Requests.locate == true, back = callsBack(), hidden = Config.Requests.back.hidden == true }, status = Config.ServiceStatus ~= false, work = { off = Config.Work.off, locked = Config.Work.locked, quiet = Config.Work.quiet },
             share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, shops = { name = Config.Shops.name }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
             stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
             camera = {
@@ -604,6 +686,7 @@ RegisterNetEvent("raven_phone:calls", onCalls)
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
     booted, badges = false, {}
+    Mine.forget()
     job = Config.FrameworkJob(data and data.job)
     character()
 end)
@@ -616,6 +699,7 @@ end)
 AddEventHandler(Config.EventRoute.playerLogout, function()
     close()
     booted, clockWatch, light, badges = false, false, false, {}
+    Mine.forget()
     onCalls({})
     send("logout")
 end)
@@ -667,6 +751,13 @@ RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
         send("badge", { id = a, count = b })
     elseif what == "refresh" then
         send("refresh", { id = a, name = b })
+    elseif what == "desk" then
+        send("desk", { code = a, args = { b, ... } })
+    elseif what == "desks" then
+        send("desks", { places = a, rows = b, done = (...) })
+    elseif what == "work" then
+        Mine.set(a, b, (...))
+        send("work", Mine.page())
     end
 end)
 
@@ -704,7 +795,7 @@ exports("isCameraOpen", function()
 end)
 
 --@ Opens an app, and a page of it. Takes the phone out when it is put away
-exports("openApp", function(id, name, data)
+local function openApp(id, name, data)
     local go = { id = id, page = name, data = data }
     if shown then
         send("goto", go)
@@ -716,12 +807,75 @@ exports("openApp", function(id, name, data)
     end
     waitingPage = nil
     return false
+end
+
+exports("openApp", openApp)
+
+--@ Whether a job script can offer to call back who a case came from
+---@return boolean
+exports("canCallBack", function()
+    return callsBack() and carries()
+end)
+
+--@ Takes the phone out and calls back who asked a service for help. The server only does it for somebody who goes to the case
+---@param service string name in Config.Services
+---@param case integer the number of the case in the job script
+---@return boolean opened
+exports("callBack", function(service, case)
+    return callsBack() and openApp("calls", "back", { service = tostring(service), case = case })
 end)
 
 exports("setBadge", function(id, count)
     count = math.max(0, math.min(999, math.floor(tonumber(count) or 0)))
     badges[id] = count
     send("badge", { id = id, count = count })
+end)
+
+--@ What the player turned off for a row of the work notifications: 1 all of it, 2 the sound, 4 the vibration, 8 the banner
+---@param key string "down", "queue" or "case:rob"
+---@return integer|nil now, integer|nil chosen without the break. nil as long as it is not known
+exports("getWork", function(key)
+    return Mine.bits(key)
+end)
+
+--@ Sets the same for one or more rows
+---@param keys string[]
+---@param bits integer
+---@return boolean kept false when the server keeps one of them on
+exports("setWork", function(keys, bits)
+    if not Mine.change(keys, bits) then
+        return false
+    end
+    send("work", Mine.page())
+    askServer("desk", "set", { table.concat(keys, " "), bits }, 2, function(got)
+        if got.value then
+            return
+        end
+        --@ It was not saved, so what the server has is what counts
+        askServer("desk", "work", {}, 0, function(real)
+            if real.value then
+                Mine.set(real.value[1], real.value[2], real.value[3])
+                send("work", Mine.page())
+            end
+        end)
+    end)
+    return true
+end)
+
+--@ Whether the player ever set a row that starts like this, such as "case:"
+---@param prefix string
+---@return boolean
+exports("choseWork", function(prefix)
+    return Mine.chose(tostring(prefix or ""))
+end)
+
+--@ The phone in the bag vibrates for something a job script shows by itself, when its owner wants that for this row
+---@param key string
+exports("buzzWork", function(key)
+    local now = Mine.bits(key)
+    if now and now & (Work.OFF | Work.STILL) == 0 and carries() then
+        send("buzz")
+    end
 end)
 
 --@ Sends something to the web page of an app of the calling resource

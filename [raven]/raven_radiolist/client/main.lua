@@ -54,7 +54,7 @@ end
 
 local function sendList()
     if channel then
-        page({ action = "list", channel = channel, label = RadioPage.book.label(channel), rows = rows(everyone()) })
+        page({ action = "list", channel = RadioPage.frequency.text(channel), label = RadioPage.book.label(channel), rows = rows(everyone()) })
     end
     sendMode()
 end

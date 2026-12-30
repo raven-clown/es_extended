@@ -2,6 +2,7 @@ import { send, ask } from "./nui.js";
 import { fill, NO_BANNER, NO_SOUND, NO_TEXT, OFF, isInstalled, isQuiet, jobOk, layout, showNumber, within } from "./rules.js";
 import { ms, setMotion } from "./motion.js";
 import { buzz, hush, play } from "./sound.js";
+import { HIDDEN, SILENT, STILL } from "./work.js";
 
 const KEEP_OPEN = 3;
 
@@ -35,13 +36,16 @@ export const phone = $state({
   // Whether players set up shops here
   shops: false,
   job: null,
+  // Places in cfg.services the server has jobs for, null as long as nobody said it
+  services: null,
   badges: {},
   notices: [],
   banner: null,
   toast: null,
   ring: null,
-  // What a call plays: "in", "knock" or "line"
+  // What a call plays: "in", "knock" or "line", and whether one rings that shows itself
   tone: null,
+  calls: false,
   light: false,
   now: Date.now(),
   city: { minute: null, length: 2000, weather: null, blackout: false, degrees: null },
@@ -54,6 +58,9 @@ export const phone = $state({
 // What config.features.lua lets the phone do
 export const can = (name) => phone.cfg.features[name] !== false;
 export const t = (key, ...values) => fill(phone.L[key] ?? key, ...values);
+// The services of the city this phone can reach
+export const services = () => phone.cfg.services.filter((s, i) => (s.call || s.write) && (!phone.services || phone.services.includes(i + 1)));
+export const serviceOf = (name) => services().find((s) => s.name === name);
 export const number = (digits) => showNumber(digits, phone.cfg?.number || "");
 export const pictureUrl = (name, small) => (name ? `${phone.cfg.pictures.files}/${name}${small ? "_s" : ""}.webp` : null);
 export const wallUrl = (value, small) => (value?.startsWith("p:") ? pictureUrl(value.slice(2), small) : `./img/wall-${value || "wine"}.webp`);
@@ -251,18 +258,20 @@ let peekTimer;
 export function notify(value) {
   if (!phone.settings && phone.booted) return;
   const mute = phone.settings?.mute[value.app] || 0;
-  if (mute & OFF) return;
+  // What is off for a notification about work, on top of what is off for the app
+  const work = value.work || 0;
+  if (mute & OFF || work & OFF) return;
   const notice = { ...value, id: Math.random(), at: Date.now(), hidden: (mute & NO_TEXT) > 0 };
   phone.notices = [notice, ...phone.notices.filter((n) => !value.tag || n.tag !== value.tag)].slice(0, phone.cfg.notices.keep);
   if (quietAt() && !phone.settings.quiet.apps.includes(value.app)) return;
   if (!(mute & NO_SOUND) && !value.silent && !phone.tone && !phone.ring) {
-    if (vibrates()) buzz(phone.cfg.vibrate);
-    if (!phone.settings?.silent) {
+    if (vibrates() && !(work & STILL)) buzz(phone.cfg.vibrate);
+    if (!phone.settings?.silent && !(work & SILENT)) {
       play(phone.cfg.tones.pings, phone.settings?.ping, phone.device.volume);
       tellNear("ping", phone.settings?.ping);
     }
   }
-  if (mute & NO_BANNER || (phone.shown && phone.locked)) return;
+  if (mute & NO_BANNER || work & HIDDEN || (phone.shown && phone.locked)) return;
   if (!phone.shown && (!phone.cfg.notices.peek || phone.settings?.peek === false)) return;
   phone.banner = notice;
   clearTimeout(bannerTimer);
@@ -270,7 +279,7 @@ export function notify(value) {
   if (!phone.shown) {
     phone.peek = true;
     clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => (phone.peek = !!phone.ring || phone.tone === "in"), phone.cfg.notices.duration - 200);
+    peekTimer = setTimeout(() => (phone.peek = !!phone.ring || phone.calls), phone.cfg.notices.duration - 200);
   }
 }
 

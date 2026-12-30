@@ -39,6 +39,11 @@ Config.Features = {
     read = true,
     report = true,
 
+    --@ Writing to a service such as the police: one request everybody on duty sees and one of them takes. More in config.requests.lua
+    requests = true,
+    --@ The page where the people of a service choose which work notifications they get
+    workNotices = true,
+
     --@ Scripts for the staff can read who somebody talks to, their calls and their chats, such as raven_logs 1.22.0 for the people
     --@ its config allows. staffKeep keeps a message somebody took back, and a call they took out of their list, for the staff until it
     --@ is as old as the days of config.messages.lua and config.calls.lua. On the phones it is gone either way

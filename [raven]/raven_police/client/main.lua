@@ -60,6 +60,18 @@ exports("openBoard", function()
     return PoliceWindow.open()
 end)
 
+--@ The kinds of cases the own player gets a card for while on duty, for the page of a phone that mutes them
+---@return table[] { id, label } of Config.Kinds, empty for who does not go to cases
+exports("getKinds", function()
+    local out, book = {}, PoliceMe.book
+    if book.features.board and book.features.board.cards and PoliceMe.would("take") then
+        for i, kind in ipairs(book.settings.kinds) do
+            out[i] = { id = kind.id, label = kind.label }
+        end
+    end
+    return out
+end)
+
 --@ The own player
 ---@return boolean
 exports("isCuffed", function()

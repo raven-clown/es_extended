@@ -83,6 +83,9 @@ export function actions(entry, board, setup) {
   return [];
 }
 
+// Whether this medic can call back who asked for help. call is the number of the case on the phone
+export const callable = (entry) => entry.state === "mine" && !!entry.call;
+
 // Who a leader can send there
 export function free(entry, board, setup) {
   if (!board.me.leads || !entry || entry.crew.length >= setup.most) return [];

@@ -69,11 +69,18 @@ local function watch()
     end)
 end
 
+--@ The texts for somebody who called the number of the medics
+local function told(entry)
+    entry.name = entry.name ~= "" and entry.name or L.no_name
+    entry.note = entry.note or entry.service and L.note_called or nil
+    return entry
+end
+
 local function cardOf(row)
     local entry = Wire.job.unpack(row)
     local zone = features.zones and MedicZones.at(settings.zones, entry.x, entry.y)
     entry.street, entry.zone, entry.meters = street(entry.x, entry.y, entry.z), zone or nil, meters(entry)
-    return entry
+    return told(entry)
 end
 
 if dispatch then
@@ -82,7 +89,9 @@ if dispatch then
         Screen.send("offer", offer or false)
         if offer then
             watch()
-            RavenHooks.run("OnAsked", offer.name)
+            if Config.WorkNotices.asked() then
+                RavenHooks.run("OnAsked", offer.name)
+            end
         end
     end)
 
@@ -173,8 +182,16 @@ RegisterNetEvent("raven_ambulance:board", function(board)
         return
     end
     board.cases = board.cases and Wire.case.unpackAll(board.cases) or nil
+    for _, entry in ipairs(board.cases or {}) do
+        told(entry)
+    end
     board.medics = board.medics and Wire.medic.unpackAll(board.medics) or nil
+    local phone
     for _, case in ipairs(board.cases or {}) do
+        if case.call then
+            phone = phone == nil and Config.CallBack.ready() or phone or false
+            case.call = phone and case.call or nil
+        end
         case.street = street(case.x, case.y)
     end
     for _, person in ipairs(board.medics or {}) do
@@ -237,6 +254,15 @@ if any then
     RegisterNUICallback("waypoint", function(data, done)
         if tonumber(data.x) and tonumber(data.y) then
             SetNewWaypoint(data.x + 0.0, data.y + 0.0)
+        end
+        done({})
+    end)
+
+    RegisterNUICallback("callBack", function(data, done)
+        local service = settings.calls.phone.service
+        if open and service and math.tointeger(data.id) then
+            shut()
+            Config.CallBack.call(service, math.tointeger(data.id))
         end
         done({})
     end)

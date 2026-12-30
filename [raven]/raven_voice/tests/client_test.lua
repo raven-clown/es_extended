@@ -412,6 +412,23 @@ test("the_plate_goes_away_for_raven_hud_and_the_pause_menu", function()
     eq(kit.shown().shown, false)
 end)
 
+test("the_plate_writes_a_channel_the_way_the_hook_says", function()
+    local asks = 0
+    game({ hooks = function(hooks)
+        hooks.ChannelText = function(channel)
+            asks = asks + 1
+            return channel > 1000000 and "67.67" or nil
+        end
+    end })
+    radio(1006767, { 1, 2 })
+    eq({ kit.shown().radio, kit.shown().radioText }, { 1006767, "67.67" })
+    talks(2, true)
+    talks(2, false)
+    eq(asks, 1)
+    radio(5, { 1, 2 })
+    eq({ kit.shown().radio, kit.shown().radioText }, { 5, "5" })
+end)
+
 test("the_page_hears_of_a_change_only", function()
     game({ people = { [2] = 1 } })
     local before = #world.page

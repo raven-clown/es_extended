@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_voice"
 description "Voices of players near by, on the radio and in calls. Takes the place of pma-voice, scripts for it go on working"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "/onesync",

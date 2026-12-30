@@ -32,13 +32,18 @@ function Config.VoiceJoin(playerId, channel)
 end
 
 --@ The voice resource asks may(playerId) before anyone comes to this channel, whichever script or client wants it.
---@ nil takes the question away again
+--@ nil takes the question away again. An older pma-voice has no way to do that, there the old question stays and still answers right
 ---@param channel integer the number of the channel
 ---@param may (fun(playerId: integer): boolean)|nil asked before anyone comes in, nil takes the question away
 function Config.VoiceGuard(channel, may)
     if may then
         voice():addChannelCheck(channel, may)
     else
-        voice():removeChannelCheck(channel)
+        local ok, err = pcall(function()
+            voice():removeChannelCheck(channel)
+        end)
+        if not ok and not tostring(err):find("No such export", 1, true) then
+            error(err, 0)
+        end
     end
 end

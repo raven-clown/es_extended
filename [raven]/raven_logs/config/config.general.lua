@@ -45,6 +45,7 @@ Config.Categories = {
     billing = { webhook = "raven_logs_billing", color = "yellow", discord = false, keep = 180 },
     market = { webhook = "raven_logs_market", color = "lightgreen", discord = false, keep = 90 },
     rewards = { webhook = "raven_logs_rewards", color = "lightgreen", discord = false, keep = 90 },
+    travel = { webhook = "raven_logs_travel", color = "blue", discord = false, keep = 30 },
     ambulance = { webhook = "raven_logs_ambulance", color = "red", discord = false, keep = 90 },
     hold = { webhook = "raven_logs_hold", color = "blue", discord = false, keep = 30 },
     battleworld = { webhook = "raven_logs_battleworld", color = "blue", discord = false, keep = 90 },
