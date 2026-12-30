@@ -34,6 +34,7 @@ shared_scripts {
 }
 
 client_scripts {
+    "@raven_core/lib/itempieces.lua",
     "@raven_lib/shared/domain/points.lua",
     "@raven_lib/adapters/points.lua",
     "@raven_lib/points.lua",

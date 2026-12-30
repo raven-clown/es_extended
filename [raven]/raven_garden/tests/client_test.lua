@@ -71,6 +71,10 @@ exports = setmetatable({
             end
             return { inventory = list }
         end }
+    end, GetItemPieces = function(_, known)
+        assert(G.pieces, "No such export in resource raven_core")
+        if known == "v1" then return nil, "v1" end
+        return G.pieces, "v1"
     end },
     raven_notify = {
         progress = function(_, options)
@@ -420,6 +424,19 @@ test("no_answer_at_the_end_lets_go", function()
     eq({ sent("done"), G.api.getWork() }, { table.pack("done", 11), "water" })
     run(10500)
     eq({ sent("stop") ~= nil, G.api.getWork(), G.notes[#G.notes][1] }, { true, nil, Config.Locale.failed })
+end)
+
+test("a_can_the_core_counts_is_a_can", function()
+    boot()
+    local all = GardenField.settings.features
+    G.pieces = { tool_can__0_2 = { base = "tool_can", left = 2, max = 5 }, other__0_1 = { base = "other", left = 1, max = 1 } }
+    G.bag = { tool_can__0_2 = 1, other__0_1 = 1 }
+    GardenPlate.bag(true)
+    local counts, list = Config.FrameworkBag("tool_can")
+    eq({ counts.tool_can__0_2, #list, list[1].left, list[1].max, list[1].count, all ~= nil }, { 1, 1, 2, 5, 1, true })
+    counts, list = Config.FrameworkBag("tool_can")
+    eq(#list, 1, "also when nothing new is sent")
+    eq(#select(2, Config.FrameworkBag()), 0)
 end)
 
 test("filling_the_can", function()

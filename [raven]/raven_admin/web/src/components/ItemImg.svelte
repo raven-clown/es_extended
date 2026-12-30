@@ -40,8 +40,7 @@
 <style>
   .left {
     position: absolute;
-    right: 14%;
-    bottom: 9%;
-    left: 14%;
+    inset: 14% 14% 7%;
+    pointer-events: none;
   }
 </style>

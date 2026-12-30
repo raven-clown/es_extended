@@ -1,11 +1,15 @@
 --@ The items are in sql/items.sql
 
---@ The watering can. The core has no data on a single item, so every use that is left is an item of its own: %d is the number.
---@ The water stays with the can when it is traded, dropped or put into a trunk, and two cans never mix
+--@ The watering can. The water stays with it when it is traded, dropped or put into a trunk, and two cans never mix
 Config.Can = {
+    --@ The can with a bar in the bag: raven_core 3.22.0 or newer with this item turned on in its config/itemuses.lua.
+    --@ How much fits is uses there. false = only the names below
+    item = "tool_can",
+    --@ The can without it, where every use that is left is an item of its own: %d is the number. Whoever has one of these keeps it,
+    --@ was in config/itemuses.lua turns them into the item above
     empty = "tool_wateringcan",
     filled = "tool_wateringcan_%d",
-    --@ How often a full can waters. With more than 10 add the items for it
+    --@ How often a full can waters, never more than fits. With more than 10 of the old names add the items for it
     uses = 5,
     --@ The same for who carries Config.Vip.item while they fill it
     vip = 10,

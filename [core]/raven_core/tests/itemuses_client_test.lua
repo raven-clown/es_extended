@@ -109,3 +109,31 @@ test("other_resources_ask_for_the_pieces_once_for_each_version", function()
     eq(exports.GetItemPieces(), {})
     eq(exports.GetItemWorks("bread"), nil)
 end)
+
+test("a_page_asks_again_after_the_list_has_changed", function()
+    local asked, sent, answers, listen, catalog = 0, {}, {}, {}, { can__0_1 = { base = "can", left = 1, max = 3 } }
+    exports = { raven_core = { GetItemPieces = function()
+        asked = asked + 1
+        return catalog, "v" .. asked
+    end } }
+    RegisterNUICallback = function(name, fn) answers[name] = fn end
+    AddEventHandler = function(name, fn) listen[name] = fn end
+    SendNUIMessage = function(message) sent[#sent + 1] = message.action end
+    load_module("raven_core/lib/itempieces.lua")
+    local page
+    answers.itemPieces({}, function(list) page = list end)
+    eq({ page.can__0_1.left, RavenPieces.base("can__0_1"), RavenPieces.base("bread"), RavenPieces.of("bread"), asked }, { 1, "can", "bread", nil, 1 })
+    catalog = {}
+    listen["esx:itemPieces"]()
+    eq({ sent[1], RavenPieces.base("can__0_1"), asked }, { "itemPieces", "can__0_1", 2 })
+end)
+
+test("a_core_without_item_uses_answers_nothing", function()
+    local answers = {}
+    exports = { raven_core = {} }
+    RegisterNUICallback = function(name, fn) answers[name] = fn end
+    AddEventHandler, SendNUIMessage = function() end, function() end
+    load_module("raven_core/lib/itempieces.lua")
+    answers.itemPieces({}, function(list) eq(list, {}) end)
+    eq(RavenPieces.of("can__0_1"), nil)
+end)

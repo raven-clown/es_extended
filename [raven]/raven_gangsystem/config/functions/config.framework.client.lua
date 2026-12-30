@@ -11,7 +11,10 @@ function Config.FrameworkGoods()
     local out = {}
     local ok, items = pcall(exports.raven_core.GetItemCatalog, exports.raven_core)
     for name, info in pairs(ok and type(items) == "table" and items or {}) do
-        out[#out + 1] = { kind = 1, name = name, label = info[1] or name }
+        --@ Not the used pieces of an item with uses, its main name gives a new one
+        if not info[4] or info[4] == name then
+            out[#out + 1] = { kind = 1, name = name, label = info[1] or name }
+        end
     end
     for _, account in ipairs(ESX.GetPlayerData().accounts or {}) do
         out[#out + 1] = { kind = 2, name = account.name, label = account.label or account.name }

@@ -608,7 +608,18 @@ test("mistakes_in_the_config_are_said_and_leave_an_ordinary_item", function()
     eq({ said({ can = { uses = 5, refill = { price = { { item = "can", count = 1 } } } } }) }, { 1, true })
     eq({ said({ can = { uses = 5, refill = { price = { { item = "nope", count = 1 } } } } }) }, { 1, true })
     eq({ said({ can = { uses = 5, upgrades = { { uses = 9 }, { price = {} } } } }) }, { 1, true })
+    eq({ said({ can = { uses = 5, refill = { prise = {} }, repair = { only = "worn" }, upgrades = { { uses = 9, aftr = "full" } } } }) }, { 3, true })
+    eq({ said({ can = { uses = 5, refill = { only = "broken" }, repair = { only = "broken", menu = false, amount = 2 } } }) }, { 1, true })
     eq({ said("yes") }, { 1, false })
+end)
+
+test("using_the_main_name_takes_one_that_is_not_empty", function()
+    boot(can())
+    local got
+    ESX.RegisterUsableItem("can", function(_, name, piece) got = { name, piece } end)
+    host.join(1, { can__0_0 = 1, can__0_3 = 1, can__0_4 = 1 })
+    ESX.UseItem(1, "can")
+    eq(got, { "can", "can__0_3" })
 end)
 
 test("a_price_nobody_can_pay_is_not_offered_and_not_taken", function()
@@ -637,4 +648,51 @@ test("every_name_a_screen_can_meet_is_described", function()
     eq(pieces.can__0_0.pictures, { "can_empty", "can" })
     eq(pieces.can__0_1.state, "low")
     eq(pieces.bread, nil)
+end)
+
+test("the_player_library_counts_all_pieces_for_the_main_name", function()
+    boot(can())
+    host.join(1, { can__0_1 = 1, can__0_4 = 2, bread = 3 })
+    local listen, asked = {}, 0
+    local before, others, invoker = AddEventHandler, exports, GetInvokingResource
+    IsDuplicityVersion = function() return true end
+    AddEventHandler = function(name, fn) listen[name] = fn end
+    GetInvokingResource = function() return "raven_core" end
+    exports = { raven_core = setmetatable({}, { __index = function(_, name)
+        return function(_, ...)
+            asked = asked + 1
+            if name == "getFields" then
+                return { identifier = "a", items = { can__0_1 = 1, can__0_4 = 2, bread = 3 }, itemTotals = { can = 3 } }
+            end
+            return Core.CountItem(ESX.Players[1], select(2, ...))
+        end
+    end }) }
+    local Player = load_module("raven_core/lib/player.lua") or RavenPlayer
+    eq({ Player.getItemCount(1, "can"), Player.getItemCount(1, "can__0_4"), Player.hasItem(1, "can", 4), Player.getItemCounts(1).can, asked }, { 3, 2, false, nil, 1 })
+    exports, AddEventHandler = others, before
+    ESX.Players[1].removeInventoryItem("can__0_4", 1)
+    GetInvokingResource = function() return "raven_core" end
+    listen["esx:playerDataChanged"](1, "items", "can__0_4")
+    listen["esx:playerDataChanged"](1, "items", "can", true)
+    exports = { raven_core = { getItemCount = function(_, _, name) return Core.CountItem(ESX.Players[1], name) end } }
+    eq({ Player.getItemCount(1, "can"), Player.getItemCount(1, "can__0_4") }, { 2, 1 })
+    exports, GetInvokingResource = others, invoker
+end)
+
+test("without_an_entry_the_ordinary_item_is_taken_before_the_old_pieces", function()
+    boot(can())
+    boot({}, { history = host.history })
+    local p = host.join(1, { can__0_2 = 2, can = 1 })
+    eq({ p.getInventoryItem("can").count, p.removeInventoryItem("can", 2) }, { 3, true })
+    eq(host.bag(p), { can__0_2 = 1 })
+end)
+
+test("the_shipped_examples_are_off_and_read_without_a_word", function()
+    Config = {}
+    load_module("raven_core/config/itemuses.lua")
+    local examples, said = Config.ItemUses, {}
+    eq(next(ItemUses.read(examples, error)), nil)
+    for _, entry in pairs(examples) do entry.enabled = true end
+    local read = ItemUses.read(examples, function(base, text, ...) said[#said + 1] = base .. text:format(...) end)
+    eq({ said, read.tool_can.was.tool_wateringcan, read.tool_can.was.tool_wateringcan_3, #read.gear_vest.tiers }, { {}, "tool_can__0_0", "tool_can__0_3", 2 })
 end)

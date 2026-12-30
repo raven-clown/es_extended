@@ -25,6 +25,9 @@
     left: 4%;
     z-index: 1;
     width: auto;
+    height: 9%;
+    min-height: calc(2 * var(--u));
+    max-height: calc(4 * var(--u));
   }
   .track {
     flex: 1;
@@ -35,6 +38,7 @@
     overflow: hidden;
   }
   .over .track {
+    height: 100%;
     background: rgba(58, 64, 78, 0.92);
   }
   .fill {

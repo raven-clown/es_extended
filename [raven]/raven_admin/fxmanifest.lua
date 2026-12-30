@@ -74,6 +74,7 @@ server_scripts {
 }
 
 client_scripts {
+    "@raven_core/lib/itempieces.lua",
     "config/functions/config.framework.client.lua",
     "config/functions/config.functions.client.lua",
     "client/view.lua",

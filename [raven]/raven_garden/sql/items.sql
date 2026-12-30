@@ -10,6 +10,7 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('farm_fert', 'Fertiliser', 1),
     ('farm_fert_fast', 'Fast fertiliser', 1),
     ('farm_fert_rich', 'Rich fertiliser', 1),
+    ('tool_can', 'Watering can', 1),
     ('tool_wateringcan', 'Watering can', 1),
     ('tool_wateringcan_1', 'Watering can (1)', 1),
     ('tool_wateringcan_2', 'Watering can (2)', 1),

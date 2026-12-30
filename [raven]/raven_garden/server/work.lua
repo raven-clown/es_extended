@@ -189,6 +189,20 @@ local function stolen(player, plant)
     return plant.owner ~= player.identifier
 end
 
+local function cansOf(player)
+    return Can.bag(can, player.count, can.item and player.pieces(can.item))
+end
+
+--@ Another number of uses in one can. What the core counts it changes in one step itself
+---@param one table { name, max } from Can.bag
+---@return boolean changed
+local function level(player, one, uses, reason)
+    if one.max then
+        return player.level(one.name, uses, reason)
+    end
+    return Work.swap(player, one.name, can.items[uses], reason)
+end
+
 actions[Wire.WATER] = {
     read = function(playerId, id, want)
         local plant, why = plantOf(playerId, id)
@@ -202,9 +216,9 @@ actions[Wire.WATER] = {
         elseif stolen(player, plant) and not features.help then
             return "not_yours"
         end
-        local uses = Can.pour(can, player.count, job.want)
-        if not uses then
-            return select(2, Can.fill(can, player.count, 0)) and "empty" or "no_can"
+        local bag = cansOf(player)
+        if not Can.pour(bag, job.want) then
+            return select(2, Can.fill(bag, 0)) and "empty" or "no_can"
         end
         local grown, water = Store.look(plant)
         local kind = settings.kinds[plant.kind]
@@ -222,8 +236,9 @@ actions[Wire.WATER] = {
     end,
     finish = function(playerId, player, job)
         local plant = job.plant
-        local uses = Can.pour(can, player.count, job.want)
-        if not Work.swap(player, can.items[uses], can.items[uses - 1], "Garden: watered") then
+        local bag = cansOf(player)
+        local uses = Can.pour(bag, job.want)
+        if not level(player, bag[uses], uses - 1, "Garden: watered") then
             return "failed"
         end
         Store.settle(plant)
@@ -365,14 +380,15 @@ actions[Wire.REFILL] = {
                 return why
             end
         end
-        local uses, any = Can.fill(can, player.count, fullOf(player), job.want)
+        local uses, any = Can.fill(cansOf(player), fullOf(player), job.want)
         if not uses then
             return any and "can_full" or "no_can"
         end
     end,
     finish = function(playerId, player, job)
-        local uses, full = Can.fill(can, player.count, fullOf(player), job.want), fullOf(player)
-        if not Work.swap(player, can.items[uses], can.items[full], "Garden: filled") then
+        local bag = cansOf(player)
+        local uses, _, full = Can.fill(bag, fullOf(player), job.want)
+        if not level(player, bag[uses], full, "Garden: filled") then
             return "failed"
         end
         tell(playerId, "refilled", "success", full)

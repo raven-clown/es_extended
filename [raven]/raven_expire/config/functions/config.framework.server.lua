@@ -97,6 +97,14 @@ function Config.FrameworkItems()
     return ESX.GetItems and ESX.GetItems() or ESX.Items or {}
 end
 
+--@ The main name of an item. Items with a number of uses lie in a vault under a name for each number that is left
+---@param name string the name an item is stored under
+---@return string the main name, or the name itself
+function Config.FrameworkItemBase(name)
+    local ok, piece = pcall(exports.raven_core.describeItem, exports.raven_core, name)
+    return ok and piece and piece.base or name
+end
+
 ---@param name string the name of the weapon
 ---@return boolean
 function Config.FrameworkWeaponExists(name)

@@ -24,6 +24,7 @@
 --@ Fewer uses, another step or an entry that is gone never takes anything away, the console says what does not fit any more
 --@ /refreshitems reads this file again while the server runs. More in docs/item-uses.md. Default | the two examples, turned off @table
 Config.ItemUses = {
+    --@ The watering can of raven_garden. was turns the cans from before into this one, with the water that is in them
     tool_can = {
         enabled = false,
         uses = 5,
@@ -31,6 +32,7 @@ Config.ItemUses = {
         ending = "empty",
         images = { empty = "tool_can_empty" },
         refill = { price = { { item = "food_water", count = 1 } } },
+        was = { tool_wateringcan = 0, ["tool_wateringcan_%d"] = "%d" },
     },
 
     gear_vest = {

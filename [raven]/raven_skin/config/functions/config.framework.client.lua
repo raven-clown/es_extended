@@ -41,15 +41,16 @@ function Config.FrameworkItemLabel(name)
     return ok and label or name
 end
 
----@param name string the name of the item
+---@param name string the name of the item, the main name of an item with uses counts all its pieces
 ---@return integer
 function Config.FrameworkItemCount(name)
+    local count = 0
     for _, item in pairs(ESX.GetPlayerData().inventory or {}) do
-        if item.name == name then
-            return tonumber(item.count) or 0
+        if item.name == name or item.base == name then
+            count = count + (tonumber(item.count) or 0)
         end
     end
-    return 0
+    return count
 end
 
 --@ The level of a rank. nil when the client can not know it, then a shop for this rank is shown and the server decides

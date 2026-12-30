@@ -22,6 +22,9 @@ local KEYS <const> = {
     images = true, refill = true, repair = true, upgrades = true, was = true,
 }
 
+local WORK_KEYS <const> = { enabled = true, price = true, amount = true, only = true, menu = true }
+local STEP_KEYS <const> = { uses = true, label = true, images = true, price = true, after = true, menu = true }
+
 ---@param base string
 ---@param tier integer 0 before the first upgrade
 ---@param left integer
@@ -49,6 +52,14 @@ end
 local function whole(value, least, most)
     value = tonumber(value)
     return value and value == value and value >= least and value <= most and value == floor(value) and floor(value) or nil
+end
+
+local function known(raw, keys, say, where)
+    for key in pairs(raw) do
+        if not keys[key] then
+            say("%s does not know %s", where, tostring(key))
+        end
+    end
 end
 
 local function word(value)
@@ -146,6 +157,12 @@ local function readWork(raw, base, say, where)
         return nil
     end
 
+    known(raw, WORK_KEYS, say, where)
+
+    if raw.only ~= nil and raw.only ~= false and (raw.only ~= "broken" or where ~= "repair") then
+        say("%s.only is %s, there is only = \"broken\" for repair", where, tostring(raw.only))
+    end
+
     local price, ok = readPrice(raw.price, base, say, where .. ".price")
 
     if not ok then
@@ -187,6 +204,8 @@ local function readUpgrades(raw, family, say)
         if not uses then
             return say("%s needs uses from 1 to %d, it and the steps after it are left out", where, U.MOST)
         end
+
+        known(step, STEP_KEYS, say, where)
 
         local price, ok = readPrice(step.price, family.base, say, where .. ".price")
 

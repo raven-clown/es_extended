@@ -56,7 +56,10 @@ function Config.FrameworkBag()
     for _, item in pairs(data.inventory or {}) do
         local count = tonumber(item.count) or 0
         out.weight = out.weight + count * (tonumber(item.weight) or 0)
-        out.have[item.name] = count
+        --@ Every piece of an item with uses counts for its main name too
+        for name in pairs({ [item.name] = true, [item.base or item.name] = true }) do
+            out.have[name] = (out.have[name] or 0) + count
+        end
     end
     for _, weapon in pairs(data.loadout or {}) do
         out.have[weapon.name] = 1

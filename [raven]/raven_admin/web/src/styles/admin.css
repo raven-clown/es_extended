@@ -1348,6 +1348,11 @@ textarea.input {
   height: 100%;
 }
 
+/* taller than its card, so the bar with what is left holds on to the card */
+.item > .img > .pic {
+  position: static;
+}
+
 .pic > img {
   grid-area: 1 / 1;
   width: 72%;

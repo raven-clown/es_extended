@@ -141,6 +141,33 @@ test("a_gift_the_core_refuses_is_not_recorded", function()
     eq(seen, { { "add", "card_x2", 1, false } })
 end)
 
+test("a_thing_with_uses_keeps_its_date_in_a_vault_and_is_taken_out_of_it", function()
+    local w, _, synced, inv = giving({})
+    local vault, time = {}, os.time
+    exports.raven_core.describeItem = function(_, name) return name:find("card_vip__", 1, true) and { base = "card_vip" } or nil end
+    exports.raven_vault = {
+        personalIds = function() return { "home" } end,
+        getVault = function() return { items = vault } end,
+        removeItem = function(_, _, _, name, n)
+            if not vault[name] or vault[name] < n then
+                return false
+            end
+            vault[name] = vault[name] > n and vault[name] - n or nil
+            return true
+        end,
+    }
+    eq(Expire.giveItem(1, "card_vip", 1, "1d"), true)
+    inv.card_vip, vault.card_vip__1_3, vault.bread = nil, 1, 4
+    Expire.sweep(1, true)
+    eq(#Expire.player(1).item.card_vip, 1, "the date stays while it lies in the vault")
+    os.time = function() return time() + 90000 end
+    local ok, err = pcall(w.quiet, Expire.sweep, 1, true)
+    os.time = time
+    assert(ok, err)
+    eq({ vault, Expire.player(1).item.card_vip }, { { bread = 4 } })
+    eq(synced[#synced], { "item", "card_vip", 0 })
+end)
+
 test("a_forced_gift_skips_the_carry_check_and_flushes_before_the_expiry_list", function()
     local w, seen, synced, inv = giving({ limit = true, carry = false })
     eq(Expire.giveItem(1, "card_x2", 1, "1d", true), true)

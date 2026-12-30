@@ -17,7 +17,10 @@ end
 function Config.FrameworkHeld()
     local data, out = ESX.GetPlayerData(), {}
     for _, item in pairs(data.inventory or {}) do
-        out["item:" .. item.name] = item.count
+        --@ Every piece of an item with uses counts for its main name too
+        for name in pairs({ [item.name] = true, [item.base or item.name] = true }) do
+            out["item:" .. name] = (out["item:" .. name] or 0) + item.count
+        end
     end
     for _, account in pairs(data.accounts or {}) do
         out["account:" .. account.name] = account.money

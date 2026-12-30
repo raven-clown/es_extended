@@ -12,7 +12,7 @@ local ready, following = false, false
 --@ { plant or place, use, feed, at = { x, y, z } }
 local target, work = nil, nil
 local sent, sentX, sentY = nil, nil, nil
-local bag, bagAt = {}, -BAG_MS
+local bag, cans, bagAt = {}, { most = 0 }, -BAG_MS
 
 local function truthy(value)
     return value and value ~= 0
@@ -29,17 +29,19 @@ local function keyOf(name)
     return type(text) == "string" and text:match("^t_(.+)$") or key.key
 end
 
+local function held(item)
+    return bag[item] or 0
+end
+
 ---@return table counts
 function Plate.bag(fresh)
     local now = GetGameTimer()
     if fresh or now - bagAt >= BAG_MS then
-        bag, bagAt = Config.FrameworkBag(), now
+        local pieces
+        bag, pieces = Config.FrameworkBag(can.item)
+        cans, bagAt = GardenCan.bag(can, held, pieces), now
     end
     return bag
-end
-
-local function held(item)
-    return bag[item] or 0
 end
 
 ---@return integer|nil index of the fertiliser the key uses
@@ -54,8 +56,8 @@ end
 
 local function hasNow()
     Plate.bag()
-    local uses = GardenCan.pour(can, held)
-    local _, any = GardenCan.fill(can, held, 0)
+    local uses = GardenCan.pour(cans)
+    local _, any = GardenCan.fill(cans, 0)
     return { water = uses ~= nil, can = uses ~= nil or any, food = Plate.food() ~= nil }
 end
 
@@ -89,7 +91,7 @@ local function atPlace(coords)
         return nil
     end
     Plate.bag()
-    local _, any = GardenCan.fill(can, held, 0)
+    local _, any = GardenCan.fill(cans, 0)
     return {
         place = place, use = any and Wire.REFILL or nil, at = place, silent = not features.places.hint,
         model = { id = -place.index, place = place.index, use = any, text = any and "do_refill" or "can_none" },

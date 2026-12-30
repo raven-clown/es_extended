@@ -137,18 +137,37 @@ test("every_use_of_a_can_is_an_item", function()
     local can = Can.read({ empty = "can", filled = "can_%d", uses = 5, vip = 10 }, error)
     eq({ can.most, can.items[0], can.items[10], can.levels.can_7 }, { 10, "can", "can_10", 7 })
     local bag = {}
-    local function held(item) return bag[item] or 0 end
-    eq({ Can.pour(can, held), Can.fill(can, held, 5) }, { nil, nil, false }, "no can at all")
+    local function held(pieces) return Can.bag(can, function(item) return bag[item] or 0 end, pieces) end
+    eq({ Can.pour(held()), Can.fill(held(), 5) }, { nil, nil, false }, "no can at all")
     bag = { can = 1 }
-    eq({ Can.pour(can, held) == nil, Can.fill(can, held, 5) }, { true, 0, true })
+    eq({ Can.pour(held()) == nil, Can.fill(held(), 5) }, { true, 0, true, 5 })
     bag = { can_5 = 1, can_2 = 1 }
-    eq({ Can.pour(can, held), Can.pour(can, held, 5), Can.pour(can, held, 4), Can.fill(can, held, 5) }, { 2, 5, 2, 2, true })
+    eq({ Can.pour(held()), Can.pour(held(), 5), Can.pour(held(), 4), Can.fill(held(), 5) }, { 2, 5, 2, 2, true, 5 })
     bag = { can_5 = 2 }
-    eq({ Can.fill(can, held, 5) }, { nil, true }, "all of them are full")
-    eq({ Can.fill(can, held, 10) }, { 5, true }, "but a VIP fills in more")
+    eq({ Can.fill(held(), 5) }, { nil, true }, "all of them are full")
+    eq({ Can.fill(held(), 10) }, { 5, true, 10 }, "but a VIP fills in more")
+    eq(can.item, nil, "a config from before has only the names")
     local said = {}
     can = Can.read({ empty = "a b", filled = "x", uses = 0, colour = 1 }, function(text, ...) said[#said + 1] = text:format(...) end)
     eq({ can.items[1], can.uses, #said }, { "tool_wateringcan_1", 5, 4 })
+end)
+
+test("cans_the_core_counts_and_old_ones_together", function()
+    local said = {}
+    local can = Can.read({ item = "tool_can", empty = "can", filled = "can_%d", uses = 5, vip = 10 }, error)
+    local bag = { can_1 = 1, can_3 = 1 }
+    local function held(pieces) return Can.bag(can, function(item) return bag[item] or 0 end, pieces) end
+    local both = held({ { name = "p3", left = 3, max = 5, count = 1 }, { name = "gone", left = 2, max = 5, count = 0 } })
+    eq({ Can.pour(both), both[1].name, both[1].max, both[3].name, both[2] }, { 1, "can_1", nil, "p3" }, "the piece comes before the old name of it")
+    bag = {}
+    eq({ Can.fill(held({ { name = "p3", left = 3, max = 5, count = 1 } }), 10) }, { 3, true, 5 }, "never more than fits, also for a VIP")
+    eq({ Can.fill(held({ { name = "p5", left = 5, max = 5, count = 1 } }), 10) }, { nil, true })
+    eq({ Can.fill(held({ { name = "p5", left = 5, max = 12, count = 1 } }), 10) }, { 5, true, 10 })
+    local large = held({ { name = "p20", left = 20, max = 20, count = 1 } })
+    eq({ Can.pour(large), Can.pour(large, 20), Can.fill(large, 5) }, { 20, 20, nil, true }, "more than the config knows")
+    eq(held({ { name = "small", left = 4, max = 5, count = 1 }, { name = "big", left = 4, max = 10, count = 1 } })[4].name, "big")
+    eq(Can.read({ item = "a b" }, function(text) said[#said + 1] = text end).item, "tool_can")
+    eq({ Can.read({ item = false, empty = "can", filled = "can_%d" }, error).item, #said > 0 }, { nil, true })
 end)
 
 test("a_harvest_is_what_the_luck_says", function()

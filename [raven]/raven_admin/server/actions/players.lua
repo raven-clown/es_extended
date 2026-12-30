@@ -22,10 +22,13 @@ function Core.catalog()
     if now - catalog.at < 60000 then
         return catalog
     end
-    local items, itemSet = {}, {}
+    local items, itemSet, itemLabels = {}, {}, {}
     for name, item in pairs(Config.FrameworkItems()) do
-        items[#items + 1] = { name = name, label = item.label or name }
-        itemSet[name] = true
+        --@ The used pieces of an item with uses are not in the list, its main name gives a new one
+        if not item.base or item.base == name then
+            items[#items + 1] = { name = name, label = item.label or name }
+        end
+        itemSet[name], itemLabels[name] = true, item.label or name
     end
     table.sort(items, byLabel)
     local weapons, weaponSet = {}, {}
@@ -51,10 +54,7 @@ function Core.catalog()
         jobs[#jobs + 1] = { name = name, label = job.label or name, grades = grades }
     end
     table.sort(jobs, byLabel)
-    local itemLabels, accountLabels = {}, {}
-    for _, it in ipairs(items) do
-        itemLabels[it.name] = it.label
-    end
+    local accountLabels = {}
     for _, a in ipairs(accounts) do
         accountLabels[a.name] = a.label
     end
