@@ -62,7 +62,7 @@ local function listOf(raw, what, say, customs, need)
             say(("%s %d: "):format(what, i) .. text, ...)
         end
         if type(entry) ~= "table" then
-            here("has to look like { give = { item = \"bread\", count = 1 } }")
+            here("has to look like { give = { item = \"food_bread\", count = 1 } }")
         else
             local slot, more = need(entry, i, here)
             local things = slot and thingsOf(entry.give, here, customs)

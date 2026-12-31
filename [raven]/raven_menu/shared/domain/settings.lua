@@ -50,7 +50,7 @@ local function set(...)
     return out
 end
 
-local KNOWN <const> = set("Features", "Position", "ForcePosition", "Scale", "Motion", "Margin", "Width", "Rows", "Letters", "Keys", "Menus", "Sounds", "Locale", "Hooks")
+local KNOWN <const> = set("Features", "Position", "ForcePosition", "Scale", "Motion", "Margin", "Width", "Rows", "Letters", "Keys", "Menus", "Sounds", "Locale", "Hooks", "EventRoute")
 local SOUNDS <const> = set("move", "turn", "enter", "back", "refuse")
 
 ---@param value any

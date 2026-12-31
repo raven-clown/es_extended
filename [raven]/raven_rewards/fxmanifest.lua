@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_rewards"
 description "Rewards for being there: for the time online today, a calendar of days and hours with a normal and a premium track, and a bonus for days in a row. The server counts, and a reward is given once"
 author "raven-clown"
-version "1.0.0"
+version "1.0.1"
 
 dependencies {
     "raven_core",
