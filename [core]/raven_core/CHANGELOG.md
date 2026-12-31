@@ -2,6 +2,19 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.24.0] - 2026-12-31
+
+### Added
+- Server event `esx:playerMoved` when `xPlayer.setCoords` or `setDimension` with `coords` puts a player somewhere else. `/goto`, `/bring` and `/tp` go through it
+- `keepPosition` takes the dimension of the player as a fourth value. Commands then take them for standing at that place too
+
+### Fixed
+- `/goto` to a staff member who watches somebody leads to where they stood before, and `/bring` by them brings to that place. Both led under the map
+- `/goto`, `/tp`, `/tpm`, `/car`, `/setdim` and the command for dimensions end a watch and work from the place of before, `/bring` does so for the one who is brought. `/coords` tells that place. Needs raven_admin 1.15.4
+
+### Changed
+- `/goto` and `/bring` also take over the direction the other one looks in
+
 ## [3.23.0] - 2026-12-30
 
 ### Added

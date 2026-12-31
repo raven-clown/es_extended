@@ -4,11 +4,9 @@ local fail = Core.fail
 local L = Config.Limits
 
 local back = {}
-local watchHome = {}
 
 AddEventHandler("playerDropped", function()
     back[source] = nil
-    watchHome[source] = nil
 end)
 
 local function coordsOf(src)
@@ -22,12 +20,8 @@ end
 
 --@ The body of somebody who watches a player is under that player, so the place and dimension from before count
 local function standsAt(src)
-    local home = AdminSelf.home(src)
-    local bucket = Core.bucketOf(src)
-    if not home then
-        return coordsOf(src), bucket
-    end
-    return home, watchHome[src] or bucket
+    local home, bucket = AdminSelf.home(src)
+    return home or coordsOf(src), bucket or Core.bucketOf(src)
 end
 
 Core.coordsOf = function(src)
@@ -41,13 +35,6 @@ local function remember(src)
     end
 end
 
---@ The dimension somebody who watches goes back to at the end
-local function homeBucket(src, bucket)
-    if AdminSelf.home(src) then
-        watchHome[src] = bucket
-    end
-end
-
 --@ Returns the dimension from before, nil when there was nothing to change
 local function moveDimension(src, bucket)
     local _, before = standsAt(src)
@@ -56,7 +43,7 @@ local function moveDimension(src, bucket)
         return nil
     end
     remember(src)
-    homeBucket(src, bucket)
+    AdminSelf.rehome(src, bucket)
     if now ~= bucket then
         Core.setBucket(src, bucket)
     end
@@ -64,10 +51,8 @@ local function moveDimension(src, bucket)
 end
 
 local function moveTo(src, coords, bucket)
-    AdminSelf.moved(src)
+    AdminSelf.moved(src, coords)
     if bucket ~= Core.bucketOf(src) then
-        local _, before = standsAt(src)
-        homeBucket(src, before)
         return Core.setBucket(src, bucket, coords)
     end
     local player = Config.FrameworkPlayer(src)
@@ -78,15 +63,30 @@ local function moveTo(src, coords, bucket)
     return true
 end
 
+--@ Ends a watch for something that needs the body
+Core.comeBack = function(src)
+    local c, bucket = standsAt(src)
+    if AdminSelf.home(src) then
+        moveTo(src, c, bucket)
+    end
+    return c, bucket
+end
+
+--@ Commands and other scripts. A move that names no dimension leads to the one from before the watch
+AddEventHandler(Config.EventRoute.playerMoved or "esx:playerMoved", function(src, coords, bucket)
+    local _, before, seen = AdminSelf.home(src)
+    AdminSelf.moved(src, coords)
+    if before and not bucket and Core.bucketOf(src) == seen then
+        Core.setBucket(src, before)
+    end
+end)
+
 local function sendBack(src)
     local b = back[src]
     if not b then
         return false
     end
     back[src] = nil
-    if b.coords == AdminSelf.home(src) then
-        homeBucket(src, b.bucket)
-    end
     return moveTo(src, b.coords, b.bucket)
 end
 
@@ -339,32 +339,23 @@ A.spectate = { perm = "spectate", run = function(ctx, p)
     if not c or not place then
         return fail("offline")
     end
-    --@ Left over from a watch whose end never came
-    if not AdminSelf.home(ctx.src) then
-        watchHome[ctx.src] = nil
-    end
-    local bucket = Core.bucketOf(src)
-    if bucket ~= Core.bucketOf(ctx.src) then
-        if watchHome[ctx.src] == nil then
-            watchHome[ctx.src] = Core.bucketOf(ctx.src)
-        end
+    local before, bucket = Core.bucketOf(ctx.src), Core.bucketOf(src)
+    AdminSelf.watch(ctx.src, place, src, bucket, bucket ~= before and before or nil)
+    if bucket ~= before then
         Core.setBucket(ctx.src, bucket)
     end
-    AdminSelf.watch(ctx.src, place)
     Core.log(ctx, "spectate", "Spectate", nil, src)
     return { ok = true, id = src, coords = { x = c.x, y = c.y, z = c.z } }
 end }
 
 local function endWatch(src, leaving)
-    local home = watchHome[src]
-    if home ~= nil then
-        watchHome[src] = nil
-        if Core.bucketOf(src) ~= home then
-            Core.setBucket(src, home)
-        end
+    local bucket = AdminSelf.unwatch(src, leaving)
+    if bucket and Core.bucketOf(src) ~= bucket then
+        Core.setBucket(src, bucket)
     end
-    AdminSelf.unwatch(src, leaving)
 end
+
+Core.endWatch = endWatch
 
 A.spectateEnd = { perm = "spectate", run = function(ctx)
     endWatch(ctx.src)
@@ -386,7 +377,7 @@ end)
 
 AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
-        for src in pairs(watchHome) do
+        for _, src in ipairs(AdminSelf.watchers()) do
             endWatch(src)
         end
     end

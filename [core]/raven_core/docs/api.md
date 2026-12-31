@@ -22,7 +22,7 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `SavePlayer` | `playerId, cb?` | Forced save of one player |
 | `SaveTogether` | `playerId, otherId` | Call it after something went from one player to the other: whoever is saved first takes the other one along |
 | `SavePlayers` | `cb?, force?` | Save everyone in batches of 25 every 50 ms |
-| `keepPosition` | `playerId, coords, ms` | This place is saved for the player instead of where they are, for `ms` milliseconds. `coords` is a `vector3`, a `vector4` or `{ x, y, z, heading }`, and `nil` ends it. Call it again before the time is over to go on. A player who leaves meanwhile is saved there too. Returns `false` when nothing was taken: no such player, already leaving, or no real place or time. New in 3.23.0 |
+| `keepPosition` | `playerId, coords, ms, bucket?` | This place is saved for the player instead of where they are, for `ms` milliseconds. `coords` is a `vector3`, a `vector4` or `{ x, y, z, heading }`, and `nil` ends it. Call it again before the time is over to go on. A player who leaves meanwhile is saved there too. Returns `false` when nothing was taken: no such player, already leaving, or no real place or time. With `bucket`, their own dimension, `/goto`, `/bring` and the other commands take the player for standing there too, for 20 seconds after each call at most (3.24.0). New in 3.23.0 |
 | `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
 | `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |
 | `allowServerEntity` | `model, count?, ms?` | A server script is about to create this with `CreateObject`, `CreatePed` or `CreateVehicle`. It counts for no player. New in 3.11.0 |
@@ -163,6 +163,7 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:rankChanged` | `playerId, name, level` |
 | `esx:commandUsed` | `playerId, command, typed, targetId`. A command that is not open to players was used by staff in the game. `typed` is only the name for commands in `Secret` of `config/console.lua`, `targetId` the first player among its arguments or `nil` |
 | `esx:dimensionChanged` | `playerId, bucket, previousBucket, name` |
+| `esx:playerMoved` | `playerId, coords, bucket?`. `xPlayer.setCoords`, which `/goto`, `/bring` and `/tp` use too, or `setDimension` with `coords` put the player somewhere else. `coords` is `{ x, y, z, heading }`. `bucket` is the dimension the place is in, when it was named: with `setDimension`, or as `bucket` next to `x`, `y` and `z` for `setCoords`. New in 3.24.0 |
 | `esx:skin:changed` | `playerId, kind, outfitName?, keys?` (`kind` is `skin`, `outfit` or `clientOutfit`, `keys` is what a client script put on, only for the last one) |
 | `esx:skin:newCharacter` | `playerId`. Before the built-in editor opens for a new character. Cancel it to open your own, see [Skin and outfits](skin-and-outfits.md#shops-and-editors-of-your-own) |
 | `esx:onPaycheck` | `playerId, money, jobName, items`. When another resource pays, once it is done and with what the player got |

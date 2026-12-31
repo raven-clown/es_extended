@@ -52,57 +52,115 @@ local KEEP_MS <const> = 120000
 --@ Until the ped is back and the server has seen it
 local AFTER_MS <const> = 5000
 
-local function keep(src, entry, ms, keepMs)
-    entry.ends = GetGameTimer() + ms
+local function keep(src, place, ms, bucket)
     if Config.FrameworkKeepPlace then
-        Config.FrameworkKeepPlace(src, entry.place, keepMs)
+        Config.FrameworkKeepPlace(src, place, ms, bucket)
     end
+end
+
+local function hold(src, entry)
+    keep(src, entry.place, KEEP_MS, entry.bucket or Core.bucketOf(src))
 end
 
 local function renew(src)
     for _, check in ipairs(Tools.extra(active[src], "spectate")) do
         Core.exempt(src, WATCH_MS, check)
     end
-    keep(src, watch[src], WATCH_MS, KEEP_MS)
+    local entry = watch[src]
+    entry.ends = GetGameTimer() + WATCH_MS
+    hold(src, entry)
 end
 
 --@ Whoever asks again while watching is under a player already, so the first place counts
-function Self.watch(src, place)
+---@param target integer who is watched
+---@param seen integer the dimension of the target
+---@param bucket integer|nil the dimension from before, when it is another one
+function Self.watch(src, place, target, seen, bucket)
     if GetPlayerName(src) then
         local entry = watch[src]
         if not entry or GetGameTimer() >= entry.ends then
             entry = { place = place }
             watch[src] = entry
+        elseif entry.over then
+            entry.over, entry.bucket = nil, nil
         end
-        entry.over = nil
+        entry.target, entry.seen = target, seen
+        entry.bucket = entry.bucket or bucket
         renew(src)
     end
 end
 
---@ Where somebody who watches right now stood before, nil for everybody else
-function Self.home(src)
+local function watching(src)
     local entry = watch[src]
     if entry and not entry.over and GetGameTimer() < entry.ends then
-        return entry.place
+        return entry
     end
 end
 
---@ Somebody who is moved after a watch does not start the next one from the place of the last
-function Self.moved(src)
-    if watch[src] and watch[src].over then
+--@ Where somebody who watches right now stood before, nil for everybody else. The dimension only when it is another one
+---@return vector4|nil place
+---@return integer|nil bucket
+---@return integer|nil seen the dimension they watch in
+function Self.home(src)
+    local entry = watching(src)
+    if entry then
+        return entry.place, entry.bucket, entry.seen
+    end
+end
+
+--@ Who is watched by this player right now
+function Self.target(src)
+    local entry = watching(src)
+    return entry and entry.target
+end
+
+--@ The dimension somebody who watches goes back to at the end
+function Self.rehome(src, bucket)
+    local entry = watching(src)
+    if entry then
+        entry.bucket = bucket
+        hold(src, entry)
+    end
+end
+
+--@ The body stands at a new place, so the watch is over. Right after one the next does not start from the old place
+function Self.moved(src, place)
+    if watch[src] then
         watch[src] = nil
+        keep(src, place, AFTER_MS)
+        TriggerClientEvent("raven_admin:landed", src, place.x, place.y, place.z, place.w or place.heading)
     end
 end
 
 --@ A character who leaves is saved after this, and still at the place from before
+---@return integer|nil bucket the dimension to go back to
 function Self.unwatch(src, leaving)
     local entry = watch[src]
+    if not entry then
+        return nil
+    end
+    local active = not entry.over
     if leaving then
         watch[src] = nil
-    elseif entry and not entry.over then
+    elseif active then
         entry.over = true
-        keep(src, entry, AFTER_MS, AFTER_MS)
+        entry.ends = GetGameTimer() + AFTER_MS
+        keep(src, entry.place, AFTER_MS)
     end
+    return active and entry.bucket or nil
+end
+
+function Self.forget(src)
+    watch[src] = nil
+end
+
+---@return integer[]
+function Self.watchers()
+    local out = {}
+    for src in pairs(watch) do
+        out[#out + 1] = src
+    end
+    return out
 end
 
 A.spectatePing = { perm = "spectate", run = function(ctx)
@@ -147,9 +205,6 @@ AddEventHandler("onResourceStop", function(resource)
             Core.exempt(src, 0, check)
         end
     end
-    for src in pairs(watch) do
-        Self.unwatch(src)
-    end
 end)
 
 A.tool = { perm = "self.tools", run = function(ctx, p)
@@ -165,6 +220,9 @@ A.tool = { perm = "self.tools", run = function(ctx, p)
 end }
 
 A.waypoint = { perm = "teleport", run = function(ctx)
+    --@ The client goes there by itself, so a next watch must not start from the place before this one
+    Core.endWatch(ctx.src)
+    Self.forget(ctx.src)
     Core.exempt(ctx.src, 10000, "movement")
     Core.log(ctx, "waypoint", "Teleport to marker")
     return { ok = true }
@@ -186,10 +244,12 @@ local function spawn(ctx, model)
         Console.warning("actions", "there is no free plate for a staff vehicle, check owned_vehicles and the database connection")
         return fail("failed")
     end
-    local c = GetEntityCoords(ped)
-    local heading = GetEntityHeading(ped)
+    local c, bucket = Core.comeBack(ctx.src)
+    if not c then
+        return fail("offline")
+    end
     local p = promise.new()
-    local ok = pcall(Config.FrameworkSpawnVehicle, model:lower(), vector3(c.x, c.y, c.z), heading, plate, function(netId)
+    local ok = pcall(Config.FrameworkSpawnVehicle, model:lower(), vector3(c.x, c.y, c.z), c.w, plate, function(netId)
         p:resolve(netId)
     end)
     if not ok then
@@ -201,6 +261,10 @@ local function spawn(ctx, model)
     local netId = Citizen.Await(p)
     if not netId then
         return fail("model")
+    end
+    local vehicle = NetworkGetEntityFromNetworkId(netId)
+    if vehicle and DoesEntityExist(vehicle) then
+        SetEntityRoutingBucket(vehicle, bucket)
     end
     pcall(Config.GiveVehicleKey, ctx.src, plate, Config.VehicleKeyHours or 6)
     TriggerClientEvent("raven_admin:intoVehicle", ctx.src, netId)

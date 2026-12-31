@@ -382,6 +382,11 @@ function Core.SetDimension(playerId, target, options)
         if options.coords.w then
             SetEntityHeading(entity, options.coords.w)
         end
+
+        TriggerEvent("esx:playerMoved", playerId, {
+            x = options.coords.x, y = options.coords.y, z = options.coords.z,
+            heading = options.coords.w or GetEntityHeading(entity),
+        }, bucket)
     end
 
     return true
@@ -759,7 +764,8 @@ end
 if commands.set then
     ESX.RegisterCommand(commands.set, "admin", function(xPlayer, args, showError)
         local target = tonumber(args.dimension) or args.dimension
-        local moved, reason = Core.SetDimension(args.playerId.source, target, { force = true })
+        local place, _, away = Core.PlaceOf(args.playerId)
+        local moved, reason = Core.SetDimension(args.playerId.source, target, { force = true, coords = away and place or nil })
 
         if not moved then
             showError(TranslateCap("dimension_failed", tostring(reason)))

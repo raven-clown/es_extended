@@ -85,13 +85,23 @@ function Control.spectating()
     return home ~= nil
 end
 
-local function restore()
+function Control.home()
+    return home
+end
+
+---@param place vector4|nil where the server put the player meanwhile
+local function restore(place)
     if not home then
         return
     end
     local ped = PlayerPedId()
     NetworkSetInSpectatorMode(false, ped)
-    SetEntityCoordsNoOffset(ped, home.x, home.y, home.z, false, false, false)
+    if place then
+        home = place
+        SetEntityCoords(ped, home.x, home.y, home.z, false, false, false, false)
+    else
+        SetEntityCoordsNoOffset(ped, home.x, home.y, home.z, false, false, false)
+    end
     SetEntityHeading(ped, home.w)
     FreezeEntityPosition(ped, false)
     SetEntityCollision(ped, true, true)
@@ -111,6 +121,13 @@ function Control.leave()
     watching = nil
     restore()
 end
+
+RegisterNetEvent("raven_admin:landed", function(x, y, z, heading)
+    if home then
+        watching = nil
+        restore(vector4(x, y, z, heading or home.w))
+    end
+end)
 
 function Control.spectate(id, coords)
     if home then

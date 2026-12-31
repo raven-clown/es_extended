@@ -1,8 +1,30 @@
+local function move(xPlayer, coords, bucket)
+    if GetPlayerRoutingBucket(xPlayer.source) ~= bucket then
+        Core.MovePlayerToBucket(xPlayer.source, bucket)
+    end
+
+    coords.bucket = bucket
+    xPlayer.setCoords(coords)
+end
+
+-- staff who watch somebody go back to their own place first
+local function comeBack(xPlayer)
+    local place, bucket, away = Core.PlaceOf(xPlayer)
+
+    if away then
+        move(xPlayer, place, bucket)
+    end
+
+    return place, bucket
+end
+
 ESX.RegisterCommand(
     { "setcoords", "tp" },
     "admin",
     function(xPlayer, args)
-        xPlayer.setCoords({ x = args.x, y = args.y, z = args.z })
+        local _, bucket = Core.PlaceOf(xPlayer)
+
+        move(xPlayer, { x = args.x, y = args.y, z = args.z }, bucket)
         -- if Config.AdminLogging then
         --     ESX.DiscordLogFields("UserActions", "Set Coordinates /setcoords Triggered!", "pink", {
         --         { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
@@ -75,8 +97,7 @@ ESX.RegisterCommand(
         end
 
         local playerPed = GetPlayerPed(xPlayer.source)
-        local playerCoords = GetEntityCoords(playerPed)
-        local playerHeading = GetEntityHeading(playerPed)
+        local place, xRoutingBucket = comeBack(xPlayer)
         local playerVehicle = GetVehiclePedIsIn(playerPed, false)
 
         if not args.car or type(args.car) ~= "string" then
@@ -95,9 +116,7 @@ ESX.RegisterCommand(
         --     })
         -- end
 
-        local xRoutingBucket = GetPlayerRoutingBucket(xPlayer.source)
-
-        ESX.OneSync.SpawnVehicle(args.car, playerCoords, playerHeading, upgrades, function(networkId)
+        ESX.OneSync.SpawnVehicle(args.car, vector3(place.x, place.y, place.z), place.heading, upgrades, function(networkId)
             if networkId then
                 local vehicle = NetworkGetEntityFromNetworkId(networkId)
 
@@ -599,16 +618,15 @@ ESX.RegisterCommand("info", { "user", "admin" }, function(xPlayer)
 end, false)
 
 ESX.RegisterCommand("coords", "admin", function(xPlayer)
-    local ped = GetPlayerPed(xPlayer.source)
-    local coords = GetEntityCoords(ped, false)
-    local heading = GetEntityHeading(ped)
-    local text = ("vector4(%.2f, %.2f, %.2f, %.2f)"):format(coords.x, coords.y, coords.z, heading)
+    local coords = Core.PlaceOf(xPlayer)
+    local text = ("vector4(%.2f, %.2f, %.2f, %.2f)"):format(coords.x, coords.y, coords.z, coords.heading)
 
     xPlayer.showNotification(text)
     Console.reply("%s (id %s) is at %s", xPlayer.name, xPlayer.source, text)
 end, false)
 
 ESX.RegisterCommand("tpm", "admin", function(xPlayer)
+    comeBack(xPlayer)
     xPlayer.triggerEvent("esx:tpm")
     -- if Config.AdminLogging then
     --     ESX.DiscordLogFields("UserActions", "Admin Teleport /tpm Triggered!", "pink", {
@@ -622,14 +640,9 @@ ESX.RegisterCommand(
     "goto",
     "admin",
     function(xPlayer, args)
-        local targetCoords = args.playerId.getCoords()
-        local srcDim = GetPlayerRoutingBucket(xPlayer.source)
-        local targetDim = GetPlayerRoutingBucket(args.playerId.source)
+        local targetCoords, targetDim = Core.PlaceOf(args.playerId)
 
-        if srcDim ~= targetDim then
-            Core.MovePlayerToBucket(xPlayer.source, targetDim)
-        end
-        xPlayer.setCoords(targetCoords)
+        move(xPlayer, targetCoords, targetDim)
         -- if Config.AdminLogging then
         --     ESX.DiscordLogFields("UserActions", "Admin Teleport /goto Triggered!", "pink", {
         --         { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
@@ -653,15 +666,9 @@ ESX.RegisterCommand(
     "bring",
     "admin",
     function(xPlayer, args)
-        local targetCoords = args.playerId.getCoords()
-        local playerCoords = xPlayer.getCoords()
-        local targetDim = GetPlayerRoutingBucket(args.playerId.source)
-        local srcDim = GetPlayerRoutingBucket(xPlayer.source)
+        local playerCoords, srcDim = Core.PlaceOf(xPlayer)
 
-        if targetDim ~= srcDim then
-            Core.MovePlayerToBucket(args.playerId.source, srcDim)
-        end
-        args.playerId.setCoords(playerCoords)
+        move(args.playerId, playerCoords, srcDim)
         -- if Config.AdminLogging then
         --     ESX.DiscordLogFields("UserActions", "Admin Teleport /bring Triggered!", "pink", {
         --         { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
@@ -788,7 +795,13 @@ ESX.RegisterCommand(
     {"setdim", "setbucket"},
     "admin",
     function(xPlayer, args)
-        Core.MovePlayerToBucket(args.playerId.source, args.dimension)
+        local place, _, away = Core.PlaceOf(args.playerId)
+
+        if away then
+            move(args.playerId, place, args.dimension)
+        else
+            Core.MovePlayerToBucket(args.playerId.source, args.dimension)
+        end
         -- if Config.AdminLogging then
         --     ESX.DiscordLogFields("UserActions", "Admin Set Dim /setdim Triggered!", "pink", {
         --         { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },

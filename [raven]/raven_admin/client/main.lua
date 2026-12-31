@@ -116,6 +116,9 @@ after.tool = function(p, res)
 end
 
 after.waypoint = function()
+    if AdminControl.spectating() then
+        AdminControl.leave()
+    end
     CreateThread(AdminTools.waypoint)
 end
 
@@ -133,8 +136,9 @@ local LOCAL = {}
 
 LOCAL.coords = function()
     local ped = PlayerPedId()
-    local c = GetEntityCoords(ped)
-    return { ok = true, text = ("vector4(%.2f, %.2f, %.2f, %.2f)"):format(c.x, c.y, c.z, GetEntityHeading(ped)) }
+    local home = AdminControl.home()
+    local c = home or GetEntityCoords(ped)
+    return { ok = true, text = ("vector4(%.2f, %.2f, %.2f, %.2f)"):format(c.x, c.y, c.z, home and home.w or GetEntityHeading(ped)) }
 end
 
 LOCAL.checkModel = function(p)

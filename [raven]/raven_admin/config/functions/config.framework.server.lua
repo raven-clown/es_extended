@@ -221,10 +221,11 @@ end
 ---@param playerId integer the server id of the player
 ---@param place vector4 where they stood before
 ---@param ms integer how long it counts from now, in milliseconds
-function Config.FrameworkKeepPlace(playerId, place, ms)
+---@param dimension integer|nil their own dimension while they watch, so commands of the framework use this place too
+function Config.FrameworkKeepPlace(playerId, place, ms, dimension)
     if GetResourceState("raven_core") == "started" then
         pcall(function()
-            exports.raven_core:keepPosition(playerId, place, ms)
+            exports.raven_core:keepPosition(playerId, place, ms, dimension)
         end)
     end
 end
