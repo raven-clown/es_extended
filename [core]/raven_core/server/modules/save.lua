@@ -61,6 +61,8 @@ local function isNumber(value)
     return type(value) == "number" and value == value and math.abs(value) < math.huge
 end
 
+--@ Commands only believe a place that was told this recently, so nobody is stuck with an old one
+local STANDS_MS <const> = 20000
 local PLACES <const> = { table = true, vector3 = true, vector4 = true }
 
 ---The place that is saved for a player who is somewhere else for a while, such as staff who watch somebody.
@@ -68,8 +70,9 @@ local PLACES <const> = { table = true, vector3 = true, vector4 = true }
 ---@param playerId number
 ---@param coords? vector3|vector4|table { x, y, z, heading }, nil ends it
 ---@param ms? number how long, call it again before that
+---@param bucket? number their own dimension, then commands take them for standing there too
 ---@return boolean taken
-function Core.KeepPosition(playerId, coords, ms)
+function Core.KeepPosition(playerId, coords, ms, bucket)
     local xPlayer = ESX.Players[tonumber(playerId)]
 
     if not xPlayer or xPlayer.dropping then
@@ -95,12 +98,34 @@ function Core.KeepPosition(playerId, coords, ms)
         heading = coords.w
     end
 
+    local place = { x = coords.x, y = coords.y, z = coords.z, heading = isNumber(heading) and heading or 0.0 }
+
     kept[xPlayer] = {
-        position = json.encode({ x = coords.x, y = coords.y, z = coords.z, heading = isNumber(heading) and heading or 0.0 }),
+        position = json.encode(place),
+        place = place,
+        bucket = isNumber(bucket) and bucket or nil,
         ends = GetGameTimer() + ms,
+        stands = GetGameTimer() + math.min(ms, STANDS_MS),
     }
 
     return true
+end
+
+---Where a player stands for a command. The body of staff who watch somebody is under that player.
+---@param xPlayer table
+---@return { x: number, y: number, z: number, heading: number } place
+---@return number bucket
+---@return boolean away the body is somewhere else
+function Core.PlaceOf(xPlayer)
+    local entry = kept[xPlayer]
+
+    if entry and entry.bucket and GetGameTimer() < entry.stands then
+        local place = entry.place
+
+        return { x = place.x, y = place.y, z = place.z, heading = place.heading }, entry.bucket, true
+    end
+
+    return xPlayer.getCoords(false, true), GetPlayerRoutingBucket(xPlayer.source), false
 end
 
 local function keptPosition(xPlayer)

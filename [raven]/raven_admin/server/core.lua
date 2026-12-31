@@ -139,23 +139,32 @@ function Core.dimensionLabel(bucket)
     return nil
 end
 
+--@ The middle of what a staff member sees: themselves, or the player they watch
+function Core.viewOf(src)
+    local ped = GetPlayerPed(tostring(AdminSelf.target(src) or src))
+    if ped and ped ~= 0 then
+        return GetEntityCoords(ped)
+    end
+end
+
 function Core.near(src, radius)
-    local ped = GetPlayerPed(tostring(src))
-    if not ped or ped == 0 then
+    local center = Core.viewOf(src)
+    if not center then
         return {}
     end
     local bucket = Core.bucketOf(src)
     local list = {}
     for id in Players.each() do
-        if Core.bucketOf(id) == bucket then
+        local home, from = AdminSelf.home(id)
+        if (from or Core.bucketOf(id)) == bucket then
             local p = GetPlayerPed(tostring(id))
             if p and p ~= 0 then
-                local c = GetEntityCoords(p)
+                local c = home or GetEntityCoords(p)
                 list[#list + 1] = { id = id, x = c.x, y = c.y, z = c.z }
             end
         end
     end
-    return AdminGroup.near(list, GetEntityCoords(ped), radius, src)
+    return AdminGroup.near(list, center, radius, src)
 end
 
 function Core.targets(ctx, t)

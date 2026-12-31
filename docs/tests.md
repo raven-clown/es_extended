@@ -1,6 +1,6 @@
 # Test results
 
-Release 1.1.0. **7,688 tests passed, 0 failed**, in 526 files. The page is written by `node tools/release/tests.js`, the same tests run for every pull request.
+Release 1.1.1. **7,712 tests passed, 0 failed**, in 527 files. The page is written by `node tools/release/tests.js`, the same tests run for every pull request.
 
 ## Checks of the whole repo
 
@@ -21,7 +21,7 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | azael_dc-serverlogs | 1.1.0 | 12 |  | 0 |
 | es_extended | 3.2.0 | 3 |  | 0 |
 | nc_discordlogs | 1.1.0 | 27 |  | 0 |
-| raven_admin | 1.15.3 | 206 | 6 | 0 |
+| raven_admin | 1.15.4 | 219 | 6 | 0 |
 | raven_agency | 1.2.0 | 173 | 22 | 0 |
 | raven_alljob | 2.2.0 | 104 | 4 | 0 |
 | raven_ambulance | 1.4.1 | 239 | 34 | 0 |
@@ -29,7 +29,7 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | raven_battleworld | 1.5.0 | 331 | 55 | 0 |
 | raven_billing | 1.3.0 | 325 | 27 | 0 |
 | raven_breakdown | 1.0.0 | 102 |  | 0 |
-| raven_core | 3.23.0 | 741 |  | 0 |
+| raven_core | 3.24.0 | 752 |  | 0 |
 | raven_council | 1.0.1 | 102 |  | 0 |
 | raven_crafting | 1.7.1 | 173 | 25 | 0 |
 | raven_economy | 1.9.1 | 117 | 17 | 0 |
@@ -66,7 +66,7 @@ Rules and server code run in a real Lua 5.4 with the natives of the game replace
 | raven_vault | 2.14.1 | 160 |  | 0 |
 | raven_voice | 1.1.0 | 134 | 9 | 0 |
 | raven_weather | 1.7.0 | 47 |  | 0 |
-| **All** | | **6,893** | **795** | **0** |
+| **All** | | **6,917** | **795** | **0** |
 
 ## What these tests do not cover
 

@@ -2,6 +2,17 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.15.4] - 2026-12-31
+
+### Fixed
+- A vehicle spawned while watching a player comes to where the staff member stood before, with them in it, and the watch is over. It appeared under the map
+- A vehicle from the panel is in the dimension of the staff member who spawned it. It was always in the main one
+- Go to, bring, send back, the marker and commands such as `/goto`, `/bring` and `/tp` end the watch of the staff member they move, who then stays at the new place. The watch pulled them back under the watched player
+- Nearby players, groups near by and the sweep of vehicles measure from the player who is watched, and count watching staff at their own place
+- The button that copies the coordinates gives the place of before while watching
+
+The commands need raven_core 3.24.0. A config with its own `config.framework.server.lua` needs the new `Config.FrameworkKeepPlace` for them, a `config.events.lua` without `playerMoved` uses the event of raven_core.
+
 ## [1.15.3] - 2026-12-30
 
 ### Fixed

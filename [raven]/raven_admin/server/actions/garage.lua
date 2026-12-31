@@ -153,11 +153,10 @@ A.sweep = { perm = "vehicle.sweep", run = function(ctx, p)
     if not radius then
         return fail("bad")
     end
-    local ped = GetPlayerPed(ctx.src)
-    if not ped or ped == 0 then
+    local c = Core.viewOf(ctx.src)
+    if not c then
         return fail("bad")
     end
-    local c = GetEntityCoords(ped)
     local center = { x = c.x, y = c.y, z = c.z }
     local near = Sweep.near(worldVehicles(Core.bucketOf(ctx.src)), center, radius)
     local owned = ownedPlates(near)

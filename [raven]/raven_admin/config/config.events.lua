@@ -10,6 +10,8 @@ Config.EventRoute = {
     playerLogout = "esx:onPlayerLogout",
     --@ Server: a character leaves, with the player or without. Gets (playerId)
     playerDropped = "esx:playerDropped",
+    --@ Server: a command or a script put a player somewhere else, so watching somebody ends. Gets (playerId, coords, dimension)
+    playerMoved = "esx:playerMoved",
     --@ Server: the item list of the framework changed
     itemsRefreshed = "esx:itemsRefreshed",
     --@ Server: the anticheat flagged a player. Gets (playerId, reason, detail)

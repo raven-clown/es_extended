@@ -18,7 +18,7 @@ local function boot(change)
     RegisterNUICallback = function(name, fn) world.nui[name] = fn end
     SendNUIMessage = function(message) world.page[#world.page + 1] = message.action end
     SetNuiFocus = function(on) world.focus = on end
-    AdminTools = { reset = nothing }
+    AdminTools = { reset = nothing, waypoint = function() world.marker = world.stopped end }
     AdminControl = {
         leave = function() world.stopped = world.stopped + 1 end,
         spectating = function() return false end,
@@ -61,6 +61,32 @@ test("admin client: leaving the character closes the panel and ends watching som
         logout()
         eq({ world.page, world.focus, world.hooks, world.stopped, AdminClient.isOpen() }, { { "open", "close" }, false, { "Closed" }, 1, false })
     end
+end)
+
+test("admin client: the marker and the copied place count from the place of before", function()
+    boot()
+    world.press()
+    world.asked[1](ANSWER)
+    IsWaypointActive = function() return true end
+    CreateThread = function(fn) fn() end
+    PlayerPedId = function() return 1 end
+    GetEntityCoords = function() return { x = 90.0, y = 90.0, z = 25.0 } end
+    GetEntityHeading = function() return 0.0 end
+    local text
+    local function copy() world.nui.call({ name = "coords" }, function(res) text = res.text end) end
+    AdminControl.home = function() return { x = 5.0, y = 6.0, z = 30.0, w = 180.0 } end
+    AdminControl.spectating = function() return true end
+    copy()
+    eq(text, "vector4(5.00, 6.00, 30.00, 180.00)")
+    world.nui.call({ name = "waypoint" }, nothing)
+    world.asked[2]({ ok = true })
+    eq({ world.stopped, world.marker }, { 1, 1 }, "back in the own body first")
+    AdminControl.home, AdminControl.spectating = nothing, function() return false end
+    copy()
+    eq(text, "vector4(90.00, 90.00, 25.00, 0.00)")
+    world.nui.call({ name = "waypoint" }, nothing)
+    world.asked[3]({ ok = true })
+    eq(world.stopped, 1)
 end)
 
 test("admin client: a closed panel has nothing to close", function()

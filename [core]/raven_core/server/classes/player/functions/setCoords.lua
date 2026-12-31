@@ -6,5 +6,7 @@ return function(self, coordinates)
     end
 
     SetEntityCoords(ped, coordinates.x, coordinates.y, coordinates.z, false, false, false, false)
-    SetEntityHeading(ped, coordinates.w or coordinates.heading or 0.0)
+    local heading <const> = coordinates.w or coordinates.heading or 0.0
+    SetEntityHeading(ped, heading)
+    TriggerEvent("esx:playerMoved", self.source, { x = coordinates.x, y = coordinates.y, z = coordinates.z, heading = heading }, type(coordinates) == "table" and coordinates.bucket or nil)
 end
